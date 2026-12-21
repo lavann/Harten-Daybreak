@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <TargetFramework Condition="$([MSBuild]::VersionGreaterThanOrEquals('$(NETCoreSdkVersion)', '10.0.100'))">net10.0-windows</TargetFramework>
+    <AssemblyName>Harten.Daybreak</AssemblyName>
+    <RootNamespace>Daybreak</RootNamespace>
+    <Product>Harten Daybreak</Product>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationIcon>Assets\Daybreak.ico</ApplicationIcon>
+    <RollForward>LatestMajor</RollForward>
+    <Version>0.1.0</Version>
+    <Description>Desktop widgets and an app launcher for Windows</Description>
+    <Authors>Harten Daybreak contributors</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets\Daybreak.ico" />
+    <Resource Include="Assets\Daybreak.png" />
+    <Compile Remove="tests/**/*.cs" />
+  </ItemGroup>
+</Project>

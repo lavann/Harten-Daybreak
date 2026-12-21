@@ -1,0 +1,16 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.pubxml
+*.tmp
+*.log
+artifacts/
+state.json
+wallpaper-restore.json
+Sunrise-v1.png
+example.png
+*.exe
+*.dll
+*.pdb

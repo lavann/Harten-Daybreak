@@ -1,0 +1,192 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using Daybreak;
+
+// Offline checks. No UI, network calls, live wallpaper calls or user profile access.
+int passed = 0;
+string folder = Directory.CreateTempSubdirectory("DaybreakChecks-").FullName;
+try
+{
+    CheckProfile();
+    CheckWeather();
+    CheckWallpaper();
+}
+finally
+{
+    foreach (string file in new[] { "state.json", "wallpaper-restore.json", "original.jpg", "day.png", "other.jpg" })
+        File.Delete(Path.Combine(folder, file));
+    Directory.Delete(folder); // Nonrecursive. Unexpected files should fail the test.
+}
+Console.WriteLine($"All {passed} checks passed.");
+
+void Expect(bool condition, string name)
+{
+    if (!condition) throw new InvalidOperationException($"Failed check: {name}");
+    passed++;
+}
+
+void CheckProfile()
+{
+    string path = Path.Combine(folder, "state.json");
+    Profile defaults = Profile.Load(folder);
+    Expect(!defaults.Weather && defaults.Tasks.Count == 0 && !File.Exists(path), "clean start with weather off");
+
+    var sample = defaults with
+    {
+        Note = "First line\nSecond line — café",
+        Edited = new DateTimeOffset(2024, 2, 29, 18, 30, 0, TimeSpan.FromHours(1)),
+        Tasks = ["One", "Two", "Three"],
+        LightHeading = true, HideDock = true, Weather = true,
+        City = "São Paulo", Latitude = -23.55, Longitude = -46.63, Scale = 1.25
+    };
+    sample.Save(folder);
+    Profile loaded = Profile.Load(folder);
+    Expect(loaded.Tasks.SequenceEqual(sample.Tasks), "reminders keep their order");
+    Expect((loaded with { Tasks = sample.Tasks }) == sample, "profile fields round trip");
+    (sample with { Note = "", Tasks = [], Scale = 0.75 }).Save(folder);
+    Expect(Profile.Load(folder) is { Note: "", Tasks.Count: 0, Scale: 0.75 }, "edits replace old state");
+    Expect(Directory.EnumerateFiles(folder).Count() == 1, "save leaves no temporary files");
+
+    foreach (string invalid in new[]
+    {
+        "{", "null", """{"Note":null}""", """{"Tasks":[null]}""",
+        """{"Scale":1.26}""", """{"Scale":0.74}""", """{"Latitude":-91}""", """{"Longitude":181}""",
+        JsonSerializer.Serialize(new { Tasks = Enumerable.Repeat("task", 101).ToArray() }),
+        JsonSerializer.Serialize(new { Tasks = new[] { new string('a', 181) } }),
+        JsonSerializer.Serialize(new { Note = new string('x', 4001) })
+    })
+    {
+        File.WriteAllText(path, invalid);
+        bool rejected = false;
+        try { Profile.Load(folder); }
+        catch (Exception error) when (error is InvalidDataException or JsonException) { rejected = true; }
+        Expect(rejected && File.ReadAllText(path) == invalid, $"invalid settings are preserved ({invalid})");
+    }
+}
+
+void CheckWeather()
+{
+    static Forecast? Parse(string json) => WeatherClient.Parse(Encoding.UTF8.GetBytes(json));
+    Expect(Parse("""{"current":{"temperature_2m":-4.5,"weather_code":71,"extra":1}}""") == new Forecast(-4.5, 71),
+        "subzero temperature and extra fields");
+    Expect(Parse("""{"current":{"temperature_2m":0,"weather_code":0}}""") == new Forecast(0, 0),
+        "zero is a valid reading");
+    foreach (string invalid in new[]
+    {
+        "{", "[]", "{}", """{"current":null}""", """{"current":{"temperature_2m":10}}""",
+        """{"current":{"temperature_2m":"10","weather_code":0}}""",
+        """{"current":{"temperature_2m":1e999,"weather_code":0}}""",
+        """{"current":{"temperature_2m":10,"weather_code":1.5}}""",
+        """{"current":{"temperature_2m":10,"weather_code":-1}}""",
+        """{"current":{"temperature_2m":10,"weather_code":100}}"""
+    })
+        Expect(Parse(invalid) is null, $"invalid weather is unavailable ({invalid})");
+}
+
+void CheckWallpaper()
+{
+    string original = Path.Combine(folder, "original.jpg");
+    string image = Path.Combine(folder, "day.png");
+    string other = Path.Combine(folder, "other.jpg");
+    string record = Path.Combine(folder, "wallpaper-restore.json");
+    foreach (string file in new[] { original, image, other }) File.WriteAllText(file, "dummy");
+
+    // Invoke the logic behind Apply/Restore with a fake IDesktopWallpaper, skipping
+    // the entry points that create a real Windows COM object.
+    var shell = typeof(Wallpaper).GetNestedType("IDesktopWallpaper", BindingFlags.NonPublic)!;
+    var fake = (FakeDesktop)DispatchProxy.Create(shell, typeof(FakeDesktop));
+    var update = typeof(Wallpaper).GetMethod("Update", BindingFlags.Static | BindingFlags.NonPublic)!;
+    string? Change(string? path) => (string?)update.Invoke(null, [fake, folder, path]);
+
+    Expect(!Wallpaper.CanRestore(folder), "no initial restore record");
+    fake.Current = original;
+    fake.State = 3;
+    Expect(Change(image) != null && fake.Writes == 0 && !Wallpaper.CanRestore(folder), "skip slideshow");
+    fake.State = 4;
+    Expect(Change(image) != null && fake.Writes == 0, "skip remote slideshow");
+    fake.State = 1;
+    fake.Position = 5;
+    Expect(Change(image) != null && fake.Writes == 0, "skip spanning picture");
+    fake.Position = 4;
+    fake.Current = "";
+    Expect(Change(image) != null && fake.Writes == 0, "skip solid color");
+    fake.Current = original;
+    fake.Ambiguous = true;
+    Expect(Change(image) != null && fake.Writes == 0, "skip ambiguous primary display");
+
+    fake.Ambiguous = false;
+    Expect(Change(image) == null && fake.Current == image && fake.Writes == 1 && Wallpaper.CanRestore(folder),
+        "apply to primary display");
+    string backup = File.ReadAllText(record);
+    Expect(Change(image) == null && fake.Writes == 1 && File.ReadAllText(record) == backup,
+        "repeat apply preserves original");
+    fake.Current = other;
+    Expect(Change(null) != null && fake.Current == other && fake.Writes == 1, "respect a newer wallpaper");
+    Expect(Change(image) != null && File.ReadAllText(record) == backup && fake.Writes == 1,
+        "preserve pending restore record");
+    fake.Current = image;
+    fake.Primary = "different";
+    Expect(Change(null) != null && fake.Writes == 1, "respect a different primary display");
+    fake.Primary = "main";
+    File.Delete(original);
+    Expect(Change(null) != null && fake.Writes == 1, "skip missing original picture");
+    File.WriteAllText(original, "dummy");
+    fake.RejectWrite = true;
+    Expect(Change(null) != null && fake.Writes == 1 && Wallpaper.CanRestore(folder), "restore can be retried");
+    fake.RejectWrite = false;
+    Expect(Change(null) == null && fake.Current == original && fake.Writes == 2 && !Wallpaper.CanRestore(folder),
+        "successful restore clears backup");
+    fake.RejectWrite = true;
+    Expect(Change(image) != null && fake.Current == original && fake.Writes == 2 && Wallpaper.CanRestore(folder),
+        "failed apply preserves backup");
+    fake.RejectWrite = false;
+    Expect(Change(image) == null && fake.Current == image && fake.Writes == 3, "retry apply");
+    Expect(Change(null) == null && fake.Current == original && fake.Writes == 4 && !Wallpaper.CanRestore(folder),
+        "undo after retry");
+}
+
+public class FakeDesktop : DispatchProxy
+{
+    public string Current = "", Primary = "main";
+    public uint State, Position;
+    public bool Ambiguous, RejectWrite;
+    public int Writes;
+
+    protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
+    {
+        object?[] values = args!;
+        switch (targetMethod!.Name)
+        {
+            case "GetStatus": values[0] = State; return 0;
+            case "GetPosition": values[0] = Position; return 0;
+            case "GetMonitorDevicePathCount": values[0] = 3u; return 0;
+            case "GetMonitorDevicePathAt":
+                values[1] = new[] { "secondary", "detached", Primary }[(uint)values[0]!];
+                return 0;
+            case "GetMonitorRECT":
+                var rect = targetMethod.GetParameters()[1].ParameterType.GetElementType()!;
+                values[1] = Activator.CreateInstance(rect);
+                rect.GetField("Right")!.SetValue(values[1], 3840);
+                rect.GetField("Bottom")!.SetValue(values[1], 2160);
+                if ((string)values[0]! == "detached") return 1; // S_FALSE
+                if ((string)values[0]! == "secondary" && !Ambiguous)
+                    rect.GetField("Left")!.SetValue(values[1], 1920);
+                return 0;
+            case "GetWallpaper":
+                if ((string)values[0]! != Primary) throw new InvalidOperationException("Read from wrong display.");
+                values[1] = Current;
+                return 0;
+            case "SetWallpaper":
+                if ((string)values[0]! != Primary) throw new InvalidOperationException("Write to wrong display.");
+                if (RejectWrite) return -1;
+                Current = (string)values[1]!;
+                Writes++;
+                return 0;
+            default: throw new InvalidOperationException($"Unexpected API call to {targetMethod.Name}.");
+        }
+    }
+}

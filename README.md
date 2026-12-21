@@ -1,0 +1,63 @@
+# Harten Daybreak
+
+A sunrise wallpaper, a weekday in the sky, and small widgets for Windows 11. Built with C# and WPF. Runs as a normal user and keeps Explorer and the Windows taskbar in place.
+
+![Harten Daybreak preview with a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
+
+*The preview is rendered by the app with sample data. Weather starts off. Notes and reminders start empty.*
+
+## Try it
+
+Use Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Run the following in PowerShell.
+
+```powershell
+git clone https://github.com/lavann/Harten-Daybreak.git
+Set-Location Harten-Daybreak
+dotnet run --project Daybreak.csproj -c Release
+```
+
+1. Start in **Preview**. Select a note or reminder to edit it. Use **Ctrl+Enter** to save and **Esc** to cancel.
+2. Open the gear for **Settings**. Choose widget size, light or dark desktop lettering and dock visibility. Save the settings.
+3. Select **Desktop mode** to place widgets on your primary display. Your existing wallpaper stays in place. Double-click the sunrise icon in the system tray to get back. Right-click it to open settings, show the widgets again or quit.
+4. For the matching background, choose a static **Picture** in Windows Background settings, then select **Apply sunrise** in Daybreak. That button changes the wallpaper immediately. **Restore previous** uses the original file on disk. Keep that file in place.
+
+The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Daybreak.png) is also available separately. Use Windows Background settings for slideshows, Spotlight, spanning displays or a manual reset. Daybreak cannot reliably identify every Spotlight configuration or restore a slideshow. It checks the display and image path before restoring a previous picture.
+
+## What works
+
+| Control | Action |
+| --- | --- |
+| Weekday and calendar | Follow local time. Click the calendar or clock for Windows date settings. |
+| System meters | Show CPU, physical memory, system drive space used and the busiest network adapter's link usage. Click to open Task Manager. |
+| Reminders and notes | Store a checklist and one multiline note locally. **Done** removes a reminder when you save. There are no timed notifications. |
+| Search apps | Type part of an app name, use the arrow keys and press **Enter**. Searches local Start menu shortcuts and a few built-in apps. **Ctrl+K** opens search in the preview. |
+| Dock | Open File Explorer, Notepad, Calculator, network settings or sound settings. **Ctrl+,** opens Daybreak settings in the preview. |
+
+Daybreak places ordinary tool windows low in the [Windows stacking order](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). It does not inject code into Explorer, replace the taskbar, install a service or add itself to startup. The dock is a launcher. Windows still handles switching tasks and system notifications. For a cleaner desktop, the **Taskbar settings** link opens Windows' own auto-hide controls.
+
+[Show Desktop](https://devblogs.microsoft.com/oldnewthing/20040527-00/?p=39153) can temporarily cover the widgets. Use **Show desktop widgets** from the tray to bring them back. Widget positions are fixed relative to the work area. The preview simulates frosted glass using the bundled picture. Desktop mode uses translucent panels without taking screenshots.
+
+## Data and privacy
+
+Settings, notes and checklist items are stored in plain text under `%LOCALAPPDATA%\Harten\Daybreak\state.json`. Keep sensitive information out of desktop widgets. Applying the wallpaper also saves the bundled PNG and a local undo record in that folder. Restore your preferred wallpaper before removing those files. No account, telemetry or sync is required.
+
+Weather is optional. Enter a label and decimal latitude and longitude. London is the editable example. While enabled, the app sends the coordinates rounded to three decimal places to [Open-Meteo](https://open-meteo.com/) on startup, when settings are saved and every 30 minutes. It does not request your device location. The [free endpoint](https://open-meteo.com/en/terms) is for noncommercial use. Displayed weather data is [attributed to Open-Meteo](https://open-meteo.com/en/licence) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Temperatures are rounded to whole degrees Celsius and weather codes are converted to short labels and icons.
+
+## Build and verify
+
+The project uses the Windows desktop framework with no third-party UI libraries. The .NET 10 SDK targets .NET 10. A .NET 9 SDK compatibility build can also run on the .NET 10 Desktop Runtime.
+
+```powershell
+dotnet build Daybreak.csproj -c Release
+dotnet run --project tests/Checks.csproj -c Release
+dotnet publish Daybreak.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o artifacts
+.\artifacts\Harten.Daybreak.exe --render example.png
+```
+
+The offline checks cover profile persistence, malformed weather responses and simulated wallpaper changes. The render command writes a new PNG with sample data. Use a fresh output filename. The executable requires a compatible [Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+
+## Contributing
+
+Issues and pull requests are welcome. For layout changes, include your screen size, Windows scale and a preview with sample data. For shell changes, describe how you tested return to preview, exit and recovery. Keep desktop changes opt-in and avoid including personal settings files or screenshots of private notes.
+
+The code is available under the [MIT licence](LICENSE). See [artwork details](Assets/README.md) for the generated wallpaper, icon and font information.

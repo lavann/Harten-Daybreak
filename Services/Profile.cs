@@ -1,0 +1,49 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace Daybreak;
+
+internal sealed record Profile
+{
+    public string Note { get; init; } = "";
+    public DateTimeOffset? Edited { get; init; }
+    public List<string> Tasks { get; init; } = [];
+    public bool LightHeading { get; init; }
+    public bool HideDock { get; init; }
+    public bool Weather { get; init; }
+    public string City { get; init; } = "London";
+    public double Latitude { get; init; } = 51.507;
+    public double Longitude { get; init; } = -0.128;
+    public double Scale { get; init; } = 1;
+    internal const int NoteLimit = 4000, ItemLimit = 100, ItemLength = 180;
+
+    internal static string Folder => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Harten", "Daybreak");
+
+    internal static Profile Load(string folder)
+    {
+        var path = Path.Combine(folder, "state.json");
+        if (!File.Exists(path)) return new Profile();
+        var state = JsonSerializer.Deserialize<Profile>(File.ReadAllText(path));
+        if (state == null || state.Note == null || state.Note.Length > NoteLimit ||
+            state.Tasks == null || state.Tasks.Count > ItemLimit || state.Tasks.Any(t => t == null || t.Length > ItemLength) ||
+            state.City == null || state.Scale is < .75 or > 1.25 || Math.Abs(state.Latitude) > 90 ||
+            Math.Abs(state.Longitude) > 180) throw new InvalidDataException("Check the Daybreak settings file.");
+        return state;
+    }
+
+    internal void Save(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        string temp = Path.Combine(folder, Path.GetRandomFileName());
+        try
+        {
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temp, Path.Combine(folder, "state.json"), true);
+        }
+        finally { File.Delete(temp); }
+    }
+}
