@@ -15,6 +15,7 @@ attention.json
 questions.json
 reply-status.json
 wallpaper-restore.json
+taskbar-restore.json
 Sunrise-v1.png
 example.png
 *.exe

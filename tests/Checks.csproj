@@ -21,6 +21,7 @@
     <Compile Include="../Services/CodexProcess.cs" Link="CodexProcess.cs" />
     <Compile Include="../Services/WorkspaceFocus.cs" Link="WorkspaceFocus.cs" />
     <Compile Include="../Services/Profile.cs" Link="Profile.cs" />
+    <Compile Include="../Services/TaskbarSession.cs" Link="TaskbarSession.cs" />
     <Compile Include="../Services/PulseSize.cs" Link="PulseSize.cs" />
     <Compile Include="../Services/Signals.cs" Link="Signals.cs" />
     <Compile Include="../Services/StartIndex.cs" Link="StartIndex.cs" />

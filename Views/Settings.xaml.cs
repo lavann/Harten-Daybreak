@@ -36,6 +36,7 @@ internal partial class Settings : Window
         }).IsChecked = true;
         (state.CommandCentre ? CentreMode : ClassicMode).IsChecked = true;
         (state.BarAutoHide ? BarAutoHide : BarFixed).IsChecked = true;
+        HideWindowsTaskbar.IsChecked = state.AutoHideWindowsTaskbar;
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
         RunningApps.IsChecked = state.ShowRunningApps;
         WindowKey.IsChecked = state.WindowShortcut;
@@ -188,6 +189,7 @@ internal partial class Settings : Window
         }
         Result = Result with { Weather = Online.IsChecked == true, Scale = SizeSlider.Value / 100,
             CommandCentre = CentreMode.IsChecked == true,
+            AutoHideWindowsTaskbar = HideWindowsTaskbar.IsChecked == true,
             ShowRunningApps = RunningApps.IsChecked == true, WindowShortcut = WindowKey.IsChecked == true,
             HideWindowTitles = HideTitles.IsChecked == true,
             AttentionWidget = AlwaysShow.IsChecked == true ? "Always" : SidebarOnly.IsChecked == true ? "Off" : "WhenNeeded",

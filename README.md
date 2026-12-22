@@ -159,6 +159,17 @@ Command Centre starts with a copy of your Classic positions. Each profile rememb
 
 Command Centre resumes when you next launch Daybreak. **Open preview** temporarily releases the toolbar and shortcut. **Show desktop widgets** brings them back. Use `Harten.Daybreak.exe --preview` to start in Preview even with Command Centre saved. Selecting **Classic** or quitting also releases the reserved space. Daybreak does not register itself to start at Windows sign-in.
 
+### Windows taskbar and system tray
+
+To keep the Daybreak sidebar visible while the Windows taskbar slides away, select **Settings → Command Centre → Fixed**. Tick **Auto-hide the Windows taskbar in Command Centre** and save. The option starts off. You can also right-click the sidebar and toggle **Auto-hide Windows taskbar** directly.
+
+![Command Centre settings in Harten colours showing separate sidebar and Windows taskbar controls](docs/taskbar-settings.png)
+
+- **Reveal the taskbar** by moving the pointer to its usual edge. Daybreak uses [Windows auto-hide](https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows) across displays. The sidebar’s own Fixed and Auto-hide modes remain independent.
+- **Reach the system tray** with the chevron above the network button or press [Win+B](https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows) yourself. The button requests keyboard focus in the Windows notification area. Use the arrow keys and Enter to reach icons and the overflow menu. The chevron is omitted on very short displays. Windows continues to host third-party icons and notifications.
+- **Undo the change** by unticking the option. Leaving Command Centre for Preview or Classic, or quitting normally, also restores a taskbar that Daybreak put into auto-hide. The saved option applies again when Command Centre returns. Auto-hide that was already on stays on. If you turn auto-hide off in Windows while Daybreak is managing it, Daybreak stops managing it.
+- **After an interruption**, Windows may retain auto-hide. Daybreak writes a small recovery record to `%LOCALAPPDATA%\Harten\Daybreak\taskbar-restore.json` before changing Windows. If that record remains at startup, Daybreak turns off its option and asks before restoring a visible taskbar. For manual recovery, right-click the sidebar, choose **Windows taskbar settings**, then change **Taskbar behaviors → Automatically hide the taskbar**.
+
 ### Application switching
 
 In Command Centre, look for the **overlapping windows** button below the folder shortcut. Its number is the total number of available windows. The running apps appear underneath. This works with the sidebar on either side, fixed or set to auto-hide.

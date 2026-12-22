@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.0.1 - 2026-12-22
+
+### Added
+
+- Right-click the Command Centre sidebar and choose **Auto-hide Windows taskbar**, or enable it in Daybreak Settings. This is off by default and independent of the sidebar’s own auto-hide setting.
+- Use the chevron above the network button to focus the Windows system tray with **Win+B**. Explorer continues to host the tray icons and menus.
+- Daybreak restores the taskbar setting it changed when you turn the option off, enter Classic or Preview, or quit normally. If Windows already used auto-hide, it stays on. After an interrupted session, Daybreak offers recovery at the next launch.
+
+[Taskbar and tray guide](https://github.com/lavann/Harten-Daybreak/blob/v1.0.1/README.md#windows-taskbar-and-system-tray) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.0.1)
+
 ## 1.0.0 - 2026-12-22
 
 ### Added

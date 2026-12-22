@@ -20,7 +20,7 @@ internal sealed class CommandStrip : Grid
     internal RunningApps Apps { get; } = new();
     private readonly List<Button> _icons = [];
     private readonly List<Grid> _dividers = [];
-    private readonly Button _start, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock;
+    private readonly Button _start, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock, _tray;
     private readonly TextBlock _startLabel = Text("Start", 11, Theme.BarInk);
     private readonly TextBlock _total = Text("–", 14, Theme.BarInk);
     private readonly TextBlock _active = Text("–", 14, Theme.BarAccent);
@@ -114,6 +114,8 @@ internal sealed class CommandStrip : Grid
 
         _usage = Add(_bottom, "taskmgr", "Open Task Manager", Fit(new StackPanel { Children = { _cpu, _ram } }));
         Divide(_bottom);
+        _tray = AddIcon(_bottom, "system-tray", "Focus Windows system tray · Win+B",
+            Icon("M5,15 L12,8 19,15", Theme.BarInk, 20));
         AddIcon(_bottom, "network", "Network settings",
             Icon("M1,8 Q12,-1 23,8 M5,12 Q12,6 19,12 M8,16 Q12,12 16,16 M12,19 v1", Theme.BarInk));
         AddIcon(_bottom, "sound", "Sound settings",
@@ -212,6 +214,7 @@ internal sealed class CommandStrip : Grid
         _codex.Visibility = height >= (apps ? 560 : 480) ? Visibility.Visible : Visibility.Collapsed;
         _usage.Visibility = apps && height < 640 ? Visibility.Collapsed : Visibility.Visible;
         _clock.Visibility = apps && height < 420 ? Visibility.Collapsed : Visibility.Visible;
+        _tray.Visibility = height < 430 ? Visibility.Collapsed : Visibility.Visible;
         double space = height - _start.Height - _pulse.Height - _inbox.Height -
             (_usage.Visibility == Visibility.Visible ? _usage.Height : 0) -
             (_clock.Visibility == Visibility.Visible ? _clock.Height : 0) - gap * (_dividers.Count + 1) - 4;

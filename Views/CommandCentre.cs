@@ -42,12 +42,14 @@ public partial class App
 
     private void SelectProfile(string key)
     {
+        if (key == "taskbar-auto" && _bar?.IsVisible != true) return;
         var next = key switch
         {
             "classic" => _profile with { CommandCentre = false },
             "fixed" => _profile with { CommandCentre = true, BarAutoHide = false },
             "autohide" => _profile with { CommandCentre = true, BarAutoHide = true },
             "pin" => _profile with { BarAutoHide = !_profile.BarAutoHide },
+            "taskbar-auto" => _profile with { AutoHideWindowsTaskbar = !_profile.AutoHideWindowsTaskbar },
             "left" => _profile with { BarRight = false },
             "right" => _profile with { BarRight = true },
             _ => throw new ArgumentOutOfRangeException(nameof(key))
@@ -99,6 +101,12 @@ public partial class App
                 _start?.Close();
                 return true;
             };
+            bar.Closed += (_, _) =>
+            {
+                if (_bar != bar) return;
+                _bar = null;
+                ReleaseWindowsTaskbar();
+            };
             bar.Failed += () =>
             {
                 if (_terminating || _bar != bar) return;
@@ -116,6 +124,7 @@ public partial class App
     private void RestoreClassic()
     {
         ReleaseBar();
+        ReleaseWindowsTaskbar();
         var classic = _profile with { CommandCentre = false };
         if (!Commit(classic))
         {

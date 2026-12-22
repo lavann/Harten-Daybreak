@@ -27,6 +27,7 @@ internal sealed record Profile
     public bool HideDock { get; init; }
     public bool CommandCentre { get; init; }
     public bool BarAutoHide { get; init; }
+    public bool AutoHideWindowsTaskbar { get; init; }
     public bool BarRight { get; init; }
     public bool ShowRunningApps { get; init; } = true;
     public bool WindowShortcut { get; init; } = true;

@@ -95,6 +95,7 @@ public partial class App : Application
         };
         MainWindow = _preview;
         CreateTray();
+        RecoverTaskbar();
         bool desktopStart = e.Args is ["--desktop"] || (_profile.CommandCentre && e.Args is not ["--preview"]);
         if (desktopStart) _preview.ShowActivated = false;
         _preview.Show();
@@ -226,8 +227,12 @@ public partial class App : Application
         {
             switch (key)
             {
-                case "classic": case "fixed": case "autohide": case "pin": case "left": case "right":
+                case "classic": case "fixed": case "autohide": case "pin": case "left": case "right": case "taskbar-auto":
                     SelectProfile(key);
+                    break;
+                case "system-tray":
+                    if (_bar?.IsVisible == true && !SystemTray.Focus())
+                        TaskbarWarning("Press Win+B to focus the Windows system tray, then use the arrow keys.");
                     break;
                 case "codex": OpenRecentThread(); break;
                 case "attention" when _profile.PulseThreads.Length > 0: ShowAttention(); break;
@@ -364,9 +369,9 @@ public partial class App : Application
             _board.Readings(_readings);
             if (inDesktop) ShowDesktop();
         }
-        _board.ShowProfile(next, Desktop);
+        _board.ShowProfile(_profile, Desktop);
         RefreshAttention(force: true);
-        _bar?.Update(next, _snapshot, _readings, DateTime.Now);
+        _bar?.Update(_profile, _snapshot, _readings, DateTime.Now);
         return true;
     }
 
@@ -377,6 +382,7 @@ public partial class App : Application
         _preview.Hide();
         _board.ShowProfile(_profile, true);
         SyncBar();
+        SyncWindowsTaskbar();
         _displays = WidgetArea.Displays(_preview);
         _area = _displays[0].Bounds;
         var rects = DesktopRects();
@@ -403,6 +409,7 @@ public partial class App : Application
     private void ShowPreview()
     {
         ReleaseBar();
+        ReleaseWindowsTaskbar();
         if (Desktop)
         {
             ReleaseDesktop();
@@ -417,6 +424,7 @@ public partial class App : Application
     private async void Pulse(object? sender, EventArgs e)
     {
         _board.Tick(DateTime.Now);
+        if (!_terminating && !_dialogOpen && _start?.Busy != true) CheckWindowsTaskbar();
         if (Desktop && !_dialogOpen && _start?.Busy != true && _resize == null && _move == null &&
             !_displays.SequenceEqual(WidgetArea.Displays(_preview))) ShowDesktop();
         RefreshAgents();
@@ -490,6 +498,7 @@ public partial class App : Application
         _terminating = true;
         UnregisterStartShortcut();
         ReleaseBar();
+        ReleaseWindowsTaskbar();
         _pulse.Stop();
         _weather?.Cancel();
         _weather?.Dispose();

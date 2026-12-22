@@ -13,6 +13,7 @@ try
 {
     CheckProfile();
     CheckProfiles();
+    TaskbarSessionChecks.Run(folder, Expect);
     CheckWidgetPositions();
     WorkspaceLayoutChecks.Run(Expect);
     SwitchListChecks.Run(Expect);
@@ -114,6 +115,10 @@ void CheckProfiles()
     File.WriteAllText(path, """{"Note":"Keep me","Positions":{"NoteTile":{"X":0.1,"Y":0.4}}}""");
     var classic = Profile.Load(folder);
     Expect(!classic.CommandCentre && !classic.BarAutoHide && !classic.BarRight, "existing installs keep Classic");
+    Expect(!classic.AutoHideWindowsTaskbar, "existing profiles leave the Windows taskbar alone");
+    (classic with { CommandCentre = true, AutoHideWindowsTaskbar = true, BarAutoHide = false }).Save(folder);
+    Expect(Profile.Load(folder) is { AutoHideWindowsTaskbar: true, BarAutoHide: false },
+        "Windows auto-hide is independent of the fixed Daybreak sidebar");
     Expect(classic.ShowRunningApps && classic.WindowShortcut && !classic.PrivateWindows,
         "older profiles default to app switching in Command Centre");
     Expect((classic with { PulsePrivate = true }).PrivateWindows, "private display always hides window titles");

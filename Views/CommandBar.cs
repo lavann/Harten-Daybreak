@@ -167,16 +167,21 @@ internal sealed partial class CommandBar : Window
         Add("Show all selected agents", "all-agents");
         Add("Choose agents", "choose");
         menu.Items.Add(new Separator());
-        Add("Fixed", "fixed", !AutoHide);
-        Add("Auto-hide", "autohide", AutoHide);
+        Add("Fixed sidebar", "fixed", !AutoHide);
+        Add("Auto-hide sidebar", "autohide", AutoHide);
         Add(Right ? "Move to left edge" : "Move to right edge", Right ? "left" : "right");
         menu.Items.Add(new Separator());
         Add("Daybreak settings", "settings");
+        var taskbar = new MenuItem { Header = "Auto-hide Windows taskbar",
+            ToolTip = "Use Windows auto-hide while Command Centre is active. Move the pointer to the taskbar edge to reveal it." };
+        taskbar.Click += (_, _) => Queue("taskbar-auto");
+        menu.Items.Add(taskbar);
         Add("Windows taskbar settings", "taskbar");
         Add("Switch to Classic", "classic");
         Add("Quit Daybreak", "exit");
         menu.Opened += (_, _) =>
         {
+            taskbar.IsChecked = _profile.AutoHideWindowsTaskbar;
             ((MenuItem)menu.Items[0]).InputGestureText = ShortcutAvailable ? "Ctrl+Alt+P" : "";
             ((MenuItem)menu.Items[1]).InputGestureText = _strip.StartShortcut;
             var windows = (MenuItem)menu.Items[2];

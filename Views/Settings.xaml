@@ -181,7 +181,7 @@
        <RadioButton x:Name="BarLeft" VerticalContentAlignment="Center" AutomationProperties.Name="Left edge of the main display">Left</RadioButton>
        <RadioButton x:Name="BarRight" VerticalContentAlignment="Center" AutomationProperties.Name="Right edge of the main display">Right</RadioButton>
       </UniformGrid>
-      <TextBlock Grid.Row="1" FontWeight="SemiBold" Margin="0,12,0,0" VerticalAlignment="Center">Toolbar</TextBlock>
+      <TextBlock Grid.Row="1" FontWeight="SemiBold" Margin="0,12,0,0" VerticalAlignment="Center">Daybreak sidebar</TextBlock>
       <UniformGrid Grid.Column="1" Grid.Row="1" Rows="1" Columns="2" Margin="0,12,0,0" KeyboardNavigation.TabNavigation="Once">
        <RadioButton x:Name="BarFixed" VerticalContentAlignment="Center" AutomationProperties.Name="Fixed toolbar">Fixed</RadioButton>
        <RadioButton x:Name="BarAutoHide" VerticalContentAlignment="Center" AutomationProperties.Name="Auto-hide toolbar">Auto-hide</RadioButton>
@@ -195,6 +195,16 @@
                 Visibility="{Binding ElementName=BarAutoHide, Path=IsChecked, Converter={StaticResource VisibleIf}}">
       Auto-hide reserves no space. Move the pointer to the thin strip at the screen edge to reveal the toolbar.
      </TextBlock>
+     <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1"
+             CornerRadius="9" Margin="0,14,0,0" Padding="13,9,13,11">
+      <StackPanel>
+       <CheckBox x:Name="HideWindowsTaskbar" FontWeight="SemiBold">
+        <TextBlock TextWrapping="Wrap">Auto-hide the Windows taskbar in Command Centre</TextBlock>
+       </CheckBox>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Move the pointer to its edge to reveal it. Use the sidebar chevron or Win+B to reach the system tray.</TextBlock>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,0">This changes the Windows setting across displays. Daybreak restores its change in Classic, Preview or on normal exit.</TextBlock>
+      </StackPanel>
+     </Border>
      <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Application switching</TextBlock>
      <CheckBox x:Name="RunningApps">Show running apps on the sidebar</CheckBox>
      <StackPanel Margin="20,0,0,0" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
