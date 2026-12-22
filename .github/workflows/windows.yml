@@ -2,6 +2,7 @@ name: Windows checks
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -9,7 +10,28 @@ permissions:
   contents: read
 
 jobs:
+  changelog:
+    name: Changelog
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release history and changes since the base commit
+        shell: pwsh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            ./scripts/Test-Changelog.ps1 -ReleaseTag $env:GITHUB_REF_NAME
+          } else {
+            ./scripts/Test-Changelog.ps1 -BaseRevision $env:BASE_SHA
+          }
+
   build-and-test:
+    needs: changelog
     runs-on: windows-latest
     timeout-minutes: 12
     env:

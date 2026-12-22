@@ -2,13 +2,17 @@
 
 A Windows 11 desktop with [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
 
-[My Attention](#my-attention) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
+[Download for Windows](https://github.com/lavann/Harten-Daybreak/releases/latest) · [Changelog](CHANGELOG.md) · [My Attention](#my-attention) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
 
 ![Harten Daybreak preview with Agent Pulse, a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
 ## Getting started
+
+On Windows 11 x64, download the **win-x64.exe** from the [latest release](https://github.com/lavann/Harten-Daybreak/releases/latest) and install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) if needed. The EXE is unsigned and runs without an installer. The **win-x64.zip** includes the same app, the licence and artwork notes. For a ZIP, extract the files before running the app.
+
+To verify a download, run `Get-FileHash -Algorithm SHA256 .\your-downloaded-file.exe` in PowerShell with the actual filename and compare the result with **SHA256SUMS.txt** from that release. Exit the running version before switching. Back up `%LOCALAPPDATA%\Harten\Daybreak` privately before a downgrade because older versions may discard newer settings.
 
 To build from source, use Windows 11, PowerShell, [Git for Windows](https://git-scm.com/download/win) and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The runtime alone cannot build the project. Codex is optional.
 

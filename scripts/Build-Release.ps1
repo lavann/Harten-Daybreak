@@ -1,0 +1,74 @@
+#requires -Version 7.3
+# Publish from a committed tree in an isolated directory. Never change the checkout
+# or run a normal desktop session. Publication to GitHub is a separate step.
+[CmdletBinding()]
+param(
+    [string] $Revision = 'HEAD',
+    [string] $OutputRoot = (Join-Path $PSScriptRoot '../artifacts/releases'),
+    [string] $NuGetConfig
+)
+
+$ErrorActionPreference = 'Stop'
+$PSNativeCommandUseErrorActionPreference = $true
+$repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$commit = git -C $repo rev-parse --verify --end-of-options "$Revision^{commit}"
+if ($commit -notmatch '^[a-f0-9]{40}$') { throw 'Expected a Git commit.' }
+$project = [xml]((git -C $repo show "$commit`:Daybreak.csproj") -join "`n")
+$version = [string]$project.Project.PropertyGroup.Version
+if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Daybreak version.' }
+if ((dotnet --version) -notmatch '^10\.') { throw 'Use the .NET 10 SDK to produce release builds.' }
+
+$root = [IO.Path]::GetFullPath($OutputRoot, (Get-Location).Path)
+$stage = Join-Path $root "v$version"
+if (Test-Path -LiteralPath $stage) { throw "Use a clean output directory. $stage already exists." }
+# WPF globs source files under the checkout. Keep extracted code under
+# obj so later development builds cannot compile the release copy.
+$src = Join-Path $repo ("obj/releases/" + [guid]::NewGuid().ToString('N'))
+$pub = Join-Path $stage 'publish'
+$assets = Join-Path $stage 'assets'
+$null = New-Item -ItemType Directory -Path $src, $assets -Force
+$archive = "$src.zip"
+git -C $repo archive --format=zip "--output=$archive" $commit
+[IO.Compression.ZipFile]::ExtractToDirectory($archive, $src)
+$options = @('-c', 'Release', '-warnaserror', '-p:UseSharedCompilation=false', "-p:SourceRevisionId=$commit")
+if ($NuGetConfig) { $options += @('--configfile', (Resolve-Path -LiteralPath $NuGetConfig).Path) }
+dotnet build (Join-Path $src 'tests/Checks.csproj') @options
+dotnet (Join-Path $src 'tests/bin/Release/net10.0-windows/Checks.dll')
+dotnet publish (Join-Path $src 'Daybreak.csproj') @options -r win-x64 --self-contained false `
+    -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -o $pub
+
+$exe = Join-Path $pub 'Harten.Daybreak.exe'
+$info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+if ($info.FileVersion -ne "$version.0" -or $info.ProductVersion -ne "$version+$commit") {
+    throw "Unexpected executable metadata $($info.FileVersion) / $($info.ProductVersion)."
+}
+$preview = Join-Path $stage 'preview.png'
+$render = Start-Process -FilePath $exe -WorkingDirectory $stage -WindowStyle Hidden -PassThru `
+    -ArgumentList '--render','preview.png'
+if (!$render.WaitForExit(45000) -or $render.ExitCode -ne 0 -or !(Test-Path -LiteralPath $preview) -or
+    (Get-Item -LiteralPath $preview).Length -lt 10000) { throw 'Preview smoke test failed.' }
+
+$base = "Harten.Daybreak-v$version-win-x64"
+Copy-Item -LiteralPath $exe -Destination (Join-Path $assets "$base.exe")
+$portable = Join-Path $stage 'portable'
+$null = New-Item -ItemType Directory -Path $portable
+Copy-Item -LiteralPath $exe -Destination $portable
+Copy-Item -LiteralPath (Join-Path $src 'LICENSE') -Destination (Join-Path $portable 'LICENSE.txt')
+Copy-Item -LiteralPath (Join-Path $src 'Assets/README.md') -Destination (Join-Path $portable 'Artwork.md')
+@"
+Harten Daybreak $version for Windows 11 x64
+Source commit $commit
+
+Install the .NET 10 Desktop Runtime for Windows x64, then run Harten.Daybreak.exe.
+The app is unsigned. No installation of Daybreak is required.
+
+Exit Daybreak before switching versions. Before a downgrade, back up
+%LOCALAPPDATA%\Harten\Daybreak privately. Older versions may drop newer settings.
+The original app source contains the full README and artwork source files.
+"@ | Set-Content -LiteralPath (Join-Path $portable 'Readme.txt') -Encoding utf8NoBOM
+[IO.Compression.ZipFile]::CreateFromDirectory($portable, (Join-Path $assets "$base.zip"))
+foreach ($name in "$base.exe", "$base.zip") {
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $assets $name)).Hash.ToLowerInvariant()
+    "$hash  $name" | Add-Content -LiteralPath (Join-Path $assets 'SHA256SUMS.txt') -Encoding ascii
+}
+Write-Output "Verified v$version ($commit). Release assets in $assets."

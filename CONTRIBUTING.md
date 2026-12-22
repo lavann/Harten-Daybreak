@@ -39,9 +39,62 @@ Compare runs on the same machine. The samples exclude setup, file writes and the
 
 The [checks project](tests/Checks.csproj) links service files directly. [Program.cs](tests/Program.cs) calls each group of checks and counts the results.
 
+## Release history
+
+For app changes, update [CHANGELOG.md](CHANGELOG.md) in the same pull request. Write one short bullet about what a user can do or what was fixed. Include any migration or privacy implications. Use **Added**, **Changed**, **Fixed**, **Deprecated**, **Removed** or **Security** as the category. Documentation, tests and CI alone need no entry.
+
+Until the version changes, put the bullet under **Unreleased**. For example,
+
+```markdown
+## Unreleased
+
+### Fixed
+
+- The calendar remembers its position when a second display reconnects.
+```
+
+When changing `<Version>` in `Daybreak.csproj`, move the relevant bullets into a new section immediately below Unreleased. Use the actual version and UTC date in the form `## 1.2.3 - 2027-01-15`. Leave previous versions in descending order. Link to the release and source by tag if the commit ID is not yet known.
+
+Run these checks from the repository root in PowerShell 7.3 or later.
+
+```powershell
+# Check uncommitted edits, including staged files.
+./scripts/Test-Changelog.ps1
+# For a branch, use the merge base with the target branch.
+./scripts/Test-Changelog.ps1 -BaseRevision (git merge-base origin/main HEAD)
+```
+
+The **Changelog** job checks the whole pull request or push before the Windows build. It rejects missing, empty or duplicate version entries and checks version tags against the project. A main-branch push is checked after GitHub receives it.
+
+### Prepare a release
+
+Use a clean checkout of the approved release commit on Windows x64 with the .NET 10 SDK. The following commands validate the version, export its notes and build from committed source in an isolated directory. They do not create tags or publish anything.
+
+```powershell
+$version = ([xml](Get-Content -Raw Daybreak.csproj)).Project.PropertyGroup.Version
+$tag = "v$version"
+$commit = git rev-parse HEAD
+New-Item -ItemType Directory -Force -Path artifacts | Out-Null
+./scripts/Test-Changelog.ps1 -ReleaseTag $tag -NotesPath "artifacts/$tag.md"
+./scripts/Build-Release.ps1 -Revision $commit
+```
+
+Review the notes and the rendered preview under `artifacts/releases/<tag>`. The `assets` directory contains the unsigned EXE, a ZIP with the same binary and licence, and SHA-256 checksums. The script stops if the output folder already exists. Use a fresh `-OutputRoot` for another run.
+
+When ready to publish, create an annotated tag on that exact commit, push only that tag, then prepare a GitHub Release draft. Include runtime requirements and any upgrade warnings in the notes.
+
+```powershell
+git tag -a $tag $commit -m "Harten Daybreak $tag"
+git push origin "refs/tags/$tag"
+$assets = (Get-ChildItem -File "artifacts/releases/$tag/assets").FullName
+gh release create $tag --draft --verify-tag --target $commit --title "Harten Daybreak $tag" --notes-file "artifacts/$tag.md" @assets
+```
+
+Check the tag target, Windows checks, notes and asset hashes before publishing the draft. Keep published tags and binaries intact. Use a new version for corrections.
+
 ## Sharing a change
 
-Fork the repository on GitHub, create a branch in your fork and open a pull request against `lavann/Harten-Daybreak` on `main`. The [Windows checks](.github/workflows/windows.yml) build the app and run the offline suite. The workflow uses a read-only repository token and needs no app credentials or model services.
+Fork the repository on GitHub, create a branch in your fork and open a pull request against `lavann/Harten-Daybreak` on `main`. The [Windows checks](.github/workflows/windows.yml) validate the changelog, build the app and run the offline suite. The workflow uses a read-only repository token and needs no app credentials or model services.
 
 Explain the user-visible result, how you checked it and what remains untested. For desktop changes, describe how to undo them. For performance changes, include comparable before and after measurements. A sample render checks appearance only.
 

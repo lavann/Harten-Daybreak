@@ -2,6 +2,8 @@
 
 The aim is to return to a project’s windows, folders and agent conversations from one place. See the [README](README.md) for what you can use today.
 
+The [changelog](CHANGELOG.md) covers each published version and upcoming changes. [GitHub Releases](https://github.com/lavann/Harten-Daybreak/releases) has the Windows downloads.
+
 ## Guiding principles
 
 1. Open source and extensible.

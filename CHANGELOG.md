@@ -1,0 +1,130 @@
+# Changelog
+
+Historical entries were backfilled from the source history. Each date is the UTC date of that version’s source commit.
+
+## Unreleased
+
+## 0.9.2 - 2026-12-22
+
+### Added
+
+- Answer supported asynchronous Codex questions in **My Attention**. Edit a suggestion or write your own reply, then select **Send answer** to queue it in the original chat. Sending can resume work and use the chat’s model.
+- Use **Check queue** to look for a pending answer without resending. After you queue an answer, the question stays visible until Daybreak sees a matching reply or cancellation. Daybreak never retries automatically.
+- **Private display** disables direct replies. Approvals, permission requests and blocking questions remain in Codex.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.9.2) · [Source](https://github.com/lavann/Harten-Daybreak/commit/a38f016e6e08580673efee722eae7b49a5315442)
+
+## 0.9.1 - 2026-12-22
+
+### Fixed
+
+- Tracked Codex questions now stay in **My Attention** as work continues, when a turn ends and across Daybreak restarts. Answering one question leaves the others open.
+
+### Changed
+
+- The bell counts individual items. One agent can have several unanswered questions alongside an error or a report.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.9.1) · [Source](https://github.com/lavann/Harten-Daybreak/commit/f885de01c8d4d17a058dd81a86a26b4ca4436644)
+
+## 0.9.0 - 2026-12-22
+
+### Added
+
+- **My Attention** brings decisions, errors and recent completed reports together across all selected agents, even when Agent Pulse is focused on one workspace.
+- Mark errors and reports as reviewed or undo the latest mark. Opening a conversation leaves its item in the list.
+
+### Changed
+
+- Command Centre shows My Attention on the desktop. Choose **Always**, **Only when needed** or **Sidebar only**. Classic keeps the full Agent Pulse widget.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.9.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/a4320747a7831c1f1e18a078fc4807123185830d)
+
+## 0.8.2 - 2026-12-22
+
+### Added
+
+- Link selected agents to a workspace. A fully verified restore focuses Agent Pulse and can open one chosen Codex conversation. **Focus Agent Pulse only** changes the view without moving windows.
+- Follow other tools through a local JSON feed. Feed entries show read-only status in Pulse and Daybreak Start.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.8.2) · [Source](https://github.com/lavann/Harten-Daybreak/commit/7ede95f7a742a6e180d1704b44c46dc800309c22)
+
+## 0.8.1 - 2026-12-22
+
+### Added
+
+- **Reopen missing apps when possible** can request one blank window per missing Chrome Stable profile in the standard profile directory. This also works with layouts saved in 0.8.0. Open windows count even when minimised.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.8.1) · [Source](https://github.com/lavann/Harten-Daybreak/commit/5a3bb76d991ae15b89e06208c70aa692ffe6869c)
+
+## 0.8.0 - 2026-12-22
+
+### Added
+
+- Save, name and restore window layouts from **Workspaces** in Daybreak Start. Daybreak adapts positions to available displays and reports windows it could not restore.
+- Optionally reopen missing apps that match the Windows catalogue. **Undo restore** moves the same windows back and leaves reopened apps running.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.8.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/4ff86efd96c549d7eb406c5f75c17a62d99c700d)
+
+## 0.7.0 - 2026-12-22
+
+### Added
+
+- Open **Daybreak Start** with **Ctrl+Alt+Space** to search apps, selected Codex threads, projects, folders and tools. Pin favourites or revisit the last 20 items.
+- Link a project folder to a Codex conversation and open both together.
+- Choose **Daybreak**, **Harten**, **Light** or **Dark** in Settings without changing the Windows theme.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.7.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/d15aada88a3bbeba4d0f0eb131d550ec3b0872e1)
+
+## 0.6.0 - 2026-12-22
+
+### Added
+
+- **Command Centre** puts a vertical toolbar beside maximised apps. Choose either edge of the primary display and switch between fixed and auto-hide modes.
+- Toggle the Agent Pulse panel with **Ctrl+Alt+P** when available. Classic and Command Centre remember separate widget positions.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.6.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/428da1b10a7fe460b92331ce1d65d5335df2259b)
+
+## 0.5.0 - 2026-12-22
+
+### Added
+
+- Drag widgets in Preview or on the desktop. Daybreak remembers their positions across displays and moves them to the primary display if a monitor is missing.
+- Use **Reset widget positions** to recover misplaced widgets while keeping sizes and content.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.5.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/ff042936e39fd3f10cce8d02f65a75a8570240dc)
+
+## 0.4.0 - 2026-12-22
+
+### Changed
+
+- Resize the Agent Pulse tile’s width and height independently. Scroll through all selected threads under a fixed heading. Existing tile sizes carry over.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.4.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/09cbf9981bdeefc797f6c0534695affbc9228206)
+
+## 0.3.0 - 2026-12-22
+
+### Added
+
+- Open the exact Codex conversation from an Agent Pulse row. If Windows cannot open the chat, Daybreak offers to copy its link.
+- Resize the Pulse tile and expanded list. Daybreak remembers both sizes.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.3.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/71c09f524a6314dedd2751ed45fa03aacd0264da)
+
+## 0.2.0 - 2026-12-22
+
+### Added
+
+- **Agent Pulse** can follow up to 100 selected local Codex threads. Filter the expanded list by name to see status, timestamps and short updates.
+- Switch to **Private display** to show counts only.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.2.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/42617190c0998c06d2d0822582be279e6645e2a2)
+
+## 0.1.0 - 2026-12-21
+
+### Added
+
+- Preview and place a weekday heading, calendar, optional weather, system meters, reminders, a note and an app dock on Windows 11. Explorer and the Windows taskbar stay in place.
+- Search local app shortcuts and open common Windows tools from the dock.
+- Apply the bundled sunrise wallpaper and restore the previous picture when its file is still available.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.1.0) · [Source](https://github.com/lavann/Harten-Daybreak/commit/534b78cdcf73f6b47c59eae861a09b933332e511)
