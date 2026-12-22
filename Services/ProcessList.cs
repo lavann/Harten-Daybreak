@@ -5,13 +5,15 @@ using System.Linq;
 
 namespace Daybreak;
 
-internal enum ProcessSort { Name, Pid, Cpu, Memory, Threads }
+internal enum ProcessSort { Name, Pid, Cpu, Memory, Gpu, Threads }
 
 internal sealed record ProcessLine(string Name, int? Id, double? Cpu, long? WorkingSet,
-    int? Threads, long? Started, int Count = 1, bool Nested = false, bool Expanded = false)
+    int? Threads, long? Started, int Count = 1, bool Nested = false, bool Expanded = false, double? Gpu = null)
 {
     public string Pid => Id?.ToString(CultureInfo.InvariantCulture) ?? "";
-    public string CpuLabel => Cpu switch { null => "—", > 0 and < .1 => "<0.1%", _ => $"{Cpu:F1}%" };
+    internal static string Percent(double? value) => value switch { null => "—", > 0 and < .1 => "<0.1%", _ => $"{value:F1}%" };
+    public string CpuLabel => Percent(Cpu);
+    public string GpuLabel => Percent(Gpu);
     public string MemoryLabel => WorkingSet == null ? "—" : $"{WorkingSet.Value / 1048576d:N1}";
     public string ThreadLabel => Threads?.ToString("N0") ?? "—";
     public string Label => Count > 1 ? $"{Name}  ({Count})" : Name;
@@ -30,7 +32,7 @@ internal static class ProcessList
         var filtered = rows.Where(p => query.Length == 0 ||
                 p.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
                 p.Id.ToString(CultureInfo.InvariantCulture) == query)
-            .Select(p => new ProcessLine(p.Name, p.Id, p.Cpu, p.WorkingSet, p.Threads, p.Started));
+            .Select(p => new ProcessLine(p.Name, p.Id, p.Cpu, p.WorkingSet, p.Threads, p.Started, Gpu: p.Gpu));
         if (!group) return Order(filtered).ToArray();
 
         var heads = new List<ProcessLine>();
@@ -45,7 +47,9 @@ internal static class ProcessList
                 items.All(p => p.Cpu.HasValue) ? items.Sum(p => p.Cpu) : null,
                 items.All(p => p.WorkingSet.HasValue) ? items.Sum(p => p.WorkingSet) : null,
                 items.All(p => p.Threads.HasValue) ? items.Sum(p => p.Threads) : null,
-                null, items.Count, Expanded: open));
+                null, items.Count, Expanded: open,
+                // GPU engine percentages from parallel workloads cannot simply be added.
+                Gpu: items.Max(p => p.Gpu)));
             if (open) children.Add(set.Key, items);
         }
         var result = new List<ProcessLine>(heads.Count);
@@ -63,7 +67,7 @@ internal static class ProcessList
             double? Key(ProcessLine row) => sort switch
             {
                 ProcessSort.Cpu => row.Cpu, ProcessSort.Memory => row.WorkingSet,
-                ProcessSort.Pid => row.Id, ProcessSort.Threads => row.Threads, _ => null
+                ProcessSort.Pid => row.Id, ProcessSort.Threads => row.Threads, ProcessSort.Gpu => row.Gpu, _ => null
             };
             if (sort == ProcessSort.Name)
                 return (descending ? source.OrderByDescending(p => p.Name, names) :

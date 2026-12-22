@@ -10,9 +10,9 @@ internal static class ProcessListChecks
     {
         ProcessRow[] sample =
         [
-            new(47, "Editor.exe", 10, 1048576, 4, 100),
-            new(2, "editor.exe", 5, 2097152, 2, 200),
-            new(24, "Viewer.exe", 0, 1048576, 3),
+            new(47, "Editor.exe", 10, 1048576, 4, 100, Gpu: 33),
+            new(2, "editor.exe", 5, 2097152, 2, 200, Gpu: 20),
+            new(24, "Viewer.exe", 0, 1048576, 3, Gpu: 45),
             new(29, "Service.exe", null, null, 1)
         ];
         var expanded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -23,6 +23,9 @@ internal static class ProcessListChecks
             { Count: 2, Cpu: 15, WorkingSet: 3145728, Threads: 6, Id: null, Expanded: false },
             "same executable names combine case-insensitively and do not invent a PID");
         expect(grouped.Last().MemoryLabel == "—" && grouped.Last().CpuLabel == "—", "inaccessible counters remain unknown");
+        expect(grouped[0].Gpu == 33 && View(by: ProcessSort.Gpu).First().Id == 24 &&
+            View(by: ProcessSort.Gpu, desc: false).Last().GpuLabel == "—",
+            "GPU sorts by peak process load and keeps unavailable values last");
         expect(View("  47  ").Single().Id == 47 && View("4").Length == 0, "PID searches match the complete process ID");
         expect(View("eDiTor").Single().Group && View("miss").Length == 0, "process search filters before grouping");
         expanded.Add("EDITOR.exe");
@@ -35,8 +38,8 @@ internal static class ProcessListChecks
             "unknown CPU stays last for both sort orders");
         expect(View(by: ProcessSort.Threads).First().Count == 2 && View(by: ProcessSort.Name).First().Id == 24,
             "threads and name sorting");
-        sample[0] = sample[0] with { Cpu = null, WorkingSet = null };
-        expect(View("editor")[0] is { Cpu: null, WorkingSet: null }, "a missing counter cannot understate the group total");
+        sample[0] = sample[0] with { Cpu = null, WorkingSet = null, Gpu = null };
+        expect(View("editor")[0] is { Cpu: null, WorkingSet: null, Gpu: 20 }, "missing totals stay unknown while GPU shows the highest available reading");
         sample = sample[1..];
         expect(View("editor").Single() is { Group: false, Id: 2, Started: 200 }, "exited processes leave the group immediately");
         var tools = StartIndex.Core(new Profile(), new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary());

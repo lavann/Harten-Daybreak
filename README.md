@@ -182,10 +182,17 @@ Click the **CPU and memory meters** on the sidebar or the desktop. You can also 
 
 - **Grouped** combines processes with the same executable name. Click a group or press **Enter** to see its members. These groups can include unrelated processes with the same name. **Individual** lists each process separately.
 - Use **Ctrl+F** to filter by name or an exact process ID. Click a column heading to sort, then click again to reverse. Sorting by PID switches to individual processes. **Esc** clears the search, then closes the window.
-- **Pause** freezes the readings while you investigate. The charts show up to one minute of CPU and physical memory use. Daybreak samples every two seconds while visible and stops on pause, minimise or close.
-- Process CPU is a share of the machine’s logical processor capacity. The first reading needs two samples. Memory is the working set in MiB, including shared pages that can count towards several processes. A dash means a counter is unavailable, including when a group has an unreadable member.
+- **Pause** freezes the readings while you investigate. The charts show up to one minute of system CPU, physical memory and GPU use. Daybreak samples every two seconds while visible and stops on pause, minimise or close.
+- Process CPU is a share of the machine’s logical processor capacity. The first reading needs two samples. Memory is the working set in MiB, including shared pages that can count towards several processes. A dash means a counter is unavailable. Group CPU and memory totals need readings for all members.
+- **GPU** shows the busiest engine across the PC or within a process. A group shows the highest available member reading. Windows may supply a system GPU reading without reporting a counter for an individual process.
 
-The view is read-only. Process names, IDs, creation times and counters stay in memory. Daybreak doesn’t collect command lines or window titles for this view. It runs without elevation and leaves **Ctrl+Shift+Esc** available for Windows. Use the **Windows Task Manager** button for actions such as ending a process. If Windows denies a request to restore a minimised Windows Task Manager, Daybreak can ask the system copy of Task Manager to show itself. It verifies that the same window returns.
+**Manage an app.** Expand the group and select a single process. Use **Close app** to request a normal close so the application can offer to save. Use **End task** only if you’re willing to lose unsaved work in the selected process. Daybreak asks for confirmation with the name and PID, with **No** selected by default. Cancelling never escalates a close into an end request.
+
+Both actions require an ordinary desktop app running as the same user in this session, with one eligible visible window on the current desktop. Daybreak checks the process, creation time, executable path, permissions and window again after confirmation, including for paused readings. It skips system, protected and elevated targets and never ends a whole process tree. Use **Windows Task Manager** for unsupported actions. **Ctrl+Shift+Esc** still opens the Windows tool.
+
+**Codex activity.** Select **Codex** to filter the list to recognised Codex executable names. The summary covers all matching processes, even when the search field narrows the list. Agent Pulse counts include selected Codex conversations across workspaces. Open **Agent Pulse** for details. Windows processes can be shared, so Daybreak doesn’t assign CPU or GPU use to individual conversations. The figures exclude remote inference, the shared ChatGPT app and unrelated tools such as shells.
+
+Process names, IDs, creation times and counters stay in memory. The process view doesn’t collect command lines or window titles. If Windows denies a request to restore a minimised Windows Task Manager, Daybreak can ask the system copy of Task Manager to show itself. It verifies that the same window returns.
 
 To run this window on its own, use `Harten.Daybreak.exe --tasks Harten` with the actual filename of your download. The theme argument is optional. This mode skips the saved profile, tray, desktop, global shortcuts and Agent Pulse.
 

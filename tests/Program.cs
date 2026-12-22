@@ -24,6 +24,9 @@ try
     CheckIndependentSizing();
     CheckWeather();
     ProcessMonitorChecks.Run(Expect);
+    GpuMonitorChecks.Run(Expect);
+    ProcessActionsChecks.Run(Expect);
+    CodexActivityChecks.Run(Expect);
     ProcessListChecks.Run(Expect);
     CheckWallpaper();
     PulseChecks.Run(folder, Expect);

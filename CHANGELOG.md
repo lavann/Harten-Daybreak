@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.2.0 - 2026-12-22
+
+### Added
+
+- **Close app** and **End task** are available for individual desktop apps in Daybreak Task Manager. Both ask for confirmation and recheck the selected process and window. End task can lose unsaved work. Groups, elevated apps, protected processes and apps with multiple windows are excluded.
+- The **Codex** tab shows local Codex resource use alongside Agent Pulse counts for selected conversations. Open Agent Pulse from the tab to see what needs attention. Conversations can share a process, so resource figures stay at process level.
+- The **GPU** chart and sortable column use local Windows GPU counters where available. Pause, minimise or close the window to stop sampling.
+
+[Task Manager guide](https://github.com/lavann/Harten-Daybreak/blob/v1.2.0/README.md#daybreak-task-manager) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.2.0)
+
 ## 1.1.0 - 2026-12-22
 
 ### Added

@@ -242,7 +242,7 @@ public partial class App : Application
                 case "tasks":
                     if (_tasks == null)
                     {
-                        _tasks = new TaskManagerWindow();
+                        _tasks = new TaskManagerWindow(() => (_allAgents, _profile.PulsePrivate), () => Dispatch("pulse"));
                         _tasks.Closed += (_, _) => _tasks = null;
                         _tasks.Show();
                     }

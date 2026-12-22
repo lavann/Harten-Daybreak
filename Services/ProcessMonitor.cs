@@ -9,17 +9,20 @@ using System.Runtime.InteropServices;
 namespace Daybreak;
 
 internal sealed record ProcessSnapshot(IReadOnlyList<ProcessRow> Processes, double? Cpu, double? Memory,
-    DateTimeOffset Timestamp);
+    DateTimeOffset Timestamp, double? Gpu = null);
 
 // WorkingSet is in bytes. Started is the creation FILETIME, used to distinguish recycled process IDs.
-internal sealed record ProcessRow(int Id, string Name, double? Cpu, long? WorkingSet, int? Threads, long? Started = null);
+internal sealed record ProcessRow(int Id, string Name, double? Cpu, long? WorkingSet, int? Threads, long? Started = null,
+    double? Gpu = null);
 
-internal sealed class ProcessMonitor
+internal sealed class ProcessMonitor : IDisposable
 {
     internal readonly record struct Reading(int Id, string Name, long? Started, long? CpuTicks, long? WorkingSet, int? Threads);
 
     private readonly MachineMeter _machine = new();
+    private readonly GpuMonitor _gpu = new();
     private readonly object _gate = new();
+    private bool _sampling, _disposed;
     private Dictionary<int, (long Started, long CpuTicks)> _previous = new();
     private long _timestamp;
     private int _processors;
@@ -29,17 +32,43 @@ internal sealed class ProcessMonitor
     {
         lock (_gate)
         {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_sampling) throw new InvalidOperationException("A process sample is already running.");
+            _sampling = true;
+        }
+        try
+        {
+            var gpu = _gpu.Sample();
             var (cpu, memory) = _machine.SampleCpuMemory();
             var timestamp = Stopwatch.GetTimestamp();
             int processors = (int)GetActiveProcessorCount(ushort.MaxValue); // ALL_PROCESSOR_GROUPS
-            var rows = Calculate(ReadProcesses(), timestamp, processors);
-            return new ProcessSnapshot(rows, cpu, memory, DateTimeOffset.UtcNow);
+            var rows = Calculate(ReadProcesses(), timestamp, processors, gpu);
+            return new ProcessSnapshot(rows, cpu, memory, DateTimeOffset.UtcNow, gpu?.Total);
         }
+        finally
+        {
+            bool release;
+            lock (_gate) { _sampling = false; release = _disposed; }
+            if (release) _gpu.Dispose();
+        }
+    }
+
+    // Never block the UI on a pending PDH call or close its native query out from under it.
+    public void Dispose()
+    {
+        lock (_gate)
+        {
+            if (_disposed) return;
+            _disposed = true;
+            if (_sampling) return;
+        }
+        _gpu.Dispose();
     }
 
     // A single busy thread on four logical processors uses 25% of the machine.
     // Both process time and TimeSpan ticks are measured in 100-nanosecond units.
-    internal IReadOnlyList<ProcessRow> Calculate(IEnumerable<Reading> readings, long timestamp, int processors)
+    internal IReadOnlyList<ProcessRow> Calculate(IEnumerable<Reading> readings, long timestamp, int processors,
+        GpuMonitor.Result? gpu = null)
     {
         double capacity = processors > 0 && processors == _processors && timestamp > _timestamp
             ? (double)Stopwatch.GetElapsedTime(_timestamp, timestamp).Ticks * processors : 0;
@@ -49,14 +78,16 @@ internal sealed class ProcessMonitor
         {
             if (reading.Id <= 0) continue; // System Idle Process
             double? cpu = null;
+            bool known = _previous.TryGetValue(reading.Id, out var last);
             if (reading.Started is long started && started > 0 && reading.CpuTicks is long ticks && ticks >= 0)
             {
-                if (capacity > 0 && _previous.TryGetValue(reading.Id, out var last) &&
+                if (capacity > 0 && known &&
                     last.Started == started && ticks >= last.CpuTicks)
                     cpu = Math.Min(100, 100d * (ticks - last.CpuTicks) / capacity);
                 next[reading.Id] = (started, ticks);
             }
-            rows.Add(new ProcessRow(reading.Id, reading.Name, cpu, reading.WorkingSet, reading.Threads, reading.Started));
+            rows.Add(new ProcessRow(reading.Id, reading.Name, cpu, reading.WorkingSet, reading.Threads, reading.Started,
+                known ? gpu?.ForProcess(reading.Id, reading.Started, last.Started) : null));
         }
         // Drop exited or inaccessible processes. A later observation needs its own new baseline.
         _previous = next;

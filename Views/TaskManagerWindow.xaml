@@ -1,7 +1,7 @@
 <Window x:Class="Daybreak.TaskManagerWindow" x:ClassModifier="internal"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="clr-namespace:Daybreak"
- Title="Daybreak Task Manager" Width="840" Height="706" MinWidth="620" MinHeight="424"
+ Title="Daybreak Task Manager" Width="912" Height="764" MinWidth="640" MinHeight="546"
  WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
  TextOptions.TextFormattingMode="Display" Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}">
  <Window.Resources>
@@ -37,7 +37,9 @@
    <RowDefinition Height="Auto"/>
    <RowDefinition Height="Auto"/>
    <RowDefinition Height="Auto"/>
+   <RowDefinition Height="Auto"/>
    <RowDefinition Height="*"/>
+   <RowDefinition Height="Auto"/>
    <RowDefinition Height="Auto"/>
   </Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,14">
@@ -47,7 +49,12 @@
      <TextBlock Margin="8,1,0,0" FontSize="12" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8A7;"/>
     </StackPanel>
    </Button>
-   <TextBlock DockPanel.Dock="Left" Text="Processes" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   <Border DockPanel.Dock="Left" Background="{DynamicResource DbSoft}" CornerRadius="10">
+    <StackPanel Orientation="Horizontal">
+     <Button x:Name="AllProcesses" Style="{StaticResource Action}" Click="ScopeClick">All processes</Button>
+     <Button x:Name="Codex" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="Show Codex processes and Agent Pulse activity">Codex</Button>
+    </StackPanel>
+   </Border>
    <StackPanel Orientation="Horizontal" Margin="15,4,0,0" VerticalAlignment="Center">
     <Ellipse Name="Indicator" Width="7" Height="7" Fill="{DynamicResource DbPositive}"/>
     <TextBlock Name="Mode" Margin="7,0,0,0" FontSize="13" Text="Live" Foreground="{DynamicResource DbMuted}"/>
@@ -56,26 +63,46 @@
   <Border Grid.Row="1" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="12" Padding="15,12">
    <Grid>
     <Grid.ColumnDefinitions>
-     <ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/>
+     <ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
     <DockPanel Margin="0,0,16,0" ToolTip="Total CPU use over the last minute">
-     <StackPanel Width="100">
-      <TextBlock Text="CPU" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource DbMuted}"/>
+     <StackPanel Width="87">
+      <TextBlock Text="System CPU" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource DbMuted}"/>
       <TextBlock Name="Cpu" Style="{StaticResource Metric}" Text="—"/>
      </StackPanel>
      <d:UsageGraph x:Name="CpuGraph" Foreground="{DynamicResource DbAccent}" Margin="2,4,0,3"/>
     </DockPanel>
     <Border Grid.Column="1" Background="{DynamicResource DbLine}"/>
-    <DockPanel Grid.Column="2" Margin="16,0,0,0" ToolTip="Total physical memory in use over the last minute">
-     <StackPanel Width="100">
+    <DockPanel Grid.Column="2" Margin="16,0,16,0" ToolTip="Total physical memory in use over the last minute">
+     <StackPanel Width="87">
       <TextBlock Text="Memory" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource DbMuted}"/>
       <TextBlock Name="Ram" Style="{StaticResource Metric}" Text="—"/>
      </StackPanel>
      <d:UsageGraph x:Name="RamGraph" Foreground="{DynamicResource DbPositive}" Margin="2,4,0,3"/>
     </DockPanel>
+    <Border Grid.Column="3" Background="{DynamicResource DbLine}"/>
+    <DockPanel Grid.Column="4" Margin="16,0,0,0" ToolTip="Busiest GPU engine on this PC over the last minute. Requires Windows GPU counters.">
+     <StackPanel Width="87">
+      <TextBlock Text="System GPU" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource DbMuted}"/>
+      <TextBlock Name="Gpu" Style="{StaticResource Metric}" Text="—"/>
+     </StackPanel>
+     <d:UsageGraph x:Name="GpuGraph" Foreground="{DynamicResource DbWarning}" Margin="2,4,0,3"/>
+    </DockPanel>
    </Grid>
   </Border>
-  <DockPanel Grid.Row="2" Margin="0,15,0,12">
+  <Border Name="CodexPanel" Grid.Row="2" Margin="0,12,0,0" CornerRadius="10" Padding="14,11" Background="{DynamicResource DbCard}" Visibility="Collapsed">
+   <DockPanel>
+    <Button Name="PulseButton" DockPanel.Dock="Right" Style="{StaticResource Action}" VerticalAlignment="Center" Margin="8,0,0,0"
+            Click="ShowPulse" Visibility="Collapsed">Agent Pulse  ↗</Button>
+    <StackPanel>
+     <TextBlock Name="CodexTotals" FontWeight="SemiBold" TextWrapping="Wrap" Text="Reading Codex processes…"
+                ToolTip="All recognised Codex processes, independent of the search. Shared pages can count more than once. GPU shows the highest available process reading."/>
+     <TextBlock Name="Activity" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" FontSize="13"
+                ToolTip="Agent Pulse counts for selected Codex conversations. Windows reports process usage, which may be shared by several conversations."/>
+    </StackPanel>
+   </DockPanel>
+  </Border>
+  <DockPanel Grid.Row="3" Margin="0,15,0,10">
    <Button x:Name="Freeze" DockPanel.Dock="Right" Style="{StaticResource Action}" Width="92" Margin="10,0,0,0" Click="FreezeClick">Pause</Button>
    <Border DockPanel.Dock="Right" Background="{DynamicResource DbSoft}" CornerRadius="10" Margin="10,0,0,0">
     <StackPanel Orientation="Horizontal">
@@ -100,17 +127,18 @@
     </DockPanel>
    </Border>
   </DockPanel>
-  <Grid Grid.Row="3">
+  <Grid Grid.Row="4">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
    <Grid Margin="10,0,23,0">
     <Grid.ColumnDefinitions>
-     <ColumnDefinition/><ColumnDefinition Width="72"/><ColumnDefinition Width="83"/><ColumnDefinition Width="112"/><ColumnDefinition Width="80"/>
+     <ColumnDefinition/><ColumnDefinition Width="68"/><ColumnDefinition Width="74"/><ColumnDefinition Width="102"/><ColumnDefinition Width="74"/><ColumnDefinition Width="80"/>
     </Grid.ColumnDefinitions>
     <Button Name="ByName" Style="{StaticResource Header}" Tag="Name" HorizontalContentAlignment="Left">Name</Button>
     <Button Name="ByPid" Grid.Column="1" Style="{StaticResource Header}" Tag="Pid" ToolTip="Sort individual processes by process ID">PID</Button>
     <Button Name="ByCpu" Grid.Column="2" Style="{StaticResource Header}" Tag="Cpu" ToolTip="Share of total processor capacity">CPU</Button>
     <Button Name="ByMemory" Grid.Column="3" Style="{StaticResource Header}" Tag="Memory" ToolTip="Working set in MiB. Shared memory may be counted more than once.">Memory</Button>
-    <Button Name="ByThreads" Grid.Column="4" Style="{StaticResource Header}" Tag="Threads">Threads</Button>
+    <Button Name="ByGpu" Grid.Column="4" Style="{StaticResource Header}" ToolTip="Busiest GPU engine per process. Groups show their highest available reading.">GPU</Button>
+    <Button Name="ByThreads" Grid.Column="5" Style="{StaticResource Header}" Tag="Threads">Threads</Button>
    </Grid>
    <Border Grid.Row="1" Background="{DynamicResource DbCard}" CornerRadius="11" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Padding="0,5">
     <Grid>
@@ -150,7 +178,7 @@
        <DataTemplate>
         <Grid>
          <Grid.ColumnDefinitions>
-          <ColumnDefinition/><ColumnDefinition Width="72"/><ColumnDefinition Width="83"/><ColumnDefinition Width="112"/><ColumnDefinition Width="80"/>
+          <ColumnDefinition/><ColumnDefinition Width="68"/><ColumnDefinition Width="74"/><ColumnDefinition Width="102"/><ColumnDefinition Width="74"/><ColumnDefinition Width="80"/>
          </Grid.ColumnDefinitions>
          <DockPanel Name="ProcessName" VerticalAlignment="Center">
           <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="23" Margin="4,0,0,0" FontSize="12" Foreground="{DynamicResource DbAccent}" VerticalAlignment="Center" Text="{Binding Glyph}"/>
@@ -159,7 +187,8 @@
          <TextBlock Grid.Column="1" Style="{StaticResource Column}" Text="{Binding Pid}" Foreground="{DynamicResource DbMuted}"/>
          <TextBlock Grid.Column="2" Style="{StaticResource Column}" Text="{Binding CpuLabel}"/>
          <TextBlock Grid.Column="3" Style="{StaticResource Column}" Text="{Binding MemoryLabel}"/>
-         <TextBlock Grid.Column="4" Style="{StaticResource Column}" Text="{Binding ThreadLabel}" Foreground="{DynamicResource DbMuted}"/>
+         <TextBlock Grid.Column="4" Style="{StaticResource Column}" Text="{Binding GpuLabel}"/>
+         <TextBlock Grid.Column="5" Style="{StaticResource Column}" Text="{Binding ThreadLabel}" Foreground="{DynamicResource DbMuted}"/>
         </Grid>
         <DataTemplate.Triggers>
          <DataTrigger Binding="{Binding Group}" Value="True">
@@ -178,7 +207,15 @@
     </Grid>
    </Border>
   </Grid>
-  <DockPanel Grid.Row="4" LastChildFill="False" Margin="2,10,2,0" TextBlock.FontSize="12" TextBlock.Foreground="{DynamicResource DbMuted}">
+  <DockPanel Grid.Row="5" Margin="0,11,0,0">
+   <Button DockPanel.Dock="Right" Name="EndTask" Style="{StaticResource Action}" Margin="8,0,0,0" IsEnabled="False"
+           Foreground="{DynamicResource DbDanger}" Click="ActionClick" ToolTip="Stop the selected process after confirmation. Unsaved work may be lost.">End task…</Button>
+   <Button DockPanel.Dock="Right" Name="CloseApp" Style="{StaticResource Action}" Margin="8,0,0,0" IsEnabled="False"
+           Click="ActionClick" ToolTip="Ask the selected app window to close after confirmation.">Close app…</Button>
+   <TextBlock Name="Selection" VerticalAlignment="Center" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"
+              Text="Select a process to manage it." Foreground="{DynamicResource DbMuted}" FontSize="13"/>
+  </DockPanel>
+  <DockPanel Grid.Row="6" LastChildFill="False" Margin="2,10,2,0" TextBlock.FontSize="12" TextBlock.Foreground="{DynamicResource DbMuted}">
    <TextBlock DockPanel.Dock="Right" Text="Memory in MiB   ·   — unavailable" ToolTip="Working set includes shared pages. Some Windows counters are restricted."/>
    <TextBlock Name="Report" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Off"/>
   </DockPanel>
