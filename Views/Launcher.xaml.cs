@@ -23,7 +23,8 @@ internal partial class Launcher : Window
         public string PinIcon => Pinned ? "\uE735" : "\uE734";
         public Brush PinInk => Pinned ? Theme.Accent : Theme.Muted;
         public string PinLabel => (Pinned ? "Unpin " : "Pin ") + Entry.Name;
-        public string Hint => (Entry.Kind == "Workspaces" ? "Restore " : "") + Entry.Name + Environment.NewLine + Entry.Detail;
+        public string Hint => (Entry.Kind == "Workspaces" ? (Entry.Status == "Open…" ? "Review and open " : "Restore ") : "") +
+            Entry.Name + Environment.NewLine + Entry.Detail;
         public string OptionsText => Entry.Kind == "Workspaces" ? "Manage workspace " + Entry.Name : "Edit or remove place";
         public Visibility Options => Entry.Kind == "Workspaces" || Entry.Key.StartsWith("place:") ? Visibility.Visible : Visibility.Collapsed;
         public string Badge => Entry.Status != "" ? Entry.Status : Entry.Kind switch
@@ -217,7 +218,7 @@ internal partial class Launcher : Window
             {
                 "Workspaces" => _workspaceError != null
                     ? ("Workspace library unavailable", _workspaceError, "Browse all")
-                    : ("Keep your window layout", "Save open app windows now and restore their positions later.", "Save current workspace"),
+                    : ("Start a workspace", "Keep your window layout, websites, folders and terminals together.", "Save current workspace"),
                 "Projects" or "Folders" => ("Keep a place here", "Choose a folder. Projects can also open a Codex conversation.", "Add place"),
                 "Agents" when _profile.PulsePrivate => ("Private display", "Agent names and linked projects are hidden.", "Privacy settings"),
                 "Agents" => ("No visible agents", "Choose Codex threads or local agents in Pulse.", "Choose agents"),

@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 0.9.3
+## Shipped through 0.9.4
 
 | Version | What changed |
 | --- | --- |
@@ -28,6 +28,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 0.9.1 | [Unanswered Codex questions](README.md#how-daybreak-tracks-replies) stay visible across new activity and restarts. Each answer clears its matching question. |
 | 0.9.2 | [Answer asynchronous questions](README.md#answer-from-my-attention) from the widget or the bell, with editable drafts and delivery tracking. |
 | 0.9.3 | [Filter My Attention](README.md#filter-my-attention) by category, agent or message and see when a decision is hidden by a filter. |
+| 0.9.4 | [Project Workspaces](README.md#project-workspaces) combine websites, Chrome profiles, folders and PowerShell starting directories with optional window layouts and agents. |
 
 ## Where we’re heading
 
@@ -35,7 +36,6 @@ These are directions for exploration. Version numbers indicate the intended orde
 
 | Target | Direction |
 | --- | --- |
-| 0.9.x | Explore optional web links, terminals and window layouts per project |
 | 1.0 | Switch among running desktop apps and explore a taskbar alternative |
 | 1.1 | Connect project folders, File Explorer and Git activity |
 | 1.2 | Measure idle and active resource use, then reduce the largest costs |

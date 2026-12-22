@@ -4,6 +4,21 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 0.9.4 - 2026-12-22
+
+### Added
+
+- Save up to 24 websites, local folders and PowerShell starting directories alongside your window layout and selected agents. You can also save a project without any windows.
+- Open pages in the default browser or a specific Chrome Stable profile. Daybreak groups pages for the same profile and skips unavailable profiles.
+- Review the items before opening a project. Untick anything you want to skip this time, or choose **… → Restore layout only** to move existing windows without launching anything.
+
+### Changed
+
+- **Private display** hides project items and prevents them from opening. Saving a project stores its addresses and paths as plain text locally. Keep credentials and tokens out of saved links.
+- Existing layouts keep working. Once a workspace contains project items, the workspace library needs Daybreak 0.9.4 or later. Removing all project items and saving returns it to the earlier format.
+
+[Project workspace guide](https://github.com/lavann/Harten-Daybreak/blob/v0.9.4/README.md#project-workspaces) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v0.9.4)
+
 ## 0.9.3 - 2026-12-22
 
 ### Added

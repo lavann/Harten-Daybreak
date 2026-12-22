@@ -42,11 +42,13 @@ internal static class WorkspaceRestore
         }).ToArray();
     }
 
-    internal static Task<RestoreResult> Restore(Workspace workspace, CancellationToken token) =>
-        Apply(workspace.Windows, workspace.Reopen, false, token);
+    internal static Task<RestoreResult> Restore(Workspace workspace, CancellationToken token, ProjectLaunch? project = null) =>
+        Apply(workspace.Windows, workspace.Reopen, false, token, project ?? ProjectLaunch.Empty);
 
     internal static Task<RestoreResult> Undo(CancellationToken token) =>
-        Apply(_undo, false, true, token);
+        Apply(_undo, false, true, token, ProjectLaunch.Empty);
+
+    internal static void Report(string message) => LastResult = message;
 
     // A session key is required for undo. Do not move a replacement window that
     // appeared after the original restore.
@@ -59,15 +61,28 @@ internal static class WorkspaceRestore
         return matches;
     }
 
-    private static async Task ReopenMissing(WorkspaceWindow[] saved, CancellationToken token)
+    private static async Task PrepareWindows(WorkspaceWindow[] saved, bool reopen, ProjectLaunch project, CancellationToken token)
     {
-        await AppCatalog.GetAsync(token);
+        if (reopen) await AppCatalog.GetAsync(token);
+        if (project.Sent.Length != 0) await Task.Delay(350, token);
         var open = WorkspaceWindows.Capture();
+        for (int attempt = 0; attempt < 12 && project.Sent.Length != 0 &&
+            project.AwaitBrowser(ChromeProfiles.Missing(saved, open.Select(w => w.Info))); attempt++)
+        {
+            await Task.Delay(250, token);
+            open = WorkspaceWindows.Capture();
+        }
         var pending = new HashSet<string>();
         var models = AppCatalog.ChromeModels();
         foreach (var chosen in ChromeProfiles.Missing(saved, open.Select(w => w.Info)))
         {
             token.ThrowIfCancellationRequested();
+            if (project.Requested.Any(t => ProjectLaunch.Supplies(chosen, t)))
+            {
+                if (project.Sent.Any(t => ProjectLaunch.Supplies(chosen, t))) pending.Add(chosen.AppKey);
+                continue;
+            }
+            if (!reopen) continue;
             if (chosen.App == ChromeProfiles.Browser)
             {
                 // Launch only the exact saved Chrome profile, never generic Chrome.
@@ -77,7 +92,7 @@ internal static class WorkspaceRestore
             }
             if (chosen.CatalogId == null || AppCatalog.ForWindow(chosen.AppKey) is not { } app ||
                 chosen.CatalogId != app.Id) continue;
-            // Once per app. Never use an argument, path, URL or command from a snapshot.
+            // Only use the Windows app catalogue for ordinary missing windows.
             if (AppCatalog.Launch(app)) pending.Add(chosen.AppKey);
         }
         // Chrome may hand off to an existing process. Wait for a stable native
@@ -93,10 +108,11 @@ internal static class WorkspaceRestore
         }
     }
 
-    private static async Task<RestoreResult> Apply(WorkspaceWindow[] saved, bool reopen, bool undo, CancellationToken token)
+    private static async Task<RestoreResult> Apply(WorkspaceWindow[] saved, bool reopen, bool undo,
+        CancellationToken token, ProjectLaunch project)
     {
         if (saved.Length == 0) throw new InvalidOperationException("No layout available.");
-        if (reopen) await ReopenMissing(saved, token);
+        if (reopen || project.Requested.Length > 0) await PrepareWindows(saved, reopen, project, token);
         var screens = WorkspaceWindows.Screens();
         var current = WorkspaceWindows.Capture();
         var matches = Resolve(saved, current, undo);
@@ -137,7 +153,7 @@ internal static class WorkspaceRestore
                         w.Info.AppKey == earlier.Info.AppKey && w.Info.SessionKey == earlier.Info.SessionKey);
                     if (actual != null && AtTarget(actual.Info, saved[i].State, targets[i])) confirmed.Add(i);
                 }
-                if (confirmed.Count == accepted.Count && (!reopen || pass > 0)) break;
+                if (confirmed.Count == accepted.Count && ((!reopen && project.Sent.Length == 0) || pass > 0)) break;
             }
             var visible = accepted.Where(i => confirmed.Contains(i) && saved[i].State != "Minimized").ToList();
             foreach (int i in visible) WorkspaceWindows.Raise(current[matches[i]], i == visible[^1]);

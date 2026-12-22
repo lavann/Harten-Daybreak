@@ -10,6 +10,8 @@ internal sealed class WorkspaceFocus
     internal Workspace? Current { get; private set; }
     private Workspace? _beforeRestore;
 
+    internal void RememberLayout() => _beforeRestore = Current;
+
     internal void Select(Workspace? workspace) =>
         Current = workspace is { AgentIds.Length: > 0 } ? workspace : null;
 
@@ -34,8 +36,15 @@ internal sealed class WorkspaceFocus
             _beforeRestore = null;
             return null;
         }
-        _beforeRestore = Current;
+        RememberLayout();
         if (!complete) return null;
+        return OnProject(workspace, profile, all);
+    }
+
+    // An items-only launch changes the current focus without replacing the
+    // saved undo state of the last actual window layout.
+    internal string? OnProject(Workspace workspace, Profile profile, PulseSnapshot all)
+    {
         Select(workspace);
         if (profile.PulsePrivate || workspace.OpenThreadId is not string id ||
             !workspace.AgentIds.Contains(id) || !profile.PulseThreads.Contains(id) ||

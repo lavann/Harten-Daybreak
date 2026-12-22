@@ -38,7 +38,8 @@ internal partial class Launcher
         yield return new("cmd:save-workspace", "Save current workspace", "Capture app windows and their positions", "Tools", "\uE74E");
         foreach (var workspace in _workspaces.Items)
             yield return new(workspace.Key, workspace.Name, workspace.Description(_profile.PulsePrivate),
-                "Workspaces", "\uE7F4", Updated: workspace.Saved);
+                "Workspaces", "\uE7F4", workspace.ProjectItems.Length > 0 && !_profile.PulsePrivate ? "Open…" : "",
+                workspace.Saved);
     }
 
     private void UpdateWorkspaceStatus()
@@ -47,7 +48,7 @@ internal partial class Launcher
             ? Visibility.Visible : Visibility.Collapsed;
         UndoLayout.Visibility = WorkspaceRestore.CanUndo ? Visibility.Visible : Visibility.Collapsed;
         WorkspaceHelp.Text = _workspaceMessage ?? WorkspaceRestore.LastResult ??
-            "Select a layout to restore it. Use the … menu to rename, update or remove it.";
+            "Open a project or restore a layout. Use … to edit your workspace.";
     }
 
     private void SaveWorkspaceClick(object sender, RoutedEventArgs e) => EditWorkspace(null, true);
@@ -64,13 +65,14 @@ internal partial class Launcher
                 Feedback.Text = "Reading open app windows…";
                 live = await WorkspaceRestore.Snapshot(_stop.Token);
             }
-            else if (previous?.Windows.Any(w => w.App == ChromeProfiles.Browser) == true)
+            else if (!_profile.PulsePrivate || previous?.Windows.Any(w => w.App == ChromeProfiles.Browser) == true)
                 await AppCatalog.GetAsync(_stop.Token);
             if (_closed) return;
             var choices = _profile.PulsePrivate ? [] : _snapshot.Agents
                 .Where(a => _profile.PulseThreads.Contains(a.Id))
                 .Select(a => new ThreadChoice(a.Id, a.Name, a.Updated)).ToArray();
-            var editor = new WorkspaceEditor(this, live, previous, capture, _profile.PulsePrivate, choices);
+            var places = _profile.PulsePrivate ? [] : _library.Places.Where(p => p.VisibleTo(_profile)).ToArray();
+            var editor = new WorkspaceEditor(this, live, previous, capture, _profile.PulsePrivate, choices, places);
             editor.NameInUse = name => _workspaces.Items.Any(w =>
                 w.Id != previous?.Id && w.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             if (editor.ShowDialog() != true || editor.Result is not { } workspace)
@@ -83,7 +85,7 @@ internal partial class Launcher
             _workspaces = next;
             AgentFocus.Updated(workspace.Id, workspace);
             FocusChanged?.Invoke();
-            _workspaceMessage = $"Saved “{workspace.Name}”. Select it to restore, or use … to make changes.";
+            _workspaceMessage = $"Saved “{workspace.Name}”. Select it to open, or use … to make changes.";
             Choose("Workspaces");
         }
         catch (OperationCanceledException) { }
@@ -104,7 +106,10 @@ internal partial class Launcher
             item.Click += (_, _) => action();
             menu.Items.Add(item);
         }
-        Add("Restore workspace", () => RestoreWorkspace(workspace));
+        Add(workspace.ProjectItems.Length > 0 && !_profile.PulsePrivate ? "Review and open…" : "Restore workspace",
+            () => RestoreWorkspace(workspace));
+        if (workspace.ProjectItems.Length > 0 && workspace.Windows.Length > 0 && !_profile.PulsePrivate)
+            Add("Restore layout only", () => OpenWorkspace(workspace, layoutOnly: true));
         if (workspace.AgentIds.Length > 0 && _profile.PulseThreads.Length > 0)
             Add("Focus Agent Pulse only", () =>
             {
@@ -146,45 +151,106 @@ internal partial class Launcher
 
     private void UndoWorkspaceClick(object sender, RoutedEventArgs e) => RestoreWorkspace(null);
 
-    private async void RestoreWorkspace(Workspace? workspace)
+    private ProjectLaunch LaunchItems(Workspace workspace, WorkspaceTarget[] selection, string[] models)
+    {
+        var openKeys = selection.Any(t => t.ChromeKey != null)
+            ? WorkspaceWindows.Capture().Select(w => w.Info.AppKey).ToHashSet(StringComparer.Ordinal) : [];
+        return ProjectLaunch.Open(workspace, selection, _profile.PulsePrivate,
+            target => ProjectLaunch.Start(target.StartInfo()),
+            (key, pages) => ProjectLaunch.Start(ChromeProfiles.Pages(key, pages, models, !openKeys.Contains(key))),
+            _stop.Token);
+    }
+
+    private void RestoreWorkspace(Workspace? workspace) => OpenWorkspace(workspace, layoutOnly: false);
+
+    private async void OpenWorkspace(Workspace? workspace, bool layoutOnly)
     {
         if (_closed || _busy) return;
         _busy = true;
-        IsHitTestVisible = false;
-        Feedback.Text = workspace == null ? "Undoing restore…" : "Restoring windows…";
         try
         {
+            var project = ProjectLaunch.Empty;
+            bool hidden = workspace is { ProjectItems.Length: > 0 } && _profile.PulsePrivate;
+            if (workspace is { ProjectItems.Length: > 0 } && (hidden || layoutOnly))
+            {
+                if (workspace.Windows.Length == 0)
+                {
+                    Notice("Turn off Private display to open project items.");
+                    return;
+                }
+                workspace = workspace.LayoutOnly();
+            }
+            else if (workspace is { ProjectItems.Length: > 0 })
+            {
+                var profiles = new Dictionary<string, string>();
+                string[] models = [];
+                if (workspace.ProjectItems.Any(t => t.ChromeKey != null))
+                {
+                    await AppCatalog.GetAsync(_stop.Token);
+                    if (_closed) return;
+                    models = AppCatalog.ChromeModels();
+                    profiles = ChromeProfiles.Discover(models);
+                }
+                string? threadName = workspace.OpenThreadId is string id && _profile.PulseThreads.Contains(id) &&
+                    _snapshot.Error == null ? _snapshot.Agents.FirstOrDefault(a => a.Id == id && a.Updated != null)?.Name : null;
+                var review = new ProjectReview(this, workspace, profiles, threadName);
+                if (review.ShowDialog() != true || _closed) return;
+                IsHitTestVisible = false;
+                Feedback.Text = "Opening project items…";
+                project = LaunchItems(workspace, review.Selected, models);
+                workspace = workspace with
+                {
+                    Windows = review.WithLayout ? workspace.Windows : [],
+                    OpenThreadId = review.WithConversation ? workspace.OpenThreadId : null
+                };
+            }
+            IsHitTestVisible = false;
+            Feedback.Text = workspace == null ? "Undoing restore…" : "Restoring workspace…";
+            bool itemsOnly = workspace is { Windows.Length: 0 };
             var result = workspace == null
                 ? await WorkspaceRestore.Undo(_stop.Token)
-                : await WorkspaceRestore.Restore(workspace, _stop.Token);
+                : itemsOnly ? new RestoreResult(0, 0, 0, 0, 0)
+                : await WorkspaceRestore.Restore(workspace, _stop.Token, project);
             if (_closed) return;
-            if (workspace != null && result.Restored != 0 && !_readOnly) Store(_library.Used(workspace.Key));
-            _workspaceMessage = result.Summary;
+            if (workspace != null && (result.Restored != 0 || project.Sent.Length > 0) && !_readOnly)
+                Store(_library.Used(workspace.Key));
+            bool complete = result.Restored == result.Total && project.Complete;
+            var message = string.Join(" · ", new[] { itemsOnly ? "" : result.Summary, project.Summary,
+                hidden ? "Project items hidden" : "" }.Where(s => s.Length != 0));
+            WorkspaceRestore.Report(_workspaceMessage = message);
             string? open = null;
-            if (result.LayoutApplied)
+            if (itemsOnly && complete && project.Sent.Length > 0)
             {
-                open = AgentFocus.OnRestore(workspace, result.Restored == result.Total, _profile, _snapshot);
+                open = AgentFocus.OnProject(workspace!, _profile, _snapshot);
                 FocusChanged?.Invoke();
             }
-            if (result.Restored < result.Total)
+            else if (result.LayoutApplied && (hidden || layoutOnly))
+                AgentFocus.RememberLayout();
+            else if (result.LayoutApplied)
+            {
+                open = AgentFocus.OnRestore(workspace, complete, _profile, _snapshot);
+                FocusChanged?.Invoke();
+            }
+            if (!complete)
             {
                 Choose("Workspaces");
                 Activate();
-                Notice(result.Missing == 0 ? result.Summary :
+                Notice(!project.Complete ? "Check the selected folders and browser profiles. No automatic retry." :
+                    result.Missing == 0 ? result.Summary :
                     workspace?.Reopen == false ? "Use … → Rename or edit to enable reopening missing apps." :
                     "Open the missing app or profile manually, then try again.");
             }
             else
             {
                 Close();
-                string message = result.Summary;
                 if (workspace?.OpenThreadId != null && (open == null || !CodexLink.Open(open)))
                     message += " · Conversation not opened";
+                WorkspaceRestore.Report(message);
                 Restored?.Invoke(message);
             }
         }
         catch (OperationCanceledException) { }
-        catch (Exception e) when (e is InvalidOperationException or UnauthorizedAccessException or
+        catch (Exception e) when (e is InvalidOperationException or UnauthorizedAccessException or InvalidDataException or
                                    ArgumentException or IOException or COMException or Win32Exception)
         {
             Notice("Could not verify the whole layout. Check open windows and displays.");

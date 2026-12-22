@@ -191,7 +191,7 @@ internal static class AppCatalog
     }
 
     // Only a Windows catalogue item with the same native app identity may be
-    // reopened. A workspace never supplies an executable, arguments or a URI.
+    // reopened. Explicit project items are handled separately after review.
     internal static string[] ChromeModels()
     {
         lock (Gate)

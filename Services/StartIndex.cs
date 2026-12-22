@@ -17,6 +17,8 @@ internal sealed record StartPlace(string Id, string Name, string Folder, bool Pr
         Folder[1] == ':' && Folder[2] == '\\' && Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0 &&
         (ThreadId == null || (Project && AgentEntry.ConversationUrl(ThreadId) != null));
     internal string Key => "place:" + Id;
+    internal bool VisibleTo(Profile profile) =>
+        ThreadId == null || (!profile.PulsePrivate && profile.PulseThreads.Contains(ThreadId));
 }
 
 internal sealed record StartLibrary
@@ -101,7 +103,7 @@ internal static class StartIndex
         }
         foreach (var place in library.Places)
         {
-            if (place.ThreadId != null && (profile.PulsePrivate || !profile.PulseThreads.Contains(place.ThreadId))) continue;
+            if (!place.VisibleTo(profile)) continue;
             var prefix = place.ThreadId != null ? "Folder + Codex  ·  " : "";
             yield return new(place.Key, place.Name, prefix + place.Folder, place.Project ? "Projects" : "Folders",
                 place.Project ? "\uE943" : "\uE8B7");

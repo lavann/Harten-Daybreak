@@ -2,7 +2,7 @@
 
 A Windows 11 desktop with [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
 
-[Download for Windows](https://github.com/lavann/Harten-Daybreak/releases/latest) · [Changelog](CHANGELOG.md) · [My Attention](#my-attention) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
+[Download for Windows](https://github.com/lavann/Harten-Daybreak/releases/latest) · [Changelog](CHANGELOG.md) · [Project Workspaces](#project-workspaces) · [My Attention](#my-attention) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
 
 ![Harten Daybreak preview with Agent Pulse, a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
 
@@ -60,26 +60,53 @@ The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Day
 
 ## Workspaces
 
-Save an arrangement of app windows under a name and bring it back later.
+Save an arrangement of app windows under a name and bring it back later. [Project Workspaces](#project-workspaces) can also open specific pages, folders and terminals.
 
 1. Arrange your windows, open **Daybreak Start** with **Ctrl+Alt+Space** and select **Save workspace**. You can also press **Ctrl+Shift+S** while Start is open or right-click the toolbar or tray icon and choose **Save current workspace**.
 2. Enter a name, tick the windows to include and save. Daybreak records the current virtual desktop’s eligible windows, including minimised ones. Its own widgets and system overlays are excluded.
-3. Open **Workspaces** in Start or search for your layout by name. Click its **Restore** row or select it with the arrow keys and press **Enter**. Use the star to pin a frequent workspace.
+3. Open **Workspaces** in Start or search by name. Select **Restore** for a layout or **Open…** to review project items. You can also select a row with the arrow keys and press **Enter**. Use the star to pin a frequent workspace.
 4. Use **… → Rename or edit** to change the name, remove individual windows or change reopening preferences. **Update from current windows** replaces the layout only after you select **Replace layout**. Removing a workspace does not close apps or delete files.
 
-![Daybreak Workspaces showing two example window layouts in Harten colours](docs/workspaces.png)
+![Daybreak Start showing a project workspace and an ordinary window layout in Harten colours](docs/workspaces.png)
+
+### Project Workspaces
+
+1. Press **Ctrl+Alt+Space → Save workspace**. To extend an existing layout, choose **Workspaces → … → Rename or edit**.
+2. Name the project and choose its windows. Use **Select none** if you want a project without window positions.
+3. Choose **Project items → Add items** or **Edit items**. Add up to 24 items, then select **Done**. You can also [link selected agents](#link-agents-to-a-workspace).
+4. Save the workspace. Saving never opens a project item. The next time you choose **Open…**, review the checklist, untick anything to skip this time and select **Open and restore** or **Open selected**.
+
+![Project items editor with two example websites in the same Chrome profile, a folder and a terminal](docs/project-items.png)
+
+| Item | What opens |
+| --- | --- |
+| Website | Enter an HTTP or HTTPS address and choose the default browser or a detected Chrome Stable profile. Pages for one Chrome profile are requested together. An unavailable profile is skipped. |
+| Folder | Browse to a local directory or pick one of your Daybreak Start places. File Explorer opens the saved path. |
+| Terminal | Windows PowerShell starts in the selected directory with profiles disabled. Daybreak runs no saved command. |
+
+Directories must be on a fixed local drive. Network locations, junctions and symbolic links are excluded. Selecting a Start place copies its folder path only. Moving the folder later requires updating the workspace.
+
+![Project review with individual checkboxes for websites, a folder, a PowerShell directory, the window layout and a Codex conversation](docs/project-review.png)
+
+**Open just the items** by unticking the window layout. **… → Restore layout only** instead moves existing windows without opening project items, missing apps or conversations. **Private display** hides and disables project items. In that mode, a project with windows restores only its layout, and a project without windows stays closed.
+
+Each request can create a new window or tab, including when you open the workspace again. Daybreak reports requests accepted by Windows separately from verified window positions. It cannot confirm that a website loaded. Missing locations are disabled in the checklist. If an attempted launch or layout fails, Daybreak skips the linked Codex conversation. Undo does not close opened items.
+
+**Storage and compatibility.** Websites and directory paths you add are saved in plain text in `%LOCALAPPDATA%\Harten\Daybreak\workspaces.json`. Keep private tokens and sensitive query strings out of URLs. The first save with project items switches the library to format 2. Older versions leave it untouched. Remove the last project item and save to return to format 1. Removing a project with no windows also removes its item list.
+
+### Window layouts
 
 **What comes back.** Daybreak restores matched windows’ displays, positions, normal sizes and maximised or minimised states. It attempts to restore stacking order and focus. Windows can restrict activation. Positions scale with the available work area, including the taskbar and Command Centre. Windows from disconnected displays fall back to the primary display and may overlap.
 
-**What stays open.** Other windows are left alone. By default Daybreak moves windows that are already open. With **Reopen missing apps when possible** enabled, it can request one launch per absent app with a matching Windows catalogue entry, or one ordinary Chrome window per missing profile as described below. It does not recreate documents, browser tabs or terminal commands. Opening a saved Codex conversation is a separate choice. Daybreak stays on the current virtual desktop.
+**What stays open.** Other windows are left alone. By default Daybreak moves windows that are already open. With **Reopen missing apps when possible** enabled, it can request one launch per absent app with a matching Windows catalogue entry, or one ordinary Chrome window per missing profile as described below. Capturing windows does not capture open documents, tabs or terminal commands. Opening a saved Codex conversation is a separate choice. Daybreak stays on the current virtual desktop.
 
 **Google Chrome profiles.** Open **Workspaces → … → Rename or edit**, tick **Reopen missing apps when possible** and save. This works with existing 0.8.0 layouts. Daybreak matches the saved [Windows browser identity](https://github.com/chromium/chromium/blob/main/chrome/browser/shell_integration_win.cc) to an existing Chrome Stable profile under the standard user data directory. It requests a blank window in each missing profile. An already-open window, including a minimised one, prevents a second launch for that profile. A saved minimised window returns minimised.
 
-Daybreak checks standard installation paths, local profile directory names and the presence of a Preferences file. It does not read that file or Chrome history, cookies or credentials. It never supplies a site to visit or initiates a remote desktop connection. Chrome can apply its own startup settings. Incognito, guest, custom data directories, other Chrome channels and recreating multiple closed windows of one profile are outside the supported scope. Incognito can share a regular window’s identity, so only enable reopening when a normal window is appropriate. If no profile matches, open it manually and update the layout.
+Daybreak checks standard installation paths, local profile directory names and the presence of a Preferences file. It does not read that file or Chrome history, cookies or credentials. If you select pages for a specific profile, they take the place of that profile’s blank launch. Chrome can apply its own startup settings. Incognito, guest, custom data directories, other Chrome channels and recreating multiple closed windows of one profile are outside the supported scope. Incognito can share a regular window’s identity, so only enable reopening when a normal window is appropriate. If no profile matches, open it manually and update the layout.
 
 **Verification and undo.** If Daybreak cannot match a window unambiguously or verify its geometry and state, it shows a partial result. Reopen **Workspaces → Undo restore** to move the affected windows back to their previous positions. Undo is one level, lasts until Daybreak quits, and only moves the same window instances. It never closes an app that was reopened.
 
-**Privacy.** Window titles help you choose windows in the save dialog. **Private display** hides those titles and app names in workspace search summaries, but workspace names remain visible. Daybreak stores names, display and window geometry, app labels, optional catalogue identifiers and hashed app, window and title matching keys in `%LOCALAPPDATA%\Harten\Daybreak\workspaces.json`. These hashes are matching hints, not encryption. Raw window titles, process arguments, executable paths, browser URLs and screenshots are not saved by the workspace feature.
+**Privacy.** Window titles help you choose windows in the save dialog. **Private display** hides those titles and app names in workspace search summaries, but workspace names remain visible. Daybreak stores names, display and window geometry, app labels, optional catalogue identifiers and hashed app, window and title matching keys in `%LOCALAPPDATA%\Harten\Daybreak\workspaces.json`. These hashes are matching hints, not encryption. A window capture excludes raw titles, process arguments, executable paths, browser URLs and screenshots. Only the addresses and paths you add explicitly become project items.
 
 ### Link agents to a workspace
 

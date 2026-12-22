@@ -34,16 +34,18 @@ internal sealed class WorkspaceEditor : Window
     private readonly bool _privacy;
     private string[] _agentIds;
     private string? _openThreadId;
+    private WorkspaceTarget[] _items;
 
     internal Workspace? Result { get; private set; }
     internal Func<string, bool>? NameInUse { get; set; }
 
     internal WorkspaceEditor(Window owner, IReadOnlyList<LiveWindow> windows, Workspace? existing, bool recapture,
-        bool privacy, IReadOnlyList<ThreadChoice>? agents = null)
+        bool privacy, IReadOnlyList<ThreadChoice>? agents = null, IReadOnlyList<StartPlace>? places = null)
     {
         _privacy = privacy;
         _agentIds = existing?.AgentIds.ToArray() ?? [];
         _openThreadId = existing?.OpenThreadId;
+        _items = existing?.ProjectItems.ToArray() ?? [];
         ThreadChoice[] available = privacy || agents == null ? [] :
             agents.Where(a => AgentProviders.ValidId(a.Id)).DistinctBy(a => a.Id).ToArray();
         bool showAgents = available.Length != 0 || _agentIds.Length != 0;
@@ -59,9 +61,9 @@ internal sealed class WorkspaceEditor : Window
         ShowInTaskbar = Owner == null;
         WindowStartupLocation = Owner == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         Width = Math.Min(556, SystemParameters.WorkArea.Width);
-        Height = Math.Min(showAgents ? 758 : 700, SystemParameters.WorkArea.Height);
+        Height = Math.Min(showAgents ? 798 : 740, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(420, Width);
-        double minimum = showAgents ? 608 : 540;
+        double minimum = showAgents ? 670 : 610;
         MinHeight = Math.Min(minimum, Height);
         Background = Theme.Surface;
         Foreground = Theme.Ink;
@@ -98,7 +100,7 @@ internal sealed class WorkspaceEditor : Window
             Theme.Ink, 23, true));
         var description = Hint(update ? "Replacing this layout removes the previous selection and positions."
             : edit ? "Rename this workspace or untick windows to remove them from the saved layout."
-            : "Choose the app windows and positions to restore together.");
+            : "Choose windows to restore or add project items without a layout.");
         if (update) description.Foreground = Theme.Warning;
         top.Children.Add(description);
         var label = Text("Workspace name", Theme.Ink, 14, true);
@@ -125,8 +127,8 @@ internal sealed class WorkspaceEditor : Window
         _matches.TextWrapping = TextWrapping.Wrap;
         _matches.Margin = new Thickness(0, 4, 0, 0);
         options.Children.Add(_matches);
-        options.Children.Add(Hint((privacy && !edit ? "Window titles are hidden. " : "") +
-            "Daybreak saves the layout without documents, browser tabs or commands."));
+        if (privacy) options.Children.Add(Hint("Private display hides window titles and disables project items. Saved items are kept."));
+        else options.Children.Add(ProjectOptions(places ?? []));
         if (showAgents) options.Children.Add(AgentOptions(available));
 
         // A saved workspace never needs a live caption. Only the stored window records
@@ -142,8 +144,8 @@ internal sealed class WorkspaceEditor : Window
         }
         if (_choices.Count == 0)
         {
-            var empty = Hint(edit ? "No saved windows. Update this workspace from your current windows."
-                : "No app windows found. Open an app, then come back to save its layout.");
+            var empty = Hint(edit ? "No saved windows. Choose Update from current windows to add a layout."
+                : "No app windows found. You can still add project items.");
             empty.TextAlignment = TextAlignment.Center;
             empty.Margin = new Thickness(26, 12, 26, 12);
             list.Children.Add(empty);
@@ -177,6 +179,36 @@ internal sealed class WorkspaceEditor : Window
         _name.TextChanged += (_, _) => Refresh();
         Refresh();
         Loaded += (_, _) => { _name.Focus(); _name.SelectAll(); };
+    }
+
+    private DockPanel ProjectOptions(IReadOnlyList<StartPlace> places)
+    {
+        var panel = new DockPanel { Margin = new Thickness(0, 14, 0, 0) };
+        var button = ActionButton("Add items");
+        button.TabIndex = 5;
+        Place(panel, button, Dock.Right);
+        var summary = Hint("");
+        summary.Margin = new Thickness(0, 1, 8, 0);
+        AutomationProperties.SetLiveSetting(summary, AutomationLiveSetting.Polite);
+        panel.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center,
+            Children = { Text("Project items", Theme.Ink, 14, true), summary } });
+        void Describe()
+        {
+            button.Content = _items.Length == 0 ? "Add items" : "Edit items";
+            summary.Text = _items.Length == 0 ? "Add websites, folders and terminals." :
+                ProjectLaunch.Describe(_items);
+        }
+        Describe();
+        button.Click += (_, _) =>
+        {
+            var chrome = ChromeProfiles.Discover(AppCatalog.ChromeModels());
+            var editor = new ProjectItemsEditor(this, _items, chrome, places);
+            if (editor.ShowDialog() != true) return;
+            _items = editor.Result;
+            Describe();
+            Refresh();
+        };
+        return panel;
     }
 
     private DockPanel AgentOptions(IReadOnlyList<ThreadChoice> available)
@@ -287,15 +319,16 @@ internal sealed class WorkspaceEditor : Window
         _all.IsEnabled = selected < _choices.Count;
         _none.IsEnabled = selected > 0;
         string name = _name.Text.Trim();
-        _save.IsEnabled = selected is > 0 and <= 256 && name.Length is > 0 and <= 80 && !name.Any(char.IsControl);
+        _save.IsEnabled = selected <= 256 && (selected > 0 || _items.Length > 0) &&
+            name.Length is > 0 and <= 80 && !name.Any(char.IsControl);
         _reopen.IsEnabled = mapped > 0;
         _reopen.Foreground = mapped > 0 ? Theme.Ink : Theme.Muted;
         _matches.Foreground = selected > 256 || name.Any(char.IsControl) ? Theme.Warning : Theme.Muted;
-        _matches.Text = _choices.Count == 0 ? "No Windows app catalogue matches."
-            : selected > 256 ? "Choose up to 256 windows for one workspace."
+        _matches.Text = selected > 256 ? "Choose up to 256 windows for one workspace."
             : name.Any(char.IsControl) ? "Remove line breaks and control characters from the workspace name."
-            : selected == 0 ? "Select a window to include it in the layout."
-            : chrome > 0 ? $"{mapped} of {selected} can reopen. Chrome opens a blank window for each missing profile."
+            : selected == 0 && _items.Length > 0 ? "This project will open without moving windows."
+            : selected == 0 ? _privacy ? "Choose at least one window." : "Choose a window or add project items."
+            : chrome > 0 ? $"{mapped} of {selected} can reopen. Missing Chrome profiles open blank unless you add pages."
             : selected == 1 && mapped == 1 ? "The selected window matches an app in the Windows catalogue."
             : selected == 1 ? "No match for this window in the Windows app catalogue."
             : $"The Windows app catalogue matches {mapped} of {selected} selected windows.";
@@ -316,7 +349,7 @@ internal sealed class WorkspaceEditor : Window
         Result = new Workspace(_id, _name.Text.Trim(), _originalCapture ?? DateTimeOffset.UtcNow, windows,
             _reopen.IsEnabled && _reopen.IsChecked == true)
         {
-            AgentIds = _agentIds, OpenThreadId = _openThreadId
+            AgentIds = _agentIds, OpenThreadId = _openThreadId, ProjectItems = _items
         };
         DialogResult = true;
     }

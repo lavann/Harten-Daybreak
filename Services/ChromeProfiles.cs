@@ -55,7 +55,7 @@ internal static class ChromeProfiles
         return matches;
     }
 
-    // Never accept a path, flags or a URL from a workspace. Only use standard
+    // Never accept an executable path or flags from a workspace. Only use standard
     // installed Stable locations and existing profile directories. No history,
     // cookies, saved logins or profile file contents are read.
     internal static Dictionary<string,string> Discover(IEnumerable<string> registeredIds)
@@ -127,5 +127,33 @@ internal static class ChromeProfiles
         catch (Exception e) when (e is Win32Exception or IOException or UnauthorizedAccessException or
                                     InvalidOperationException or ArgumentException) { }
         return false;
+    }
+
+    // Only the reviewed page list can supply URLs. A normal saved window
+    // continues to use the separate blank-window path above.
+    internal static ProcessStartInfo? PageStartInfo(string exe, string name, string key,
+        IReadOnlyList<WorkspaceTarget> pages, bool newWindow)
+    {
+        if (!ValidFolder(name) || string.IsNullOrEmpty(key) || pages.Count is 0 or > WorkspaceTarget.Limit)
+            return null;
+        var info = new ProcessStartInfo(exe) { UseShellExecute = false };
+        info.ArgumentList.Add("--profile-directory=" + name);
+        if (newWindow) info.ArgumentList.Add("--new-window");
+        foreach (var page in pages)
+        {
+            if (page.ChromeKey != key || page.Kind != WorkspaceTarget.Web ||
+                !WorkspaceTarget.TryCreate(page.Kind, page.Value, key, out var normalized, out _)) return null;
+            info.ArgumentList.Add(normalized!.Value);
+        }
+        return info.ArgumentList.Sum(a => a.Length + 3) + exe.Length < 32760 ? info : null;
+    }
+
+    internal static ProcessStartInfo? Pages(string key, IReadOnlyList<WorkspaceTarget> pages,
+        IEnumerable<string> registeredIds, bool newWindow)
+    {
+        foreach (string id in registeredIds.Where(IsBrowserId))
+            if (Discover([id]).TryGetValue(key, out var name) && Executable(id) is { } exe)
+                return PageStartInfo(exe, name, key, pages, newWindow);
+        return null;
     }
 }

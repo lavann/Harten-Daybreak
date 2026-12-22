@@ -17,6 +17,8 @@ try
     WorkspaceLayoutChecks.Run(Expect);
     ChromeProfileChecks.Run(folder, Expect);
     CheckWorkspaces();
+    WorkspaceTargetChecks.Run(folder, Expect);
+    ProjectLaunchChecks.Run(folder, Expect);
     CheckIndependentSizing();
     CheckWeather();
     CheckWallpaper();

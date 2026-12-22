@@ -39,10 +39,13 @@ internal sealed record Workspace(string Id, string Name, DateTimeOffset Saved, W
 {
     public string[] AgentIds { get; init; } = [];
     public string? OpenThreadId { get; init; }
+    public WorkspaceTarget[] ProjectItems { get; init; } = [];
     internal string Key => "workspace:" + Id;
+    internal Workspace LayoutOnly() => this with { Reopen = false, ProjectItems = [], OpenThreadId = null };
     internal bool Valid => Guid.TryParseExact(Id, "D", out var guid) && guid != Guid.Empty &&
         !string.IsNullOrWhiteSpace(Name) && Name.Length <= 80 && !Name.Any(char.IsControl) &&
-        Saved != default && Windows is { Length: > 0 and <= 256 } && Windows.All(x => x is { Valid: true }) &&
+        Saved != default && Windows is { Length: <= 256 } && Windows.All(x => x is { Valid: true }) &&
+        WorkspaceTarget.ValidSet(ProjectItems) && (Windows.Length > 0 || ProjectItems.Length > 0) &&
         AgentIds is { Length: <= 100 } && AgentIds.All(AgentProviders.ValidId) &&
         AgentIds.Distinct(StringComparer.Ordinal).Count() == AgentIds.Length &&
         (OpenThreadId == null || (AgentEntry.ConversationUrl(OpenThreadId) != null && AgentIds.Contains(OpenThreadId)));
@@ -50,11 +53,15 @@ internal sealed record Workspace(string Id, string Name, DateTimeOffset Saved, W
     internal string Description(bool privacy)
     {
         int displays = Windows.Select(x => x.Device).Distinct().Count();
-        string detail = $"{Windows.Length} window{(Windows.Length == 1 ? "" : "s")} · {displays} display{(displays == 1 ? "" : "s")}";
+        string detail = Windows.Length == 0 ? "Project" :
+            $"{Windows.Length} window{(Windows.Length == 1 ? "" : "s")} · {displays} display{(displays == 1 ? "" : "s")}";
+        if (ProjectItems.Length > 0 && !privacy)
+            detail += $" · {ProjectItems.Length} project item{(ProjectItems.Length == 1 ? "" : "s")}";
         if (AgentIds.Length > 0) detail += $" · {AgentIds.Length} agent{(AgentIds.Length == 1 ? "" : "s")}";
         if (OpenThreadId != null && !privacy) detail += " · Open Codex";
-        if (Reopen) detail += " · Reopen apps";
-        return privacy ? detail : detail + " · " + string.Join(", ", Windows.Select(x => x.App).Distinct());
+        if (Reopen && Windows.Length > 0) detail += " · Reopen apps";
+        if (Windows.Length == 0 && privacy) return "Project · Private display";
+        return privacy || Windows.Length == 0 ? detail : detail + " · " + string.Join(", ", Windows.Select(x => x.App).Distinct());
     }
 }
 
@@ -64,13 +71,17 @@ internal sealed record WorkspaceStore
     public int Version { get; init; } = 1;
     public Workspace[] Items { get; init; } = [];
 
+    // Older readers reject unknown versions before editing the library. Keep
+    // a layout-only library compatible, including after removing the last item.
+    private int FormatVersion => Items.Any(w => w.ProjectItems.Length > 0) ? 2 : 1;
+
     internal static WorkspaceStore Load(string folder)
     {
         string path = Path.Combine(folder, FileName);
         if (!File.Exists(path)) return new();
         var store = JsonSerializer.Deserialize<WorkspaceStore>(File.ReadAllText(path));
-        if (store == null || store.Version != 1 || store.Items == null ||
-            store.Items.Any(x => x == null || !x.Valid) ||
+        if (store == null || store.Items == null || store.Items.Any(x => x == null || !x.Valid) ||
+            store.Version != store.FormatVersion ||
             store.Items.Select(x => x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != store.Items.Length ||
             store.Items.Select(x => x.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != store.Items.Length)
             throw new InvalidDataException("Invalid workspace library.");
@@ -96,7 +107,8 @@ internal sealed record WorkspaceStore
         {
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
             {
-                JsonSerializer.Serialize(stream, this, new JsonSerializerOptions { WriteIndented = true });
+                JsonSerializer.Serialize(stream, this with { Version = FormatVersion },
+                    new JsonSerializerOptions { WriteIndented = true });
                 stream.Flush(true);
             }
             File.Move(temp, Path.Combine(folder, FileName), true);
