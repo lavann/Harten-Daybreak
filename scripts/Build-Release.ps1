@@ -66,9 +66,23 @@ Exit Daybreak before switching versions. Before a downgrade, back up
 %LOCALAPPDATA%\Harten\Daybreak privately. Older versions may drop newer settings.
 The original app source contains the full README and artwork source files.
 "@ | Set-Content -LiteralPath (Join-Path $portable 'Readme.txt') -Encoding utf8NoBOM
-[IO.Compression.ZipFile]::CreateFromDirectory($portable, (Join-Path $assets "$base.zip"))
+# Stable entry order and timestamps keep retries of the same build comparable.
+$timestamp = [DateTimeOffset]::FromUnixTimeSeconds([long](git -C $repo show -s --format=%ct $commit))
+$zip = [IO.Compression.ZipFile]::Open((Join-Path $assets "$base.zip"), [IO.Compression.ZipArchiveMode]::Create)
+try {
+    foreach ($file in (Get-ChildItem -LiteralPath $portable -File | Sort-Object Name)) {
+        $entry = $zip.CreateEntry($file.Name)
+        $entry.LastWriteTime = $timestamp
+        $inputStream = $file.OpenRead()
+        try {
+            $outputStream = $entry.Open()
+            try { $inputStream.CopyTo($outputStream) } finally { $outputStream.Dispose() }
+        } finally { $inputStream.Dispose() }
+    }
+} finally { $zip.Dispose() }
 foreach ($name in "$base.exe", "$base.zip") {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $assets $name)).Hash.ToLowerInvariant()
     "$hash  $name" | Add-Content -LiteralPath (Join-Path $assets 'SHA256SUMS.txt') -Encoding ascii
 }
+& (Join-Path $PSScriptRoot 'Test-ReleaseAssets.ps1') -AssetDirectory $assets -Version $version -Commit $commit
 Write-Output "Verified v$version ($commit). Release assets in $assets."

@@ -3,7 +3,8 @@
 param(
     [string] $BaseRevision = 'HEAD',
     [string] $ReleaseTag,
-    [string] $NotesPath
+    [string] $NotesPath,
+    [switch] $PassThru
 )
 
 $ErrorActionPreference = 'Stop'
@@ -76,10 +77,12 @@ if ($ReleaseTag -and $ReleaseTag -cne "v$version") { throw "Expected the release
 
 # CI checks the PR merge result against the base, or an entire push against
 # its previous tip. Local comparisons include staged and unstaged edits.
+$bumped = $false
 if ($BaseRevision -and $BaseRevision -notmatch '^0+$') {
     $base = git -C $repo rev-parse --verify --end-of-options "$BaseRevision^{commit}"
     $oldVersion = Get-ProjectVersion ((git -C $repo show "$base`:Daybreak.csproj") -join "`n")
     if ([version]$version -lt [version]$oldVersion) { throw 'The project version cannot move backwards.' }
+    $bumped = [version]$version -gt [version]$oldVersion
     if (git -C $repo ls-tree --name-only $base -- CHANGELOG.md) {
         $old = Read-ReleaseLog ((git -C $repo show "$base`:CHANGELOG.md") -join "`n")
         foreach ($number in $old.Keys) {
@@ -108,4 +111,8 @@ if ($NotesPath) {
     if (Test-Path -LiteralPath $NotesPath) { throw 'Choose an unused release notes filename.' }
     ($log[$version].Lines -join "`n").Trim() | Set-Content -LiteralPath $NotesPath -Encoding utf8NoBOM
 }
-Write-Output "Changelog verified for v$version."
+if ($PassThru) {
+    [pscustomobject]@{ Version = $version; Bumped = $bumped }
+} else {
+    Write-Output "Changelog verified for v$version."
+}

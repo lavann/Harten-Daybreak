@@ -1,0 +1,79 @@
+#requires -Version 7.3
+# Read-only checks for the framework-dependent release produced by Build-Release.ps1.
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)] [string] $AssetDirectory,
+    [Parameter(Mandatory)] [ValidatePattern('\A(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}\z')] [string] $Version,
+    [Parameter(Mandatory)] [ValidatePattern('\A[0-9a-fA-F]{40}\z')] [string] $Commit
+)
+
+$ErrorActionPreference = 'Stop'
+$Commit = $Commit.ToLowerInvariant()
+$base = "Harten.Daybreak-v$Version-win-x64"
+$directory = Get-Item -Force -LiteralPath $AssetDirectory
+if ($directory -isnot [IO.DirectoryInfo] -or $directory.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint)) {
+    throw 'Provide a regular directory of release assets.'
+}
+
+# Ordinal sets reject duplicates, changes of case, and extra paths or directories.
+$expected = [Collections.Generic.HashSet[string]]::new(
+    [string[]]@("$base.exe", "$base.zip", 'SHA256SUMS.txt'), [StringComparer]::Ordinal)
+foreach ($file in $directory.GetFileSystemInfos()) {
+    if (!$expected.Remove($file.Name) -or $file -isnot [IO.FileInfo] -or
+        $file.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or $file.Length -eq 0) {
+        throw "Unexpected or invalid release asset $($file.Name)."
+    }
+}
+if ($expected.Count) { throw "Missing release assets $($expected -join ', ')." }
+
+$exe = Join-Path $directory.FullName "$base.exe"
+$zip = Join-Path $directory.FullName "$base.zip"
+$manifest = Join-Path $directory.FullName 'SHA256SUMS.txt'
+if ([IO.FileInfo]::new($manifest).Length -gt 1024) { throw 'Oversized SHA256SUMS.txt.' }
+$exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
+$zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
+$lines = [IO.File]::ReadAllLines($manifest)
+if ($lines.Length -ne 2 -or !$lines.Contains("$exeHash  $base.exe") -or !$lines.Contains("$zipHash  $base.zip")) {
+    throw 'SHA256SUMS.txt must contain exactly the two matching release checksums.'
+}
+
+$info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
+if ($info.FileVersion -cne "$Version.0" -or $info.ProductVersion -cne "$Version+$Commit") {
+    throw "Unexpected executable version $($info.FileVersion) / $($info.ProductVersion)."
+}
+
+$expected = [Collections.Generic.HashSet[string]]::new(
+    [string[]]@('Harten.Daybreak.exe', 'Readme.txt', 'LICENSE.txt', 'Artwork.md'), [StringComparer]::Ordinal)
+$archive = [IO.Compression.ZipFile]::OpenRead($zip)
+try {
+    foreach ($entry in $archive.Entries) {
+        $name = $entry.FullName
+        $kind = ($entry.ExternalAttributes -shr 16) -band 0xf000
+        if (!$expected.Remove($name) -or $entry.Length -le 0 -or $kind -notin 0, 0x8000 -or
+            ($entry.ExternalAttributes -band 0x410)) {
+            throw "Unexpected or invalid ZIP entry $name."
+        }
+        $stream = $entry.Open()
+        try {
+            if ($name -ceq 'Harten.Daybreak.exe') {
+                if ($entry.Length -ne [IO.FileInfo]::new($exe).Length -or
+                    [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) -ne $exeHash) {
+                    throw 'The packaged executable differs from the standalone download.'
+                }
+            } else {
+                if ($entry.Length -gt 1MB) { throw "Oversized ZIP document $name." }
+                $reader = [IO.StreamReader]::new($stream)
+                try { $first = $reader.ReadLine(); $second = $reader.ReadLine() } finally { $reader.Dispose() }
+                if (($name -ceq 'Readme.txt' -and ($first -cne "Harten Daybreak $Version for Windows 11 x64" -or
+                    $second -cne "Source commit $Commit")) -or
+                    ($name -ceq 'LICENSE.txt' -and $first -cne 'MIT License') -or
+                    ($name -ceq 'Artwork.md' -and $first -cne '# Harten Daybreak artwork')) {
+                    throw "Unexpected content in ZIP document $name."
+                }
+            }
+        } finally { $stream.Dispose() }
+    }
+    if ($expected.Count) { throw "Missing ZIP entries $($expected -join ', ')." }
+} finally { $archive.Dispose() }
+
+Write-Output "Verified release assets for v$Version ($Commit)."

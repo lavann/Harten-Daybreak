@@ -14,27 +14,35 @@ jobs:
     name: Changelog
     runs-on: windows-latest
     timeout-minutes: 5
+    outputs:
+      version: ${{ steps.history.outputs.version }}
+      bumped: ${{ steps.history.outputs.bumped }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Verify release history and changes since the base commit
+        id: history
         shell: pwsh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if ($env:GITHUB_REF_TYPE -eq 'tag') {
-            ./scripts/Test-Changelog.ps1 -ReleaseTag $env:GITHUB_REF_NAME
-          } else {
-            ./scripts/Test-Changelog.ps1 -BaseRevision $env:BASE_SHA
-          }
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME }
+          $result = ./scripts/Test-Changelog.ps1 -ReleaseTag $tag -BaseRevision $env:BASE_SHA -PassThru
+          Write-Output "Verified v$($result.Version). Version increased: $($result.Bumped)"
+          "version=$($result.Version)" >> $env:GITHUB_OUTPUT
+          "bumped=$($result.Bumped.ToString().ToLowerInvariant())" >> $env:GITHUB_OUTPUT
 
   build-and-test:
     needs: changelog
     runs-on: windows-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
     env:
+      VERSION: ${{ needs.changelog.outputs.version }}
+      PACKAGE: ${{ needs.changelog.outputs.bumped == 'true' || github.event_name == 'workflow_dispatch' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
     steps:
@@ -44,7 +52,71 @@ jobs:
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.0.x'
+      - name: Select the .NET 10 SDK on hosted runners
+        shell: pwsh
+        run: |
+          '{"sdk":{"version":"10.0.100","rollForward":"latestFeature","allowPrerelease":false}}' | Set-Content global.json
+          dotnet --version
+      - name: Test the version gate and publishing logic offline
+        shell: pwsh
+        run: ./scripts/Test-ReleaseAutomation.ps1
       - name: Build the native desktop app
+        if: env.PACKAGE != 'true'
         run: dotnet build Daybreak.csproj -c Release -warnaserror
       - name: Run offline checks with fictional data
+        if: env.PACKAGE != 'true'
         run: dotnet run --project tests/Checks.csproj -c Release
+      - name: Build, test and render the committed Windows package
+        if: env.PACKAGE == 'true'
+        shell: pwsh
+        run: |
+          ./scripts/Build-Release.ps1 -Revision $env:GITHUB_SHA
+          $bundle = Join-Path $env:RUNNER_TEMP 'daybreak-bundle'
+          New-Item -ItemType Directory -Path $bundle | Out-Null
+          Copy-Item -LiteralPath "artifacts/releases/v$env:VERSION/assets" -Destination $bundle -Recurse
+          ./scripts/Test-Changelog.ps1 -ReleaseTag "v$env:VERSION" -NotesPath "$bundle/notes.md"
+      - name: Save checked downloads and release notes
+        if: env.PACKAGE == 'true'
+        id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: daybreak-v${{ env.VERSION }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/daybreak-bundle/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    name: Publish GitHub Release
+    needs: [changelog, build-and-test]
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      !github.event.created && !github.event.deleted && !github.event.forced &&
+      needs.changelog.outputs.bumped == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    concurrency:
+      group: daybreak-publish
+      queue: max
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build-and-test.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/daybreak-bundle
+      - name: Verify the exact commit, tag, assets and notes before publishing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ github.event.before }}
+          VERSION: ${{ needs.changelog.outputs.version }}
+          ARTIFACT_ID: ${{ needs.build-and-test.outputs.artifact }}
+        run: |
+          if ($env:ARTIFACT_ID -notmatch '^[0-9]+$') { throw 'Missing release artifact ID.' }
+          ./scripts/Publish-Release.ps1 -Bundle "$env:RUNNER_TEMP/daybreak-bundle" -Version $env:VERSION -BaseRevision $env:BASE_SHA

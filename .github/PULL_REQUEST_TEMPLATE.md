@@ -4,7 +4,7 @@
 
 ## Changelog
 
-<!-- Add a user-facing bullet under Unreleased for app changes. For a version bump, move the relevant notes into a matching dated section. Docs, tests and CI-only changes are exempt. -->
+<!-- Add a user-facing bullet under Unreleased for app changes. Docs, tests and CI-only changes are exempt. A version bump merged to main publishes a GitHub Release automatically. Review the matching dated changelog section as public release notes. -->
 
 ## How did you check it?
 
