@@ -28,6 +28,7 @@ public partial class App : Application
     private PulseSnapshot _allAgents = new([], DateTimeOffset.MinValue, null);
     private PulseDetails? _details;
     private TaskManagerWindow? _tasks;
+    private ControlCentre? _controls;
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
     private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
     private bool _readingPulse;
@@ -48,6 +49,15 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--controls"] or ["--controls", _])
+        {
+            Theme.Apply(e.Args.Length == 2 ? e.Args[1] : "Daybreak");
+            var controls = new ControlCentre();
+            MainWindow = controls;
+            controls.Closed += (_, _) => Shutdown();
+            controls.Show();
+            return;
+        }
         if (e.Args is ["--tasks"] or ["--tasks", _])
         {
             Theme.Apply(e.Args.Length == 2 ? e.Args[1] : "Daybreak");
@@ -219,6 +229,7 @@ public partial class App : Application
         _startMenuItem = (Forms.ToolStripMenuItem)menu.Items[0]!;
         Add("Daybreak Task Manager", "tasks");
         _tasksMenuItem = (Forms.ToolStripMenuItem)menu.Items[1]!;
+        Add("Control Centre", "controls");
         Add("Project Centre", "project-centre");
         Add("Search files", "files");
         Add("Save current workspace…", "save-workspace");
@@ -248,6 +259,15 @@ public partial class App : Application
         {
             switch (key)
             {
+                case "controls":
+                    if (_controls == null)
+                    {
+                        _controls = new ControlCentre();
+                        _controls.Closed += (_, _) => _controls = null;
+                        _controls.Show();
+                    }
+                    _controls?.BringForward();
+                    break;
                 case "project-centre": ShowProjectCentre(null); break;
                 case string project when project.StartsWith("project-centre:", StringComparison.Ordinal) &&
                     Guid.TryParseExact(project["project-centre:".Length..], "D", out _):

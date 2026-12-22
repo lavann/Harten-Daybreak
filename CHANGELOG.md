@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.9.0 - 2026-12-22
+
+### Added
+
+- Open **Control Centre** from the sliders icon on the sidebar, its right-click menu, Daybreak Start or the tray. Use the default output’s volume and mute controls and adjust brightness where a built-in panel supports it.
+- Check network, Bluetooth, display, battery and power status. Open the corresponding Windows settings or the volume mixer for more controls. Unavailable readings stay unavailable.
+- Start Control Centre on its own with `--controls`. Opening or refreshing the panel does not change device settings. Changes you make are Windows settings and remain in effect when Daybreak closes.
+
+[Control Centre guide](https://github.com/lavann/Harten-Daybreak/blob/v1.9.0/README.md#control-centre) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.9.0)
+
 ## 1.8.0 - 2026-12-22
 
 ### Added

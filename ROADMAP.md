@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 1.8.0
+## Shipped through 1.9.0
 
 | Version | What changed |
 | --- | --- |
@@ -40,6 +40,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 1.6.0 | [Project Centre](README.md#project-centre) gathers workspaces, profiles, agent status, windows, resource use, local Git activity, files, notes and reminders. |
 | 1.7.0 | [File search](README.md#file-search) adds a folder selection tree, local filename indexing, typo correction, initials and search filters in Daybreak Start. |
 | 1.8.0 | [Search inside files](README.md#search-inside-files) adds optional per-folder content search with text excerpts, exclusions and limits on resource use. |
+| 1.9.0 | [Control Centre](README.md#control-centre) adds sound and supported brightness controls, system status and shortcuts to Windows settings. |
 
 ## Where we’re heading
 
@@ -52,6 +53,6 @@ These are directions for exploration. Version numbers indicate the intended orde
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
 | Upcoming | Expand provider support and investigate Claude Code and VS Code integrations |
 | Upcoming | Explore natural-language commands and automation with review before consequential actions |
-| 2.0 | Prototype an independent shell in a virtual machine, starting with a tested way back to Explorer |
+| 2.0 | Prototype an independent desktop shell in a disposable Windows VM. Test normal return to Explorer and recovery after an unexpected shell exit before release. Keep the existing desktop as the default. |
 
 Linux and operating-system research are longer-term questions. [Contributions](CONTRIBUTING.md) can start with a small improvement to the Windows app.

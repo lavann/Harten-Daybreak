@@ -262,6 +262,20 @@ Some Windows builds only allow auto-hide at the bottom. If Windows refuses a req
 - **Undo the change** by unticking the option. Leaving Command Centre for Preview or Classic, or quitting normally, also restores a taskbar that Daybreak put into auto-hide. The saved option applies again when Command Centre returns. Auto-hide that was already on stays on. If you turn auto-hide off in Windows while Daybreak is managing it, Daybreak stops managing it.
 - **After an interruption**, Windows may retain auto-hide. Daybreak writes a small recovery record to `%LOCALAPPDATA%\Harten\Daybreak\taskbar-restore.json` before changing Windows. If that record remains at startup, Daybreak turns off its option and asks before restoring a visible taskbar. For manual recovery, right-click the sidebar, choose **Windows taskbar settings**, then change **Taskbar behaviors → Automatically hide the taskbar**.
 
+### Control Centre
+
+Click the **sliders** on the Command Centre sidebar or choose **Control Centre** in its right-click menu, Daybreak Start → Tools or the tray menu. The menu remains available when the display is too short for the sliders button. Use **F5** to refresh or **Esc** to close.
+
+![Control Centre with fictional system readings in the Harten theme](docs/control-centre.png)
+
+- Adjust the default multimedia output’s **Volume** or use **Mute**. A connected output can have its own setting. Daybreak checks that the selected device still matches before applying the change.
+- **Built-in brightness** is available when Windows identifies one supported internal panel with a matching brightness controller. Daybreak uses the panel’s supported levels. For an external monitor, use its controls.
+- Open the Windows volume mixer or the settings for network, Bluetooth, displays, audio, battery and power. These links leave device pairing, connectivity and power choices in Windows.
+
+Opening Control Centre never changes your sound, network or display settings. A volume, mute or brightness change you make stays in Windows after Daybreak closes. Move the slider back or toggle mute to reverse it. The controls use ordinary user permissions and do not save device IDs.
+
+For a standalone window, use `Harten.Daybreak.exe --controls Harten` with your executable’s actual filename. The optional theme can be Daybreak, Harten, Light or Dark. This path skips the saved profile, agents, taskbar, tray and desktop widgets.
+
 ### Daybreak Task Manager
 
 Click the **CPU and memory meters** on the sidebar or the desktop. You can also choose **Daybreak Task Manager** in Daybreak Start → Tools, the sidebar’s right-click menu or the tray menu. Open it again to bring the same window back. In **Settings → Daybreak Task Manager**, you can enable **Ctrl+Alt+T** if it’s free. The tray menu shows the shortcut when registered.

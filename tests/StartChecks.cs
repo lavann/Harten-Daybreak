@@ -21,6 +21,12 @@ internal static class StartChecks
             .Toggle(project.Key).Toggle("thread:" + Agent).Toggle(files.Key)
             .Used(files.Key).Used("thread:" + Agent).Used(project.Key);
         CheckSearch(expect);
+        var tools = StartIndex.Core(new Profile(), new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary()).ToArray();
+        expect(StartIndex.Find(tools, library, "Control Centre", "Tools").First().Key == "cmd:controls",
+            "Control Centre is directly searchable in Start");
+        foreach (string word in new[] { "volume", "brightness", "battery", "bluetooth", "power" })
+            expect(StartIndex.Find(tools, library, word, "All").Any(e => e.Key == "cmd:controls"),
+                "system control terms reach Control Centre");
         CheckPrivacy(library, project, files, expect);
         CheckLibrary(folder, library, project, files, expect);
         CheckSettings(folder, expect);

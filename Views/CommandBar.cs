@@ -169,6 +169,7 @@ internal sealed partial class CommandBar : Window
         Add("Search files", "files");
         Add("Project Centre", "project-centre");
         Add("Daybreak Task Manager", "tasks");
+        Add("Control Centre", "controls");
         Add("My Attention", "attention");
         Add("Save current workspace…", "save-workspace");
         Add("Show all selected agents", "all-agents");

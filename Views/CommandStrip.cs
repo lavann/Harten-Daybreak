@@ -23,6 +23,7 @@ internal sealed class CommandStrip : Grid
     private readonly Button _start, _work, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock, _tray;
     private readonly TextBlock _startLabel = Text("Start", 11, Theme.BarInk);
     private readonly Button _projects;
+    private readonly Button _controls;
     private readonly TextBlock _workspace = Text("", 12, Theme.BarInk);
     private readonly TextBlock _profile = Text("", 12, Theme.BarInk);
     private readonly Border _workCard = new();
@@ -144,6 +145,8 @@ internal sealed class CommandStrip : Grid
         Divide(_bottom);
         _tray = AddIcon(_bottom, "system-tray", "Focus Windows system tray · Win+B",
             Icon("M5,15 L12,8 19,15", Theme.BarInk, 20));
+        _controls = AddIcon(_bottom, "controls", "Control Centre · Audio, brightness, network and power",
+            Icon("M6,3 V7 M6,13 V21 M18,3 V12 M18,18 V21 M3,10 A3,3 0 1 0 9,10 A3,3 0 1 0 3,10 M15,15 A3,3 0 1 0 21,15 A3,3 0 1 0 15,15", Theme.BarAccent));
         AddIcon(_bottom, "network", "Network settings",
             Icon("M1,8 Q12,-1 23,8 M5,12 Q12,6 19,12 M8,16 Q12,12 16,16 M12,19 v1", Theme.BarInk));
         AddIcon(_bottom, "sound", "Sound settings",
@@ -264,6 +267,7 @@ internal sealed class CommandStrip : Grid
         bool apps = Apps.Visibility == Visibility.Visible;
         bool compact = height < 400;
         _projects.Visibility = height >= (apps ? 690 : 540) ? Visibility.Visible : Visibility.Collapsed;
+        _controls.Visibility = height >= (apps ? 730 : 580) ? Visibility.Visible : Visibility.Collapsed;
         bool meters = height >= (apps ? 640 : 540);
         _startLabel.Visibility = height >= 580 ? Visibility.Visible : Visibility.Collapsed;
         _start.Height = height >= 580 ? 54 : 38;

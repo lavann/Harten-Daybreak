@@ -60,6 +60,9 @@ jobs:
       - name: Test the version gate and publishing logic offline
         shell: pwsh
         run: ./scripts/Test-ReleaseAutomation.ps1
+      - name: Check Windows desktop availability without changing the shell
+        shell: pwsh
+        run: ./scripts/Test-ShellEnvironment.ps1
       - name: Build the native desktop app
         if: env.PACKAGE != 'true'
         run: dotnet build Daybreak.csproj -c Release -warnaserror

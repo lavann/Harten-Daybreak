@@ -31,6 +31,8 @@ try
     ProjectSourceChecks.Run(Expect);
     CheckIndependentSizing();
     CheckWeather();
+    ControlSystemChecks.Run(Expect);
+    ControlDevicesChecks.Run(Expect);
     ProcessMonitorChecks.Run(Expect);
     GpuMonitorChecks.Run(Expect);
     ProcessActionsChecks.Run(Expect);
