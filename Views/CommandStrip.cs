@@ -17,6 +17,7 @@ internal sealed class CommandStrip : Grid
 {
     private readonly StackPanel _top = new();
     private readonly StackPanel _bottom = new();
+    internal RunningApps Apps { get; } = new();
     private readonly List<Button> _icons = [];
     private readonly List<Grid> _dividers = [];
     private readonly Button _start, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock;
@@ -53,7 +54,9 @@ internal sealed class CommandStrip : Grid
         RowDefinitions.Add(new RowDefinition());
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         SetRow(_bottom, 2);
+        SetRow(Apps, 1);
         Children.Add(_top);
+        Children.Add(Apps);
         Children.Add(_bottom);
 
         using var icon = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
@@ -142,6 +145,13 @@ internal sealed class CommandStrip : Grid
 
     internal void Update(Profile profile, PulseSnapshot snapshot, double?[] readings, DateTime now)
     {
+        var visibility = profile.ShowRunningApps ? Visibility.Visible : Visibility.Collapsed;
+        if (Apps.Visibility != visibility)
+        {
+            Apps.Visibility = visibility;
+            _measuredHeight = double.NaN;
+            InvalidateMeasure();
+        }
         bool failed = !string.IsNullOrEmpty(snapshot.Error);
         bool ready = !failed && profile.PulseThreads.Length > 0 && snapshot.Agents.Count > 0;
         int active = snapshot.Agents.Count(a => a.Status == "Active");
@@ -194,14 +204,22 @@ internal sealed class CommandStrip : Grid
         _inbox.Height = 32 + Math.Round(8 * scale);
         _usage.Height = 70 + Math.Round(20 * scale);
         _clock.Height = 36 + Math.Round(10 * scale);
-        double gap = 6 + Math.Round(8 * scale);
+        bool apps = Apps.Visibility == Visibility.Visible;
+        double gap = apps ? 4 + Math.Round(4 * scale) : 6 + Math.Round(8 * scale);
         _top.Margin = new Thickness(0, gap / 2, 0, 0);
         _bottom.Margin = new Thickness(0, 0, 0, gap / 2);
         foreach (var line in _dividers) line.Height = gap;
-        _codex.Visibility = height >= 480 ? Visibility.Visible : Visibility.Collapsed;
-        double space = height - _start.Height - _pulse.Height - _inbox.Height - _usage.Height - _clock.Height - gap * (_dividers.Count + 1) - 4;
+        _codex.Visibility = height >= (apps ? 560 : 480) ? Visibility.Visible : Visibility.Collapsed;
+        _usage.Visibility = apps && height < 640 ? Visibility.Collapsed : Visibility.Visible;
+        _clock.Visibility = apps && height < 420 ? Visibility.Collapsed : Visibility.Visible;
+        double space = height - _start.Height - _pulse.Height - _inbox.Height -
+            (_usage.Visibility == Visibility.Visible ? _usage.Height : 0) -
+            (_clock.Visibility == Visibility.Visible ? _clock.Height : 0) - gap * (_dividers.Count + 1) - 4;
+        // Keep the switcher button visible on short displays. Spare space goes
+        // to the scrollable list of app icons between the two tool sections.
+        if (apps) space -= 40 + 41 * Math.Clamp(Math.Floor((height - 360) / 100), 1, 6);
         int visible = _icons.Count(b => b.Visibility == Visibility.Visible);
-        foreach (var icon in _icons) icon.Height = Math.Clamp(Math.Floor(space / visible), 26, 48);
+        foreach (var icon in _icons) icon.Height = Math.Clamp(Math.Floor(space / visible), 26, apps ? 39 : 48);
         _top.InvalidateMeasure();
         _bottom.InvalidateMeasure();
         return base.MeasureOverride(availableSize);

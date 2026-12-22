@@ -15,6 +15,7 @@ try
     CheckProfiles();
     CheckWidgetPositions();
     WorkspaceLayoutChecks.Run(Expect);
+    SwitchListChecks.Run(Expect);
     ChromeProfileChecks.Run(folder, Expect);
     CheckWorkspaces();
     WorkspaceTargetChecks.Run(folder, Expect);
@@ -113,6 +114,12 @@ void CheckProfiles()
     File.WriteAllText(path, """{"Note":"Keep me","Positions":{"NoteTile":{"X":0.1,"Y":0.4}}}""");
     var classic = Profile.Load(folder);
     Expect(!classic.CommandCentre && !classic.BarAutoHide && !classic.BarRight, "existing installs keep Classic");
+    Expect(classic.ShowRunningApps && classic.WindowShortcut && !classic.PrivateWindows,
+        "older profiles default to app switching in Command Centre");
+    Expect((classic with { PulsePrivate = true }).PrivateWindows, "private display always hides window titles");
+    (classic with { ShowRunningApps = false, WindowShortcut = false, HideWindowTitles = true }).Save(folder);
+    Expect(Profile.Load(folder) is { ShowRunningApps:false, WindowShortcut:false, PrivateWindows:true },
+        "independent switching preferences survive a restart");
     var centre = (classic with { CommandCentre = true }).PrepareLayout();
     Expect(centre.Position("NoteTile") == classic.Position("NoteTile"), "initial Centre positions follow Classic");
     Expect(!ReferenceEquals(centre.CommandPositions, classic.Positions), "independent layouts");

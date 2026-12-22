@@ -11,9 +11,9 @@ using System.Windows.Threading;
 
 namespace Daybreak;
 
-// The window owns its reservation, keyboard shortcut and pop-out. It never
-// changes the Windows taskbar, the registry or other applications' windows.
-internal sealed class CommandBar : Window
+// The bar owns its reservation, keyboard shortcuts and panels. Window
+// switching requires an explicit user selection and leaves Explorer intact.
+internal sealed partial class CommandBar : Window
 {
     private const double BarWidth = 54;
     private const int Shortcut = 0x4442;
@@ -34,7 +34,7 @@ internal sealed class CommandBar : Window
     internal bool ShortcutAvailable { get; private set; }
     internal bool IsReserved => _shell.IsRegistered;
     internal event Action? Failed;
-    internal Func<bool>? AllowPulseOpening { get; set; }
+    internal Func<bool>? AllowPanelOpening { get; set; }
     internal Action? ShowAllAgents { get; set; }
     private bool _startOpen;
 
@@ -71,17 +71,19 @@ internal sealed class CommandBar : Window
         _strip.Visibility = _shown ? Visibility.Visible : Visibility.Collapsed;
         Background = _shown ? _dark : _edge;
         _strip.InvokeCommand += Queue;
+        _strip.Apps.Selected += ChooseApp;
         _shell = new ShellBar(this, Right, AutoHide, BarWidth);
         _shell.PlacementChanged += () =>
         {
             if (_closing) return;
             if (_panel != null) PositionPanel(_panel);
+            if (_switcher != null) PositionSwitcher(_switcher);
         };
         _shell.Failed += () => Dispatcher.InvokeAsync(() => { if (!_closing) Failed?.Invoke(); });
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
-            if (!IsMouseOver && !_startOpen && _panel == null && ContextMenu?.IsOpen != true && !IsMouseCaptureWithin)
+            if (!IsMouseOver && !_startOpen && _panel == null && _switcher == null && ContextMenu?.IsOpen != true && !IsMouseCaptureWithin)
                 Reveal(false);
         };
         _reveal.Tick += (_, _) =>
@@ -114,11 +116,17 @@ internal sealed class CommandBar : Window
         _strip.Update(_profile, _snapshot, readings, DateTime.Now);
         Show();
         _shell.Attach();
+        ConfigureSwitching();
     }
 
     private nint WindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (message == 0x0312 && wParam == Shortcut)
+        if (message == 0x0312 && wParam == SwitchKey && _switchKeyRegistered)
+        {
+            handled = true;
+            Queue("switch-windows");
+        }
+        else if (message == 0x0312 && wParam == Shortcut)
         {
             handled = true;
             Queue("pulse");
@@ -131,7 +139,8 @@ internal sealed class CommandBar : Window
         Dispatcher.InvokeAsync(() =>
         {
             if (_closing || !IsEnabled) return;
-            if (command == "pulse") TogglePanel();
+            if (command == "switch-windows") ChooseApp(null);
+            else if (command == "pulse") TogglePanel();
             else
             {
                 ClosePanel();
@@ -152,6 +161,7 @@ internal sealed class CommandBar : Window
         }
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
+        Add("Switch windows", "switch-windows");
         Add("My Attention", "attention");
         Add("Save current workspace…", "save-workspace");
         Add("Show all selected agents", "all-agents");
@@ -169,6 +179,9 @@ internal sealed class CommandBar : Window
         {
             ((MenuItem)menu.Items[0]).InputGestureText = ShortcutAvailable ? "Ctrl+Alt+P" : "";
             ((MenuItem)menu.Items[1]).InputGestureText = _strip.StartShortcut;
+            var windows = (MenuItem)menu.Items[2];
+            windows.Visibility = _profile.ShowRunningApps ? Visibility.Visible : Visibility.Collapsed;
+            windows.InputGestureText = _switchKeyRegistered ? "Ctrl+Alt+W" : "";
             _collapse.Stop();
         };
         return menu;
@@ -181,10 +194,13 @@ internal sealed class CommandBar : Window
         if (_closing) return;
         if (profile.PulsePrivate != _profile.PulsePrivate ||
             !ReferenceEquals(profile.PulseThreads, _profile.PulseThreads)) ClosePanel();
+        bool reconfigure = profile.ShowRunningApps != _profile.ShowRunningApps ||
+            profile.PrivateWindows != _profile.PrivateWindows || profile.WindowShortcut != _profile.WindowShortcut;
         _profile = profile;
         _snapshot = snapshot;
         _strip.Update(profile, snapshot, readings, now);
         _panel?.Update(snapshot);
+        if (reconfigure) ConfigureSwitching();
     }
 
     internal void RefreshPlacement()
@@ -194,7 +210,7 @@ internal sealed class CommandBar : Window
 
     private void DelayHide()
     {
-        if (AutoHide && !_closing && !_startOpen && _shown && !IsMouseOver && _panel == null)
+        if (AutoHide && !_closing && !_startOpen && _shown && !IsMouseOver && _panel == null && _switcher == null)
         {
             _collapse.Stop();
             _collapse.Start();
@@ -208,6 +224,8 @@ internal sealed class CommandBar : Window
         _strip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         Background = show ? _dark : _edge;
         _shell.SetRevealed(show);
+        if (show) ResumeSwitching();
+        else SuspendSwitching();
         if (show && SystemParameters.ClientAreaAnimation)
         {
             var slide = new TranslateTransform();
@@ -223,7 +241,8 @@ internal sealed class CommandBar : Window
 
     internal void TogglePanel()
     {
-        if (_closing || AllowPulseOpening?.Invoke() == false) return;
+        if (_closing || AllowPanelOpening?.Invoke() == false) return;
+        _switcher?.Close();
         if (_panel != null) { ClosePanel(); return; }
         if (_profile.PulseThreads.Length == 0)
         {
@@ -264,7 +283,11 @@ internal sealed class CommandBar : Window
         panel.Left = Right ? area.Right - overlay - gap - panel.Width : area.Left + overlay + gap;
     }
 
-    internal void ClosePanel() => _panel?.Close();
+    internal void ClosePanel()
+    {
+        _panel?.Close();
+        _switcher?.Close();
+    }
 
     internal void Release()
     {
@@ -280,6 +303,7 @@ internal sealed class CommandBar : Window
         _reveal.Stop();
         if (ContextMenu != null) ContextMenu.IsOpen = false;
         ClosePanel();
+        StopSwitching();
         if (_source is { IsDisposed: false })
         {
             if (ShortcutAvailable) UnregisterHotKey(_source.Handle, Shortcut);

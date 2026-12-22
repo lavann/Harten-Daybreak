@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.0.0 - 2026-12-22
+
+### Added
+
+- Switch to running apps from the Command Centre sidebar. Click an icon to bring its window forward, including a minimised window. A numbered badge opens a picker for that app’s windows.
+- Select the overlapping windows button or press **Ctrl+Alt+W** to search all eligible windows on the current virtual desktop. Use **↑** and **↓** to select, **Enter** to switch and **Esc** to close.
+- The sidebar marks the active app and lets you scroll through running apps. Fixed and auto-hide modes work on either edge. The Windows taskbar and Alt+Tab remain available.
+- In **Settings → Command Centre → Application switching**, turn off the icons or shortcut, or replace titles with window numbers. Private display always hides titles. Daybreak keeps the switch list in memory only.
+
+[Application switching guide](https://github.com/lavann/Harten-Daybreak/blob/v1.0.0/README.md#application-switching) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.0.0)
+
 ## 0.9.4 - 2026-12-22
 
 ### Added

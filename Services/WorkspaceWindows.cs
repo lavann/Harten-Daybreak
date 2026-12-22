@@ -4,6 +4,7 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
 
 namespace Daybreak;
@@ -24,7 +25,14 @@ internal static class WorkspaceWindows
         return screens;
     }
 
-    internal static IReadOnlyList<LiveWindow> Capture()
+    internal static nint Foreground => GetForegroundWindow();
+
+    internal static IReadOnlyList<LiveWindow> Capture() => Capture(readTitle: true, switching: false);
+
+    internal static IReadOnlyList<LiveWindow> CaptureForSwitching(bool privacy) =>
+        Capture(readTitle: !privacy, switching: true);
+
+    private static IReadOnlyList<LiveWindow> Capture(bool readTitle, bool switching)
     {
         using var pixels = new PixelScope();
         var windows = new List<LiveWindow>();
@@ -36,12 +44,94 @@ internal static class WorkspaceWindows
         if (desktops == null) throw new InvalidOperationException("Windows could not identify the current desktop.");
         try
         {
+            // Reuse a small buffer across this scan. No process or window data
+            // is cached across polls, where a handle might have been recycled.
+            var buffer = new StringBuilder(512);
             foreach (nint hwnd in handles)
-                if (Inspect(hwnd, desktops, readTitle: true) is { } live) windows.Add(live);
+            {
+                try
+                {
+                    if (Inspect(hwnd, desktops, readTitle, buffer, switching) is { } live) windows.Add(live);
+                }
+                catch (Exception ex) when (switching && Unavailable(ex))
+                {
+                    // One disappearing or inaccessible app must not hide the rest.
+                }
+            }
         }
         finally { Marshal.ReleaseComObject(desktops); }
         return windows;
     }
+
+    // Only called on an explicit selection. Do not place, resize, or change
+    // the topmost state of an already visible (possibly snapped) window.
+    internal static async Task<bool> ActivateAsync(LiveWindow window)
+    {
+        try
+        {
+            nint owner = window.Handle;
+            if (!StillMatches(window, switching: true)) return false;
+            nint before = Foreground;
+            if (IsIconic(owner))
+            {
+                const int restore = 9; // SW_RESTORE preserves the previous maximized state.
+                if (!ShowWindowAsync(owner, restore)) return false;
+                for (int i = 0; i < 16 && IsIconic(owner); i++) await Task.Delay(25);
+                if (IsIconic(owner) || !StillMatches(window, switching: true)) return false;
+            }
+
+            nint target = ActivationTarget(window);
+            if (target == 0) return false;
+            nint active = Foreground;
+            if (active != target)
+            {
+                // A user may have switched elsewhere during the asynchronous restore.
+                if (active != 0 && active != before && active != owner) return false;
+                if (!SetForegroundWindow(target)) return false;
+            }
+            // Foreground activation on another input queue can finish later.
+            // Observe only. Never retry or force a denied foreground request.
+            for (int i = 0; i < 12; i++)
+            {
+                active = Foreground;
+                if (active != 0 && (active == owner || active == GetLastActivePopup(owner)) &&
+                    !IsIconic(owner) && StillMatches(window, switching: true) &&
+                    active == ActivationTarget(window) && active == Foreground) return true;
+                await Task.Delay(25);
+            }
+            return false;
+        }
+        catch (Exception ex) when (Unavailable(ex)) { return false; }
+    }
+
+    private static nint ActivationTarget(LiveWindow window)
+    {
+        nint owner = window.Handle;
+        nint popup = GetLastActivePopup(owner);
+        if (popup != 0 && popup != owner && IsWindowVisible(popup) && !IsIconic(popup) &&
+            (GetWindowLongW(popup, -20) & 0x08000000) == 0) // WS_EX_NOACTIVATE
+        {
+            // Only the selected window's own active dialog is an alternative.
+            // Reject popups from another process, another owner or another desktop.
+            nint ancestor = popup;
+            for (int i = 0; i < 16 && ancestor != 0 && ancestor != owner; i++)
+                ancestor = GetWindow(ancestor, 4); // GW_OWNER
+            if (ancestor != owner || !Responsive(window, popup)) return 0;
+            var desktops = DesktopManager();
+            if (desktops == null) return 0;
+            try { return VisibleHere(popup, desktops) && GetLastActivePopup(owner) == popup ? popup : 0; }
+            finally { Marshal.ReleaseComObject(desktops); }
+        }
+        return Responsive(window, owner) && !IsIconic(owner) ? owner : 0;
+    }
+
+    private static bool Responsive(LiveWindow window, nint hwnd) =>
+        IsWindowVisible(hwnd) && IsWindowEnabled(hwnd) && !IsHungAppWindow(hwnd) &&
+        GetWindowThreadProcessId(hwnd, out uint pid) != 0 && pid == window.ProcessId;
+
+    private static bool Unavailable(Exception error) => error is COMException or InvalidComObjectException or
+        InvalidCastException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or
+        IOException or System.ComponentModel.Win32Exception or System.Security.SecurityException;
 
     internal static bool Place(LiveWindow window, WorkspaceBounds target, string state)
     {
@@ -80,7 +170,7 @@ internal static class WorkspaceWindows
             SetForegroundWindow(hwnd));
     }
 
-    private static bool StillMatches(LiveWindow window)
+    private static bool StillMatches(LiveWindow window, bool switching = false)
     {
         if (window.Handle == 0 || window.ProcessId == 0) return false;
         var desktops = DesktopManager();
@@ -89,14 +179,19 @@ internal static class WorkspaceWindows
         {
             // A recycled HWND or a change of virtual desktop invalidates a previously
             // selected window. Never use the title alone as authority to move it.
-            var current = Inspect(window.Handle, desktops, readTitle: false);
+            var current = Inspect(window.Handle, desktops, false, new StringBuilder(512), switching);
             return current != null && current.ProcessId == window.ProcessId &&
                 current.Info.SessionKey == window.Info.SessionKey && current.Info.AppKey == window.Info.AppKey;
         }
         finally { Marshal.ReleaseComObject(desktops); }
     }
 
-    private static LiveWindow? Inspect(nint hwnd, IVirtualDesktopManager desktops, bool readTitle)
+    private static bool VisibleHere(nint hwnd, IVirtualDesktopManager desktops) =>
+        DwmGetWindowAttribute(hwnd, 14, out uint cloaked, sizeof(uint)) == 0 && cloaked == 0 &&
+        desktops.IsWindowOnCurrentVirtualDesktop(hwnd, out int here) == 0 && here != 0;
+
+    private static LiveWindow? Inspect(nint hwnd, IVirtualDesktopManager desktops, bool readTitle,
+        StringBuilder buffer, bool switching)
     {
         if (!IsWindowVisible(hwnd) || hwnd == GetShellWindow()) return null;
         uint thread = GetWindowThreadProcessId(hwnd, out uint pid);
@@ -107,12 +202,10 @@ internal static class WorkspaceWindows
         if ((style & child) != 0 || (extra & (tool | noActivate)) != 0 ||
             ((extra & appWindow) == 0 && (GetWindow(hwnd, 4) != 0 || (style & (caption | systemMenu)) == 0)))
             return null;
-        if (DwmGetWindowAttribute(hwnd, 14, out uint cloaked, sizeof(uint)) != 0 || cloaked != 0 ||
-            desktops.IsWindowOnCurrentVirtualDesktop(hwnd, out int here) != 0 || here == 0) return null;
+        if ((switching && IsHungAppWindow(hwnd)) || !VisibleHere(hwnd, desktops)) return null;
 
-        var classBuffer = new StringBuilder(256);
-        if (GetClassNameW(hwnd, classBuffer, classBuffer.Capacity) == 0) return null;
-        string kind = classBuffer.ToString();
+        if (GetClassNameW(hwnd, buffer.Clear(), 256) == 0) return null;
+        string kind = buffer.ToString();
         if (kind is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or
             "tooltips_class32" or "DV2ControlHost" or "XamlExplorerHostIslandWindow" or
             "CEF-OSC-WIDGET" or "#32768") return null;
@@ -120,10 +213,14 @@ internal static class WorkspaceWindows
 
         using var process = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
         if (process.IsInvalid) return null;
-        var image = new StringBuilder(32768);
-        int length = image.Capacity;
-        if (!QueryFullProcessImageNameW(process, 0, image, ref length)) return null;
-        string path = image.ToString();
+        int length = buffer.Capacity;
+        if (!QueryFullProcessImageNameW(process, 0, buffer.Clear(), ref length))
+        {
+            if (Marshal.GetLastPInvokeError() != 122) return null; // ERROR_INSUFFICIENT_BUFFER
+            length = buffer.EnsureCapacity(32768);
+            if (!QueryFullProcessImageNameW(process, 0, buffer.Clear(), ref length)) return null;
+        }
+        string path = buffer.ToString();
         string name = Path.GetFileNameWithoutExtension(path);
         string exe = name.ToUpperInvariant();
         if (string.IsNullOrWhiteSpace(name) || exe is "HARTEN.DAYBREAK" or "DAYBREAK" or
@@ -139,16 +236,21 @@ internal static class WorkspaceWindows
         var bounds = placement.Normal.Offset(display.InsetX, display.InsetY).Bounds;
         string state = placement.Show switch { 2 => "Minimized", 3 => "Maximized", _ => "Normal" };
 
-        string? model = WindowModel(hwnd) ?? ProcessModel(process);
+        string? model = WindowModel(hwnd) ?? ProcessModel(process, buffer);
         if (exe == "APPLICATIONFRAMEHOST" && model == null) return null;
         string appKey = Digest(model == null ? "exe:" + path.ToUpperInvariant() : "id:" + model.ToUpperInvariant());
-        GetProcessTimes(process, out long created, out _, out _, out _);
+        if (!GetProcessTimes(process, out long created, out _, out _, out _) && switching) return null;
         string session = Digest(FormattableString.Invariant($"{hwnd:X}/{pid}/{created}/{thread}/{kind}"));
         string title = "";
         if (readTitle)
         {
-            var text = new StringBuilder(32768);
-            if (GetWindowTextW(hwnd, text, text.Capacity) > 0) title = text.ToString();
+            int copied = GetWindowTextW(hwnd, buffer.Clear(), buffer.Capacity);
+            if (copied == buffer.Capacity - 1 && buffer.Capacity < 32768)
+            {
+                buffer.EnsureCapacity(32768);
+                copied = GetWindowTextW(hwnd, buffer.Clear(), buffer.Capacity);
+            }
+            if (copied > 0) title = buffer.ToString();
         }
         if (GetWindowThreadProcessId(hwnd, out uint actual) != thread || actual != pid) return null;
         var info = new WorkspaceWindow(appKey, Friendly(name, model), session, title.Length == 0 ? "" : Digest(title),
@@ -169,11 +271,10 @@ internal static class WorkspaceWindows
 
     private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
-    private static string? ProcessModel(SafeProcessHandle process)
+    private static string? ProcessModel(SafeProcessHandle process, StringBuilder id)
     {
-        var id = new StringBuilder(512);
         int length = id.Capacity;
-        return GetApplicationUserModelId(process, ref length, id) == 0 && id.Length > 0 ? id.ToString() : null;
+        return GetApplicationUserModelId(process, ref length, id.Clear()) == 0 && id.Length > 0 ? id.ToString() : null;
     }
 
     // Windows can assign a distinct taskbar identity to each window in a process.
@@ -279,6 +380,11 @@ internal static class WorkspaceWindows
     [DllImport("user32.dll")] private static extern nint MonitorFromRect(in Rect rect, uint flags);
     [DllImport("user32.dll")] private static extern nint SetThreadDpiAwarenessContext(nint context);
     [DllImport("user32.dll")] private static extern nint GetShellWindow();
+    [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern nint GetLastActivePopup(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd, int command);
     [DllImport("user32.dll")] private static extern nint GetWindow(nint hwnd, uint command);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] private static extern int GetWindowLongW(nint hwnd, int index);
@@ -294,7 +400,7 @@ internal static class WorkspaceWindows
     [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, uint attribute, out uint value, int size);
     [DllImport("kernel32.dll")] private static extern SafeProcessHandle OpenProcess(uint access, bool inherit, uint pid);
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, StringBuilder text, ref int size);
     [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(SafeProcessHandle process, out long created,
         out long exited, out long kernel, out long user);

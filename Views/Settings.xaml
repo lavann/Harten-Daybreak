@@ -195,6 +195,13 @@
                 Visibility="{Binding ElementName=BarAutoHide, Path=IsChecked, Converter={StaticResource VisibleIf}}">
       Auto-hide reserves no space. Move the pointer to the thin strip at the screen edge to reveal the toolbar.
      </TextBlock>
+     <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Application switching</TextBlock>
+     <CheckBox x:Name="RunningApps">Show running apps on the sidebar</CheckBox>
+     <StackPanel Margin="20,0,0,0" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
+      <CheckBox x:Name="WindowKey">Use Ctrl+Alt+W to switch windows when available</CheckBox>
+      <CheckBox x:Name="HideTitles">Use window numbers instead of titles</CheckBox>
+     </StackPanel>
+     <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Private display always hides window titles. Your Windows taskbar and Alt+Tab stay available.</TextBlock>
      <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">My Attention on the desktop</TextBlock>
      <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,6">The bell lists decisions, errors and fresh reports across all selected agents. Classic keeps the full Agent Pulse widget.</TextBlock>
      <WrapPanel KeyboardNavigation.TabNavigation="Once">

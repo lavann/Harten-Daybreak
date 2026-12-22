@@ -1,6 +1,6 @@
 # Harten Daybreak
 
-A Windows 11 desktop with [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
+A Windows 11 desktop with [application switching](#application-switching), [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
 
 [Download for Windows](https://github.com/lavann/Harten-Daybreak/releases/latest) · [Changelog](CHANGELOG.md) · [Project Workspaces](#project-workspaces) · [My Attention](#my-attention) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
 
@@ -147,7 +147,7 @@ Open **Settings → Theme** and save to switch the Start menu, desktop widgets, 
 
 In **Settings → Desktop profile**, select **Command Centre**, choose the left or right edge of the primary display, then select **Fixed** or **Auto-hide** and save. You can also switch profiles from the sunrise tray icon. Command Centre replaces Daybreak’s horizontal dock with a vertical toolbar and keeps the desktop widgets. The Windows taskbar stays where you put it.
 
-![Command Centre with the My Attention desktop widget and a separate bell under the Pulse counters. All activity is fictional.](docs/command-centre.png)
+![Command Centre with a running app list, My Attention and a separate bell under the Pulse counters. All activity is fictional.](docs/command-centre.png)
 
 - **Fixed** reserves a narrow strip using the [Windows appbar API](https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars). Maximised windows fit beside it. If the Windows taskbar already uses that side, Daybreak sits next to it.
 - **Auto-hide** releases the reservation. Hover over the thin strip at the edge of the work area to reveal the toolbar. It temporarily overlays the app and retracts after you move away. Use the pin to toggle modes. Right-click the toolbar to change sides or switch back to Classic.
@@ -158,6 +158,20 @@ In **Settings → Desktop profile**, select **Command Centre**, choose the left 
 Command Centre starts with a copy of your Classic positions. Each profile remembers its own layout. Widget sizes, content, weather, privacy and the thread selection are shared. Resetting positions affects only the selected profile.
 
 Command Centre resumes when you next launch Daybreak. **Open preview** temporarily releases the toolbar and shortcut. **Show desktop widgets** brings them back. Use `Harten.Daybreak.exe --preview` to start in Preview even with Command Centre saved. Selecting **Classic** or quitting also releases the reserved space. Daybreak does not register itself to start at Windows sign-in.
+
+### Application switching
+
+In Command Centre, look for the **overlapping windows** button below the folder shortcut. Its number is the total number of available windows. The running apps appear underneath. This works with the sidebar on either side, fixed or set to auto-hide.
+
+- **One window** — click its app icon to bring the window forward. Daybreak restores a minimised window and leaves a visible window’s size and position alone.
+- **Several windows** — click the numbered app icon and choose the window you want. **All apps** returns to the full list. Windows may group separate browser profiles under different icons.
+- **Open windows** — select the overlapping windows button, right-click the sidebar and choose **Switch windows**, or press **Ctrl+Alt+W**. Search by app name or title. Use **↑** and **↓** to select, **Enter** to switch, **Ctrl+F** to return to search and **Esc** to close. If another app owns the shortcut, use the button.
+
+![Open windows showing fictional Explorer, Notepad and Calculator windows, including active and minimised windows](docs/open-windows.png)
+
+The long coloured marker follows the active app. A short dim marker means all its windows are minimised. Hover for details or use the mouse wheel over the icons to reach more apps. The list covers the current Windows virtual desktop across displays. Tool windows, hidden or inaccessible windows and Daybreak itself are excluded. Windows can [decline foreground activation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow). If a window has closed, choose a different one.
+
+**Settings → Command Centre → Application switching** lets you turn off the shortcut, hide window titles or disable the whole feature. **Private display** always substitutes numbered labels for titles. The switcher keeps its list and search in memory, takes no screenshots and saves no window titles. Auto-hide pauses scanning while the bar is hidden. Switching to Classic or quitting releases the shortcut. Your Windows taskbar and Alt+Tab remain available.
 
 ## My Attention
 
@@ -276,7 +290,7 @@ Daybreak saves the selection, privacy preference and widget dimensions in the ex
 | Daybreak Start | Open apps, selected threads, projects, folders or tools. **Ctrl+K** opens it in Preview. |
 | Dock | Open File Explorer, Notepad, Calculator, network settings or sound settings. **Ctrl+,** opens Daybreak settings in the preview. |
 
-Daybreak keeps the desktop widgets low in the [Windows stacking order](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). The optional Command Centre toolbar stays above normal windows. It does not inject code into Explorer, replace the taskbar, install a service or add itself to startup. The dock is a launcher. Windows still handles switching tasks and system notifications. For a cleaner desktop, the **Taskbar settings** link opens Windows' own auto-hide controls.
+Daybreak keeps the desktop widgets low in the [Windows stacking order](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). The optional Command Centre toolbar stays above normal windows. It does not inject code into Explorer, replace the taskbar, install a service or add itself to startup. The Classic dock launches apps. Command Centre can also switch between open windows. Windows still handles system notifications. For a cleaner desktop, the **Taskbar settings** link opens Windows' own auto-hide controls.
 
 [Show Desktop](https://devblogs.microsoft.com/oldnewthing/20040527-00/?p=39153) can temporarily cover the widgets. Use **Show desktop widgets** from the tray to bring them back. The preview simulates frosted glass using the bundled picture. Desktop mode uses translucent panels without taking screenshots.
 

@@ -158,6 +158,18 @@ public partial class App : Application
             var strip = new CommandStrip();
             strip.Update(profile, agents, [9, 61, 42, 2], now.LocalDateTime);
             strip.UpdateAttention(queue);
+            // Never enumerate real windows when generating public previews.
+            var area = new WorkspaceBounds(0, 0, 1728, 972);
+            LiveWindow Example(int id, string key, string name, string title, string state = "Normal") =>
+                new(id, 1, title, new(key, name, $"example-{id}", "", "Example", area, area, state));
+            var examples = SwitchList.Build([
+                Example(1, "explorer", "File Explorer", "Design assets", "Maximized"),
+                Example(2, "notepad", "Notepad", "Release notes"),
+                Example(3, "calc", "Calculator", "Calculator", "Minimized"),
+                Example(4, "explorer", "File Explorer", "Source files"),
+                Example(5, "notepad", "Notepad", "Review checklist", "Minimized")
+            ], 2, false);
+            strip.Apps.Update(examples, w => SystemLinks.Icon(w.Info.AppKey), true, true);
             DockPanel.SetDock(strip, Dock.Right);
             scene = new DockPanel { Children = { strip, board } };
         }

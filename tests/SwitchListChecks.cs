@@ -1,0 +1,94 @@
+using System;
+using System.Linq;
+
+namespace Daybreak;
+
+internal static class SwitchListChecks
+{
+    private static LiveWindow Window(int handle, string appKey, string app, string title)
+    {
+        var area = new WorkspaceBounds(0, 0, 1600, 900);
+        var info = new WorkspaceWindow(appKey, app, $"session-{handle}", $"caption-{handle}",
+            "Sample screen", area, area, "Normal");
+        uint pid = Environment.ProcessId == 200 ? 201u : 200u;
+        return new LiveWindow(handle, pid, title, info, @"C:\Example\ImageOnly.exe", "ModelOnly!App");
+    }
+
+    internal static void Run(Action<bool, string> expect)
+    {
+        var a = Window(1, "profile-alpha", "Google Chrome", "Design guide");
+        var editor = Window(2, "editor", "Text editor", "Release\t notes\r\n draft");
+        var b = Window(3, "profile-bravo", "Google Chrome", "Issue list");
+        var tab = Window(4, a.Info.AppKey, a.Info.App, "Build report");
+        var minimised = tab with { Info = tab.Info with { State = "Minimized" } };
+        var first = SwitchList.Build([a, editor, b, minimised], 4, false);
+        expect(first.Select(g => g.Key).SequenceEqual(["profile-alpha", "editor", "profile-bravo"]),
+            "first switch list follows capture order and separates Chrome profile keys");
+        expect(first[0].Windows.Select(w => w.Handle).SequenceEqual(new nint[] { 1, 4 }) &&
+               first[0].Windows[1].Info.State == "Minimized", "minimised windows remain in their app group");
+        expect(first.Single(g => g.Active).Key == a.Info.AppKey, "foreground can be any member of the group");
+        expect(first[0].Name != first[2].Name && first[0].Name.StartsWith("Google Chrome") &&
+               first[2].Windows.Single().Info.App == first[2].Name, "same app labels are distinguishable in flat results");
+        expect(first[1].Windows.Single().Title == "Release notes draft", "collapse multiline display titles");
+
+        var extra = Window(5, "other", "Viewer", "Search results");
+        var next = SwitchList.Build([extra, b, tab, editor, a with { Title = "Renamed" }], 3, false, first);
+        expect(next.Select(g => g.Key).SequenceEqual(["profile-alpha", "editor", "profile-bravo", "other"]) &&
+               next[0].Windows.Select(w => w.Handle).SequenceEqual(new nint[] { 1, 4 }),
+            "foreground and z-order changes keep prior ranks and append new groups");
+        expect(next[2].Active && next.Count(g => g.Active) == 1 && next[0].Windows[0].Title == "Renamed",
+            "stable ordering still updates foreground and titles");
+        var closed = SwitchList.Build([b, editor], 0, false, next);
+        expect(closed.Count == 2 && !closed.Any(g => g.Active) && closed[1].Name == first[2].Name,
+            "closing a profile preserves the surviving profile's visible number");
+        var reopened = SwitchList.Build([a, b], 999, false, closed);
+        expect(reopened[0].Name == first[2].Name && reopened[1].Name != reopened[0].Name &&
+               !reopened.Any(g => g.Active), "reopening a profile leaves its sibling stable and never invents focus");
+        var replacement = a with { Info = a.Info with { SessionKey = "replacement" } };
+        var recycled = SwitchList.Build([replacement, tab], 1, false, first).Single();
+        expect(recycled.Windows[^1].Info.SessionKey == "replacement", "handle reuse does not inherit an old rank");
+
+        var invalid = SwitchList.Build([
+            a with { Handle = 0 }, a with { Handle = -1 }, a with { ProcessId = 0 },
+            a with { ProcessId = (uint)Environment.ProcessId }, a with { Info = a.Info with { AppKey = " " } },
+            a with { Info = a.Info with { SessionKey = "" } }
+        ], 1, false);
+        expect(invalid.Count == 0, "invalid identities and own windows are excluded");
+        var deduped = SwitchList.Build([a, b with { Handle = a.Handle }, a with { Handle = b.Handle }, b], 3, false);
+        expect(deduped.Count == 2 && deduped.All(g => g.Windows.Count == 1) &&
+               deduped.Single(g => g.Active).Key == b.Info.AppKey, "reject duplicate handles and sessions without consuming valid rows");
+        var duplicate = tab with { Title = "design GUIDE" };
+        var blank = Window(6, a.Info.AppKey, a.Info.App, " \t");
+        var titles = SwitchList.Build([a, duplicate, blank], 0, false).Single().Windows;
+        expect(titles.Select(w => w.Title).Distinct(StringComparer.OrdinalIgnoreCase).Count() == 3 &&
+               titles.All(w => w.Title.Length > 0) && titles[2].Title == "Window 3",
+            "blank titles and case-insensitive duplicate titles get distinct labels");
+        expect(SwitchList.Build([blank with { Info = blank.Info with { App = blank.ImagePath! } }], 0, false)
+            .Single().Name == "Application", "never fall back to a native path as an app label");
+
+        expect(SwitchList.Filter(first, null, "  REPORT\tChRoMe\nbuILd ").Single().Handle == tab.Handle,
+            "search terms span display app and caption in any order");
+        expect(SwitchList.Filter(first, b.Info.AppKey, "guide").Count == 0 &&
+               SwitchList.Filter(first, b.Info.AppKey, "").Single().Handle == b.Handle,
+            "app selection limits results to the requested profile");
+        expect(SwitchList.Filter(closed, a.Info.AppKey, "").Count == 0 &&
+               SwitchList.Filter(first, "", "").Count == 0, "stale and empty keys never widen to all apps");
+        expect(SwitchList.Filter(first, null, "  ").Select(w => w.Handle).SequenceEqual(new nint[] { 1, 4, 2, 3 }),
+            "empty query preserves grouped order");
+
+        var hidden = SwitchList.Build([tab, a, b], 4, true, first);
+        var privateRows = SwitchList.Filter(hidden, null, "");
+        expect(privateRows.All(w => w.Info.CaptionKey == "" && w.Title.StartsWith("Window ") &&
+                                w.ImagePath == a.ImagePath) && hidden[0].Name == first[0].Name,
+            "private results preserve app identities and icon lookup but remove title information");
+        foreach (var term in new[] { "guide", "report", "issue", "ImageOnly", "ModelOnly", "profile-alpha", "caption-", "session-" })
+            expect(SwitchList.Filter(hidden, null, term).Count == 0, "private search excludes original titles and native metadata");
+        expect(SwitchList.Filter(hidden, a.Info.AppKey, "Chrome Window 2").Single().Handle == 4,
+            "private search uses visible names and ordinals");
+        var survivor = SwitchList.Build([tab], 4, true, hidden).Single().Windows.Single();
+        expect(survivor.Title == "Window 2", "closing the first window leaves the second private label stable");
+        expect(SwitchList.Build([tab], 0, false, hidden).Single().Windows.Single().Title == "Build report" &&
+               first[0].Windows[0].Info.CaptionKey == "caption-1" && a.Title == "Design guide",
+            "privacy changes use fresh captures without mutating input or previous snapshots");
+    }
+}

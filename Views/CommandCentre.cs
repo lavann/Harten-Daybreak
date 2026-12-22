@@ -93,9 +93,9 @@ public partial class App
             bar.ShowAllAgents = ShowAllAgents;
             bar.UpdateAttention(_attention);
             bar.SetStartShortcut(_registeredShortcut);
-            bar.AllowPulseOpening = () =>
+            bar.AllowPanelOpening = () =>
             {
-                if (_start?.Busy == true || _dialogOpen || _terminating) return false;
+                if (_start?.Busy == true || _dialogOpen || _terminating || _move != null || _resize != null) return false;
                 _start?.Close();
                 return true;
             };

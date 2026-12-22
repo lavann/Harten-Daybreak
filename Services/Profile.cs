@@ -28,6 +28,10 @@ internal sealed record Profile
     public bool CommandCentre { get; init; }
     public bool BarAutoHide { get; init; }
     public bool BarRight { get; init; }
+    public bool ShowRunningApps { get; init; } = true;
+    public bool WindowShortcut { get; init; } = true;
+    public bool HideWindowTitles { get; init; }
+    internal bool PrivateWindows => PulsePrivate || HideWindowTitles;
     public string ThemeName { get; init; } = "Daybreak";
     public string StartShortcut { get; init; } = "Ctrl+Alt+Space";
     public bool Weather { get; init; }
