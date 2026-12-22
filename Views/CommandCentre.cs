@@ -91,6 +91,7 @@ public partial class App
             var bar = new CommandBar(_profile, _snapshot, Dispatch);
             _bar = bar;
             bar.ShowAllAgents = ShowAllAgents;
+            bar.UpdateAttention(_attention);
             bar.SetStartShortcut(_registeredShortcut);
             bar.AllowPulseOpening = () =>
             {

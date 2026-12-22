@@ -37,6 +37,9 @@ internal sealed record Profile
     public double Scale { get; init; } = 1;
     public string[] PulseThreads { get; init; } = [];
     public bool PulsePrivate { get; init; }
+    public string AttentionWidget { get; init; } = "Always";
+    internal bool ShowAgentTile(int count) => PulseThreads.Length != 0 &&
+        (!CommandCentre || AttentionWidget == "Always" || (AttentionWidget == "WhenNeeded" && count > 0));
     public double PulseWidthFactor { get; init; } = 1;
     public double PulseHeightFactor { get; init; } = 1;
     internal PulseSize TileSize => new(PulseWidthFactor, PulseHeightFactor);
@@ -86,6 +89,8 @@ internal sealed record Profile
             Math.Abs(state.Longitude) > 180) throw new InvalidDataException("Check the Daybreak settings file.");
         if (state.ThemeName is not ("Daybreak" or "Harten" or "Light" or "Dark"))
             state = state with { ThemeName = "Daybreak" };
+        if (state.AttentionWidget is not ("WhenNeeded" or "Always" or "Off"))
+            state = state with { AttentionWidget = "Always" };
         if (state.StartShortcut is not ("Ctrl+Alt+Space" or "Ctrl+Alt+D" or "Off"))
             state = state with { StartShortcut = "Off" };
         if (state.Positions is { } positions &&

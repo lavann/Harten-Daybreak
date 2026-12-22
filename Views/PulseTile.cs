@@ -26,6 +26,9 @@ internal sealed class PulseTile : Button
 
     private readonly TextBlock _total = Label("", 16, Accent, true);
     private readonly TextBlock _heading = Label("Agent Pulse", 17, Ink, true);
+    private static readonly Geometry Wave = Geometry.Parse("M1,11 H5 L8,4 12,18 15,9 17,11 H21");
+    private static readonly Geometry Bell = Geometry.Parse("M3,16 H19 L17,13 V9 C17,1 5,1 5,9 V13 Z M9,19 Q11,22 13,19 M11,1 V3");
+    private readonly Path _symbol = Stroke("", 22, 22, Theme.IsDaybreak ? Brushes.White : Theme.AccentInk);
     private readonly TextBlock _active = Label("", 13, Ink, true);
     private readonly TextBlock _waiting = Label("", 13, Ink, true);
     private readonly TextBlock _idle = Label("", 13, Ink, true);
@@ -73,9 +76,9 @@ internal sealed class PulseTile : Button
             Background = Theme.IsDaybreak
                 ? new LinearGradientBrush(Color.FromRgb(0, 180, 165), Color.FromRgb(0, 98, 117), 75)
                 : Accent,
-            Child = Stroke("M1,11 H5 L8,4 12,18 15,9 17,11 H21", 22, 22, Theme.IsDaybreak ? Brushes.White : Theme.AccentInk)
+            Child = _symbol
         });
-        _heading.MaxWidth = 114;
+        _heading.MaxWidth = 118;
         header.Children.Add(_heading);
         header.Children.Add(new Border
         {
@@ -86,7 +89,7 @@ internal sealed class PulseTile : Button
         var arrow = Stroke("M2,2 L7,7 2,12", 9, 14, Accent);
         arrow.Margin = new Thickness(6, 0, 1, 0);
         var open = Label("Open", 13, Accent, true);
-        SizeChanged += (_, e) => open.Visibility = e.NewSize.Width < 270 ? Visibility.Collapsed : Visibility.Visible;
+        SizeChanged += (_, e) => open.Visibility = e.NewSize.Width < 284 ? Visibility.Collapsed : Visibility.Visible;
         header.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
@@ -115,8 +118,55 @@ internal sealed class PulseTile : Button
         Update(new PulseSnapshot([], DateTimeOffset.MinValue, null), true);
     }
 
+    private void SetMode(bool attention)
+    {
+        string key = attention ? "attention" : "pulse";
+        if (Tag as string == key && _symbol.Data == (attention ? Bell : Wave)) return;
+        Tag = key;
+        _symbol.Data = attention ? Bell : Wave;
+        _scroll.ScrollToTop();
+        foreach (var grip in ((Grid)Content).Children.OfType<ResizeGrip>())
+            AutomationProperties.SetName(grip, $"Resize {(attention ? "My Attention" : "Agent Pulse")}. {grip.ToolTip}");
+    }
+
+    internal void UpdateAttention(AttentionSnapshot data, bool privacy)
+    {
+        SetMode(true);
+        _heading.Text = "My Attention";
+        _heading.ToolTip = "My Attention · All selected agents";
+        _total.Text = data.Items.Count.ToString();
+        _active.Text = data.Decisions == 1 ? "1 decision" : $"{data.Decisions} decisions";
+        _waiting.Text = data.Errors == 1 ? "1 error" : $"{data.Errors} errors";
+        _idle.Text = $"{data.Reviews} to review";
+        _other.Text = "";
+        _other.Visibility = Visibility.Collapsed;
+        _hasActivity = false;
+        _dot.Fill = data.Decisions > 0 ? Theme.Warning : data.Errors > 0 ? Theme.Danger :
+            data.Error != null || data.Unavailable > 0 ? Muted : Theme.Positive;
+        Animate();
+        var entries = privacy ? [] : data.Items.Select(i => i.Agent with
+        {
+            Status = i is { Kind: "Decision", Agent.Status: "Stale" } ? "Check" : i.Kind
+        }).ToArray();
+        ShowRows(entries, true);
+        _notice.Text = _hint.Text = "";
+        if (privacy)
+        {
+            _notice.Text = "Private display";
+            _hint.Text = "Only counts are shown.";
+        }
+        else if (entries.Length == 0)
+        {
+            bool unavailable = data.Error != null || data.Unavailable > 0;
+            _notice.Text = unavailable ? "Check agent activity" : "All clear";
+            _hint.Text = unavailable ? "Open My Attention for details." : "Nothing needs your attention.";
+        }
+        AutomationProperties.SetName(this, $"Open My Attention. {_total.Text} total. {_active.Text}, {_waiting.Text}, {_idle.Text}. {_notice.Text} {_hint.Text}");
+    }
+
     internal void Update(PulseSnapshot snapshot, bool privacy)
     {
+        SetMode(false);
         var agents = snapshot.Agents;
         _heading.Text = snapshot.Scope == null ? "Agent Pulse" : privacy ? "Workspace" : snapshot.Scope;
         _heading.ToolTip = snapshot.Scope == null ? "Agent Pulse" : privacy ? "Workspace" : $"Agent Pulse · {snapshot.Scope}";
@@ -158,7 +208,7 @@ internal sealed class PulseTile : Button
         AutomationProperties.SetName(this, $"Open Agent Pulse. {_total.Text} total. {_active.Text} {_waiting.Text} {_idle.Text} {_other.Text}. {_notice.Text} {_hint.Text}");
     }
 
-    private void ShowRows(IReadOnlyList<AgentEntry> entries)
+    private void ShowRows(IReadOnlyList<AgentEntry> entries, bool attention = false)
     {
         _scroll.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _message.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -177,7 +227,7 @@ internal sealed class PulseTile : Button
             var entry = entries[i];
             if (i == rows.Count || ((AgentRow)rows[i]).Destination != entry.Id)
                 rows.Insert(i, new AgentRow());
-            ((AgentRow)rows[i]).Show(entry);
+            ((AgentRow)rows[i]).Show(entry, attention);
         }
     }
 
@@ -297,28 +347,29 @@ internal sealed class PulseTile : Button
             panel.Children.Add(_summary);
             Click += (_, e) =>
             {
-                if (Tag is "pulse") return;
+                if (Tag is "pulse" or "attention") return;
                 e.Handled = true;
                 if (Destination is string id) CodexLink.Open(id);
             };
         }
 
-        internal void Show(AgentEntry? entry)
+        internal void Show(AgentEntry? entry, bool attention = false)
         {
             Destination = entry?.Id;
-            Tag = entry is { CanOpen: false } ? "pulse" : null;
+            Tag = entry is { CanOpen: false } ? attention ? "attention" : "pulse" : null;
             _launch.Visibility = entry?.CanOpen == true ? Visibility.Visible : Visibility.Collapsed;
-            ToolTip = entry == null ? null : entry.CanOpen ? $"Open {entry.Name} in Codex" : "View status in Agent Pulse";
+            string destination = entry?.CanOpen == true ? "Codex" : attention ? "My Attention" : "Agent Pulse";
+            ToolTip = entry == null ? null : $"Open {entry.Name} in {destination}";
             IsEnabled = entry != null;
             Visibility = entry == null ? Visibility.Collapsed : Visibility.Visible;
             _name.Text = SingleLine(entry?.Name);
             _summary.Text = SingleLine(entry?.Summary);
             _status.Text = entry?.Status ?? "";
-            string destination = entry?.CanOpen == true ? "Codex" : "Agent Pulse";
             AutomationProperties.SetName(this, entry == null ? "" : $"Open {_name.Text} in {destination}. {_status.Text}. {_summary.Text}");
             _status.Foreground = entry?.Status switch
             {
-                "Active" => Theme.Positive, "Waiting" or "Stale" => Theme.Warning, "Error" => Theme.Danger, _ => Muted
+                "Review" => Accent, "Active" => Theme.Positive, "Waiting" or "Stale" or "Decision" or "Check" => Theme.Warning,
+                "Error" => Theme.Danger, _ => Muted
             };
         }
 

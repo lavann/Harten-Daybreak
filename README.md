@@ -2,7 +2,7 @@
 
 A Windows 11 desktop with [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
 
-[Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
+[My Attention](#my-attention) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
 
 ![Harten Daybreak preview with Agent Pulse, a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
 
@@ -95,10 +95,10 @@ Workspace links are saved as IDs in `workspaces.json`. Activity text stays out o
 Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key still opens Windows Start.
 
 - **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Press **F5** to refresh. Type part of a name, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
-- **Agents** searches the agents selected in Pulse. A name like “Reviewer 12” also matches “R12”. A Codex result opens its conversation. A local feed result shows a read-only status report. Private display hides agents and linked projects, even under Pinned or Recent.
+- **Agents** searches the agents selected in Pulse. Search for **Active** to find running agents. A name like “Reviewer 12” also matches “R12”. A Codex result opens its conversation. A local feed result shows a read-only status report. Private display hides agents and linked projects, even under Pinned or Recent.
 - **Projects and folders** are opt-in. Choose **Add place**, browse to a folder on a local drive and give it a display name. A project can also link to one selected Codex conversation. Opening a linked project opens the folder in Explorer and the conversation in Codex. Use the **…** menu to edit or remove a place. This leaves the folder and its contents intact.
 - **Pinned** holds starred results. Use the star or **Ctrl+D**. New places start pinned. **Recent** remembers the last 20 distinct items opened from Start. Select **Clear history** there to remove these entries.
-- **Tools** provides quick access to Agent Pulse, notes, reminders, Daybreak settings, Task Manager, sound and network settings.
+- **Tools** provides quick access to My Attention, Agent Pulse, notes, reminders, Daybreak settings, Task Manager, sound and network settings.
 
 ## Themes
 
@@ -116,20 +116,41 @@ Open **Settings → Theme** and save to switch the Start menu, desktop widgets, 
 
 In **Settings → Desktop profile**, select **Command Centre**, choose the left or right edge of the primary display, then select **Fixed** or **Auto-hide** and save. You can also switch profiles from the sunrise tray icon. Command Centre replaces Daybreak’s horizontal dock with a vertical toolbar and keeps the desktop widgets. The Windows taskbar stays where you put it.
 
-![Command Centre on the right with the Agent Pulse panel open beside the toolbar. All activity is fictional.](docs/command-centre.png)
+![Command Centre with the My Attention desktop widget and a separate bell under the Pulse counters. All activity is fictional.](docs/command-centre.png)
 
 - **Fixed** reserves a narrow strip using the [Windows appbar API](https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars). Maximised windows fit beside it. If the Windows taskbar already uses that side, Daybreak sits next to it.
 - **Auto-hide** releases the reservation. Hover over the thin strip at the edge of the work area to reveal the toolbar. It temporarily overlays the app and retracts after you move away. Use the pin to toggle modes. Right-click the toolbar to change sides or switch back to Classic.
-- **Start** opens from the sunrise at the top. Click the counters underneath to open **Agent Pulse**. The numbers show total agents, active agents and those waiting or reporting an error. Press **Ctrl+Alt+P** from another app to toggle the Pulse panel when the shortcut is available. If another app owns it, use the toolbar. Type a name and press **Enter** to open the first match if it is a Codex thread. **Esc** closes the panel.
+- **Start** opens from the sunrise at the top. Click the total and active counters underneath to open **Agent Pulse**. Press **Ctrl+Alt+P** from another app to toggle the Pulse panel when the shortcut is available. If another app owns it, use the toolbar. Type a name and press **Enter** to open the first match if it is a Codex thread. **Esc** closes the panel.
+- The **bell** opens [My Attention](#my-attention). It counts decisions, errors and recent reports across all selected agents. It shows **!** if some activity is unavailable and there are no items to show.
 - The conversation shortcut opens the most recently updated active thread, falling back to the latest timestamp. **Private display** disables it and hides individual rows. The shortcut is omitted on short displays. Other controls include notes, reminders, app search, File Explorer, CPU and memory, Task Manager, network, sound, settings and the clock.
 
 Command Centre starts with a copy of your Classic positions. Each profile remembers its own layout. Widget sizes, content, weather, privacy and the thread selection are shared. Resetting positions affects only the selected profile.
 
 Command Centre resumes when you next launch Daybreak. **Open preview** temporarily releases the toolbar and shortcut. **Show desktop widgets** brings them back. Use `Harten.Daybreak.exe --preview` to start in Preview even with Command Centre saved. Selecting **Classic** or quitting also releases the reserved space. Daybreak does not register itself to start at Windows sign-in.
 
+## My Attention
+
+Select agents in [Agent Pulse](#agent-pulse-for-codex). With **Command Centre** enabled, the agent widget shows **My Attention** and stays visible when the list is clear. **Classic** keeps the full Agent Pulse widget. Both profiles have **My Attention** in Daybreak Start and the sunrise tray menu.
+
+Click the **bell** on the toolbar or the widget heading to see the whole list. Each selected agent can have one item, based on its latest local activity. Workspace focus filters Pulse only. A decision in a different project still appears here.
+
+| Group | What appears |
+| --- | --- |
+| Decisions | An explicit input or approval request. A request older than ten minutes appears as **Check request** if it is still the latest signal. Confirm it in the source app. |
+| Errors | A failed turn or an error reported by a local feed. |
+| Ready to review | A completed turn with a fresh final report from the past 24 hours, or an explicit completion from a local feed. A silent finish, interrupted turn or earlier update does not qualify. |
+
+![My Attention in Harten colours with one fictional decision, one build error and one completed report](docs/my-attention.png)
+
+**Open in Codex** takes you to the conversation. Opening it leaves the item on the list. **Mark reviewed** hides that error or report locally across restarts. **Undo review** reverses the most recent mark during this session. A newer report can appear again. Decisions stay with the source app and cannot be dismissed here. Daybreak never approves, retries or sends messages on your behalf.
+
+The list reflects local records and may miss requests while an agent keeps working, or if the source omits a status change. New activity supersedes an older item. Missing or stale activity is flagged separately. No model calls are used to rank reports. **Private display** shows counts only. When you mark an item, Daybreak stores its agent ID, category and timestamp in `%LOCALAPPDATA%\Harten\Daybreak\attention.json`. The file holds up to 512 entries and contains no message text.
+
+In **Settings → Command Centre → My Attention on the desktop**, choose **Always** (default), **Only when needed** or **Sidebar only**. The last option hides the agent widget and leaves the bell and Start available. Clearing the Pulse selection turns off both agent widgets.
+
 ## Arrange your desktop
 
-Drag the weekday, calendar, weather, system meters, Agent Pulse, reminders, note or dock with the left mouse button. The meters move as a set, as do the dock controls. In Pulse, drag the heading to move the panel and use the edge grips to resize. A click without dragging still opens the usual action.
+Drag the weekday, calendar, weather, system meters, Agent Pulse, My Attention, reminders, note or dock with the left mouse button. The meters move as a set, as do the dock controls. In Pulse or My Attention, drag the heading to move the panel and use the edge grips to resize. A click without dragging still opens the usual action.
 
 Positions save locally as you drop each widget in Preview or desktop mode. The preview shows a single canvas. In desktop mode you can drop a widget on another display. Daybreak remembers the display and the relative position within its work area. It falls back to the primary display if a saved screen is missing. To reposition the expanded Pulse list, drag its title bar and close it.
 
@@ -212,6 +233,7 @@ dotnet run --project tests/Checks.csproj -c Release
 dotnet publish Daybreak.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o artifacts
 .\artifacts\Harten.Daybreak.exe --render example.png
 .\artifacts\Harten.Daybreak.exe --render harten-preview.png Harten
+.\artifacts\Harten.Daybreak.exe --render attention-preview.png Harten attention
 ```
 
 The offline checks cover workspace persistence, display remapping, window matching, profile persistence, synthetic Codex sessions, privacy, malformed weather responses and simulated wallpaper changes. They do not move real windows. The render command writes a new PNG with sample data without loading your profile or Codex sessions. Use a fresh output filename. The executable requires a compatible [Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).

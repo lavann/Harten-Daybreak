@@ -83,6 +83,7 @@
    <DockPanel>
     <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Click="RefreshClick" Content="&#xE72C;" AutomationProperties.Name="Refresh apps" ToolTip="Refresh apps (F5)"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource Tiny}" x:Name="PrivateState" Click="PulseClick" ToolTip="Agent Pulse" Foreground="{DynamicResource DbAccent}"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Tiny}" x:Name="AttentionButton" Click="AttentionClick" Content="My Attention" ToolTip="View decisions, errors and reports from all selected agents" Foreground="{DynamicResource DbAccent}"/>
     <TextBlock x:Name="Feedback" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap"/>
    </DockPanel>
   </Border>

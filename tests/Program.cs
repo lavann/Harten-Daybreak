@@ -22,6 +22,8 @@ try
     CheckWallpaper();
     PulseChecks.Run(folder, Expect);
     AgentProviderChecks.Run(folder, Expect);
+    AttentionSourceChecks.Run(folder, Expect);
+    AttentionChecks.Run(folder, Expect);
     FocusChecks.Run(folder, Expect);
     StartChecks.Run(folder, Expect);
     if (args is ["--benchmark"]) PulseBenchmark.Run(folder);

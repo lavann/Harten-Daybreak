@@ -21,7 +21,7 @@ public partial class App : Application
     private readonly MachineMeter _meter = new();
     private AgentProviders _reader = new();
     private readonly WorkspaceFocus _focus = new();
-    private PulseSnapshot _allAgents = new([], DateTimeOffset.Now, null);
+    private PulseSnapshot _allAgents = new([], DateTimeOffset.MinValue, null);
     private PulseDetails? _details;
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
     private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
@@ -48,7 +48,7 @@ public partial class App : Application
             try
             {
                 Theme.Apply(e.Args.Length > 2 ? e.Args[2] : "Daybreak");
-                RenderExample(path);
+                RenderExample(path, e.Args is [_, _, _, "attention"]);
                 Shutdown(0);
             }
             catch (Exception error) { Console.Error.WriteLine(error); Shutdown(1); }
@@ -72,6 +72,7 @@ public partial class App : Application
 
         CreateBoard();
         _board.ShowProfile(_profile, false);
+        RefreshAttention(force: true);
         _board.ShowWeather(null, _profile.Weather);
         var area = SystemParameters.WorkArea;
         _preview = new Window
@@ -124,19 +125,42 @@ public partial class App : Application
 
     // Render the actual controls with sample data, without reading a profile,
     // calling the weather service, touching Explorer or displaying any window.
-    private static void RenderExample(string path)
+    private static void RenderExample(string path, bool attention)
     {
         var board = NewBoard();
-        board.ShowProfile(new Profile
+        var profile = new Profile
         {
             Weather = true, Tasks = ["Morning walk", "Water plants", "Buy coffee"],
             PulseThreads = ["sample"], PulseHeightFactor = 1.54,
+            CommandCentre = attention, BarRight = true,
             Note = "Take the long way home by the lake.",
             Edited = new DateTimeOffset(new DateTime(2025, 10, 14, 8, 16, 0, DateTimeKind.Local))
-        }, false);
+        };
+        board.ShowProfile(profile, false);
         board.Tick(new DateTime(2025, 10, 14, 8, 21, 0));
         board.ShowWeather(new Forecast(13, 3));
-        board.AgentTile.Update(new PulseSnapshot([
+        FrameworkElement scene = board;
+        if (attention)
+        {
+            var now = new DateTimeOffset(new DateTime(2025, 10, 14, 8, 21, 0, DateTimeKind.Local));
+            var decision = new AgentEntry("00000000-0000-4000-8000-000000000001", "Release review",
+                "Waiting", "Which build should we send to the test group?", now.AddMinutes(-3));
+            var error = new AgentEntry("local:build", "Local · Build monitor", "Error", "Packaging the Windows build failed.", now.AddMinutes(-7));
+            var review = new AgentEntry("00000000-0000-4000-8000-000000000002", "Design system",
+                "Idle", "All four themes are ready for review.", now.AddMinutes(-19)) { Completed = true };
+            var agents = new PulseSnapshot([decision, error, review,
+                new("local:tests", "Local · Tests", "Active", "Checking keyboard navigation.", now),
+                new("local:docs", "Local · Documentation", "Idle", "", now)], now, null);
+            var queue = new AttentionSnapshot([new(decision, "Decision"), new(error, "Error"), new(review, "Review")], now, null, false, 0);
+            board.ShowAgents(profile, agents, queue);
+            board.Dock.Visibility = Visibility.Hidden;
+            var strip = new CommandStrip();
+            strip.Update(profile, agents, [9, 61, 42, 2], now.LocalDateTime);
+            strip.UpdateAttention(queue);
+            DockPanel.SetDock(strip, Dock.Right);
+            scene = new DockPanel { Children = { strip, board } };
+        }
+        else board.AgentTile.Update(new PulseSnapshot([
             new("00000000-0000-4000-8000-000000000001", "Design system", "Active", "Checking colour contrast in dark mode", null),
             new("00000000-0000-4000-8000-000000000002", "Release notes", "Active", "Summarising changes since Friday", null),
             new("local:calendar", "Local · Calendar", "Idle", "Tests passed", null),
@@ -144,11 +168,11 @@ public partial class App : Application
         ], DateTimeOffset.Now, null), false);
         board.Readings([9, 61, 42, 2]);
         var size = new Size(1728, 972);
-        board.Measure(size);
-        board.Arrange(new Rect(size));
-        board.UpdateLayout();
+        scene.Measure(size);
+        scene.Arrange(new Rect(size));
+        scene.UpdateLayout();
         var image = new RenderTargetBitmap((int)size.Width, (int)size.Height, 96, 96, PixelFormats.Pbgra32);
-        image.Render(board);
+        image.Render(scene);
         var png = new PngBitmapEncoder();
         png.Frames.Add(BitmapFrame.Create(image));
         using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write);
@@ -167,6 +191,7 @@ public partial class App : Application
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
         AddProfileMenu(menu);
+        Add("My Attention", "attention");
         Add("Agent Pulse", "pulse");
         Add("Show all selected agents", "all-agents");
         Add("Choose agents", "choose");
@@ -192,6 +217,7 @@ public partial class App : Application
                     SelectProfile(key);
                     break;
                 case "codex": OpenRecentThread(); break;
+                case "attention" when _profile.PulseThreads.Length > 0: ShowAttention(); break;
                 case "all-agents": ShowAllAgents(); break;
                 case "pulse" when _profile.PulseThreads.Length > 0:
                     _details = new PulseDetails(DialogOwner, _profile.PulsePrivate, () => Dispatch("choose"));
@@ -231,6 +257,7 @@ public partial class App : Application
                     }
                     finally { _details = null; }
                     break;
+                case "attention":
                 case "pulse":
                 case "choose":
                     if (await Settings.SelectPulse(DialogOwner, _profile) is { } changes && Commit(changes))
@@ -298,15 +325,16 @@ public partial class App : Application
             MessageBox.Show("Daybreak could not save your changes. Check free space and access to\n" + Profile.Folder, "Harten Daybreak");
             return false;
         }
-        if (next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads))
+        bool resetAgents = next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads);
+        bool repaint = next.ThemeName != _profile.ThemeName;
+        if (resetAgents || repaint) _attentionDetails?.Close();
+        if (resetAgents)
         {
             _reader = new AgentProviders();
             _focus.Reset();
             _nextPulse = DateTimeOffset.MinValue;
-            _allAgents = _snapshot = new([], DateTimeOffset.Now, null);
-            _board.AgentTile.Update(_snapshot, next.PulsePrivate);
+            _allAgents = _snapshot = new([], DateTimeOffset.MinValue, null);
         }
-        bool repaint = next.ThemeName != _profile.ThemeName;
         bool shortcutChanged = next.StartShortcut != _profile.StartShortcut;
         _profile = next;
         if (shortcutChanged) ConfigureStartShortcut();
@@ -317,11 +345,13 @@ public partial class App : Application
             ReleaseBar();
             CreateBoard();
             _preview.Content = _board;
-            _board.AgentTile.Update(_snapshot, next.PulsePrivate);
+            _board.ShowProfile(next, false);
+            RefreshAttention(force: true);
             _board.Readings(_readings);
             if (inDesktop) ShowDesktop();
         }
         _board.ShowProfile(next, Desktop);
+        RefreshAttention(force: true);
         _bar?.Update(next, _snapshot, _readings, DateTime.Now);
         return true;
     }
@@ -425,7 +455,7 @@ public partial class App : Application
             !_snapshot.Agents.SequenceEqual(snapshot.Agents);
         _snapshot = snapshot;
         _start?.Update(_allAgents);
-        if (changed) _board.AgentTile.Update(snapshot, _profile.PulsePrivate);
+        RefreshAttention(changed);
         _bar?.Update(_profile, snapshot, _readings, DateTime.Now);
         _details?.Update(snapshot);
     }

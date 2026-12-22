@@ -407,6 +407,11 @@ internal partial class Launcher : Window
     private void Dispatch(string key) { Close(); Dispatcher.InvokeAsync(() => _dispatch(key)); }
     private void Dismiss(object sender, RoutedEventArgs e) => Close();
     private void PulseClick(object sender, RoutedEventArgs e) => Dispatch("pulse");
+    private void AttentionClick(object sender, RoutedEventArgs e) => Dispatch("attention");
+    internal void UpdateAttention(AttentionSnapshot data)
+    {
+        AttentionButton.Content = data.Items.Count == 0 ? "My Attention" : $"My Attention · {data.Items.Count}";
+    }
     private void SettingsClick(object sender, RoutedEventArgs e) => Dispatch("settings");
     private void ClearClick(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }
     private async void RefreshClick(object sender, RoutedEventArgs e) => await LoadApps(true);

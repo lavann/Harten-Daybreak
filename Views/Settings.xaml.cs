@@ -37,6 +37,7 @@ internal partial class Settings : Window
         (state.CommandCentre ? CentreMode : ClassicMode).IsChecked = true;
         (state.BarAutoHide ? BarAutoHide : BarFixed).IsChecked = true;
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
+        (state.AttentionWidget switch { "Always" => AlwaysShow, "Off" => SidebarOnly, _ => WhenNeeded }).IsChecked = true;
         ClassicMode.Checked += (_, _) => UpdateResetButton();
         CentreMode.Checked += (_, _) => UpdateResetButton();
         UpdateResetButton();
@@ -184,6 +185,7 @@ internal partial class Settings : Window
         }
         Result = Result with { Weather = Online.IsChecked == true, Scale = SizeSlider.Value / 100,
             CommandCentre = CentreMode.IsChecked == true,
+            AttentionWidget = AlwaysShow.IsChecked == true ? "Always" : SidebarOnly.IsChecked == true ? "Off" : "WhenNeeded",
             BarAutoHide = BarAutoHide.IsChecked == true, BarRight = BarRight.IsChecked == true,
             ThemeName = _theme,
             StartShortcut = StartSpace.IsChecked == true ? "Ctrl+Alt+Space" : StartD.IsChecked == true ? "Ctrl+Alt+D" : "Off",

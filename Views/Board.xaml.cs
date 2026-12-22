@@ -20,6 +20,7 @@ internal partial class Board : Canvas
     private readonly Button[] _tiles;
     private DateTime _last;
     private bool _desktop;
+    private int _attentionCount;
     private Profile _profile = new();
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
 
@@ -76,7 +77,7 @@ internal partial class Board : Canvas
         Mode.Text = desktop ? "Preview" : "Desktop mode";
         ModeButton.ToolTip = desktop ? "Return to the preview window" : "Place widgets on your desktop";
         Dock.Visibility = desktop && (profile.HideDock || profile.CommandCentre) ? Visibility.Hidden : Visibility.Visible;
-        AgentTile.Visibility = profile.PulseThreads.Length == 0 ? Visibility.Hidden : Visibility.Visible;
+        AgentTile.Visibility = profile.ShowAgentTile(_attentionCount) ? Visibility.Visible : Visibility.Hidden;
         Keys.Visibility = desktop ? Visibility.Collapsed : Visibility.Visible;
         foreach (var widget in Groups)
             SetZIndex(widget, profile.Position(widget.Name)?.Layer ?? 0);
@@ -90,6 +91,19 @@ internal partial class Board : Canvas
         Second.Text = tasks.ElementAtOrDefault(1) ?? "";
         More.Text = tasks.Count <= 2 ? "+ Add reminder" : $"+ {tasks.Count - 2} more";
         ArrangePreview();
+    }
+
+    internal void ShowAgents(Profile profile, PulseSnapshot pulse, AttentionSnapshot attention)
+    {
+        _attentionCount = attention.Items.Count;
+        bool show = profile.ShowAgentTile(_attentionCount);
+        if (profile.CommandCentre)
+            AgentTile.UpdateAttention(show ? attention : AttentionSnapshot.Empty, profile.PulsePrivate);
+        else AgentTile.Update(pulse, profile.PulsePrivate);
+        var visibility = show ? Visibility.Visible : Visibility.Hidden;
+        if (visibility == AgentTile.Visibility) return;
+        AgentTile.Visibility = visibility;
+        if (!_desktop) ArrangePreview();
     }
 
     internal void ShowWeather(Forecast? data, bool loading = false)
@@ -258,7 +272,8 @@ internal partial class Board : Canvas
     {
         var rects = Layout(width, height, _profile.Scale);
         double zoom = rects[PulseIndex].Width / 316;
-        if (AgentTile.Visibility == Visibility.Visible)
+        // Keep neighbouring widgets still as My Attention appears and disappears.
+        if (_profile.PulseThreads.Length != 0)
         {
             // Reflow the tile in design units. Only the common desktop zoom
             // scales its text, so a taller window has room for more agent rows.

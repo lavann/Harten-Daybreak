@@ -152,6 +152,7 @@ internal sealed class CommandBar : Window
         }
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
+        Add("My Attention", "attention");
         Add("Save current workspace…", "save-workspace");
         Add("Show all selected agents", "all-agents");
         Add("Choose agents", "choose");
@@ -172,6 +173,8 @@ internal sealed class CommandBar : Window
         };
         return menu;
     }
+
+    internal void UpdateAttention(AttentionSnapshot data) => _strip.UpdateAttention(data);
 
     internal void Update(Profile profile, PulseSnapshot snapshot, double?[] readings, DateTime now)
     {

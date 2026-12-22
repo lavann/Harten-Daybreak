@@ -19,12 +19,13 @@ internal sealed class CommandStrip : Grid
     private readonly StackPanel _bottom = new();
     private readonly List<Button> _icons = [];
     private readonly List<Grid> _dividers = [];
-    private readonly Button _start, _pulse, _codex, _reminders, _notes, _pin, _usage, _clock;
+    private readonly Button _start, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock;
     private readonly TextBlock _startLabel = Text("Start", 11, Theme.BarInk);
     private readonly TextBlock _total = Text("–", 14, Theme.BarInk);
     private readonly TextBlock _active = Text("–", 14, Theme.BarAccent);
     private readonly TextBlock _attention = Text("–", 14, Theme.BarWarm);
-    private readonly Path _alert = Icon("M12,2 L23,21 H1 Z M12,9 V13 M12,17 v.4", Theme.BarWarm, 16);
+    private readonly Path _alert = Icon("M4,17 H20 L18,14 V10 C18,2 6,2 6,10 V14 Z M10,20 Q12,23 14,20 M12,2 V4", Theme.BarWarm, 19);
+    private readonly Border _inboxFrame = new() { CornerRadius = new CornerRadius(8), Padding = new Thickness(2, 6, 2, 6) };
     private readonly TextBlock _pending = Text("", 10.5, Theme.Bar);
     private readonly Border _badge = new();
     private readonly Ellipse _written = new() { Width = 6, Height = 6, Fill = Theme.BarWarm };
@@ -67,13 +68,14 @@ internal sealed class CommandStrip : Grid
         var counters = new StackPanel();
         counters.Children.Add(Count(Text("All", 11, Theme.BarMuted), _total));
         counters.Children.Add(Count(Icon("M1,12 H5 L8,4 13,20 16,9 19,12 H23", Theme.BarAccent, 17), _active));
-        counters.Children.Add(Count(_alert, _attention));
         var card = new Border
         {
             Background = Theme.BarAlt, BorderBrush = Tint(Theme.BarMuted, .2), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9), Padding = new Thickness(2, 4, 2, 4), Child = counters
         };
         _pulse = Add(_top, "pulse", "Open Agent Pulse", Fit(card));
+        _inboxFrame.Child = Count(_alert, _attention);
+        _inbox = Add(_top, "attention", "My Attention", Fit(_inboxFrame));
         _codex = AddIcon(_top, "codex", "Open the most recently active thread in Codex",
             Icon("M5,3 H19 Q22,3 22,6 V18 Q22,21 19,21 H5 Q2,21 2,18 V6 Q2,3 5,3 Z M7,8 L11,12 7,16 M13,16 H17", Theme.BarInk));
 
@@ -123,19 +125,29 @@ internal sealed class CommandStrip : Grid
         _clock = Add(_bottom, "date", "Date and time settings", new StackPanel { Children = { _time, _date } });
     }
 
+    internal void UpdateAttention(AttentionSnapshot data)
+    {
+        int count = data.Items.Count;
+        bool issue = data.Error != null || data.Unavailable != 0;
+        _attention.Text = count > 0 ? count.ToString() : issue ? "!" : "0";
+        _inboxFrame.Background = count > 0 ? Theme.BarWarm : Theme.BarAlt;
+        _alert.Stroke = _attention.Foreground = count > 0 ? Theme.Bar : issue ? Theme.BarWarm : Theme.BarMuted;
+        var details = data.Error ?? (data.Unavailable == 0 ? "" : $"{data.Unavailable} unavailable");
+        Describe(_inbox, $"My Attention · {count} total across all selected agents · " +
+            $"{data.Decisions} decisions, {data.Errors} errors, {data.Reviews} to review" +
+            (details.Length == 0 ? "" : " · " + details));
+    }
+
     internal void Update(Profile profile, PulseSnapshot snapshot, double?[] readings, DateTime now)
     {
         bool failed = !string.IsNullOrEmpty(snapshot.Error);
         bool ready = !failed && profile.PulseThreads.Length > 0 && snapshot.Agents.Count > 0;
         int active = snapshot.Agents.Count(a => a.Status == "Active");
-        int attention = snapshot.Agents.Count(a => a.Status is "Waiting" or "Error");
         _total.Text = ready ? snapshot.Agents.Count.ToString() : failed ? "!" : "–";
         _active.Text = ready ? active.ToString() : "–";
-        _attention.Text = ready ? attention.ToString() : "–";
         _total.Foreground = failed ? Theme.BarWarm : Theme.BarInk;
-        _alert.Stroke = _attention.Foreground = ready && attention > 0 ? Theme.BarWarm : Theme.BarMuted;
         string summary = ready
-            ? $"Agent Pulse · {_total.Text} total, {active} active, {attention} waiting or failed"
+            ? $"Agent Pulse · {_total.Text} total, {active} active"
             : failed ? "Agent Pulse · Local activity unavailable" : profile.PulseThreads.Length == 0
                 ? "Agent Pulse · Choose agents" : "Agent Pulse · Checking activity";
         if (snapshot.Scope != null) summary += " · " + snapshot.Scope;
@@ -176,7 +188,8 @@ internal sealed class CommandStrip : Grid
         double scale = Math.Clamp((height - 480) / 240, 0, 1);
         _startLabel.Visibility = height >= 560 ? Visibility.Visible : Visibility.Collapsed;
         _start.Height = height >= 560 ? 54 : 38;
-        _pulse.Height = 66 + Math.Round(12 * scale);
+        _pulse.Height = 48 + Math.Round(10 * scale);
+        _inbox.Height = 32 + Math.Round(8 * scale);
         _usage.Height = 70 + Math.Round(20 * scale);
         _clock.Height = 36 + Math.Round(10 * scale);
         double gap = 6 + Math.Round(8 * scale);
@@ -184,7 +197,7 @@ internal sealed class CommandStrip : Grid
         _bottom.Margin = new Thickness(0, 0, 0, gap / 2);
         foreach (var line in _dividers) line.Height = gap;
         _codex.Visibility = height >= 480 ? Visibility.Visible : Visibility.Collapsed;
-        double space = height - _start.Height - _pulse.Height - _usage.Height - _clock.Height - gap * (_dividers.Count + 1) - 4;
+        double space = height - _start.Height - _pulse.Height - _inbox.Height - _usage.Height - _clock.Height - gap * (_dividers.Count + 1) - 4;
         int visible = _icons.Count(b => b.Visibility == Visibility.Visible);
         foreach (var icon in _icons) icon.Height = Math.Clamp(Math.Floor(space / visible), 26, 48);
         _top.InvalidateMeasure();

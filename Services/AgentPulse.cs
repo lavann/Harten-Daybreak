@@ -33,6 +33,8 @@ internal sealed record ThreadChoice(string Id, string Name, DateTimeOffset? Upda
 }
 internal sealed record AgentEntry(string Id, string Name, string Status, string Summary, DateTimeOffset? Updated)
 {
+    internal bool Completed { get; init; }
+    internal bool PendingInput { get; init; }
     internal bool CanOpen => ConversationUrl(Id) != null;
     // Construct a local conversation URL from a canonical ID. Never use text from
     // an agent, a file path or a display name as a shell target.
@@ -197,7 +199,8 @@ internal sealed class TurnSample
 {
     private string _status = "Unknown", _summary = "";
     private DateTimeOffset? _updated, _sleepUntil;
-    private bool _boundary, _lastReport;
+    private bool _boundary, _lastReport, _sameTurn, _completed, _private;
+    private string _endTurnId = "";
     internal bool Sufficient => _boundary || (_updated != null && _summary.Length > 0);
 
     private static JsonElement Child(JsonElement obj, string key) =>
@@ -225,9 +228,18 @@ internal sealed class TurnSample
         return text[..cut].TrimEnd() + "…";
     }
 
+    // An empty preview or a redaction placeholder contains no visible report.
+    internal static bool HasReport(string clean)
+    {
+        foreach (var character in clean.EnumerateRunes())
+            if (Rune.IsLetterOrDigit(character) || Rune.IsSymbol(character)) return true;
+        return false;
+    }
+
     internal static TurnSample Parse(ReadOnlySpan<byte> bytes, bool truncated, bool privacy)
     {
-        var sample = new TurnSample();
+        var sample = new TurnSample { _private = privacy };
+        string? delivered = null;
         // Ignore an incomplete append and never interpret a cut-off initial line.
         int end = bytes.LastIndexOf((byte)'\n');
         while (end > 0)
@@ -244,42 +256,78 @@ internal sealed class TurnSample
                 var record = doc.RootElement;
                 if (reader.Read() || Child(record, "timestamp") is not { ValueKind: JsonValueKind.String } stamp ||
                     !stamp.TryGetDateTimeOffset(out var at)) continue;
-                sample.Observe(Field(record, "type"), Child(record, "payload"), at, privacy);
-                if (sample.Sufficient) break;
+                string kind = Field(record, "type");
+                var payload = Child(record, "payload");
+                // A successful hand-off to the question UI is not a user's answer.
+                // Only accept this exact acknowledgement beside its matching call.
+                if (delivered != null)
+                {
+                    if (kind == "response_item" && Field(payload, "type") is "function_call" or "custom_tool_call" &&
+                        Field(payload, "call_id") == delivered && Field(payload, "namespace") is "" or "functions" &&
+                        Field(payload, "name") is "functions.request_user_input_async" or "request_user_input_async" &&
+                        IsOpenRequest(payload) && at <= sample._updated)
+                    {
+                        sample._status = "Waiting";
+                        sample._summary = "";
+                    }
+                    delivered = null;
+                }
+                else if (sample._updated == null && kind == "response_item" &&
+                    Field(payload, "type") is "function_call_output" or "custom_tool_call_output" &&
+                    Field(payload, "call_id") is { Length: > 0 and <= 160 } id &&
+                    Child(payload, "output") is { ValueKind: JsonValueKind.String } ack &&
+                    (ack.ValueEquals("{\"accepted\":true}") || ack.ValueEquals("{\"accepted\": true}")))
+                    delivered = id;
+                sample.Observe(kind, payload, at, privacy);
+                if (sample.Sufficient && delivered == null) break;
             }
             catch (Exception e) when (e is JsonException or InvalidOperationException or ArgumentOutOfRangeException) { }
         }
+        sample._endTurnId = "";
         return sample;
     }
 
     private void Observe(string kind, JsonElement p, DateTimeOffset at, bool privacy)
     {
         // Read newest first. Never use prompts, reasoning, tool arguments or output
-        // as display text. Only a scheduled sleep's numeric duration is inspected.
+        // as display text. Sleep durations and delivery receipts are status signals.
         string type = Field(p, "type");
         if (_lastReport)
         {
-            // Some turns end silently. Keep the end time and state of that turn,
-            // and explicitly date a previous report instead of implying it is current.
-            if (kind == "event_msg" && type is "task_complete" or "turn_complete")
-                _summary = Clean(Field(p, "last_agent_message"), 200);
-            else if (kind == "response_item" && type == "message" && Field(p, "role") == "assistant")
-                Message(p);
-            if (_summary.Length > 0)
-                _summary = $"Earlier update ({at.ToLocalTime():g}) · {_summary}";
+            FindReport(kind, type, p, at);
+            return;
+        }
+        if (kind == "turn_context")
+        {
+            // A fresh context without a following activity record must not
+            // resurrect an unanswered question from a different turn.
+            _boundary = true;
             return;
         }
         if (kind == "event_msg")
         {
-            if (type is "task_complete" or "turn_complete" or "turn_aborted" or "task_failed" or "turn_failed")
+            if (type is "task_complete" or "turn_complete" or "turn_aborted" or "task_aborted" or "task_failed" or "turn_failed")
             {
                 _boundary = true;
                 if (_updated != null) return;
-                _status = type is "task_failed" or "turn_failed" ? "Error" : "Idle";
+                bool failed = type is "task_failed" or "turn_failed" || Field(p, "status") is "failed" or "error" ||
+                    Child(p, "success").ValueKind == JsonValueKind.False ||
+                    Child(p, "error").ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined);
+                bool aborted = type is "turn_aborted" or "task_aborted" ||
+                    Field(p, "status") is "aborted" or "interrupted" or "cancelled" or "canceled";
+                _status = failed ? "Error" : "Idle";
                 _updated = at;
-                if (!privacy) _summary = type == "turn_aborted" ? "Turn interrupted." : Clean(Field(p, "last_agent_message"), 240);
-                _lastReport = !privacy && _status == "Idle" && _summary.Length == 0;
-                _boundary = !_lastReport;
+                string text = aborted ? "Turn interrupted." : Clean(Field(p, "last_agent_message"), 240);
+                if (!privacy) _summary = text;
+                if (failed || aborted || Field(p, "phase") is not ("" or "final_answer") ||
+                    Field(p, "status") is not ("" or "success" or "completed" or "succeeded")) return;
+                _completed = HasReport(text);
+                if (text.Length == 0)
+                {
+                    _lastReport = _sameTurn = true;
+                    _endTurnId = Field(p, "turn_id");
+                    _boundary = false;
+                }
                 return;
             }
             if (type is "task_started" or "turn_started" or "user_message")
@@ -288,29 +336,42 @@ internal sealed class TurnSample
                 Mark(at);
                 return;
             }
-            if (type is "request_user_input" or "approval_request") Mark(at, "Waiting");
-            if (type is "item_completed" or "item_started" or "agent_message" or "exec_command_end")
+            if (type is "request_user_input" or "request_user_input_async" or "approval_request" or
+                "exec_approval_request" or "apply_patch_approval_request" or "request_permissions")
+                Mark(at, IsOpenRequest(p) ? "Waiting" : "Active");
+            if (type is "item_completed" or "item_started" or "agent_message" or "exec_command_begin" or
+                "exec_command_end" or "patch_apply_begin" or "patch_apply_end" or "approval_response" or
+                "exec_approval_response" or "apply_patch_approval_response" or "request_permissions_response" or
+                "user_input_response" or "request_user_input_response" or "request_user_input_async_response" or
+                "user_input" or "approval_result" or "approval_decision" or "request_user_input_result" or
+                "request_user_input_answer" or "exec_approval_decision" or "apply_patch_approval_decision")
             {
                 Mark(at);
                 if (privacy) { _summary = " "; return; }
                 if (type == "agent_message") _summary = Clean(Field(p, "message"), 240);
                 var item = Child(p, "item");
-                if (Field(item, "type") == "AgentMessage") Message(item);
+                if (type is "item_completed" or "item_started" && Field(item, "type") == "AgentMessage")
+                    _summary = Message(item);
             }
             return;
         }
         if (kind != "response_item") return;
+        if (type == "message" && Field(p, "role") == "user") Mark(at);
         if (type == "message" && Field(p, "role") == "assistant")
         {
             Mark(at);
             if (privacy) _summary = " ";
-            else Message(p);
+            else _summary = Message(p);
         }
         if (type is "function_call" or "custom_tool_call" or "function_call_output" or "custom_tool_call_output")
         {
-            if (type == "function_call" && _updated == null)
+            if (_updated == null && type is "function_call" or "custom_tool_call")
             {
-                if (Field(p, "name") == "request_user_input") Mark(at, "Waiting");
+                if (Field(p, "namespace") is "" or "functions" &&
+                    Field(p, "name") is "request_user_input" or "request_user_input_async" or
+                        "functions.request_user_input" or "functions.request_user_input_async" &&
+                    IsOpenRequest(p)) Mark(at, "Waiting");
+                Mark(at);
                 if (Field(p, "name") == "sleep" && Field(p, "namespace") == "clock")
                 {
                     using var args = JsonDocument.Parse(Field(p, "arguments"));
@@ -324,17 +385,66 @@ internal sealed class TurnSample
         }
     }
 
-    private void Message(JsonElement item)
+    private static bool IsOpenRequest(JsonElement item) =>
+        Field(item, "status") is "" or "pending" or "waiting" or "requested" or "open" or "in_progress" &&
+        Child(item, "answers").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null &&
+        Child(item, "answer").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null &&
+        Child(item, "response").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null &&
+        Child(item, "result").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null &&
+        Child(item, "resolved").ValueKind != JsonValueKind.True &&
+        Child(item, "approved").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null &&
+        Child(item, "decision").ValueKind is JsonValueKind.Undefined or JsonValueKind.Null;
+
+    private void FindReport(string kind, string type, JsonElement payload, DateTimeOffset at)
     {
-        if (Field(item, "phase") is not ("" or "commentary" or "final_answer")) return;
+        // Some records carry the final answer immediately before a silent end.
+        // A previous turn's report can still be displayed, but never counted.
+        string turnId = Field(payload, "turn_id");
+        var item = Child(payload, "item");
+        if ((_endTurnId != "" && turnId != "" && turnId != _endTurnId) || at > _updated ||
+            kind == "turn_context" ||
+            (kind == "event_msg" && type is "task_started" or "turn_started" or "user_message" or
+                "turn_aborted" or "task_aborted" or "turn_failed" or "task_failed" or "task_complete" or
+                "turn_complete" or "exec_command_end" or "approval_request" or "request_user_input" or "request_user_input_async") ||
+            (kind == "response_item" && (Field(payload, "role") == "user" ||
+                type is "function_call" or "function_call_output" or "custom_tool_call" or "custom_tool_call_output")))
+            _sameTurn = false;
+        if (_private && !_sameTurn) { _boundary = true; return; }
+
+        string text;
+        string phase = Field(payload, "phase");
+        if (kind == "event_msg" && type is "task_complete" or "turn_complete")
+            text = Clean(Field(payload, "last_agent_message"), 200);
+        else if (kind == "response_item" && type == "message" && Field(payload, "role") == "assistant")
+            text = Message(payload);
+        else if (kind == "event_msg" && type == "item_completed" && Field(item, "type") == "AgentMessage")
+        {
+            phase = Field(item, "phase");
+            text = Message(item);
+        }
+        else if (kind == "event_msg" && type == "agent_message" && phase == "final_answer")
+            text = Clean(Field(payload, "message"), 240);
+        else return;
+
+        if (text.Length == 0) return;
+        _completed = _sameTurn && phase == "final_answer" && HasReport(text);
+        _boundary = true;
+        if (!_private)
+            _summary = _completed ? text : $"Earlier update ({at.ToLocalTime():g}) · {text}";
+    }
+
+    private static string Message(JsonElement item)
+    {
+        if (Field(item, "phase") is not ("" or "commentary" or "final_answer")) return "";
         var content = Child(item, "content");
-        if (content.ValueKind != JsonValueKind.Array) return;
+        if (content.ValueKind != JsonValueKind.Array) return "";
         foreach (var part in content.EnumerateArray())
         {
             if (Field(part, "type") is not ("output_text" or "text" or "Text")) continue;
-            _summary = Clean(Field(part, "text"), 240);
-            if (_summary.Length != 0) break;
+            string text = Clean(Field(part, "text"), 240);
+            if (text.Length != 0) return text;
         }
+        return "";
     }
 
     private void Mark(DateTimeOffset stamp, string status = "Active")
@@ -362,6 +472,10 @@ internal sealed class TurnSample
             "Active" => "Turn in progress. No update yet.",
             _ => "No readable activity in the local session."
         };
-        return new AgentEntry(id, name, state, prefix + summary, _updated);
+        return new AgentEntry(id, _private ? "" : name, state, _private ? "" : prefix + summary, _updated)
+        {
+            Completed = state == "Idle" && _completed,
+            PendingInput = _status == "Waiting" && state is "Waiting" or "Stale"
+        };
     }
 }

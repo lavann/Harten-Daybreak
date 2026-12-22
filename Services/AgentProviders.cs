@@ -154,7 +154,7 @@ internal sealed class LocalJsonProvider(string folder) : IAgentProvider
                 continue;
             }
             if (row.Updated - now > TimeSpan.FromMinutes(2))
-                row = row with { Status = "Unknown" };
+                row = row with { Status = "Unknown", Completed = false, PendingInput = false };
             else if (row.Status is "Active" or "Waiting" && now - row.Updated > TimeSpan.FromMinutes(10))
                 row = row with { Status = "Stale" };
             rows.Add(row);
@@ -189,10 +189,18 @@ internal sealed class LocalJsonProvider(string folder) : IAgentProvider
             if (status is not ("Active" or "Waiting" or "Idle" or "Error" or "Stale" or "Unknown") ||
                 !item.TryGetProperty("updated", out var stamp) || !Timestamp(stamp, out var updated) ||
                 !item.TryGetProperty("name", out var title) || title.ValueKind != JsonValueKind.String) continue;
-            string name = privacy ? "" : TurnSample.Clean(title.GetString() ?? "", 130);
-            if (!privacy && name.Length == 0) continue;
-            string summary = privacy || selected == null ? "" : TurnSample.Clean(TurnSample.Field(item, "summary"), 240);
-            if (!result.TryAdd(id, new AgentEntry(id, privacy ? "" : "Local · " + name, status, summary, updated)))
+            string name = TurnSample.Clean(title.GetString() ?? "", 130);
+            if (name.Length == 0) continue;
+            bool declared = status == "Idle" && item.TryGetProperty("completed", out var flag) &&
+                flag.ValueKind == JsonValueKind.True;
+            string summary = selected == null || (privacy && !declared)
+                ? "" : TurnSample.Clean(TurnSample.Field(item, "summary"), 240);
+            var row = new AgentEntry(id, privacy ? "" : "Local · " + name, status, privacy ? "" : summary, updated)
+            {
+                Completed = declared && TurnSample.HasReport(summary),
+                PendingInput = status == "Waiting"
+            };
+            if (!result.TryAdd(id, row))
                 throw new InvalidDataException("The feed contains duplicate agent IDs.");
         }
         return result;

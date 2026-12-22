@@ -12,7 +12,7 @@ The aim is to return to a project’s windows, folders and agent conversations f
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 0.8.2
+## Shipped through 0.9.0
 
 | Version | What changed |
 | --- | --- |
@@ -22,6 +22,7 @@ The aim is to return to a project’s windows, folders and agent conversations f
 | 0.8.0 | Named window layouts with restore and one level of undo |
 | 0.8.1 | Optional reopening of missing Chrome Stable profiles for saved layouts |
 | 0.8.2 | Workspace links to agents, an optional Codex conversation to open on restore, and a [local JSON feed](docs/agent-providers.md) for other tools |
+| 0.9.0 | [My Attention](README.md#my-attention) lists decisions, errors and new reports. Command Centre gets a dedicated bell and attention widget. Classic keeps Agent Pulse. |
 
 ## Where we’re heading
 
@@ -29,8 +30,7 @@ These are directions for exploration. Version numbers indicate the intended orde
 
 | Target | Direction |
 | --- | --- |
-| Later 0.8.x | Explore optional web links, terminals and window layouts per project |
-| 0.9 | **My Attention** brings requests and errors together with an action to take in the source app |
+| 0.9.x | Refine My Attention and explore optional web links, terminals and window layouts per project |
 | 1.0 | Switch among running desktop apps and explore a taskbar alternative |
 | 1.1 | Connect project folders, File Explorer and Git activity |
 | 1.2 | Measure idle and active resource use, then reduce the largest costs |

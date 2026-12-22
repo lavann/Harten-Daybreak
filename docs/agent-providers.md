@@ -21,9 +21,12 @@ The file is a UTF-8 snapshot, up to 256 KiB, with a numeric `version` of `1` and
 | `name` | Short display name. Daybreak adds the **Local ·** prefix. |
 | `status` | One of `Active`, `Waiting`, `Idle`, `Error`, `Stale` or `Unknown`. |
 | `summary` | Optional short update suitable for display on a desktop. |
+| `completed` | Optional JSON boolean. Set to `true` for an `Idle` agent with a fresh, meaningful summary to put it in [My Attention](../README.md#my-attention) for review. Keep the timestamp stable until a new report arrives. |
 | `updated` | ISO 8601 timestamp with a time zone, such as `2026-10-14T08:21:00Z` or `2026-10-14T09:21:00+01:00`. |
 
 An **Active** or **Waiting** report older than ten minutes becomes **Stale**. Timestamps more than two minutes ahead of the local clock give **Unknown**. Invalid records are skipped. A malformed document, unsupported version, duplicate IDs or exceeded size limit can make the local feed unavailable. Other providers continue independently.
+
+**Waiting** and **Error** appear in My Attention automatically. **Waiting** that becomes stale appears as **Check request**. **Idle** with `completed: true` and a nonempty report is eligible for review for 24 hours from `updated`. A marked report with the same ID, category and timestamp stays hidden. Publish a new status when a request is resolved.
 
 Use a single writer. Write a complete snapshot to a temporary file in the same directory, then replace `agents.json` in one operation. Daybreak reads the file when you open the picker and during refreshes if local agents are selected. The file must be on a fixed local drive. The reader skips paths with symbolic links or junctions.
 
