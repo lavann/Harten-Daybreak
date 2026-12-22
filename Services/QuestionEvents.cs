@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 
 namespace Daybreak;
@@ -101,6 +102,18 @@ internal static class QuestionEvents
                 { Synchronous = sync, FieldId = ValidField(field) ? field : null });
         }
         return events;
+    }
+
+    internal static bool IsQueuedReply(string content, string call, int index)
+    {
+        try
+        {
+            return Replies(content, DateTimeOffset.MinValue).Any(e => e.CallId == call && e.Index == index);
+        }
+        catch (Exception error) when (error is JsonException or InvalidOperationException or ArgumentException)
+        {
+            return false;
+        }
     }
 
     private static IReadOnlyList<QuestionEvent> Replies(string content, DateTimeOffset at)

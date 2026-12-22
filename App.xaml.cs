@@ -115,6 +115,7 @@ public partial class App : Application
         _board.AgentTile.ResizeMoved += DragPulse;
         _board.AgentTile.ResizeEnded += EndPulseResize;
         _board.AgentTile.ResetSize += () => SavePulseSize(new PulseSize(1, 1));
+        _board.AgentTile.AnswerRequested += OpenQuestion;
     }
 
     private static Board NewBoard()
@@ -328,6 +329,7 @@ public partial class App : Application
         bool resetAgents = next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads);
         bool repaint = next.ThemeName != _profile.ThemeName;
         if (resetAgents || repaint) _attentionDetails?.Close();
+        if (resetAgents) _lastSend = null;
         if (resetAgents)
         {
             _reader = new AgentProviders();

@@ -9,8 +9,12 @@ namespace Daybreak;
 internal sealed record AttentionItem(AgentEntry Agent, string Kind)
 {
     internal string? QuestionKey { get; init; }
+    internal bool CanAnswer { get; init; }
+    internal ReplyState Delivery { get; init; }
     internal string Label => Kind switch
     {
+        "Decision" when Delivery == ReplyState.Queued => "Answer queued",
+        "Decision" when Delivery == ReplyState.Unconfirmed => "Check delivery",
         "Decision" when QuestionKey != null => "Unanswered question",
         "Decision" => Agent.Status == "Stale" ? "Check request" : "Needs a decision",
         "Error" => "Error",
@@ -80,7 +84,11 @@ internal sealed class AttentionInbox
                     Summary = profile.PulsePrivate ? "" : q.Text,
                     Status = "Waiting", Updated = q.At, PendingInput = true, Completed = false, Questions = []
                 };
-                items.Add(new(question, "Decision") { QuestionKey = q.Key });
+                items.Add(new(question, "Decision")
+                {
+                    QuestionKey = q.Key, CanAnswer = q.Async && !profile.PulsePrivate && agent.CanOpen &&
+                        !agent.QuestionCheckIncomplete && agent.Updated != null
+                });
             }
             var kind = Classify(agent, all.Checked);
             if (kind == "Decision" && agent.QuestionSignal && agent.Questions.Count > 0) continue;

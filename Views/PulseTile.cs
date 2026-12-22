@@ -51,6 +51,7 @@ internal sealed class PulseTile : Button
     internal event Action<double, double>? ResizeMoved;
     internal event Action? ResizeEnded;
     internal event Action? ResetSize;
+    internal event Action<string, string>? AnswerRequested;
 
     public PulseTile()
     {
@@ -146,7 +147,8 @@ internal sealed class PulseTile : Button
         Animate();
         var entries = privacy ? [] : data.Items.Select(i => i.Agent with
         {
-            Status = i.QuestionKey != null ? "Question" :
+            Status = i.Delivery == ReplyState.Queued ? "Queued" : i.Delivery == ReplyState.Unconfirmed ? "Check" :
+                i.CanAnswer ? "Answer" : i.QuestionKey != null ? "Question" :
                 i is { Kind: "Decision", Agent.Status: "Stale" } ? "Check" : i.Kind
         }).ToArray();
         ShowRows(entries, privacy ? null : data.Items);
@@ -239,8 +241,8 @@ internal sealed class PulseTile : Button
         {
             var key = Key(i);
             if (i == rows.Count || ((AgentRow)rows[i]).Key != key)
-                rows.Insert(i, new AgentRow());
-            ((AgentRow)rows[i]).Show(entries[i], key);
+                rows.Insert(i, new AgentRow((id, question) => AnswerRequested?.Invoke(id, question)));
+            ((AgentRow)rows[i]).Show(entries[i], key, attention?[i].CanAnswer == true);
         }
         if (anchorKey != null && rows.OfType<AgentRow>().FirstOrDefault(row => row.Key == anchorKey) is { } replacement &&
             replacement != anchor)
@@ -350,7 +352,9 @@ internal sealed class PulseTile : Button
         private readonly Path _launch = Stroke("M2,11 L11,2 M4,2 H11 V9", 13, 13, Accent);
         internal RowKey Key { get; private set; }
 
-        internal AgentRow()
+        private bool _canAnswer;
+
+        internal AgentRow(Action<string, string> answer)
         {
             Height = 47;
             Cursor = Cursors.Hand;
@@ -374,17 +378,20 @@ internal sealed class PulseTile : Button
             {
                 if (Tag is "pulse" or "attention") return;
                 e.Handled = true;
-                if (Key.Id is string id && Parent != null && IsVisible) CodexLink.Open(id);
+                if (Key.Id is not string id || Parent == null || !IsVisible) return;
+                if (_canAnswer && Key.Question is { } question) answer(id, question);
+                else CodexLink.Open(id);
             };
         }
 
-        internal void Show(AgentEntry? entry, RowKey key = default)
+        internal void Show(AgentEntry? entry, RowKey key = default, bool canAnswer = false)
         {
             Key = entry == null ? default : key;
+            _canAnswer = canAnswer;
             bool attention = Key.Kind != null;
             Tag = entry is { CanOpen: false } ? attention ? "attention" : "pulse" : null;
-            _launch.Visibility = entry?.CanOpen == true ? Visibility.Visible : Visibility.Collapsed;
-            string destination = entry?.CanOpen == true ? "Codex" : attention ? "My Attention" : "Agent Pulse";
+            _launch.Visibility = entry?.CanOpen == true && !canAnswer ? Visibility.Visible : Visibility.Collapsed;
+            string destination = canAnswer ? "My Attention" : entry?.CanOpen == true ? "Codex" : attention ? "My Attention" : "Agent Pulse";
             ToolTip = entry == null ? null : $"Open {entry.Name} in {destination}";
             if (Key.Question != null && entry != null) ToolTip += $"\n{entry.Summary}";
             IsEnabled = entry != null;
@@ -395,7 +402,7 @@ internal sealed class PulseTile : Button
             AutomationProperties.SetName(this, entry == null ? "" : $"Open {_name.Text} in {destination}. {_status.Text}. {_summary.Text}");
             _status.Foreground = entry?.Status switch
             {
-                "Review" => Accent, "Active" => Theme.Positive, "Waiting" or "Stale" or "Decision" or "Check" or "Question" => Theme.Warning,
+                "Review" or "Answer" => Accent, "Active" or "Queued" => Theme.Positive, "Waiting" or "Stale" or "Decision" or "Check" or "Question" => Theme.Warning,
                 "Error" => Theme.Danger, _ => Muted
             };
         }

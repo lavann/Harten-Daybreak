@@ -64,13 +64,14 @@ internal sealed class AgentPulse
     private sealed record Source(string File, ThreadChoice Choice);
     private sealed record Cached(string Path, long Length, DateTime Written, bool Private, TurnSample Sample);
 
+    internal static string LocalHome => Environment.GetEnvironmentVariable("CODEX_HOME") is { } path &&
+        !string.IsNullOrWhiteSpace(path) ? path :
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex");
+
     internal AgentPulse(string? home = null, string? questionFolder = null)
     {
         _questions = new QuestionTracker(questionFolder);
-        string? configured = home ?? Environment.GetEnvironmentVariable("CODEX_HOME");
-        _home = string.IsNullOrWhiteSpace(configured)
-            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex")
-            : configured;
+        _home = string.IsNullOrWhiteSpace(home) ? LocalHome : home;
     }
 
     internal IReadOnlyList<ThreadChoice> Choices() =>

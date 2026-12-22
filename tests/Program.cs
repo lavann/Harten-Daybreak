@@ -26,6 +26,8 @@ try
     AttentionChecks.Run(folder, Expect);
     QuestionEventChecks.Run(Expect);
     QuestionTrackerChecks.Run(folder, Expect);
+    QuestionReplyChecks.Run(folder, Expect);
+    CodexQueueChecks.Run(folder, Expect);
     FocusChecks.Run(folder, Expect);
     StartChecks.Run(folder, Expect);
     if (args is ["--benchmark"]) PulseBenchmark.Run(folder);

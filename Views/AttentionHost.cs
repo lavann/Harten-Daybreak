@@ -17,6 +17,7 @@ public partial class App
     {
         var next = _profile.PulseThreads.Length == 0 ? AttentionSnapshot.Empty :
             (_inbox ??= new AttentionInbox(Profile.Folder)).Build(_allAgents, _profile);
+        next = WithReplyStatus(next);
         bool changed = force || next.Error != _attention.Error || next.CanUndo != _attention.CanUndo ||
             next.Unavailable != _attention.Unavailable || !_attention.Items.SequenceEqual(next.Items);
         _attention = next;
@@ -55,6 +56,7 @@ public partial class App
         _attentionDetails = view;
         view.Closed += (_, _) => _attentionDetails = null;
         view.MarkReviewed = item => Review(item);
+        view.AnswerRequested = AnswerQuestion;
         view.UndoReview = () => Review(null);
         view.OpenPulse = () =>
         {

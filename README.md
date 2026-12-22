@@ -138,26 +138,39 @@ Click the **bell** on the toolbar or the widget heading to see the whole list. W
 
 | Group | What appears |
 | --- | --- |
-| Decisions | Unanswered Codex questions and current requests for input or approval. Older unconfirmed status signals appear as **Check request**. Answer in the source app. |
+| Decisions | Answer supported asynchronous Codex questions directly in Daybreak. Handle approvals, blocking prompts and other requests in the source app. Older unconfirmed signals appear as **Check request**. |
 | Errors | A failed turn or an error reported by a local feed. |
 | Ready to review | A completed turn with a fresh final report from the past 24 hours, or an explicit completion from a local feed. A silent finish, interrupted turn or earlier update does not qualify. |
 
 ![My Attention in Harten colours with one fictional decision, one build error and one completed report](docs/my-attention.png)
 
-**Open in Codex** takes you to the conversation. Opening it leaves the item on the list. **Mark reviewed** hides that error or report locally across restarts. **Undo review** reverses the most recent mark during this session. A newer report can appear again. Decisions stay with the source app and cannot be dismissed here. Daybreak never approves, retries or sends messages on your behalf.
+**Open in Codex** takes you to the conversation. Opening it leaves the item on the list. **Mark reviewed** hides that error or report locally across restarts. **Undo review** reverses the most recent mark during this session. A newer report can appear again. Decisions cannot be marked reviewed.
+
+### Answer from My Attention
+
+1. Click a question labelled **Answer** on the desktop, or open the bell and select **Answer** under the question. Check the agent name, thread and question.
+2. Choose a suggested answer or type your own. Suggestions fill an editable draft. Enter starts a new line. Cancel discards the draft.
+3. Select **Send answer** to queue one message in that conversation. This can resume work with the chat’s permissions and use its model. A busy chat may wait for the next turn, and an unloaded chat may wait until it is reopened.
+
+![An example Daybreak answer dialog with three suggestions, a multiline draft and an explicit Send answer button](docs/answer.png)
+
+**Queued** means Codex accepted the message. The row remains until Daybreak sees the matching reply or cancellation. **Check queue** looks for a pending answer without sending another one. A message can leave the queue before it appears in the conversation. If delivery is uncertain, check the conversation before enabling another attempt. Daybreak never retries automatically.
+
+This feature uses the [Codex app server](https://learn.chatgpt.com/docs/app-server) bundled with the OpenAI Codex Windows app and its [local message queue](https://learn.chatgpt.com/docs/developer-commands). Daybreak verifies the local thread and original question again before sending. The asynchronous reply format is a Codex implementation detail that may change. If verification fails or the app is incompatible, use **Open in Codex**. Daybreak does not answer approvals, permissions, synchronous prompts or local feed entries.
 
 ### How Daybreak tracks replies
 
 For selected local Codex conversations, Daybreak follows structured question requests and matches replies by thread, request and question. It also recognises explicit cancellation or delivery failure. Progress updates, other messages, completed work, opening the conversation and restarting Daybreak leave an unanswered question in place. There is no age limit for a tracked question. A later report can still replace an earlier report.
 
-Ask and answer using the Codex question controls. Daybreak cannot infer questions or answers from ordinary chat text. If Codex does not record a matching reply locally, a question can remain visible. Approval status and local JSON feeds still depend on the latest provider update. Missing or stale activity is flagged separately. No model calls are used.
+Use **Answer** in My Attention or the Codex question controls. Daybreak cannot infer questions or answers from ordinary chat text. If Codex does not record a matching reply locally, a question can remain visible. Approval status and local JSON feeds still depend on the latest provider update. Missing or stale activity is flagged separately. Monitoring uses no model calls.
 
 Daybreak starts with the last 1 MiB of each selected session, so it can miss questions from before tracking began. It then follows appended records in order, including work done while Daybreak was closed. Catch-up runs in batches of up to 4 MiB per thread per refresh. Individual records over 512 KiB are skipped. Tracking is bounded to 512 open questions across the selection. Keep a conversation selected for continuous tracking.
 
-**Private display** shows counts only. The local folder `%LOCALAPPDATA%\Harten\Daybreak` holds two files for My Attention.
+**Private display** shows counts only and disables direct replies. My Attention uses these files under `%LOCALAPPDATA%\Harten\Daybreak`.
 
 - `questions.json` stores thread IDs, file positions, timestamps, fingerprints and hashed request identifiers. Daybreak re-reads the original question for display when available. It does not save the question, options or your answer in this file.
 - `attention.json` stores up to 512 reviewed items by agent ID, category and timestamp. It contains no message text.
+- `reply-status.json` stores question fingerprints and delivery states after a send attempt. Daybreak does not save drafts or answers. Codex stores a submitted message, including the original question and your answer, in its own queue and conversation history.
 
 In **Settings → Command Centre → My Attention on the desktop**, choose **Always** (default), **Only when needed** or **Sidebar only**. The last option hides the agent widget and leaves the bell and Start available. Clearing the Pulse selection turns off both agent widgets.
 
@@ -212,7 +225,7 @@ Updates are short excerpts of visible assistant messages. If the most recent tur
 
 Pulse uses the local `sessions` directory and optional `session_index.jsonl` under `CODEX_HOME`, defaulting to `%USERPROFILE%\.codex`. It discovers local rollout files by ID. For current status it reads up to the last 1 MiB of each selected changed file and caches a small result in memory. [Question tracking](#how-daybreak-tracks-replies) separately follows new records. The layout and event formats are implementation details that may change across Codex versions. Archived, cloud-only and unsaved sessions without local rollouts are outside its scope.
 
-Daybreak saves the selection, privacy preference and widget dimensions in the existing settings file. It sends no session data to a network service, makes no model requests and does not modify Codex files or control agents. The reader excludes prompts, reasoning and tool output from display. Filters reduce common sensitive text in excerpts, but titles and assistant messages can still contain confidential information. Use **Private display** to hide them.
+Daybreak saves the selection, privacy preference and widget dimensions in the existing settings file. Monitoring reads local files and does not make model requests. The [answer dialog](#answer-from-my-attention) uses Codex’s local app server for deliberate sends and queue checks. Daybreak does not edit Codex session files. The reader excludes prompts, reasoning and tool output from display. Filters reduce common sensitive text in excerpts, but titles and assistant messages can still contain confidential information. The answer dialog shows the original question and suggested choices. Use **Private display** to hide individual activity.
 
 ## What works
 

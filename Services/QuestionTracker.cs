@@ -10,7 +10,7 @@ using System.Text.Json.Serialization;
 
 namespace Daybreak;
 
-internal sealed record PendingQuestion(string Key, DateTimeOffset At, string Text);
+internal sealed record PendingQuestion(string Key, DateTimeOffset At, string Text, bool Async = false);
 
 // Activity is a snapshot. Questions form a separate stream of requests and replies.
 // The worker advances only through complete JSONL records. A checkpoint carries
@@ -40,6 +40,17 @@ internal sealed class QuestionTracker(string? folder)
     private Dictionary<string, Cursor> _threads = new();
     private bool _loaded, _dirty, _readOnly, _privacy, _writeFailed, _full;
     internal bool SaveFailed => _writeFailed || _full;
+
+    internal static string KeyFor(string call, int index) => Hash(call) + ":" + index;
+
+    internal static (long Offset, int Size)? Location(string folder, string thread, string key, DateTimeOffset at)
+    {
+        var tracker = new QuestionTracker(folder);
+        tracker.Load(Path.Combine(folder, FileName));
+        if (tracker.SaveFailed || !tracker._threads.TryGetValue(thread.ToLowerInvariant(), out var cursor)) return null;
+        var marker = cursor.Pending.FirstOrDefault(q => !q.Sync && q.At == at && q.Key == key);
+        return marker == null ? null : (marker.Offset, marker.Size);
+    }
 
     internal void Begin(IReadOnlyList<string> selected, bool privacy)
     {
@@ -76,7 +87,7 @@ internal sealed class QuestionTracker(string? folder)
         if (!_threads.TryGetValue(entry.Id, out var cursor)) return entry;
         if (cursor.Pending.Count == 0 && !cursor.More) return entry;
         var rows = cursor.Rows ??= cursor.Pending.Select(q =>
-            new PendingQuestion(q.Key, q.At, _privacy ? "" : q.Text ?? Placeholder)).ToArray();
+            new PendingQuestion(q.Key, q.At, _privacy ? "" : q.Text ?? Placeholder, !q.Sync && !_privacy && q.Text != null)).ToArray();
         return entry with { Questions = rows, QuestionCheckIncomplete = cursor.More };
     }
 

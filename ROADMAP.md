@@ -12,7 +12,7 @@ The aim is to return to a project’s windows, folders and agent conversations f
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 0.9.1
+## Shipped through 0.9.2
 
 | Version | What changed |
 | --- | --- |
@@ -24,6 +24,7 @@ The aim is to return to a project’s windows, folders and agent conversations f
 | 0.8.2 | Workspace links to agents, an optional Codex conversation to open on restore, and a [local JSON feed](docs/agent-providers.md) for other tools |
 | 0.9.0 | [My Attention](README.md#my-attention) lists decisions, errors and new reports. Command Centre gets a dedicated bell and attention widget. Classic keeps Agent Pulse. |
 | 0.9.1 | [Unanswered Codex questions](README.md#how-daybreak-tracks-replies) stay visible across new activity and restarts. Each answer clears its matching question. |
+| 0.9.2 | [Answer asynchronous questions](README.md#answer-from-my-attention) from the widget or the bell, with editable drafts and delivery tracking. |
 
 ## Where we’re heading
 

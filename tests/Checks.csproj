@@ -14,6 +14,10 @@
     <Compile Include="../Services/Attention.cs" Link="Attention.cs" />
     <Compile Include="../Services/QuestionEvents.cs" Link="QuestionEvents.cs" />
     <Compile Include="../Services/QuestionTracker.cs" Link="QuestionTracker.cs" />
+    <Compile Include="../Services/QuestionReply.cs" Link="QuestionReply.cs" />
+    <Compile Include="../Services/ReplyLedger.cs" Link="ReplyLedger.cs" />
+    <Compile Include="../Services/CodexQueue.cs" Link="CodexQueue.cs" />
+    <Compile Include="../Services/CodexProcess.cs" Link="CodexProcess.cs" />
     <Compile Include="../Services/WorkspaceFocus.cs" Link="WorkspaceFocus.cs" />
     <Compile Include="../Services/Profile.cs" Link="Profile.cs" />
     <Compile Include="../Services/PulseSize.cs" Link="PulseSize.cs" />

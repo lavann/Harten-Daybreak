@@ -17,6 +17,7 @@ internal sealed class AttentionDetails : Window
     private readonly bool _privacy;
     private readonly TextBlock _status = Label("", Theme.Muted, 13);
     private readonly TextBlock _notice = Label("", Theme.Warning, 13);
+    private readonly TextBlock _replyStatus = Label("", Theme.Accent, 13, true);
     private readonly TextBlock _hint = Label("Marking an item reviewed only changes this list in Daybreak.", Theme.Muted, 13);
     private readonly TextBlock _empty = Label("", Theme.Muted, 15, true);
     private readonly Dictionary<string, TextBlock> _counts = new();
@@ -34,6 +35,14 @@ internal sealed class AttentionDetails : Window
     internal Action<AttentionItem>? MarkReviewed { get; set; }
     internal Action? UndoReview { get; set; }
     internal Action? OpenPulse { get; set; }
+    internal Action<AttentionItem>? AnswerRequested { get; set; }
+
+    internal void ReplyStatus(string text)
+    {
+        if (_closed || _privacy) return;
+        _replyStatus.Text = text;
+        _replyStatus.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     internal AttentionDetails(Window? owner, bool privacy)
     {
@@ -119,6 +128,10 @@ internal sealed class AttentionDetails : Window
             _hint.Visibility = Visibility.Collapsed;
             Place(root, _hint, Dock.Top);
             Place(root, _notice, Dock.Top);
+            _replyStatus.Margin = new Thickness(22, 0, 22, 12);
+            _replyStatus.Visibility = Visibility.Collapsed;
+            AutomationProperties.SetLiveSetting(_replyStatus, AutomationLiveSetting.Polite);
+            Place(root, _replyStatus, Dock.Top);
             _scroll.Content = _rows;
             AutomationProperties.SetName(_scroll, "Items needing attention");
             root.Children.Add(new Border
@@ -246,6 +259,19 @@ internal sealed class AttentionDetails : Window
         Button? open = null, review = null;
         bool Current(Button button) => !_closed && !_privacy && button.IsVisible && view.Parent == _rows &&
             _visible.Any(row => row.View == view);
+        if (item.CanAnswer && agent.CanOpen && item.QuestionKey != null && item.Kind == "Decision")
+        {
+            bool sent = item.Delivery != ReplyState.None;
+            var answer = ActionButton(sent ? "Check queue" : "Answer", primary: !sent, compact: true);
+            answer.ToolTip = sent ? "Check whether Codex still has this answer queued" : "Answer here in My Attention";
+            AutomationProperties.SetName(answer, $"{answer.Content} · {name}");
+            AutomationProperties.SetHelpText(answer, agent.Summary);
+            answer.Click += (_, _) =>
+            {
+                if (Current(answer)) AnswerRequested?.Invoke(item);
+            };
+            actions.Children.Add(answer);
+        }
         if (agent.CanOpen)
         {
             open = ActionButton("Open in Codex ↗", compact: true);
