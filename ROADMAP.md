@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 1.0.2
+## Shipped through 1.1.0
 
 | Version | What changed |
 | --- | --- |
@@ -32,6 +32,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 1.0.0 | [Application switching](README.md#application-switching) adds running app icons, grouped windows and a searchable picker to the Command Centre sidebar. |
 | 1.0.1 | [Windows taskbar and system tray](README.md#windows-taskbar-and-system-tray) adds opt-in taskbar auto-hide, restoration and a shortcut to the Windows tray. |
 | 1.0.2 | Changing Windows taskbar auto-hide preserves the Daybreak sidebar and explains unsupported positions and existing Windows preferences. |
+| 1.1.0 | [Daybreak Task Manager](README.md#daybreak-task-manager) adds local CPU and memory history, process groups and a searchable, sortable process list. |
 
 ## Where we’re heading
 
@@ -39,7 +40,8 @@ These are directions for exploration. Version numbers indicate the intended orde
 
 | Target | Direction |
 | --- | --- |
-| 1.1 | Connect project folders, File Explorer and Git activity |
+| Upcoming | Connect project folders, File Explorer and Git activity |
+| Upcoming | Explore reversible Task Manager integration with a reliable way back to the Windows tool |
 | 1.2 | Measure idle and active resource use, then reduce the largest costs |
 | 1.3 | Expand provider support and investigate Claude Code and VS Code integrations |
 | 1.5 | Explore natural-language commands and automation with review before consequential actions |

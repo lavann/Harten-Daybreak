@@ -35,6 +35,7 @@ internal sealed record Profile
     internal bool PrivateWindows => PulsePrivate || HideWindowTitles;
     public string ThemeName { get; init; } = "Daybreak";
     public string StartShortcut { get; init; } = "Ctrl+Alt+Space";
+    public bool TaskManagerShortcut { get; init; }
     public bool Weather { get; init; }
     public string City { get; init; } = "London";
     public double Latitude { get; init; } = 51.507;

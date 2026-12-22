@@ -72,7 +72,7 @@ internal static class SystemLinks
         try
         {
             var target = Target(key);
-            using var process = Process.Start(new ProcessStartInfo(target) { UseShellExecute = !Path.IsPathFullyQualified(target) });
+            using var process = Process.Start(new ProcessStartInfo(target) { UseShellExecute = key == "taskmgr" || !Path.IsPathFullyQualified(target) });
         }
         catch (Exception e) when (e is IOException or Win32Exception or InvalidOperationException or UnauthorizedAccessException)
         {

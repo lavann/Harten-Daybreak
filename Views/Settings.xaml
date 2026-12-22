@@ -235,6 +235,9 @@
      <RadioButton x:Name="StartOff" Grid.Column="2" Content="Off"/>
     </Grid>
     <TextBlock Style="{StaticResource Hint}">If another app uses the shortcut, open Daybreak Start from the toolbar or the system tray.</TextBlock>
+     <TextBlock Style="{StaticResource Title}">Daybreak Task Manager</TextBlock>
+     <CheckBox x:Name="TasksKey">Use Ctrl+Alt+T when available</CheckBox>
+     <TextBlock Style="{StaticResource Hint}">Click the CPU and memory meters to see live processes. Ctrl+Shift+Esc stays with Windows.</TextBlock>
     <Separator Margin="0,14,0,0" Background="{DynamicResource DbLine}"/>
     <TextBlock Style="{StaticResource Title}">Desktop widgets</TextBlock>
     <TextBlock Style="{StaticResource Hint}">Drag widgets in Preview or on the desktop. Daybreak saves each position when you drop it. Use the sunrise tray icon to return to Preview or quit.</TextBlock>

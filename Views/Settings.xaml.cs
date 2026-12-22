@@ -46,6 +46,7 @@ internal partial class Settings : Window
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
         RunningApps.IsChecked = state.ShowRunningApps;
         WindowKey.IsChecked = state.WindowShortcut;
+        TasksKey.IsChecked = state.TaskManagerShortcut;
         HideTitles.IsChecked = state.HideWindowTitles;
         (state.AttentionWidget switch { "Always" => AlwaysShow, "Off" => SidebarOnly, _ => WhenNeeded }).IsChecked = true;
         ClassicMode.Checked += (_, _) => UpdateResetButton();
@@ -202,6 +203,7 @@ internal partial class Settings : Window
             BarAutoHide = BarAutoHide.IsChecked == true, BarRight = BarRight.IsChecked == true,
             ThemeName = _theme,
             StartShortcut = StartSpace.IsChecked == true ? "Ctrl+Alt+Space" : StartD.IsChecked == true ? "Ctrl+Alt+D" : "Off",
+            TaskManagerShortcut = TasksKey.IsChecked == true,
             // Dragging the tile can produce fractional percentages. Keep untouched dimensions exact.
             PulseWidthFactor = PulseWidth.Value == _initialWidth ? _initial.PulseWidthFactor : Math.Round(PulseWidth.Value) / 100,
             PulseHeightFactor = PulseHeight.Value == _initialHeight ? _initial.PulseHeightFactor : Math.Round(PulseHeight.Value) / 100,

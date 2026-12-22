@@ -163,6 +163,7 @@ internal sealed partial class CommandBar : Window
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
         Add("Switch windows", "switch-windows");
+        Add("Daybreak Task Manager", "tasks");
         Add("My Attention", "attention");
         Add("Save current workspace…", "save-workspace");
         Add("Show all selected agents", "all-agents");

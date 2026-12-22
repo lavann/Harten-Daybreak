@@ -23,6 +23,8 @@ try
     ProjectLaunchChecks.Run(folder, Expect);
     CheckIndependentSizing();
     CheckWeather();
+    ProcessMonitorChecks.Run(Expect);
+    ProcessListChecks.Run(Expect);
     CheckWallpaper();
     PulseChecks.Run(folder, Expect);
     AgentProviderChecks.Run(folder, Expect);
@@ -116,6 +118,10 @@ void CheckProfiles()
     var classic = Profile.Load(folder);
     Expect(!classic.CommandCentre && !classic.BarAutoHide && !classic.BarRight, "existing installs keep Classic");
     Expect(!classic.AutoHideWindowsTaskbar, "existing profiles leave the Windows taskbar alone");
+    Expect(!classic.TaskManagerShortcut, "existing profiles leave the Task Manager shortcut off");
+    (classic with { TaskManagerShortcut = true, StartShortcut = "Off" }).Save(folder);
+    Expect(Profile.Load(folder) is { TaskManagerShortcut: true, StartShortcut: "Off" },
+        "Daybreak Task Manager shortcut is independent of Start");
     (classic with { CommandCentre = true, AutoHideWindowsTaskbar = true, BarAutoHide = false }).Save(folder);
     Expect(Profile.Load(folder) is { AutoHideWindowsTaskbar: true, BarAutoHide: false },
         "Windows auto-hide is independent of the fixed Daybreak sidebar");

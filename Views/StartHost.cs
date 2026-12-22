@@ -9,6 +9,9 @@ namespace Daybreak;
 public partial class App
 {
     private const int StartKeyId = 0x4443;
+    private const int TasksKeyId = 0x4446;
+    private bool _tasksRegistered;
+    private Forms.ToolStripMenuItem? _tasksMenuItem;
     private HwndSource? _startSource;
     private string _registeredShortcut = "";
     private Forms.ToolStripMenuItem? _startMenuItem;
@@ -18,26 +21,30 @@ public partial class App
     {
         UnregisterStartShortcut();
         uint key = _profile.StartShortcut switch { "Ctrl+Alt+Space" => 0x20, "Ctrl+Alt+D" => 0x44, _ => 0 };
-        if (key != 0)
+        if (key != 0 || _profile.TaskManagerShortcut)
         {
             var hwnd = new WindowInteropHelper(_preview).Handle;
-            if (HwndSource.FromHwnd(hwnd) is { } source && RegisterHotKey(hwnd, StartKeyId, 0x4003, key))
+            if (HwndSource.FromHwnd(hwnd) is { } source)
             {
                 _startSource = source;
                 source.AddHook(HandleStartKey);
-                _registeredShortcut = _profile.StartShortcut;
+                if (key != 0 && RegisterHotKey(hwnd, StartKeyId, 0x4003, key))
+                    _registeredShortcut = _profile.StartShortcut;
+                _tasksRegistered = _profile.TaskManagerShortcut && RegisterHotKey(hwnd, TasksKeyId, 0x4003, 0x54);
             }
         }
         if (_startMenuItem != null) _startMenuItem.ShortcutKeyDisplayString = _registeredShortcut;
+        if (_tasksMenuItem != null) _tasksMenuItem.ShortcutKeyDisplayString = _tasksRegistered ? "Ctrl+Alt+T" : "";
         _bar?.SetStartShortcut(_registeredShortcut);
     }
 
     private nint HandleStartKey(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
-        if (message == 0x0312 && wParam == StartKeyId)
+        bool tasks = wParam == TasksKeyId && _tasksRegistered;
+        if (message == 0x0312 && (tasks || (wParam == StartKeyId && _registeredShortcut.Length > 0)))
         {
             handled = true;
-            Dispatcher.InvokeAsync(() => Dispatch("search"));
+            Dispatcher.InvokeAsync(() => Dispatch(tasks ? "tasks" : "search"));
         }
         return 0;
     }
@@ -46,10 +53,12 @@ public partial class App
     {
         if (_startSource is { IsDisposed: false } source)
         {
-            UnregisterHotKey(source.Handle, StartKeyId);
+            if (_registeredShortcut.Length > 0) UnregisterHotKey(source.Handle, StartKeyId);
+            if (_tasksRegistered) UnregisterHotKey(source.Handle, TasksKeyId);
             source.RemoveHook(HandleStartKey);
         }
         _registeredShortcut = "";
+        _tasksRegistered = false;
         _startSource = null;
     }
 

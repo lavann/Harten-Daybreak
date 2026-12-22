@@ -29,8 +29,8 @@
     <TextBlock FontSize="11" TextDecorations="Underline">Open-Meteo</TextBlock>
    </Button>
   </Grid>
-  <Button x:Name="MeterTile" Width="316" Height="152" Style="{StaticResource Tile}" Tag="taskmgr"
-          AutomationProperties.Name="System usage. Open Task Manager" ToolTip="Open Task Manager" Padding="8,0">
+  <Button x:Name="MeterTile" Width="316" Height="152" Style="{StaticResource Tile}" Tag="tasks"
+          AutomationProperties.Name="System usage. Open Daybreak Task Manager" ToolTip="Open Daybreak Task Manager" Padding="8,0">
    <UniformGrid x:Name="Gauges" Columns="4" VerticalAlignment="Center"/>
   </Button>
   <Button x:Name="ReminderTile" Width="152" Height="152" Style="{StaticResource Tile}" Tag="reminders" ToolTip="Edit reminders" Padding="13,12" AutomationProperties.Name="Edit reminders">

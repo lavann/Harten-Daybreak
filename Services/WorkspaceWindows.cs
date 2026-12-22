@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
@@ -75,8 +76,17 @@ internal static class WorkspaceWindows
             if (IsIconic(owner))
             {
                 const int restore = 9; // SW_RESTORE preserves the previous maximized state.
-                if (!ShowWindowAsync(owner, restore)) return false;
-                for (int i = 0; i < 16 && IsIconic(owner); i++) await Task.Delay(25);
+                if (!ShowWindowAsync(owner, restore))
+                {
+                    // Windows can deny a normal process the right to restore Task Manager.
+                    // Ask the system app to show itself, once, only for the original live selection.
+                    string? command = RestoreCommand(window.ImagePath, Marshal.GetLastPInvokeError());
+                    if (command == null || !StillMatches(window, switching: true) || !Responsive(window, owner) ||
+                        !IsIconic(owner) || before == 0 || Foreground != before) return false;
+                    using var request = Process.Start(new ProcessStartInfo(command) { UseShellExecute = true });
+                }
+                // A successful request is not evidence that the selected window actually came back.
+                for (int i = 0; i < 60 && IsIconic(owner); i++) await Task.Delay(25);
                 if (IsIconic(owner) || !StillMatches(window, switching: true)) return false;
             }
 
@@ -102,6 +112,14 @@ internal static class WorkspaceWindows
             return false;
         }
         catch (Exception ex) when (Unavailable(ex)) { return false; }
+    }
+
+    internal static string? RestoreCommand(string? imagePath, int error)
+    {
+        const int accessDenied = 5;
+        if (error != accessDenied) return null;
+        string command = Path.Combine(Environment.SystemDirectory, "Taskmgr.exe");
+        return string.Equals(imagePath, command, StringComparison.OrdinalIgnoreCase) ? command : null;
     }
 
     private static nint ActivationTarget(LiveWindow window)
@@ -181,6 +199,7 @@ internal static class WorkspaceWindows
             // selected window. Never use the title alone as authority to move it.
             var current = Inspect(window.Handle, desktops, false, new StringBuilder(512), switching);
             return current != null && current.ProcessId == window.ProcessId &&
+                (!switching || string.Equals(current.ImagePath, window.ImagePath, StringComparison.OrdinalIgnoreCase)) &&
                 current.Info.SessionKey == window.Info.SessionKey && current.Info.AppKey == window.Info.AppKey;
         }
         finally { Marshal.ReleaseComObject(desktops); }
@@ -384,7 +403,7 @@ internal static class WorkspaceWindows
     [DllImport("user32.dll")] private static extern nint GetLastActivePopup(nint hwnd);
     [DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint hwnd);
     [DllImport("user32.dll")] private static extern bool IsHungAppWindow(nint hwnd);
-    [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint hwnd, int command);
+    [DllImport("user32.dll", SetLastError = true)] private static extern bool ShowWindowAsync(nint hwnd, int command);
     [DllImport("user32.dll")] private static extern nint GetWindow(nint hwnd, uint command);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] private static extern int GetWindowLongW(nint hwnd, int index);

@@ -217,7 +217,7 @@ internal sealed partial class CommandBar
         {
             if (_switcher is { IsActive: false } && !IsMouseOver) _switcher.Close();
             if (_switcher == null && WorkspaceWindows.Foreground == _source?.Handle) ShowSwitcher(null);
-            _switcher?.Notice("Windows couldn’t switch to that window. Check whether it’s still open.");
+            _switcher?.Notice("Windows couldn’t bring this window forward. Try Alt+Tab.");
         }
         RefreshRunningApps();
     }

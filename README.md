@@ -129,7 +129,7 @@ Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classi
 - **Agents** searches the agents selected in Pulse. Search for **Active** to find running agents. A name like “Reviewer 12” also matches “R12”. A Codex result opens its conversation. A local feed result shows a read-only status report. Private display hides agents and linked projects, even under Pinned or Recent.
 - **Projects and folders** are opt-in. Choose **Add place**, browse to a folder on a local drive and give it a display name. A project can also link to one selected Codex conversation. Opening a linked project opens the folder in Explorer and the conversation in Codex. Use the **…** menu to edit or remove a place. This leaves the folder and its contents intact.
 - **Pinned** holds starred results. Use the star or **Ctrl+D**. New places start pinned. **Recent** remembers the last 20 distinct items opened from Start. Select **Clear history** there to remove these entries.
-- **Tools** provides quick access to My Attention, Agent Pulse, notes, reminders, Daybreak settings, Task Manager, sound and network settings.
+- **Tools** provides quick access to My Attention, Agent Pulse, notes, reminders, Daybreak settings, Daybreak Task Manager, Windows Task Manager, sound and network settings.
 
 ## Themes
 
@@ -173,6 +173,21 @@ Some Windows builds only allow auto-hide at the bottom. If Windows refuses a req
 - **Reach the system tray** with the chevron above the network button or press [Win+B](https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows) yourself. The button requests keyboard focus in the Windows notification area. Use the arrow keys and Enter to reach icons and the overflow menu. The chevron is omitted on very short displays. Windows continues to host third-party icons and notifications.
 - **Undo the change** by unticking the option. Leaving Command Centre for Preview or Classic, or quitting normally, also restores a taskbar that Daybreak put into auto-hide. The saved option applies again when Command Centre returns. Auto-hide that was already on stays on. If you turn auto-hide off in Windows while Daybreak is managing it, Daybreak stops managing it.
 - **After an interruption**, Windows may retain auto-hide. Daybreak writes a small recovery record to `%LOCALAPPDATA%\Harten\Daybreak\taskbar-restore.json` before changing Windows. If that record remains at startup, Daybreak turns off its option and asks before restoring a visible taskbar. For manual recovery, right-click the sidebar, choose **Windows taskbar settings**, then change **Taskbar behaviors → Automatically hide the taskbar**.
+
+### Daybreak Task Manager
+
+Click the **CPU and memory meters** on the sidebar or the desktop. You can also choose **Daybreak Task Manager** in Daybreak Start → Tools, the sidebar’s right-click menu or the tray menu. Open it again to bring the same window back. In **Settings → Daybreak Task Manager**, you can enable **Ctrl+Alt+T** if it’s free. The tray menu shows the shortcut when registered.
+
+![Daybreak Task Manager with fictional process names and resource readings in the Harten theme](docs/task-manager.png)
+
+- **Grouped** combines processes with the same executable name. Click a group or press **Enter** to see its members. These groups can include unrelated processes with the same name. **Individual** lists each process separately.
+- Use **Ctrl+F** to filter by name or an exact process ID. Click a column heading to sort, then click again to reverse. Sorting by PID switches to individual processes. **Esc** clears the search, then closes the window.
+- **Pause** freezes the readings while you investigate. The charts show up to one minute of CPU and physical memory use. Daybreak samples every two seconds while visible and stops on pause, minimise or close.
+- Process CPU is a share of the machine’s logical processor capacity. The first reading needs two samples. Memory is the working set in MiB, including shared pages that can count towards several processes. A dash means a counter is unavailable, including when a group has an unreadable member.
+
+The view is read-only. Process names, IDs, creation times and counters stay in memory. Daybreak doesn’t collect command lines or window titles for this view. It runs without elevation and leaves **Ctrl+Shift+Esc** available for Windows. Use the **Windows Task Manager** button for actions such as ending a process. If Windows denies a request to restore a minimised Windows Task Manager, Daybreak can ask the system copy of Task Manager to show itself. It verifies that the same window returns.
+
+To run this window on its own, use `Harten.Daybreak.exe --tasks Harten` with the actual filename of your download. The theme argument is optional. This mode skips the saved profile, tray, desktop, global shortcuts and Agent Pulse.
 
 ### Application switching
 
@@ -300,7 +315,7 @@ Daybreak saves the selection, privacy preference and widget dimensions in the ex
 | Control | Action |
 | --- | --- |
 | Weekday and calendar | Follow local time. Click the calendar or clock for Windows date settings. |
-| System meters | Show CPU, physical memory, system drive space used and the busiest network adapter's link usage. Click to open Task Manager. |
+| System meters | Show CPU, physical memory, system drive space used and the busiest network adapter's link usage. Click to open [Daybreak Task Manager](#daybreak-task-manager). |
 | Reminders and notes | Store a checklist and one multiline note locally. **Done** removes a reminder when you save. There are no timed notifications. |
 | Daybreak Start | Open apps, selected threads, projects, folders or tools. **Ctrl+K** opens it in Preview. |
 | Dock | Open File Explorer, Notepad, Calculator, network settings or sound settings. **Ctrl+,** opens Daybreak settings in the preview. |

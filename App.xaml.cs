@@ -23,6 +23,7 @@ public partial class App : Application
     private readonly WorkspaceFocus _focus = new();
     private PulseSnapshot _allAgents = new([], DateTimeOffset.MinValue, null);
     private PulseDetails? _details;
+    private TaskManagerWindow? _tasks;
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
     private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
     private bool _readingPulse;
@@ -43,6 +44,15 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--tasks"] or ["--tasks", _])
+        {
+            Theme.Apply(e.Args.Length == 2 ? e.Args[1] : "Daybreak");
+            var tasks = new TaskManagerWindow();
+            MainWindow = tasks;
+            tasks.Closed += (_, _) => Shutdown();
+            tasks.Show();
+            return;
+        }
         if (e.Args is ["--render", var path, ..])
         {
             try
@@ -201,6 +211,8 @@ public partial class App : Application
         void Add(string label, string command) => menu.Items.Add(label, null, (_, _) => Dispatcher.InvokeAsync(() => Dispatch(command)));
         Add("Daybreak Start", "search");
         _startMenuItem = (Forms.ToolStripMenuItem)menu.Items[0]!;
+        Add("Daybreak Task Manager", "tasks");
+        _tasksMenuItem = (Forms.ToolStripMenuItem)menu.Items[1]!;
         Add("Save current workspace…", "save-workspace");
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
@@ -227,6 +239,15 @@ public partial class App : Application
         {
             switch (key)
             {
+                case "tasks":
+                    if (_tasks == null)
+                    {
+                        _tasks = new TaskManagerWindow();
+                        _tasks.Closed += (_, _) => _tasks = null;
+                        _tasks.Show();
+                    }
+                    _tasks?.BringForward();
+                    break;
                 case "windows-taskbar-on": case "windows-taskbar-off":
                     SetWindowsTaskbar(key == "windows-taskbar-on");
                     break;
@@ -364,7 +385,8 @@ public partial class App : Application
             _nextPulse = DateTimeOffset.MinValue;
             _allAgents = _snapshot = new([], DateTimeOffset.MinValue, null);
         }
-        bool shortcutChanged = next.StartShortcut != _profile.StartShortcut;
+        bool shortcutChanged = next.StartShortcut != _profile.StartShortcut ||
+            next.TaskManagerShortcut != _profile.TaskManagerShortcut;
         _profile = next;
         if (shortcutChanged) ConfigureStartShortcut();
         if (repaint)

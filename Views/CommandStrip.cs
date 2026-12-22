@@ -112,7 +112,7 @@ internal sealed class CommandStrip : Grid
         AddIcon(_top, "explorer", "Open File Explorer",
             Icon("M4,4 H10 L13,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,10 H22", Theme.BarWarm));
 
-        _usage = Add(_bottom, "taskmgr", "Open Task Manager", Fit(new StackPanel { Children = { _cpu, _ram } }));
+        _usage = Add(_bottom, "tasks", "Open Daybreak Task Manager", Fit(new StackPanel { Children = { _cpu, _ram } }));
         Divide(_bottom);
         _tray = AddIcon(_bottom, "system-tray", "Focus Windows system tray · Win+B",
             Icon("M5,15 L12,8 19,15", Theme.BarInk, 20));
@@ -182,7 +182,7 @@ internal sealed class CommandStrip : Grid
 
         _cpu.Update(readings.ElementAtOrDefault(0));
         _ram.Update(readings.ElementAtOrDefault(1));
-        Describe(_usage, $"Open Task Manager · CPU {_cpu.Value}, RAM {_ram.Value}");
+        Describe(_usage, $"Open Daybreak Task Manager · CPU {_cpu.Value}, RAM {_ram.Value}");
         _time.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
         _date.Text = now.ToString("d MMM", CultureInfo.InvariantCulture);
         Describe(_clock, $"{now:D} · Date and time settings");

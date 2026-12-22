@@ -113,7 +113,8 @@ internal static class StartIndex
         yield return new("cmd:note", "Quick note", "Read or edit your desktop note", "Tools", "\uE70B");
         yield return new("cmd:reminders", "Reminders", "Manage the desktop checklist", "Tools", "\uE8FD");
         yield return new("cmd:settings", "Daybreak settings", "Themes, desktop profiles and shortcuts", "Tools", "\uE713");
-        yield return new("cmd:taskmgr", "System activity", "Open Task Manager", "Tools", "\uE950");
+        yield return new("cmd:tasks", "Daybreak Task Manager", "Live processes, CPU and memory", "Tools", "\uE950");
+        yield return new("cmd:taskmgr", "Windows Task Manager", "System activity", "Tools", "\uE950");
         yield return new("cmd:sound", "Sound settings", "Windows audio devices", "Tools", "\uE767");
         yield return new("cmd:network", "Network settings", "Windows network connections", "Tools", "\uE774");
     }

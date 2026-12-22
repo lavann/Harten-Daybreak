@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 
 namespace Daybreak;
@@ -16,6 +17,18 @@ internal static class SwitchListChecks
 
     internal static void Run(Action<bool, string> expect)
     {
+        const int denied = 5;
+        var taskManager = Path.Combine(Environment.SystemDirectory, "Taskmgr.exe");
+        var systemCommand = WorkspaceWindows.RestoreCommand(taskManager.ToUpperInvariant(), denied);
+        expect(systemCommand == taskManager, "denied Task Manager restore uses the canonical Windows command");
+        expect(WorkspaceWindows.RestoreCommand(taskManager, 0) == null &&
+               WorkspaceWindows.RestoreCommand(taskManager, 1400) == null,
+            "other errors, including an invalid window handle, never request a launch");
+        foreach (string? path in new[] { null, "", "Taskmgr.exe", @"C:\Example\Taskmgr.exe",
+                     taskManager + ".old", Path.Combine(Environment.SystemDirectory, "notepad.exe") })
+            expect(WorkspaceWindows.RestoreCommand(path, denied) == null,
+                "never launch an arbitrary window image or a Task Manager lookalike");
+
         var a = Window(1, "profile-alpha", "Google Chrome", "Design guide");
         var editor = Window(2, "editor", "Text editor", "Release\t notes\r\n draft");
         var b = Window(3, "profile-bravo", "Google Chrome", "Issue list");

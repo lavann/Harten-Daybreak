@@ -25,6 +25,12 @@ internal sealed class MachineMeter
             return [Cpu(), Memory(), SystemDrive(), Network()];
     }
 
+    internal (double? Cpu, double? Memory) SampleCpuMemory()
+    {
+        lock (gate)
+            return (Cpu(), Memory());
+    }
+
     private static double Percent(double used, double total) =>
         Math.Clamp(100.0 * used / total, 0.0, 100.0);
 

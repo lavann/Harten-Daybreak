@@ -4,6 +4,20 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-22
+
+### Added
+
+- Open **Daybreak Task Manager** from the CPU and memory meters, Daybreak Start, the sidebar menu or the tray. You can also enable **Ctrl+Alt+T** in Settings.
+- See the last minute of CPU and memory use. Search by name or process ID, sort the columns and expand groups to inspect individual processes. Pause the list to keep a reading on screen.
+- Run the monitor on its own with `--tasks`. It works locally without administrator rights. Closing or minimising it stops sampling. Windows Task Manager remains available for actions such as ending a process.
+
+### Fixed
+
+- If Windows denies a normal restore of a minimised Windows Task Manager, the switcher can now ask Windows to show it and check that the selected window came forward.
+
+[Task Manager guide](https://github.com/lavann/Harten-Daybreak/blob/v1.1.0/README.md#daybreak-task-manager) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.1.0)
+
 ## 1.0.2 - 2026-12-22
 
 ### Fixed
