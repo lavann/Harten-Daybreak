@@ -15,38 +15,36 @@ namespace Daybreak;
 
 internal sealed class CommandStrip : Grid
 {
-    private static readonly Brush White = Paint(0xF1FAFD);
-    private static readonly Brush Soft = Paint(0xABBFCC);
-    private static readonly Brush Mint = Paint(0x5BE6CC);
-    private static readonly Brush Amber = Paint(0xFFCA71);
-    private static readonly Brush Sky = Paint(0x8FCFFF);
-    private static readonly Brush Petrol = Paint(0x0B222D);
     private readonly StackPanel _top = new();
     private readonly StackPanel _bottom = new();
     private readonly List<Button> _icons = [];
     private readonly List<Grid> _dividers = [];
-    private readonly Button _pulse, _codex, _reminders, _notes, _pin, _usage, _clock;
-    private readonly TextBlock _total = Text("–", 14, White);
-    private readonly TextBlock _active = Text("–", 14, Mint);
-    private readonly TextBlock _attention = Text("–", 14, Amber);
-    private readonly Path _alert = Icon("M12,2 L23,21 H1 Z M12,9 V13 M12,17 v.4", Amber, 16);
-    private readonly TextBlock _pending = Text("", 10.5, Petrol);
+    private readonly Button _start, _pulse, _codex, _reminders, _notes, _pin, _usage, _clock;
+    private readonly TextBlock _startLabel = Text("Start", 11, Theme.BarInk);
+    private readonly TextBlock _total = Text("–", 14, Theme.BarInk);
+    private readonly TextBlock _active = Text("–", 14, Theme.BarAccent);
+    private readonly TextBlock _attention = Text("–", 14, Theme.BarWarm);
+    private readonly Path _alert = Icon("M12,2 L23,21 H1 Z M12,9 V13 M12,17 v.4", Theme.BarWarm, 16);
+    private readonly TextBlock _pending = Text("", 10.5, Theme.Bar);
     private readonly Border _badge = new();
-    private readonly Ellipse _written = new() { Width = 6, Height = 6, Fill = Amber };
-    private readonly TextBlock _time = Text("", 14, White);
-    private readonly TextBlock _date = Text("", 11.5, Soft);
-    private readonly Meter _cpu = new("CPU", Mint);
-    private readonly Meter _ram = new("RAM", Sky);
+    private readonly Ellipse _written = new() { Width = 6, Height = 6, Fill = Theme.BarWarm };
+    private readonly TextBlock _time = Text("", 14, Theme.BarInk);
+    private readonly TextBlock _date = Text("", 11.5, Theme.BarMuted);
+    private readonly Meter _cpu = new("CPU", Theme.BarAccent);
+    private readonly Meter _ram = new("RAM", Theme.BarCool);
     private double _measuredHeight = double.NaN;
-    private readonly Path _pinMark = Icon("M7,2 H17 M9,2 V9 L5,13 V15 H19 V13 L15,9 V2 M12,15 V22", Mint);
+    private readonly Path _pinMark = Icon("M7,2 H17 M9,2 V9 L5,13 V15 H19 V13 L15,9 V2 M12,15 V22", Theme.BarAccent);
 
     internal event Action<string>? InvokeCommand;
     internal bool ShortcutAvailable { get; set; }
+    internal string StartShortcut { get; set; } = "";
 
     public CommandStrip()
     {
         Width = 54;
-        Background = new LinearGradientBrush(Color.FromRgb(16, 42, 55), Color.FromRgb(8, 24, 34), 86);
+        Background = Theme.IsDaybreak
+            ? new LinearGradientBrush(Color.FromRgb(16, 42, 55), Color.FromRgb(8, 24, 34), 86)
+            : Theme.Bar;
         TextElement.SetFontFamily(this, new FontFamily("Segoe UI"));
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         KeyboardNavigation.SetDirectionalNavigation(this, KeyboardNavigationMode.Cycle);
@@ -62,21 +60,22 @@ internal sealed class CommandStrip : Grid
         var brand = new Image
         {
             Source = frames.MaxBy(frame => frame.PixelWidth),
-            Width = 32, Height = 32, Margin = new Thickness(0, 0, 0, 7)
+            Width = 32, Height = 32
         };
         RenderOptions.SetBitmapScalingMode(brand, BitmapScalingMode.HighQuality);
+        _start = Add(_top, "search", "Daybreak Start", new StackPanel { Children = { brand, _startLabel } });
         var counters = new StackPanel();
-        counters.Children.Add(Count(Text("All", 11, Soft), _total));
-        counters.Children.Add(Count(Icon("M1,12 H5 L8,4 13,20 16,9 19,12 H23", Mint, 17), _active));
+        counters.Children.Add(Count(Text("All", 11, Theme.BarMuted), _total));
+        counters.Children.Add(Count(Icon("M1,12 H5 L8,4 13,20 16,9 19,12 H23", Theme.BarAccent, 17), _active));
         counters.Children.Add(Count(_alert, _attention));
         var card = new Border
         {
-            Background = Paint(0x193D4A), BorderBrush = Paint(0x2A5360), BorderThickness = new Thickness(1),
+            Background = Theme.BarAlt, BorderBrush = Tint(Theme.BarMuted, .2), BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(9), Padding = new Thickness(2, 4, 2, 4), Child = counters
         };
-        _pulse = Add(_top, "pulse", "Open Agent Pulse", Fit(new StackPanel { Children = { brand, card } }));
+        _pulse = Add(_top, "pulse", "Open Agent Pulse", Fit(card));
         _codex = AddIcon(_top, "codex", "Open the most recently active thread in Codex",
-            Icon("M5,3 H19 Q22,3 22,6 V18 Q22,21 19,21 H5 Q2,21 2,18 V6 Q2,3 5,3 Z M7,8 L11,12 7,16 M13,16 H17", White));
+            Icon("M5,3 H19 Q22,3 22,6 V18 Q22,21 19,21 H5 Q2,21 2,18 V6 Q2,3 5,3 Z M7,8 L11,12 7,16 M13,16 H17", Theme.BarInk));
 
         _written.HorizontalAlignment = HorizontalAlignment.Right;
         _written.VerticalAlignment = VerticalAlignment.Top;
@@ -85,12 +84,12 @@ internal sealed class CommandStrip : Grid
         {
             Width = 40, Height = 28, Children =
             {
-                Icon("M5,3 H19 Q21,3 21,5 V14 L14,21 H5 Q3,21 3,19 V5 Q3,3 5,3 Z M14,21 V14 H21 M7,8 H16 M7,12 H10", Amber),
+                Icon("M5,3 H19 Q21,3 21,5 V14 L14,21 H5 Q3,21 3,19 V5 Q3,3 5,3 Z M14,21 V14 H21 M7,8 H16 M7,12 H10", Theme.BarWarm),
                 _written
             }
         });
         _badge.Child = _pending;
-        _badge.Background = Sky;
+        _badge.Background = Theme.BarCool;
         _badge.CornerRadius = new CornerRadius(8);
         _badge.MinWidth = _badge.Height = 16;
         _badge.Padding = new Thickness(3, 0, 3, 0);
@@ -100,22 +99,21 @@ internal sealed class CommandStrip : Grid
         {
             Width = 44, Height = 30, Children =
             {
-                Icon("M2,6 L4,8 8,3 M11,6 H21 M2,13 L4,15 8,10 M11,13 H21 M3,20 H6 M11,20 H21", Sky),
+                Icon("M2,6 L4,8 8,3 M11,6 H21 M2,13 L4,15 8,10 M11,13 H21 M3,20 H6 M11,20 H21", Theme.BarCool),
                 _badge
             }
         });
         Divide(_top);
-        AddIcon(_top, "search", "Search apps", Icon("M18,10.5 A7.5,7.5 0 1 1 3,10.5 A7.5,7.5 0 1 1 18,10.5 M16,16 L22,22", White));
         AddIcon(_top, "explorer", "Open File Explorer",
-            Icon("M4,4 H10 L13,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,10 H22", Amber));
+            Icon("M4,4 H10 L13,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,10 H22", Theme.BarWarm));
 
         _usage = Add(_bottom, "taskmgr", "Open Task Manager", Fit(new StackPanel { Children = { _cpu, _ram } }));
         Divide(_bottom);
         AddIcon(_bottom, "network", "Network settings",
-            Icon("M1,8 Q12,-1 23,8 M5,12 Q12,6 19,12 M8,16 Q12,12 16,16 M12,19 v1", White));
+            Icon("M1,8 Q12,-1 23,8 M5,12 Q12,6 19,12 M8,16 Q12,12 16,16 M12,19 v1", Theme.BarInk));
         AddIcon(_bottom, "sound", "Sound settings",
-            Icon("M2,9 H6 L12,4 V20 L6,15 H2 Z M16,8 Q20,12 16,16 M19,5 Q26,12 19,19", White));
-        var gear = Text("\uE713", 21, White);
+            Icon("M2,9 H6 L12,4 V20 L6,15 H2 Z M16,8 Q20,12 16,16 M19,5 Q26,12 19,19", Theme.BarInk));
+        var gear = Text("\uE713", 21, Theme.BarInk);
         gear.FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets");
         gear.FontWeight = FontWeights.Normal;
         AddIcon(_bottom, "settings", "Daybreak settings", gear);
@@ -134,12 +132,15 @@ internal sealed class CommandStrip : Grid
         _total.Text = ready ? snapshot.Agents.Count.ToString() : failed ? "!" : "–";
         _active.Text = ready ? active.ToString() : "–";
         _attention.Text = ready ? attention.ToString() : "–";
-        _total.Foreground = failed ? Amber : White;
-        _alert.Stroke = _attention.Foreground = ready && attention > 0 ? Amber : Soft;
+        _total.Foreground = failed ? Theme.BarWarm : Theme.BarInk;
+        _alert.Stroke = _attention.Foreground = ready && attention > 0 ? Theme.BarWarm : Theme.BarMuted;
         string summary = ready
             ? $"Agent Pulse · {_total.Text} total, {active} active, {attention} waiting or failed"
             : failed ? "Agent Pulse · Local activity unavailable" : profile.PulseThreads.Length == 0
                 ? "Agent Pulse · Choose Codex threads" : "Agent Pulse · Checking activity";
+        Describe(_start, string.IsNullOrWhiteSpace(StartShortcut) ? "Daybreak Start" : $"Daybreak Start  ·  {StartShortcut}");
+        AutomationProperties.SetAcceleratorKey(_start, StartShortcut);
+        AutomationProperties.SetAcceleratorKey(_pulse, ShortcutAvailable ? "Ctrl+Alt+P" : "");
         Describe(_pulse, ShortcutAvailable ? summary + "  ·  Ctrl+Alt+P" : summary);
         _codex.IsEnabled = ready && !profile.PulsePrivate;
         Describe(_codex, profile.PulsePrivate ? "Thread shortcuts are hidden in privacy mode" :
@@ -158,8 +159,8 @@ internal sealed class CommandStrip : Grid
         _time.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
         _date.Text = now.ToString("d MMM", CultureInfo.InvariantCulture);
         Describe(_clock, $"{now:D} · Date and time settings");
-        _pinMark.Stroke = profile.BarAutoHide ? Soft : Mint;
-        _pinMark.Fill = profile.BarAutoHide ? Brushes.Transparent : Mint;
+        _pinMark.Stroke = profile.BarAutoHide ? Theme.BarMuted : Theme.BarAccent;
+        _pinMark.Fill = profile.BarAutoHide ? Brushes.Transparent : Theme.BarAccent;
         _pinMark.RenderTransform = profile.BarAutoHide ? LoosePin : Transform.Identity;
         Describe(_pin, profile.BarAutoHide ? "Pin the command bar" : "Unpin and auto-hide the command bar");
     }
@@ -172,15 +173,17 @@ internal sealed class CommandStrip : Grid
         if (_measuredHeight == height) return base.MeasureOverride(availableSize);
         _measuredHeight = height;
         double scale = Math.Clamp((height - 480) / 240, 0, 1);
-        _pulse.Height = 100 + Math.Round(24 * scale);
+        _startLabel.Visibility = height >= 560 ? Visibility.Visible : Visibility.Collapsed;
+        _start.Height = height >= 560 ? 54 : 38;
+        _pulse.Height = 66 + Math.Round(12 * scale);
         _usage.Height = 70 + Math.Round(20 * scale);
         _clock.Height = 36 + Math.Round(10 * scale);
         double gap = 6 + Math.Round(8 * scale);
         _top.Margin = new Thickness(0, gap / 2, 0, 0);
         _bottom.Margin = new Thickness(0, 0, 0, gap / 2);
         foreach (var line in _dividers) line.Height = gap;
-        _codex.Visibility = height >= 530 ? Visibility.Visible : Visibility.Collapsed;
-        double space = height - _pulse.Height - _usage.Height - _clock.Height - gap * (_dividers.Count + 1) - 4;
+        _codex.Visibility = height >= 480 ? Visibility.Visible : Visibility.Collapsed;
+        double space = height - _start.Height - _pulse.Height - _usage.Height - _clock.Height - gap * (_dividers.Count + 1) - 4;
         int visible = _icons.Count(b => b.Visibility == Visibility.Visible);
         foreach (var icon in _icons) icon.Height = Math.Clamp(Math.Floor(space / visible), 26, 48);
         _top.InvalidateMeasure();
@@ -220,7 +223,7 @@ internal sealed class CommandStrip : Grid
 
     private void Divide(Panel panel)
     {
-        var divider = new Grid { Children = { new Border { Width = 30, Height = 1, Background = Paint(0x32505D) } } };
+        var divider = new Grid { Children = { new Border { Width = 30, Height = 1, Background = Tint(Theme.BarMuted, .25) } } };
         _dividers.Add(divider);
         panel.Children.Add(divider);
     }
@@ -234,19 +237,19 @@ internal sealed class CommandStrip : Grid
 
     private sealed class Meter : StackPanel
     {
-        private readonly TextBlock _number = Text("–", 14, White);
+        private readonly TextBlock _number = Text("–", 14, Theme.BarInk);
         private readonly Border _fill;
         internal string Value => _number.Text;
 
         internal Meter(string name, Brush color)
         {
             Height = 41;
-            Children.Add(Text(name, 10, Soft));
+            Children.Add(Text(name, 10, Theme.BarMuted));
             Children.Add(_number);
             _fill = new Border { Background = color, HorizontalAlignment = HorizontalAlignment.Left, Width = 0 };
             Children.Add(new Border
             {
-                Margin = new Thickness(0, 2, 0, 0), Background = Paint(0x345463), Width = 32, Height = 3, Child = _fill
+                Margin = new Thickness(0, 2, 0, 0), Background = Tint(Theme.BarMuted, .25), Width = 32, Height = 3, Child = _fill
             });
         }
 
@@ -274,9 +277,10 @@ internal sealed class CommandStrip : Grid
         LayoutTransform = new ScaleTransform(size / 24, size / 24)
     };
 
-    private static Brush Paint(int rgb)
+    private static Brush Tint(Brush color, double opacity)
     {
-        var brush = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
+        var brush = color.CloneCurrentValue();
+        brush.Opacity *= opacity;
         brush.Freeze();
         return brush;
     }

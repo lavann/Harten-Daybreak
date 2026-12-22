@@ -41,9 +41,14 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        if (e.Args is ["--render", var path])
+        if (e.Args is ["--render", var path, ..])
         {
-            try { RenderExample(path); Shutdown(0); }
+            try
+            {
+                Theme.Apply(e.Args.Length > 2 ? e.Args[2] : "Daybreak");
+                RenderExample(path);
+                Shutdown(0);
+            }
             catch (Exception error) { Console.Error.WriteLine(error); Shutdown(1); }
             return;
         }
@@ -63,13 +68,7 @@ public partial class App : Application
             return;
         }
 
-        _board = NewBoard();
-        _board.Command = Dispatch;
-        WireMoves();
-        _board.AgentTile.ResizeStarted += StartPulseResize;
-        _board.AgentTile.ResizeMoved += DragPulse;
-        _board.AgentTile.ResizeEnded += EndPulseResize;
-        _board.AgentTile.ResetSize += () => SavePulseSize(new PulseSize(1, 1));
+        CreateBoard();
         _board.ShowProfile(_profile, false);
         _board.ShowWeather(null, _profile.Weather);
         var area = SystemParameters.WorkArea;
@@ -96,10 +95,23 @@ public partial class App : Application
         bool desktopStart = e.Args is ["--desktop"] || (_profile.CommandCentre && e.Args is not ["--preview"]);
         if (desktopStart) _preview.ShowActivated = false;
         _preview.Show();
+        ConfigureStartShortcut();
         if (desktopStart) ShowDesktop();
         _pulse.Tick += Pulse;
         _pulse.Start();
         Pulse(null, EventArgs.Empty);
+    }
+
+    private void CreateBoard()
+    {
+        Theme.Apply(_profile.ThemeName);
+        _board = NewBoard();
+        _board.Command = Dispatch;
+        WireMoves();
+        _board.AgentTile.ResizeStarted += StartPulseResize;
+        _board.AgentTile.ResizeMoved += DragPulse;
+        _board.AgentTile.ResizeEnded += EndPulseResize;
+        _board.AgentTile.ResetSize += () => SavePulseSize(new PulseSize(1, 1));
     }
 
     private static Board NewBoard()
@@ -147,6 +159,8 @@ public partial class App : Application
         _icon = new System.Drawing.Icon(iconFile, 32, 32);
         var menu = new Forms.ContextMenuStrip();
         void Add(string label, string command) => menu.Items.Add(label, null, (_, _) => Dispatcher.InvokeAsync(() => Dispatch(command)));
+        Add("Daybreak Start", "search");
+        _startMenuItem = (Forms.ToolStripMenuItem)menu.Items[0]!;
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
         AddProfileMenu(menu);
@@ -162,7 +176,8 @@ public partial class App : Application
 
     private async void Dispatch(string key)
     {
-        if (_terminating || _dialogOpen || _move != null || _resize != null) return;
+        if (_terminating || _dialogOpen || _move != null || _resize != null || _start?.Busy == true) return;
+        if (key != "search") _start?.Close();
         _bar?.ClosePanel();
         _dialogOpen = true;
         try
@@ -227,17 +242,19 @@ public partial class App : Application
                     break;
                 case "settings":
                     bool wasCentre = _profile.CommandCentre;
+                    string previousTheme = _profile.ThemeName;
                     var settings = new Settings(_profile, DialogOwner);
                     if (settings.ShowDialog() == true && Commit(settings.Result))
                     {
                         _weather?.Cancel();
                         _nextForecast = DateTimeOffset.MinValue;
                         _board.ShowWeather(null, _profile.Weather);
-                        if (Desktop || (_profile.CommandCentre && !wasCentre)) ShowDesktop();
+                        if (Desktop ? _profile.ThemeName == previousTheme : _profile.CommandCentre && !wasCentre)
+                            ShowDesktop();
                         Pulse(null, EventArgs.Empty);
                     }
                     break;
-                case "search": Launcher.Show(DialogOwner); break;
+                case "search": ToggleStart(); break;
                 case "note":
                     var draft = _profile.Note;
                     while (Editors.Note(DialogOwner, draft) is string note && note != _profile.Note)
@@ -281,7 +298,21 @@ public partial class App : Application
             _snapshot = new([], DateTimeOffset.Now, null);
             _board.AgentTile.Update(_snapshot, next.PulsePrivate);
         }
+        bool repaint = next.ThemeName != _profile.ThemeName;
+        bool shortcutChanged = next.StartShortcut != _profile.StartShortcut;
         _profile = next;
+        if (shortcutChanged) ConfigureStartShortcut();
+        if (repaint)
+        {
+            bool inDesktop = Desktop;
+            ReleaseDesktop();
+            ReleaseBar();
+            CreateBoard();
+            _preview.Content = _board;
+            _board.AgentTile.Update(_snapshot, next.PulsePrivate);
+            _board.Readings(_readings);
+            if (inDesktop) ShowDesktop();
+        }
         _board.ShowProfile(next, Desktop);
         _bar?.Update(next, _snapshot, _readings, DateTime.Now);
         return true;
@@ -289,6 +320,7 @@ public partial class App : Application
 
     private void ShowDesktop()
     {
+        _start?.Close();
         ReleaseDesktop();
         _preview.Hide();
         _board.ShowProfile(_profile, true);
@@ -333,7 +365,7 @@ public partial class App : Application
     private async void Pulse(object? sender, EventArgs e)
     {
         _board.Tick(DateTime.Now);
-        if (Desktop && !_dialogOpen && _resize == null && _move == null &&
+        if (Desktop && !_dialogOpen && _start?.Busy != true && _resize == null && _move == null &&
             !_displays.SequenceEqual(WidgetArea.Displays(_preview))) ShowDesktop();
         RefreshAgents();
         if (_profile.Weather && DateTimeOffset.UtcNow >= _nextForecast) RefreshWeather();
@@ -370,6 +402,7 @@ public partial class App : Application
         if (_reader != reader || Dispatcher.HasShutdownStarted) return;
         bool changed = snapshot.Error != _snapshot.Error || !_snapshot.Agents.SequenceEqual(snapshot.Agents);
         _snapshot = snapshot;
+        _start?.Update(snapshot);
         if (changed) _board.AgentTile.Update(snapshot, profile.PulsePrivate);
         _bar?.Update(profile, snapshot, _readings, DateTime.Now);
         _details?.Update(snapshot);
@@ -389,6 +422,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _terminating = true;
+        UnregisterStartShortcut();
         ReleaseBar();
         _pulse.Stop();
         _weather?.Cancel();

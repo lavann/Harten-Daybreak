@@ -14,15 +14,17 @@ namespace Daybreak;
 
 internal sealed class PulseTile : Button
 {
-    private static readonly Brush Ink = Paint(0x102532);
-    private static readonly Brush Muted = Paint(0x344B59);
-    private static readonly Brush Teal = Paint(0x005E64);
-    private static readonly Brush Green = Paint(0x007258);
-    private static readonly Brush Ochre = Paint(0x8A4600);
-    private static readonly Brush Red = Paint(0xA42B41);
-    private static readonly Brush Line = new SolidColorBrush(Color.FromArgb(39, 15, 52, 70));
+    private static readonly Brush OriginalInk = Paint(0x102532);
+    private static readonly Brush OriginalMuted = Paint(0x344B59);
+    private static readonly Brush OriginalAccent = Paint(0x005E64);
+    private static readonly Brush OriginalLine = new SolidColorBrush(Color.FromArgb(39, 15, 52, 70));
 
-    private readonly TextBlock _total = Label("", 16, Teal, true);
+    private static Brush Ink => Theme.IsDaybreak ? OriginalInk : Theme.Ink;
+    private static Brush Muted => Theme.IsDaybreak ? OriginalMuted : Theme.Muted;
+    private static Brush Accent => Theme.IsDaybreak ? OriginalAccent : Theme.Accent;
+    private static Brush Line => Theme.IsDaybreak ? OriginalLine : Theme.Line;
+
+    private readonly TextBlock _total = Label("", 16, Accent, true);
     private readonly TextBlock _active = Label("", 13, Ink, true);
     private readonly TextBlock _waiting = Label("", 13, Ink, true);
     private readonly TextBlock _idle = Label("", 13, Ink, true);
@@ -67,19 +69,21 @@ internal sealed class PulseTile : Button
         header.Children.Add(new Border
         {
             Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 9, 0),
-            Background = new LinearGradientBrush(Color.FromRgb(0, 180, 165), Color.FromRgb(0, 98, 117), 75),
-            Child = Stroke("M1,11 H5 L8,4 12,18 15,9 17,11 H21", 22, 22, Brushes.White)
+            Background = Theme.IsDaybreak
+                ? new LinearGradientBrush(Color.FromRgb(0, 180, 165), Color.FromRgb(0, 98, 117), 75)
+                : Accent,
+            Child = Stroke("M1,11 H5 L8,4 12,18 15,9 17,11 H21", 22, 22, Theme.IsDaybreak ? Brushes.White : Theme.AccentInk)
         });
         header.Children.Add(Label("Agent Pulse", 17, Ink, true));
         header.Children.Add(new Border
         {
-            Background = new SolidColorBrush(Color.FromArgb(105, 255, 255, 255)),
+            Background = Theme.IsDaybreak ? new SolidColorBrush(Color.FromArgb(105, 255, 255, 255)) : Theme.Soft,
             CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 0, 8, 1),
             Height = 24, Margin = new Thickness(8, 0, 0, 0), Child = _total
         });
-        var arrow = Stroke("M2,2 L7,7 2,12", 9, 14, Teal);
+        var arrow = Stroke("M2,2 L7,7 2,12", 9, 14, Accent);
         arrow.Margin = new Thickness(6, 0, 1, 0);
-        var open = Label("Open", 13, Teal, true);
+        var open = Label("Open", 13, Accent, true);
         SizeChanged += (_, e) => open.Visibility = e.NewSize.Width < 270 ? Visibility.Collapsed : Visibility.Visible;
         header.Children.Add(new StackPanel
         {
@@ -125,7 +129,7 @@ internal sealed class PulseTile : Button
         _other.Text = failed || other == 0 ? "" : $"{other} other";
         _other.Visibility = _other.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         _hasActivity = !failed && active > 0;
-        _dot.Fill = failed ? Red : _hasActivity ? Green : Muted;
+        _dot.Fill = failed ? Theme.Danger : _hasActivity ? Theme.Positive : Muted;
         Animate();
 
         ShowRows(details ? agents : Array.Empty<AgentEntry>());
@@ -243,7 +247,7 @@ internal sealed class PulseTile : Button
         protected override void OnRender(DrawingContext dc)
         {
             dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
-            var pen = new Pen(IsMouseOver ? Teal : Muted, IsMouseOver ? 2.2 : 1.6)
+            var pen = new Pen(IsMouseOver ? Accent : Muted, IsMouseOver ? 2.2 : 1.6)
             {
                 StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round
             };
@@ -275,7 +279,7 @@ internal sealed class PulseTile : Button
             var panel = new DockPanel();
             Content = panel;
             var title = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
-            var launch = Stroke("M2,11 L11,2 M4,2 H11 V9", 13, 13, Teal);
+            var launch = Stroke("M2,11 L11,2 M4,2 H11 V9", 13, 13, Accent);
             launch.Margin = new Thickness(7, 1, 0, 0);
             DockPanel.SetDock(launch, Dock.Right);
             title.Children.Add(launch);
@@ -306,7 +310,7 @@ internal sealed class PulseTile : Button
             AutomationProperties.SetName(this, entry == null ? "" : $"Open {_name.Text} in Codex. {_status.Text}. {_summary.Text}");
             _status.Foreground = entry?.Status switch
             {
-                "Active" => Green, "Waiting" or "Stale" => Ochre, "Error" => Red, _ => Muted
+                "Active" => Theme.Positive, "Waiting" or "Stale" => Theme.Warning, "Error" => Theme.Danger, _ => Muted
             };
         }
 

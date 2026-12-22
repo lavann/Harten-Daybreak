@@ -1,0 +1,365 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace Daybreak;
+
+internal partial class Launcher : Window
+{
+    private sealed record Row(StartEntry Entry, bool Pinned)
+    {
+        public string PinIcon => Pinned ? "\uE735" : "\uE734";
+        public Brush PinInk => Pinned ? Theme.Accent : Theme.Muted;
+        public string PinLabel => (Pinned ? "Unpin " : "Pin ") + Entry.Name;
+        public string Hint => Entry.Name + Environment.NewLine + Entry.Detail;
+        public Visibility Options => Entry.Key.StartsWith("place:") ? Visibility.Visible : Visibility.Collapsed;
+        public string Badge => Entry.Status != "" ? Entry.Status : Entry.Kind switch
+        {
+            "Projects" => "Project", "Folders" => "Folder", "Tools" => "Tool", _ => "App"
+        };
+        public Brush StatusInk => Entry.Status switch
+        {
+            "Active" => Theme.Positive, "Waiting" or "Stale" => Theme.Warning, "Error" => Theme.Danger,
+            _ => Entry.Kind is "Projects" or "Folders" ? Theme.Accent : Theme.Muted
+        };
+    }
+
+    private readonly Action<string> _dispatch;
+    private readonly Profile _profile;
+    private readonly string _shortcut;
+    private readonly Func<bool> _overBar;
+    private readonly CancellationTokenSource _stop = new();
+    private PulseSnapshot _snapshot;
+    private StartLibrary _library = new();
+    private IReadOnlyList<InstalledApp> _apps = [];
+    private string _scope = "All";
+    private bool _loading, _busy, _closed, _readOnly, _navigated, _deferred;
+    private ContextMenu? _menu;
+    private string? _error;
+    internal bool Busy => _busy;
+
+    internal Launcher(Profile profile, PulseSnapshot snapshot, Action<string> dispatch, string shortcut,
+        Func<bool> overBar)
+    {
+        InitializeComponent();
+        _dispatch = dispatch;
+        _profile = profile;
+        _snapshot = snapshot;
+        _shortcut = shortcut;
+        _overBar = overBar;
+        foreach (var name in new[] { "All", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools" })
+        {
+            var tab = new Button
+            {
+                Content = name, Style = (Style)FindResource("Tiny"), FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 1, 3, 1), Padding = new Thickness(9, 0, 9, 0)
+            };
+            tab.Click += (_, _) => Choose(name);
+            Scopes.Children.Add(tab);
+        }
+        Query.TextChanged += (_, _) => { _navigated = false; Refresh(false); };
+        Results.LostMouseCapture += (_, _) =>
+        {
+            if (!_deferred) return;
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (_deferred && !_closed && !Results.IsMouseCaptureWithin) Refresh(_navigated);
+            }, DispatcherPriority.Background);
+        };
+        PreviewKeyDown += HandleKeys;
+        Loaded += async (_, _) =>
+        {
+            Query.Focus();
+            try { _library = StartLibrary.Load(Profile.Folder); }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or JsonException or InvalidDataException)
+            {
+                _readOnly = true;
+                AddPlace.IsEnabled = false;
+                _error = "Could not read start.json. Saved places are unchanged.";
+            }
+            Choose("All");
+            await LoadApps(false);
+        };
+        Deactivated += (_, _) => Dispatcher.InvokeAsync(() =>
+        {
+            if (_closed || IsActive || _busy || _menu?.IsOpen == true) return;
+            if (!_overBar()) Close();
+            else CloseAfterBarClick();
+        }, DispatcherPriority.Background);
+        Closed += (_, _) => { _closed = true; _stop.Cancel(); _stop.Dispose(); };
+    }
+
+    private async void CloseAfterBarClick()
+    {
+        while (!_closed && !IsActive && _overBar() && Mouse.LeftButton == MouseButtonState.Pressed)
+            await Task.Delay(75);
+        await Dispatcher.Yield(DispatcherPriority.ApplicationIdle);
+        if (!_closed && !IsActive && !_busy && _menu?.IsOpen != true) Close();
+    }
+
+    internal void Position(CommandBar? bar)
+    {
+        var area = SystemParameters.WorkArea;
+        var margin = bar == null ? 18 : 8;
+        double extra = bar?.AutoHide == true ? 54 : 0;
+        Width = Math.Min(568, Math.Max(1, area.Width - 2 * margin - extra));
+        Height = Math.Min(716, Math.Max(1, area.Height - 2 * margin));
+        Left = bar == null ? area.X + (area.Width - Width) / 2
+            : bar.Right ? area.Right - margin - extra - Width : area.Left + margin + extra;
+        Top = bar == null ? area.Y + (area.Height - Height) / 2 : area.Y + margin;
+    }
+
+    internal void Update(PulseSnapshot data)
+    {
+        if (_closed || _busy || _profile.PulsePrivate || _snapshot == data) return;
+        bool changed = _snapshot.Error != data.Error || !_snapshot.Agents.SequenceEqual(data.Agents);
+        _snapshot = data;
+        if (changed && _scope is "All" or "Agents" or "Pinned" or "Recent") Refresh(true, true);
+    }
+
+    private async Task LoadApps(bool force)
+    {
+        if (_loading) return;
+        _loading = true;
+        Refresh(true);
+        try
+        {
+            var apps = await AppCatalog.GetAsync(_stop.Token,force);
+            if (!_closed) _apps = apps;
+        }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            _loading = false;
+            if (!_closed) Refresh(_navigated);
+        }
+    }
+
+    private void Choose(string scope)
+    {
+        _scope = scope;
+        _navigated = false;
+        foreach (Button tab in Scopes.Children)
+        {
+            bool selected = (string)tab.Content == scope;
+            tab.Background = selected ? Theme.Accent : Brushes.Transparent;
+            tab.Foreground = selected ? Theme.AccentInk : Theme.Ink;
+            AutomationProperties.SetItemStatus(tab, selected ? "Selected" : "");
+        }
+        Query.Clear();
+        Refresh(false);
+        Query.Focus();
+    }
+
+    private IEnumerable<StartEntry> Items() => StartIndex.Core(_profile, _snapshot, _library)
+        .Concat(_apps.Select(a => new StartEntry(a.Id, a.Name, a.Source, "Apps", a.Glyph)));
+
+    private static ScrollViewer? Scroller(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            var child = VisualTreeHelper.GetChild(root,i);
+            if (child is ScrollViewer scroll) return scroll;
+            if (Scroller(child) is { } nested) return nested;
+        }
+        return null;
+    }
+
+    private void Refresh(bool retain, bool keepScroll = false)
+    {
+        _deferred = Results.IsMouseCaptureWithin;
+        if (_deferred) return;
+        var scroller = keepScroll ? Scroller(Results) : null;
+        double offset = scroller?.VerticalOffset ?? 0;
+        var previous = retain ? (Results.SelectedItem as Row)?.Entry.Key : null;
+        var matches = StartIndex.Find(Items(), _library, Query.Text, _scope);
+        var rows = matches.Select(t => new Row(t, _library.Pins.Contains(t.Key))).ToArray();
+        Results.ItemsSource = rows;
+        int found = Array.FindIndex(rows, r => r.Entry.Key == previous);
+        Results.SelectedIndex = rows.Length == 0 ? -1 : Math.Max(0, found);
+        if (scroller != null) scroller.ScrollToVerticalOffset(offset);
+        else if (Results.SelectedItem != null) Results.ScrollIntoView(Results.SelectedItem);
+        Prompt.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClearText.Visibility = Query.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        PrivateState.Content = _profile.PulsePrivate ? "Private display" : "Agent Pulse";
+        Prompt.Text = _scope == "All" ? "Search apps, agents, projects and folders" : "Search " + _scope.ToLowerInvariant();
+        ClearRecent.Visibility = _scope == "Recent" && _library.Recent.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        Feedback.Foreground = _error != null ? Theme.Warning : Theme.Muted;
+        Feedback.Text = _error ?? (_loading ? "Loading Windows apps…" :
+            (_shortcut == "" && _profile.StartShortcut != "Off") ? "Shortcut in use · change it in Settings" :
+            "↑ ↓   Select      Enter   Open      Ctrl+D   Pin");
+        Caption.Text = Query.Text.Trim() != "" ? $"{rows.Length} matching" :
+            _scope == "All" ? $"Quick access    ·    {_apps.Count} apps    ·    " +
+                (_profile.PulsePrivate ? "Agents hidden" : $"{_snapshot.Agents.Count} agents") :
+                $"{_scope}    ·    {rows.Length}";
+        Results.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (rows.Length > 0) return;
+        var empty = Query.Text.Trim() != "" ? ("No matching items", "Try another name or a shorter search.", "Clear search") :
+            _scope switch
+            {
+                "Projects" or "Folders" => ("Keep a place here", "Choose a folder. Projects can also open a Codex conversation.", "Add place"),
+                "Agents" when _profile.PulsePrivate => ("Private display", "Agent names and linked projects are hidden.", "Privacy settings"),
+                "Agents" => ("No visible threads", "Choose local Codex threads in Agent Pulse.", "Choose threads"),
+                "Pinned" => ("No pins yet", "Use the star on any result to pin it here.", "Browse all"),
+                "Recent" => ("No recent items", "Items opened from Daybreak Start appear here.", "Browse all"),
+                _ => (_loading ? "Loading apps…" : "No items found", "Check the Windows app catalogue.", "Refresh apps")
+            };
+        EmptyTitle.Text = empty.Item1; EmptyHint.Text = empty.Item2; EmptyAction.Content = empty.Item3;
+    }
+
+    private void EmptyClick(object sender, RoutedEventArgs args)
+    {
+        if (Query.Text.Trim() != "") { ClearClick(sender, args); return; }
+        switch (_scope)
+        {
+            case "Projects": case "Folders": Edit(null); break;
+            case "Agents": Dispatch("choose"); break;
+            case "Apps": RefreshClick(sender,args); break;
+            default: Choose("All"); break;
+        }
+    }
+
+    private void HandleKeys(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) Close();
+        else if (e.Key == Key.F5) RefreshClick(sender,e);
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D && Results.SelectedItem is Row pin)
+            Pin(pin);
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
+        { Query.Focus(); Query.SelectAll(); }
+        else if (Keyboard.Modifiers != ModifierKeys.None) return;
+        else if (e.Key == Key.Enter && Query.IsKeyboardFocused && Results.SelectedItem is Row current)
+        {
+            if (!e.IsRepeat && (!_loading || _navigated)) Open(current);
+        }
+        else if (Results.Items.Count > 0 && e.Key is Key.Down or Key.Up or Key.PageDown or Key.PageUp)
+        {
+            int step = e.Key is Key.PageDown or Key.PageUp ? Math.Max(1, (int)(Results.ActualHeight / 61)) : 1;
+            if (e.Key is Key.Up or Key.PageUp) step = -step;
+            Query.Focus();
+            _navigated = true;
+            Results.SelectedIndex = Math.Clamp(Results.SelectedIndex + step, 0, Results.Items.Count - 1);
+            Results.ScrollIntoView(Results.SelectedItem);
+        }
+        else return;
+        e.Handled = true;
+    }
+
+    private void EntryClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: Row r } && Results.Items.Contains(r)) Open(r);
+    }
+
+    private void Open(Row row)
+    {
+        if (_busy || _closed || !Results.Items.Contains(row)) return;
+        _busy = true;
+        bool success = false;
+        string id = row.Entry.Key;
+        try
+        {
+            if (id.StartsWith("cmd:", StringComparison.Ordinal))
+            {
+                if (!_readOnly) Store(_library.Used(id));
+                Dispatch(id[4..]);
+                return;
+            }
+            if (id.StartsWith("thread:", StringComparison.Ordinal))
+                success = !_profile.PulsePrivate && _profile.PulseThreads.Contains(id[7..]) && CodexLink.Open(id[7..]);
+            else if (_apps.FirstOrDefault(x => x.Id == id) is { } app)
+                success = AppCatalog.Launch(app);
+            else if (_library.Places.FirstOrDefault(p => p.Key == id) is { Valid: true } place &&
+                     Directory.Exists(place.Folder) &&
+                     (place.ThreadId == null || (!_profile.PulsePrivate && _profile.PulseThreads.Contains(place.ThreadId))))
+            {
+                using var process = Process.Start(new ProcessStartInfo(place.Folder) { UseShellExecute = true, Verb = "open" });
+                success = place.ThreadId == null || CodexLink.Open(place.ThreadId);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException)
+        { success = false; }
+        finally { _busy = false; }
+        if (success)
+        {
+            if (!_readOnly) Store(_library.Used(id));
+            if (!_closed) Close();
+        }
+        else Notice("Couldn’t open the selection. Check the target or refresh with F5.");
+    }
+
+    private void PinClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: Row row }) Pin(row);
+    }
+    private void Pin(Row row)
+    {
+        Results.SelectedItem = row;
+        if (Store(_library.Toggle(row.Entry.Key))) Refresh(true, true);
+        Query.Focus();
+    }
+    private void AddClick(object sender, RoutedEventArgs e) => Edit(null);
+
+    private void Edit(StartPlace? current)
+    {
+        if (_busy || _closed || _readOnly) return;
+        _busy = true;
+        try
+        {
+            var editor = new PlaceEditor(this, _profile, _snapshot, current);
+            if (editor.ShowDialog() != true || editor.Result is not { } result) return;
+            var next = _library.Put(result);
+            if (current == null) next = next.Toggle(result.Key);
+            if (Store(next)) Choose(result.Project ? "Projects" : "Folders");
+        }
+        finally { _busy = false; Query.Focus(); }
+    }
+
+    private void OptionsClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { DataContext: Row row } button ||
+            _library.Places.FirstOrDefault(p => p.Key == row.Entry.Key) is not { } place) return;
+        var menu = new ContextMenu { PlacementTarget = button, Background = Theme.Card, Foreground = Theme.Ink };
+        var edit = new MenuItem {Header = "Edit place"};
+        var remove = new MenuItem {Header = "Remove from Daybreak", ToolTip = "Keep the folder and all its contents"};
+        edit.Click += (_,_) => Edit(place);
+        remove.Click += (_,_) => { if (Store(_library.Forget(place.Key))) Refresh(true); };
+        menu.Items.Add(edit); menu.Items.Add(remove);
+        menu.Closed += (_,_) => _menu = null;
+        _menu = menu;
+        menu.IsOpen = true;
+    }
+
+    private void ForgetHistory(object sender, RoutedEventArgs e)
+    {
+        if (Store(_library with { Recent = [] })) Refresh(false);
+    }
+
+    private bool Store(StartLibrary library)
+    {
+        if (_readOnly) { Notice("Could not read start.json. Saved items are unchanged."); return false; }
+        try { library.Save(Profile.Folder); _library = library; _error = null; return true; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        { Notice("Cannot save Start items. Check access to local app data."); return false; }
+    }
+
+    private void Notice(string text) { _error = Feedback.Text = text; Feedback.Foreground = Theme.Warning; }
+    private void Dispatch(string key) { Close(); Dispatcher.InvokeAsync(() => _dispatch(key)); }
+    private void Dismiss(object sender, RoutedEventArgs e) => Close();
+    private void PulseClick(object sender, RoutedEventArgs e) => Dispatch("pulse");
+    private void SettingsClick(object sender, RoutedEventArgs e) => Dispatch("settings");
+    private void ClearClick(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }
+    private async void RefreshClick(object sender, RoutedEventArgs e) => await LoadApps(true);
+}

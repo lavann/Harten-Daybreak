@@ -90,6 +90,8 @@ public partial class App
         {
             var bar = new CommandBar(_profile, _snapshot, Dispatch);
             _bar = bar;
+            bar.SetStartShortcut(_registeredShortcut);
+            bar.PulseOpening += () => _start?.Close();
             bar.Failed += () =>
             {
                 if (_terminating || _bar != bar) return;

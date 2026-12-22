@@ -12,17 +12,17 @@ namespace Daybreak;
 
 internal sealed class PulseDetails : Window
 {
-    private static readonly Brush Ink = Paint(0x0D202D);
-    private static readonly Brush Accent = Paint(0x056D79);
-    private static readonly Brush Muted = Paint(0x506975);
-    private static readonly Brush Line = Paint(0xD9E5EA);
-    private static readonly Brush Alert = Paint(0xA43338);
-    private static readonly Dictionary<string, (Brush Color, string Description)> States = new()
+    private static Brush Ink => Theme.Ink;
+    private static Brush Accent => Theme.Accent;
+    private static Brush Muted => Theme.Muted;
+    private static Brush Line => Theme.Line;
+    private static Brush Alert => Theme.Danger;
+    private readonly Dictionary<string, (Brush Color, string Description)> _states = new()
     {
-        ["Active"] = (Accent, "Recent activity or scheduled pause"),
-        ["Waiting"] = (Paint(0x93500B), "Awaiting input"),
+        ["Active"] = (Theme.Positive, "Recent activity or scheduled pause"),
+        ["Waiting"] = (Theme.Warning, "Awaiting input"),
         ["Idle"] = (Muted, "Last turn ended · may be unloaded"),
-        ["Stale"] = (Paint(0x815518), "Open turn with no recent activity"),
+        ["Stale"] = (Theme.Warning, "Open turn with no recent activity"),
         ["Unknown"] = (Muted, "No recent turn record"),
         ["Error"] = (Alert, "Last turn failed")
     };
@@ -32,7 +32,11 @@ internal sealed class PulseDetails : Window
     private readonly Dictionary<string, TextBlock> counts = new();
     private readonly TextBlock total = Label("", 14, Muted);
     private readonly TextBlock checkedAt = Label("", 13, Muted);
-    private readonly TextBox filter = new() { MaxLength = 180, Padding = new Thickness(10, 7, 10, 7), BorderBrush = Line };
+    private readonly TextBox filter = new()
+    {
+        MaxLength = 180, Padding = new Thickness(10, 7, 10, 7), BorderBrush = Line,
+        Background = Theme.Card, Foreground = Ink, CaretBrush = Ink, SelectionBrush = Accent
+    };
     private readonly StackPanel rows = new();
     private readonly Style rowStyle;
     private readonly ScrollViewer scroll = new()
@@ -109,7 +113,7 @@ internal sealed class PulseDetails : Window
                 if (e.Key == Key.Escape) { e.Handled = true; Close(); }
             };
         }
-        Background = Paint(0xF4F8FA);
+        Background = Theme.Surface;
         Foreground = Ink;
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 14;
@@ -119,7 +123,7 @@ internal sealed class PulseDetails : Window
         foreach (var property in new[] { IsMouseOverProperty, IsKeyboardFocusedProperty })
         {
             var trigger = new Trigger { Property = property, Value = true };
-            trigger.Setters.Add(new Setter(BackgroundProperty, Paint(0xE1F3F5)));
+            trigger.Setters.Add(new Setter(BackgroundProperty, Theme.Hover));
             rowStyle.Triggers.Add(trigger);
         }
 
@@ -129,14 +133,18 @@ internal sealed class PulseDetails : Window
         var close = new Button
         {
             Style = TryFindResource("Pill") as Style, Content = "Close", Background = Accent,
-            Foreground = Brushes.White, IsCancel = true, TabIndex = 3, Margin = new Thickness(8, 0, 0, 0)
+            Foreground = Theme.AccentInk, IsCancel = true, TabIndex = 3, Margin = new Thickness(8, 0, 0, 0)
         };
         if (flyout)
         {
             close.IsCancel = false;
             close.Click += (_, _) => Close();
         }
-        var choose = new Button { Style = TryFindResource("Pill") as Style, Content = "Choose threads", TabIndex = 2 };
+        var choose = new Button
+        {
+            Style = TryFindResource("Pill") as Style, Content = "Choose threads", TabIndex = 2,
+            Background = Theme.Soft, Foreground = Ink
+        };
         choose.Click += (_, _) =>
         {
             Close();
@@ -148,7 +156,7 @@ internal sealed class PulseDetails : Window
         footer.Children.Add(checkedAt);
         Place(root, new Border
         {
-            Background = Brushes.White, BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0),
+            Background = Theme.Card, BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0),
             Padding = new Thickness(22, 13, 22, 13), Child = footer
         }, Dock.Bottom);
 
@@ -157,7 +165,7 @@ internal sealed class PulseDetails : Window
         header.Children.Add(Label("Agent Pulse", 23, Ink, true));
         Place(root, header, Dock.Top);
         var summary = new UniformGrid { Rows = 1, Margin = new Thickness(14, 0, 14, 14) };
-        foreach (var (status, info) in States)
+        foreach (var (status, info) in _states)
         {
             var amount = Label("–", 22, info.Color, true);
             amount.TextAlignment = TextAlignment.Center;
@@ -189,7 +197,7 @@ internal sealed class PulseDetails : Window
         scroll.Content = rows;
         root.Children.Add(new Border
         {
-            Background = Brushes.White, BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = scroll
+            Background = Theme.Card, BorderBrush = Line, BorderThickness = new Thickness(0, 1, 0, 0), Child = scroll
         });
         Loaded += (_, _) => filter.Focus();
         PreviewKeyDown += (_, e) =>
@@ -310,9 +318,9 @@ internal sealed class PulseDetails : Window
         return button;
     }
 
-    private static Border ThreadRow(AgentEntry entry)
+    private Border ThreadRow(AgentEntry entry)
     {
-        var info = States.GetValueOrDefault(entry.Status, States["Unknown"]);
+        var info = _states.GetValueOrDefault(entry.Status, _states["Unknown"]);
         var header = new DockPanel();
         var arrow = Label("↗", 16, Accent, true);
         arrow.FontFamily = new FontFamily("Segoe UI Symbol");
@@ -362,12 +370,5 @@ internal sealed class PulseDetails : Window
     {
         DockPanel.SetDock(element, side);
         panel.Children.Add(element);
-    }
-
-    private static Brush Paint(int rgb)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
-        brush.Freeze();
-        return brush;
     }
 }

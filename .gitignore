@@ -8,6 +8,7 @@ obj/
 *.log
 artifacts/
 state.json
+start.json
 wallpaper-restore.json
 Sunrise-v1.png
 example.png

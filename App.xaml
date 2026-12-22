@@ -9,7 +9,7 @@
   <Style x:Key="Flat" TargetType="Button">
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Background" Value="Transparent"/>
-   <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
    <Setter Property="BorderBrush" Value="Transparent"/>
    <Setter Property="BorderThickness" Value="0"/>
    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
@@ -27,7 +27,7 @@
       <ControlTemplate.Triggers>
        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Overlay" Property="Background" Value="#28FFFFFF"/></Trigger>
        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Overlay" Property="Background" Value="#25002838"/></Trigger>
-       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Overlay" Property="BorderBrush" Value="#088FAD"/><Setter TargetName="Overlay" Property="BorderThickness" Value="2"/></Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Overlay" Property="BorderBrush" Value="{DynamicResource DbAccent}"/><Setter TargetName="Overlay" Property="BorderThickness" Value="2"/></Trigger>
        <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".46"/></Trigger>
       </ControlTemplate.Triggers>
      </ControlTemplate>
@@ -35,7 +35,7 @@
    </Setter>
   </Style>
   <Style x:Key="Tile" TargetType="Button" BasedOn="{StaticResource Flat}">
-   <Setter Property="Background" Value="{StaticResource Glass}"/>
+   <Setter Property="Background" Value="{DynamicResource DbGlass}"/>
    <Setter Property="BorderThickness" Value="1"/>
    <Setter Property="BorderBrush" Value="#68FFFFFF"/>
    <Setter Property="FontFamily" Value="Segoe UI"/>
@@ -45,7 +45,7 @@
   <Style x:Key="Pill" TargetType="Button" BasedOn="{StaticResource Flat}">
    <Setter Property="FontSize" Value="14"/>
    <Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Background" Value="#E1ECEF"/>
+   <Setter Property="Background" Value="{DynamicResource DbSoft}"/>
    <Setter Property="Padding" Value="16,9"/>
    <Setter Property="HorizontalContentAlignment" Value="Center"/>
    <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -55,7 +55,7 @@
    <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
    <Setter Property="FontWeight" Value="Normal"/>
    <Setter Property="FontSize" Value="21"/>
-   <Setter Property="Foreground" Value="White"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbBarInk}"/>
    <Setter Property="Width" Value="43"/>
    <Setter Property="Height" Value="40"/>
    <Setter Property="Background" Value="Transparent"/>
@@ -64,8 +64,50 @@
    <Setter Property="BorderThickness" Value="1"/>
    <Setter Property="BorderBrush" Value="#42FFFFFF"/>
    <Setter Property="CornerRadius" Value="12"/>
-   <Setter Property="Background" Value="#DB1D303D"/>
+   <Setter Property="Background" Value="{DynamicResource DbDock}"/>
    <Setter Property="Padding" Value="5,0"/>
+  </Style>
+  <Style TargetType="ScrollBar">
+   <Style.Triggers>
+    <Trigger Property="Orientation" Value="Vertical">
+     <Setter Property="Width" Value="13"/>
+     <Setter Property="Template">
+      <Setter.Value>
+       <ControlTemplate TargetType="ScrollBar">
+        <Grid Background="Transparent">
+         <Track Name="PART_Track" Orientation="Vertical" IsDirectionReversed="True" Focusable="False">
+          <Track.DecreaseRepeatButton>
+           <RepeatButton Command="ScrollBar.PageUpCommand" Focusable="False">
+            <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+           </RepeatButton>
+          </Track.DecreaseRepeatButton>
+          <Track.Thumb>
+           <Thumb>
+            <Thumb.Template>
+             <ControlTemplate TargetType="Thumb">
+              <Grid Background="Transparent">
+               <Border Name="Handle" Background="{DynamicResource DbMuted}" Margin="4,2" CornerRadius="3" Opacity=".65"/>
+              </Grid>
+              <ControlTemplate.Triggers>
+               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Handle" Property="Opacity" Value="1"/></Trigger>
+               <Trigger Property="IsDragging" Value="True"><Setter TargetName="Handle" Property="Background" Value="{DynamicResource DbAccent}"/></Trigger>
+              </ControlTemplate.Triggers>
+             </ControlTemplate>
+            </Thumb.Template>
+           </Thumb>
+          </Track.Thumb>
+          <Track.IncreaseRepeatButton>
+           <RepeatButton Command="ScrollBar.PageDownCommand" Focusable="False">
+            <RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template>
+           </RepeatButton>
+          </Track.IncreaseRepeatButton>
+         </Track>
+        </Grid>
+       </ControlTemplate>
+      </Setter.Value>
+     </Setter>
+    </Trigger>
+   </Style.Triggers>
   </Style>
  </Application.Resources>
 </Application>

@@ -3,6 +3,9 @@ using System.Globalization;
 using System.IO;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 
 namespace Daybreak;
 
@@ -10,13 +13,27 @@ internal partial class Settings : Window
 {
     internal Profile Result { get; private set; }
     private readonly Profile _initial;
+    private readonly double _initialWidth, _initialHeight;
+    private string _theme;
 
     internal Settings(Profile state, Window? owner)
     {
         InitializeComponent();
         if (owner != null) { Owner = owner; WindowStartupLocation = WindowStartupLocation.CenterOwner; }
-        MaxHeight = SystemParameters.WorkArea.Height;
+        var area = SystemParameters.WorkArea;
+        Width = Math.Min(Width, area.Width);
+        Height = Math.Min(Height, area.Height);
+        MinWidth = Math.Min(MinWidth, Width);
+        MinHeight = Math.Min(MinHeight, Height);
         Result = _initial = state;
+        _theme = state.ThemeName;
+        foreach (var name in new[] { "Daybreak", "Harten", "Light", "Dark" }) AddPalette(name);
+        (state.StartShortcut switch
+        {
+            "Ctrl+Alt+Space" => StartSpace,
+            "Ctrl+Alt+D" => StartD,
+            _ => StartOff
+        }).IsChecked = true;
         (state.CommandCentre ? CentreMode : ClassicMode).IsChecked = true;
         (state.BarAutoHide ? BarAutoHide : BarFixed).IsChecked = true;
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
@@ -26,6 +43,7 @@ internal partial class Settings : Window
         SizeSlider.Value = state.Scale * 100;
         PulseWidth.Value = state.PulseWidthFactor * 100;
         PulseHeight.Value = state.PulseHeightFactor * 100;
+        (_initialWidth, _initialHeight) = (PulseWidth.Value, PulseHeight.Value);
         WhiteHeading.IsChecked = state.LightHeading;
         NoDock.IsChecked = state.HideDock;
         Online.IsChecked = state.Weather;
@@ -34,6 +52,26 @@ internal partial class Settings : Window
         Lon.Text = state.Longitude.ToString(CultureInfo.InvariantCulture);
         UpdatePulseLabel();
         RefreshButtons();
+    }
+
+    private void AddPalette(string name)
+    {
+        var strip = new UniformGrid { Columns = 3, Rows = 1, Height = 20 };
+        foreach (var key in new[] { "Bar", "Accent", "Surface" })
+        {
+            strip.Children.Add(new Border
+            {
+                Background = Theme.Swatch(name, key), CornerRadius = new CornerRadius(4), Margin = new Thickness(1, 0, 1, 0),
+                BorderThickness = new Thickness(1), BorderBrush = Theme.Swatch(name, "Line")
+            });
+        }
+        var option = new RadioButton
+        {
+            Style = (Style)FindResource("PaletteChoice"), Tag = name, Content = strip, IsChecked = _theme == name
+        };
+        AutomationProperties.SetName(option, $"{name} theme");
+        option.Checked += (_, _) => _theme = name;
+        Palettes.Children.Add(option);
     }
 
     private void UpdateResetButton()
@@ -147,8 +185,11 @@ internal partial class Settings : Window
         Result = Result with { Weather = Online.IsChecked == true, Scale = SizeSlider.Value / 100,
             CommandCentre = CentreMode.IsChecked == true,
             BarAutoHide = BarAutoHide.IsChecked == true, BarRight = BarRight.IsChecked == true,
-            PulseWidthFactor = Math.Round(PulseWidth.Value) / 100,
-            PulseHeightFactor = Math.Round(PulseHeight.Value) / 100,
+            ThemeName = _theme,
+            StartShortcut = StartSpace.IsChecked == true ? "Ctrl+Alt+Space" : StartD.IsChecked == true ? "Ctrl+Alt+D" : "Off",
+            // Dragging the tile can produce fractional percentages. Keep untouched dimensions exact.
+            PulseWidthFactor = PulseWidth.Value == _initialWidth ? _initial.PulseWidthFactor : Math.Round(PulseWidth.Value) / 100,
+            PulseHeightFactor = PulseHeight.Value == _initialHeight ? _initial.PulseHeightFactor : Math.Round(PulseHeight.Value) / 100,
             LightHeading = WhiteHeading.IsChecked == true, HideDock = NoDock.IsChecked == true };
         DialogResult = true;
     }

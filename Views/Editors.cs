@@ -24,24 +24,17 @@ internal static class Editors
         return sheet.ShowDialog() == true ? sheet.Pending() : null;
     }
 
-    private static readonly Brush Ink = ColorBrush(0x102532);
-    private static readonly Brush Teal = ColorBrush(0x056D79);
-    private static readonly Brush Muted = ColorBrush(0x506975);
-    private static readonly Brush Line = ColorBrush(0xCEDDE3);
-
-    private static Brush ColorBrush(int rgb)
-    {
-        var brush = new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
-        brush.Freeze();
-        return brush;
-    }
+    private static Brush Ink => Theme.Ink;
+    private static Brush Accent => Theme.Accent;
+    private static Brush Muted => Theme.Muted;
+    private static Brush Line => Theme.Line;
 
     private abstract class Sheet : Window
     {
         protected readonly DockPanel Body = new() { Margin = new Thickness(22, 16, 22, 18) };
         protected readonly TextBlock Count = new() { Foreground = Muted, VerticalAlignment = VerticalAlignment.Center };
 
-        protected Sheet(Window? owner, string label, int stripe, double height)
+        protected Sheet(Window? owner, string label, Brush stripe, double height)
         {
             Title = label + " · Harten Daybreak";
             if (owner?.IsVisible == true) Owner = owner;
@@ -52,7 +45,7 @@ internal static class Editors
             Height = Math.Min(height, area.Height);
             MinWidth = Math.Min(340, Width);
             MinHeight = Math.Min(300, Height);
-            Background = ColorBrush(0xF5F9FB);
+            Background = Theme.Surface;
             Foreground = Ink;
             FontFamily = new FontFamily("Segoe UI");
             FontSize = 14;
@@ -60,7 +53,7 @@ internal static class Editors
 
             var root = new DockPanel();
             Content = root;
-            Place(root, new Border { Height = 5, Background = ColorBrush(stripe) }, Dock.Top);
+            Place(root, new Border { Height = 5, Background = stripe }, Dock.Top);
             root.Children.Add(Body);
 
             var header = new DockPanel { Margin = new Thickness(0, 0, 0, 15) };
@@ -96,7 +89,7 @@ internal static class Editors
     {
         internal readonly TextBox Editor = Field("Note text", NoteLimit);
 
-        internal NoteSheet(Window? owner, string current) : base(owner, "Notes", 0xFFDC54, 420)
+        internal NoteSheet(Window? owner, string current) : base(owner, "Notes", Theme.BarWarm, 420)
         {
             Editor.AcceptsReturn = true;
             Editor.TextWrapping = TextWrapping.Wrap;
@@ -109,7 +102,7 @@ internal static class Editors
             void UpdateCount() => Count.Text = $"{Editor.Text.Length:N0} / {NoteLimit:N0}";
             Editor.TextChanged += (_, _) => UpdateCount();
             UpdateCount();
-            Body.Children.Add(Frame(Editor, ColorBrush(0xFFFEF6)));
+            Body.Children.Add(Frame(Editor));
             Loaded += (_, _) => Editor.Focus();
         }
     }
@@ -126,7 +119,7 @@ internal static class Editors
             HorizontalAlignment = HorizontalAlignment.Center
         };
 
-        internal ReminderSheet(Window? owner, List<string> current) : base(owner, "Reminders", 0x65D9FA, 510)
+        internal ReminderSheet(Window? owner, List<string> current) : base(owner, "Reminders", Theme.BarCool, 510)
         {
             var entry = new DockPanel { Margin = new Thickness(0, 0, 0, 14) };
             KeyboardNavigation.SetTabNavigation(entry, KeyboardNavigationMode.Local);
@@ -225,20 +218,21 @@ internal static class Editors
         var field = new TextBox
         {
             MaxLength = limit, Padding = new Thickness(10, 7, 10, 7), BorderThickness = new Thickness(0),
-            Background = Brushes.Transparent, Foreground = Ink, VerticalContentAlignment = VerticalAlignment.Center
+            Background = Brushes.Transparent, Foreground = Ink, CaretBrush = Ink, SelectionBrush = Accent,
+            VerticalContentAlignment = VerticalAlignment.Center
         };
         AutomationProperties.SetName(field, label);
         return field;
     }
 
-    private static Border Frame(TextBox field, Brush? background = null)
+    private static Border Frame(TextBox field)
     {
         var frame = new Border
         {
-            Child = field, CornerRadius = new CornerRadius(7), Background = background ?? Brushes.White,
+            Child = field, CornerRadius = new CornerRadius(7), Background = Theme.Card,
             BorderBrush = Line, BorderThickness = new Thickness(1)
         };
-        field.IsKeyboardFocusedChanged += (_, _) => frame.BorderBrush = field.IsKeyboardFocused ? Teal : Line;
+        field.IsKeyboardFocusedChanged += (_, _) => frame.BorderBrush = field.IsKeyboardFocused ? Accent : Line;
         return frame;
     }
 
@@ -263,15 +257,22 @@ internal static class Editors
     {
         var button = new Button
         {
-            Template = RoundedButton, Content = text, Background = primary ? Teal : Brushes.White,
-            Foreground = primary ? Brushes.White : Teal, BorderBrush = primary ? Teal : Line,
+            Template = RoundedButton, Content = text, Background = primary ? Accent : Theme.Card,
+            Foreground = primary ? Theme.AccentInk : Accent, BorderBrush = primary ? Accent : Line,
             FontWeight = FontWeights.SemiBold, Width = width, Height = 36,
             Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, Cursor = Cursors.Hand
         };
-        button.IsEnabledChanged += (_, _) => button.Opacity = button.IsEnabled ? 1 : 0.48;
-        button.MouseEnter += (_, _) => button.Background = ColorBrush(primary ? 0x04535E : 0xE5F6FA);
-        button.MouseLeave += (_, _) => button.Background = primary ? Teal : Brushes.White;
-        button.IsKeyboardFocusedChanged += (_, _) => button.BorderBrush = button.IsKeyboardFocused ? Ink : primary ? Teal : Line;
+        void Refresh()
+        {
+            button.Opacity = button.IsEnabled ? 1 : 0.56;
+            button.Background = primary ? Accent : button.IsMouseOver && button.IsEnabled ? Theme.Hover : Theme.Card;
+            button.BorderBrush = button.IsKeyboardFocused || (button.IsMouseOver && button.IsEnabled)
+                ? Ink : primary ? Accent : Line;
+        }
+        button.IsEnabledChanged += (_, _) => Refresh();
+        button.MouseEnter += (_, _) => Refresh();
+        button.MouseLeave += (_, _) => Refresh();
+        button.IsKeyboardFocusedChanged += (_, _) => Refresh();
         return button;
     }
 }

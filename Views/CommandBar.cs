@@ -22,8 +22,8 @@ internal sealed class CommandBar : Window
     private readonly ShellBar _shell;
     private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(550) };
     private readonly DispatcherTimer _reveal = new() { Interval = TimeSpan.FromMilliseconds(110) };
-    private readonly Brush _edge = new SolidColorBrush(Color.FromRgb(21, 131, 139));
-    private readonly Brush _dark = new SolidColorBrush(Color.FromRgb(14, 35, 48));
+    private readonly Brush _edge = Theme.BarAccent;
+    private readonly Brush _dark = Theme.Bar;
     private HwndSource? _source;
     private bool _closing, _shown;
     private PulseDetails? _panel;
@@ -34,6 +34,17 @@ internal sealed class CommandBar : Window
     internal bool ShortcutAvailable { get; private set; }
     internal bool IsReserved => _shell.IsRegistered;
     internal event Action? Failed;
+    internal event Action? PulseOpening;
+    private bool _startOpen;
+
+    internal void SetStartShortcut(string text) => _strip.StartShortcut = text;
+
+    internal void StartVisibility(bool open)
+    {
+        _startOpen = open;
+        if (open) { _collapse.Stop(); Reveal(true); }
+        else DelayHide();
+    }
 
     internal CommandBar(Profile profile, PulseSnapshot snapshot, Action<string> dispatch)
     {
@@ -69,7 +80,7 @@ internal sealed class CommandBar : Window
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
-            if (!IsMouseOver && _panel == null && ContextMenu?.IsOpen != true && !IsMouseCaptureWithin)
+            if (!IsMouseOver && !_startOpen && _panel == null && ContextMenu?.IsOpen != true && !IsMouseCaptureWithin)
                 Reveal(false);
         };
         _reveal.Tick += (_, _) =>
@@ -131,7 +142,7 @@ internal sealed class CommandBar : Window
 
     private ContextMenu Options()
     {
-        var menu = new ContextMenu();
+        var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink };
         void Add(string text, string action, bool selected = false)
         {
             var item = new MenuItem { Header = text, IsChecked = selected };
@@ -139,6 +150,7 @@ internal sealed class CommandBar : Window
             menu.Items.Add(item);
         }
         Add("Agent Pulse", "pulse");
+        Add("Daybreak Start", "search");
         Add("Choose Codex threads", "choose");
         menu.Items.Add(new Separator());
         Add("Fixed", "fixed", !AutoHide);
@@ -152,6 +164,7 @@ internal sealed class CommandBar : Window
         menu.Opened += (_, _) =>
         {
             ((MenuItem)menu.Items[0]).InputGestureText = ShortcutAvailable ? "Ctrl+Alt+P" : "";
+            ((MenuItem)menu.Items[1]).InputGestureText = _strip.StartShortcut;
             _collapse.Stop();
         };
         return menu;
@@ -175,7 +188,7 @@ internal sealed class CommandBar : Window
 
     private void DelayHide()
     {
-        if (AutoHide && !_closing && _shown && !IsMouseOver && _panel == null)
+        if (AutoHide && !_closing && !_startOpen && _shown && !IsMouseOver && _panel == null)
         {
             _collapse.Stop();
             _collapse.Start();
@@ -205,6 +218,7 @@ internal sealed class CommandBar : Window
     internal void TogglePanel()
     {
         if (_closing) return;
+        PulseOpening?.Invoke();
         if (_panel != null) { ClosePanel(); return; }
         if (_profile.PulseThreads.Length == 0)
         {

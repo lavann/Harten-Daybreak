@@ -18,10 +18,11 @@ try
     CheckWeather();
     CheckWallpaper();
     PulseChecks.Run(folder, Expect);
+    StartChecks.Run(folder, Expect);
 }
 finally
 {
-    foreach (string file in new[] { "state.json", "wallpaper-restore.json", "original.jpg", "day.png", "other.jpg" })
+    foreach (string file in new[] { "state.json", "start.json", "wallpaper-restore.json", "original.jpg", "day.png", "other.jpg" })
         File.Delete(Path.Combine(folder, file));
     Directory.Delete(folder); // Nonrecursive. Unexpected files should fail the test.
 }

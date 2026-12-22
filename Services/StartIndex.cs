@@ -1,0 +1,155 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace Daybreak;
+
+// Project membership is explicit. No repository scan or prompt history is needed.
+internal sealed record StartPlace(string Id, string Name, string Folder, bool Project, string? ThreadId)
+{
+    internal bool Valid => Guid.TryParseExact(Id, "D", out _) &&
+        !string.IsNullOrWhiteSpace(Name) && Name.Length <= 100 &&
+        !string.IsNullOrWhiteSpace(Folder) && Folder.Length <= 32767 &&
+        Path.IsPathFullyQualified(Folder) && Folder.Length >= 3 && char.IsAsciiLetter(Folder[0]) &&
+        Folder[1] == ':' && Folder[2] == '\\' && Folder.IndexOfAny(Path.GetInvalidPathChars()) < 0 &&
+        (ThreadId == null || (Project && AgentEntry.ConversationUrl(ThreadId) != null));
+    internal string Key => "place:" + Id;
+}
+
+internal sealed record StartLibrary
+{
+    public StartPlace[] Places { get; init; } = [];
+    public string[] Pins { get; init; } = [];
+    public string[] Recent { get; init; } = [];
+
+    internal StartLibrary Toggle(string key) => this with
+    {
+        Pins = Pins.Contains(key) ? Pins.Where(id => id != key).ToArray() : [.. Pins, key]
+    };
+    internal StartLibrary Used(string key) => this with
+    {
+        Recent = Recent.Prepend(key).Distinct().Take(20).ToArray()
+    };
+    internal StartLibrary Forget(string key) => this with
+    {
+        Places = Places.Where(x => x.Key != key).ToArray(),
+        Recent = Recent.Where(x => x != key).ToArray(),
+        Pins = Pins.Where(x => x != key).ToArray()
+    };
+    internal StartLibrary Put(StartPlace place)
+    {
+        if (!place.Valid) throw new InvalidDataException();
+        var copy = Places.ToList();
+        int index = copy.FindIndex(x => x.Id == place.Id);
+        if (index >= 0) copy[index] = place;
+        else copy.Add(place);
+        return this with { Places = copy.ToArray() };
+    }
+
+    internal static StartLibrary Load(string folder)
+    {
+        var file = Path.Combine(folder, "start.json");
+        if (!File.Exists(file)) return new();
+        var library = JsonSerializer.Deserialize<StartLibrary>(File.ReadAllText(file));
+        if (library?.Places == null || library.Pins == null || library.Recent == null ||
+            library.Places.Any(p => p == null || !p.Valid) ||
+            library.Places.Select(x => x.Id).Distinct().Count() != library.Places.Length ||
+            library.Pins.Concat(library.Recent).Any(string.IsNullOrWhiteSpace))
+            throw new InvalidDataException("Invalid Daybreak Start library.");
+        return library with { Pins = library.Pins.Distinct().ToArray(), Recent = library.Recent.Distinct().Take(20).ToArray() };
+    }
+
+    internal void Save(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        var tmp = Path.Combine(folder, Path.GetRandomFileName());
+        try
+        {
+            File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(tmp, Path.Combine(folder, "start.json"), true);
+        }
+        finally { File.Delete(tmp); }
+    }
+}
+
+internal sealed record StartEntry(string Key, string Name, string Detail, string Kind, string Icon,
+    string Status = "", DateTimeOffset? Updated = null)
+{
+    internal bool Attention => Status is "Waiting" or "Error";
+    internal string Alias { get; } = Kind == "Agents" ? Abbreviations(Name) : "";
+
+    // A thread titled "Reviewer 12" is also searchable as "R12".
+    private static string Abbreviations(string title) => string.Join(' ',
+        Regex.Matches(title, @"\b(\p{L})\p{L}*\s+(\d+)\b", RegexOptions.NonBacktracking)
+            .Select(x => x.Groups[1].Value + x.Groups[2].Value));
+}
+
+internal static class StartIndex
+{
+    internal static IEnumerable<StartEntry> Core(Profile profile, PulseSnapshot snapshot, StartLibrary library)
+    {
+        if (!profile.PulsePrivate && snapshot.Error == null)
+        {
+            foreach (var row in snapshot.Agents)
+                if (profile.PulseThreads.Contains(row.Id) && AgentEntry.ConversationUrl(row.Id) != null &&
+                    !string.IsNullOrWhiteSpace(row.Name))
+                    yield return new("thread:" + row.Id, row.Name, row.Summary, "Agents", "\uE8BD", row.Status, row.Updated);
+        }
+        foreach (var place in library.Places)
+        {
+            if (place.ThreadId != null && (profile.PulsePrivate || !profile.PulseThreads.Contains(place.ThreadId))) continue;
+            var prefix = place.ThreadId != null ? "Folder + Codex  ·  " : "";
+            yield return new(place.Key, place.Name, prefix + place.Folder, place.Project ? "Projects" : "Folders",
+                place.Project ? "\uE943" : "\uE8B7");
+        }
+        yield return new("cmd:pulse", "Agent Pulse", "View selected Codex threads", "Tools", "\uE9D9");
+        yield return new("cmd:note", "Quick note", "Read or edit your desktop note", "Tools", "\uE70B");
+        yield return new("cmd:reminders", "Reminders", "Manage the desktop checklist", "Tools", "\uE8FD");
+        yield return new("cmd:settings", "Daybreak settings", "Themes, desktop profiles and shortcuts", "Tools", "\uE713");
+        yield return new("cmd:taskmgr", "System activity", "Open Task Manager", "Tools", "\uE950");
+        yield return new("cmd:sound", "Sound settings", "Windows audio devices", "Tools", "\uE767");
+        yield return new("cmd:network", "Network settings", "Windows network connections", "Tools", "\uE774");
+    }
+
+    internal static StartEntry[] Find(IEnumerable<StartEntry> source, StartLibrary library, string query, string section)
+    {
+        query = query.Trim();
+        string[] words = query.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        const StringComparison compare = StringComparison.OrdinalIgnoreCase;
+        bool Filter(StartEntry e) => section switch
+        {
+            "All" => true,
+            "Pinned" => library.Pins.Contains(e.Key),
+            "Recent" => library.Recent.Contains(e.Key),
+            _ => e.Kind == section
+        };
+        int Rank(StartEntry e)
+        {
+            if (query.Length == 0) return 0;
+            if (e.Name.Equals(query, compare) || e.Alias.Split(' ').Contains(query, StringComparer.OrdinalIgnoreCase)) return 0;
+            if (e.Name.StartsWith(query, compare)) return 1;
+            string search = $"{e.Name} {e.Alias} {e.Status} {e.Kind}";
+            if (e.Kind is "Folders" or "Projects" or "Tools") search += " " + e.Detail;
+            return words.All(w => search.Contains(w, compare)) ? 2 : 3;
+        }
+        int Priority(StartEntry e)
+        {
+            int pin = Array.IndexOf(library.Pins, e.Key), last = Array.IndexOf(library.Recent, e.Key);
+            if (section == "Recent") return last;
+            if (pin >= 0) return pin;
+            if (e.Attention) return 10000;
+            if (last >= 0) return 10001 + last;
+            if (e.Status == "Active") return 10100;
+            if (e.Kind is "Projects" or "Folders") return 10101;
+            if (e.Kind == "Agents") return 10102;
+            if (e.Kind == "Tools") return 10103;
+            return 10104;
+        }
+        return source.Where(Filter).Select(entry => (entry, rank: Rank(entry))).Where(x => x.rank < 3)
+            .OrderBy(x => x.rank).ThenBy(x => Priority(x.entry)).ThenByDescending(x => x.entry.Updated)
+            .ThenBy(x => x.entry.Name, StringComparer.CurrentCultureIgnoreCase).Select(x => x.entry).ToArray();
+    }
+}

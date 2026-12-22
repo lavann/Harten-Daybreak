@@ -16,10 +16,10 @@ internal sealed class PulseSetup : Window
     internal List<string> Selected { get; } = [];
     internal bool Privacy => _privacy.IsChecked == true;
 
-    private static readonly Brush Ink = BrushFor(0x102532);
-    private static readonly Brush Teal = BrushFor(0x056D79);
-    private static readonly Brush Muted = BrushFor(0x485F6E);
-    private static readonly Brush Line = BrushFor(0xCEDDE3);
+    private static Brush Ink => Theme.Ink;
+    private static Brush Accent => Theme.Accent;
+    private static Brush Muted => Theme.Muted;
+    private static Brush Line => Theme.Line;
     private readonly CheckBox _privacy = new();
 
     internal PulseSetup(Window? owner, IReadOnlyList<ThreadChoice> choices,
@@ -37,11 +37,11 @@ internal sealed class PulseSetup : Window
         FontFamily = new FontFamily("Segoe UI");
         FontSize = 14;
         Foreground = Ink;
-        Background = BrushFor(0xF4F8FA);
+        Background = Theme.Surface;
 
         var root = new DockPanel();
         Content = root;
-        Place(root, new Border { Height = 5, Background = Teal }, Dock.Top);
+        Place(root, new Border { Height = 5, Background = Accent }, Dock.Top);
         var body = new DockPanel { Margin = new Thickness(22, 15, 22, 18) };
         root.Children.Add(body);
 
@@ -53,7 +53,8 @@ internal sealed class PulseSetup : Window
         var search = new TextBox
         {
             Padding = new Thickness(9, 7, 9, 7), BorderThickness = new Thickness(0),
-            VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent
+            VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent,
+            Foreground = Ink, CaretBrush = Ink, SelectionBrush = Accent
         };
         AutomationProperties.SetName(search, "Search threads by name");
         var prompt = Hint("Search threads by name");
@@ -62,7 +63,7 @@ internal sealed class PulseSetup : Window
         prompt.IsHitTestVisible = false;
         var searchFrame = Frame(new Grid { Children = { search, prompt } });
         searchFrame.Margin = new Thickness(0, 14, 0, 2);
-        search.IsKeyboardFocusedChanged += (_, _) => searchFrame.BorderBrush = search.IsKeyboardFocused ? Teal : Line;
+        search.IsKeyboardFocusedChanged += (_, _) => searchFrame.BorderBrush = search.IsKeyboardFocused ? Accent : Line;
         header.Children.Add(searchFrame);
 
         var tools = new DockPanel { Margin = new Thickness(0, 2, 0, 5) };
@@ -84,6 +85,7 @@ internal sealed class PulseSetup : Window
         var footer = new StackPanel { Margin = new Thickness(0, 13, 0, 0) };
         Place(body, footer, Dock.Bottom);
         _privacy.Content = "Private display";
+        _privacy.Foreground = Ink;
         _privacy.IsChecked = privacy;
         _privacy.FontWeight = FontWeights.SemiBold;
         _privacy.VerticalContentAlignment = VerticalAlignment.Center;
@@ -94,8 +96,8 @@ internal sealed class PulseSetup : Window
         var cancel = Action("Cancel");
         cancel.IsCancel = true;
         var save = Action("Save");
-        save.Background = Teal;
-        save.Foreground = Brushes.White;
+        save.Background = Accent;
+        save.Foreground = Theme.AccentInk;
         save.IsDefault = true;
         Place(actions, save, Dock.Right);
         Place(actions, cancel, Dock.Right);
@@ -197,6 +199,8 @@ internal sealed class PulseSetup : Window
         internal ThreadList()
         {
             SelectionMode = SelectionMode.Multiple;
+            Foreground = Ink;
+            Background = Theme.Card;
             BorderThickness = new Thickness(0);
             Margin = new Thickness(4);
             HorizontalContentAlignment = HorizontalAlignment.Stretch;
@@ -219,7 +223,8 @@ internal sealed class PulseSetup : Window
             base.PrepareContainerForItemOverride(element, item);
             var row = (ListBoxItem)element;
             var thread = (ThreadChoice)item;
-            row.Padding = new Thickness(9, 9, 9, 9);
+            row.Padding = new Thickness(0);
+            row.Foreground = Ink;
             row.Cursor = Cursors.Hand;
             row.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             row.HorizontalAlignment = HorizontalAlignment.Left;
@@ -242,18 +247,45 @@ internal sealed class PulseSetup : Window
             if (thread.Updated is { } updated)
                 Place(content, new TextBlock
                 {
-                    Text = updated.ToLocalTime().ToString("g"), FontSize = 12, Opacity = 0.75,
+                    Text = updated.ToLocalTime().ToString("g"), FontSize = 12, Foreground = Muted,
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0)
                 }, Dock.Right);
-            content.Children.Add(new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis });
-            row.Content = content;
+            content.Children.Add(new TextBlock { Text = name, Foreground = Ink, TextTrimming = TextTrimming.CharacterEllipsis });
+            row.Content = new Border { Style = _itemStyle, Padding = new Thickness(8), Child = content };
+        }
+
+        // Native ListBox selection colours can make light text unreadable in a dark theme.
+        private readonly Style _itemStyle = ItemSurface();
+
+        private static Style ItemSurface()
+        {
+            var style = new Style(typeof(Border));
+            style.Setters.Add(new Setter(Border.BackgroundProperty, Theme.Card));
+            style.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1)));
+            style.Setters.Add(new Setter(Border.BorderBrushProperty, Brushes.Transparent));
+            foreach (var property in new[] { nameof(IsMouseOver), nameof(ListBoxItem.IsSelected), nameof(IsKeyboardFocused) })
+            {
+                var trigger = new DataTrigger
+                {
+                    Binding = new Binding(property)
+                    {
+                        RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(ListBoxItem), 1)
+                    },
+                    Value = true
+                };
+                trigger.Setters.Add(new Setter(Border.BackgroundProperty, Theme.Hover));
+                if (property == nameof(IsKeyboardFocused))
+                    trigger.Setters.Add(new Setter(Border.BorderBrushProperty, Accent));
+                style.Triggers.Add(trigger);
+            }
+            return style;
         }
     }
 
     private Button Action(string title, bool compact = false) => new()
     {
-        Style = TryFindResource("Pill") as Style, Content = title, Foreground = Teal,
-        Background = compact ? Brushes.Transparent : BrushFor(0xDFEBEF),
+        Style = TryFindResource("Pill") as Style, Content = title, Foreground = Accent,
+        Background = compact ? Brushes.Transparent : Theme.Soft,
         MinWidth = compact ? 0 : 84, FontSize = compact ? 13 : 14,
         Padding = compact ? new Thickness(7, 6, 7, 6) : new Thickness(16, 9, 16, 9),
         Margin = new Thickness(5, 0, 0, 0), Cursor = Cursors.Hand
@@ -267,7 +299,7 @@ internal sealed class PulseSetup : Window
 
     private static Border Frame(UIElement child) => new()
     {
-        Child = child, Background = Brushes.White, CornerRadius = new CornerRadius(8),
+        Child = child, Background = Theme.Card, CornerRadius = new CornerRadius(8),
         BorderThickness = new Thickness(1), BorderBrush = Line
     };
 
@@ -276,7 +308,4 @@ internal sealed class PulseSetup : Window
         DockPanel.SetDock(child, side);
         panel.Children.Add(child);
     }
-
-    private static Brush BrushFor(int rgb) =>
-        new SolidColorBrush(Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb));
 }

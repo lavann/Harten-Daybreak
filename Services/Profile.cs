@@ -28,6 +28,8 @@ internal sealed record Profile
     public bool CommandCentre { get; init; }
     public bool BarAutoHide { get; init; }
     public bool BarRight { get; init; }
+    public string ThemeName { get; init; } = "Daybreak";
+    public string StartShortcut { get; init; } = "Ctrl+Alt+Space";
     public bool Weather { get; init; }
     public string City { get; init; } = "London";
     public double Latitude { get; init; } = 51.507;
@@ -82,6 +84,10 @@ internal sealed record Profile
             state.PulseThreads.Any(id => !Guid.TryParseExact(id, "D", out _)) ||
             state.City == null || state.Scale is < .75 or > 1.25 || Math.Abs(state.Latitude) > 90 ||
             Math.Abs(state.Longitude) > 180) throw new InvalidDataException("Check the Daybreak settings file.");
+        if (state.ThemeName is not ("Daybreak" or "Harten" or "Light" or "Dark"))
+            state = state with { ThemeName = "Daybreak" };
+        if (state.StartShortcut is not ("Ctrl+Alt+Space" or "Ctrl+Alt+D" or "Off"))
+            state = state with { StartShortcut = "Off" };
         if (state.Positions is { } positions &&
             (positions.Count > 32 || positions.Values.Any(p => p == null || !p.Valid)))
             state = state with { Positions = null };

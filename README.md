@@ -1,6 +1,6 @@
 # Harten Daybreak
 
-A sunrise wallpaper, desktop widgets and an optional [Agent Pulse](#agent-pulse-for-codex) for following local Codex threads on Windows 11. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer and the Windows taskbar in place.
+A Windows 11 desktop with a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for following local Codex threads. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
 
 ![Harten Daybreak preview with Agent Pulse, a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
 
@@ -52,6 +52,28 @@ dotnet run --project Daybreak.csproj -c Release
 
 The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Daybreak.png) is also available separately. Use Windows Background settings for slideshows, Spotlight, spanning displays or a manual reset. Daybreak cannot reliably identify every Spotlight configuration or restore a slideshow. It checks the display and image path before restoring a previous picture.
 
+## Daybreak Start
+
+Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key still opens Windows Start.
+
+- **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Press **F5** to refresh. Type part of a name, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
+- **Agents** searches the threads selected in Pulse. A name like “Reviewer 12” also matches “R12”. Select a result to open its Codex conversation. Private display hides threads and any linked projects, even under Pinned or Recent.
+- **Projects and folders** are opt-in. Choose **Add place**, browse to a folder on a local drive and give it a display name. A project can also link to one selected Codex conversation. Opening a linked project opens the folder in Explorer and the conversation in Codex. Use the **…** menu to edit or remove a place. This leaves the folder and its contents intact.
+- **Pinned** holds starred results. Use the star or **Ctrl+D**. New places start pinned. **Recent** remembers the last 20 distinct items opened from Start. Select **Clear history** there to remove these entries.
+- **Tools** provides quick access to Agent Pulse, notes, reminders, Daybreak settings, Task Manager, sound and network settings.
+
+## Themes
+
+Open **Settings → Theme** and save to switch the Start menu, desktop widgets, toolbar and Daybreak dialogs together. Daybreak is the original sunrise palette. Harten uses ink, forest and amber. Light uses paper and white. Dark uses graphite and blue. Changing themes leaves your wallpaper and Windows theme alone.
+
+| Daybreak | Harten |
+| --- | --- |
+| ![Daybreak Start in the original palette](docs/start-daybreak.png) | ![Daybreak Start in Harten](docs/start-harten.png) |
+| **Light** | **Dark** |
+| ![Light theme](docs/start-light.png) | ![Dark theme](docs/start-dark.png) |
+
+*All preview data is fictional.*
+
 ## Command Centre
 
 In **Settings → Desktop profile**, select **Command Centre**, choose the left or right edge of the primary display, then select **Fixed** or **Auto-hide** and save. You can also switch profiles from the sunrise tray icon. Command Centre replaces Daybreak’s horizontal dock with a vertical toolbar and keeps the desktop widgets. The Windows taskbar stays where you put it.
@@ -59,8 +81,8 @@ In **Settings → Desktop profile**, select **Command Centre**, choose the left 
 ![Command Centre on the right with the Agent Pulse panel open beside the toolbar. All activity is fictional.](docs/command-centre.png)
 
 - **Fixed** reserves a narrow strip using the [Windows appbar API](https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars). Maximised windows fit beside it. If the Windows taskbar already uses that side, Daybreak sits next to it.
-- **Auto-hide** releases the reservation. Hover over the thin teal strip at the edge of the work area to reveal the toolbar. It temporarily overlays the app and retracts after you move away. Use the pin to toggle modes. Right-click the toolbar to change sides or switch back to Classic.
-- **Agent Pulse** opens from the sunrise and counts at the top. The numbers show total threads, active threads and those waiting or reporting an error. Press **Ctrl+Alt+P** from another app to toggle the panel when the shortcut is available. If another app owns it, use the toolbar. Type a thread name and press **Enter** to open the first match. **Esc** closes the panel.
+- **Auto-hide** releases the reservation. Hover over the thin strip at the edge of the work area to reveal the toolbar. It temporarily overlays the app and retracts after you move away. Use the pin to toggle modes. Right-click the toolbar to change sides or switch back to Classic.
+- **Start** opens from the sunrise at the top. Click the counters underneath to open **Agent Pulse**. The numbers show total threads, active threads and those waiting or reporting an error. Press **Ctrl+Alt+P** from another app to toggle the Pulse panel when the shortcut is available. If another app owns it, use the toolbar. Type a thread name and press **Enter** to open the first match. **Esc** closes the panel.
 - The conversation shortcut opens the most recently updated active thread, falling back to the latest timestamp. **Private display** disables it and hides individual rows. The shortcut is omitted on short displays. Other controls include notes, reminders, app search, File Explorer, CPU and memory, Task Manager, network, sound, settings and the clock.
 
 Command Centre starts with a copy of your Classic positions. Each profile remembers its own layout. Widget sizes, content, weather, privacy and the thread selection are shared. Resetting positions affects only the selected profile.
@@ -125,7 +147,7 @@ Daybreak saves the selection, privacy preference and widget dimensions in the ex
 | Weekday and calendar | Follow local time. Click the calendar or clock for Windows date settings. |
 | System meters | Show CPU, physical memory, system drive space used and the busiest network adapter's link usage. Click to open Task Manager. |
 | Reminders and notes | Store a checklist and one multiline note locally. **Done** removes a reminder when you save. There are no timed notifications. |
-| Search apps | Type part of an app name, use the arrow keys and press **Enter**. Searches local Start menu shortcuts and a few built-in apps. **Ctrl+K** opens search in the preview. |
+| Daybreak Start | Open apps, selected threads, projects, folders or tools. **Ctrl+K** opens it in Preview. |
 | Dock | Open File Explorer, Notepad, Calculator, network settings or sound settings. **Ctrl+,** opens Daybreak settings in the preview. |
 
 Daybreak keeps the desktop widgets low in the [Windows stacking order](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). The optional Command Centre toolbar stays above normal windows. It does not inject code into Explorer, replace the taskbar, install a service or add itself to startup. The dock is a launcher. Windows still handles switching tasks and system notifications. For a cleaner desktop, the **Taskbar settings** link opens Windows' own auto-hide controls.
@@ -133,6 +155,8 @@ Daybreak keeps the desktop widgets low in the [Windows stacking order](https://l
 [Show Desktop](https://devblogs.microsoft.com/oldnewthing/20040527-00/?p=39153) can temporarily cover the widgets. Use **Show desktop widgets** from the tray to bring them back. The preview simulates frosted glass using the bundled picture. Desktop mode uses translucent panels without taking screenshots.
 
 ## Data and privacy
+
+Daybreak Start stores your selected paths, place labels, links to thread IDs, pin keys and recent item keys in plain text in `%LOCALAPPDATA%\Harten\Daybreak\start.json`. It does not save your search terms, conversation excerpts or the application catalogue there. The catalogue is cached in memory for three minutes. Private display hides linked items without deleting them. Ordinary folder names and non-linked places remain visible.
 
 Settings, notes and checklist items are stored in plain text under `%LOCALAPPDATA%\Harten\Daybreak\state.json`. Keep sensitive information out of desktop widgets. Applying the wallpaper also saves the bundled PNG and a local undo record in that folder. Restore your preferred wallpaper before removing those files. No account, telemetry or sync is required.
 
@@ -147,6 +171,7 @@ dotnet build Daybreak.csproj -c Release
 dotnet run --project tests/Checks.csproj -c Release
 dotnet publish Daybreak.csproj -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o artifacts
 .\artifacts\Harten.Daybreak.exe --render example.png
+.\artifacts\Harten.Daybreak.exe --render harten-preview.png Harten
 ```
 
 The offline checks cover profile persistence, synthetic Codex sessions, privacy, malformed weather responses and simulated wallpaper changes. The render command writes a new PNG with sample data without loading your profile or Codex sessions. Use a fresh output filename. The executable requires a compatible [Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).

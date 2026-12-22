@@ -18,7 +18,7 @@
      <TextBlock x:Name="Temperature" FontSize="42" FontWeight="Light" Margin="-2,16,0,0"/>
      <Viewbox x:Name="SkyIcon" HorizontalAlignment="Left" VerticalAlignment="Top" Width="30" Height="30" Margin="0,67,0,0">
       <Canvas Width="32" Height="32">
-       <Path x:Name="Symbol" Stroke="{StaticResource Ink}" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+       <Path x:Name="Symbol" Stroke="{DynamicResource DbInk}" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
       </Canvas>
      </Viewbox>
      <TextBlock x:Name="Condition" VerticalAlignment="Bottom" FontSize="14" FontWeight="Medium" TextTrimming="CharacterEllipsis"/>
@@ -36,13 +36,13 @@
   <Button x:Name="ReminderTile" Width="152" Height="152" Style="{StaticResource Tile}" Tag="reminders" ToolTip="Edit reminders" Padding="13,12" AutomationProperties.Name="Edit reminders">
    <DockPanel>
     <Grid DockPanel.Dock="Top" Height="36">
-     <Border HorizontalAlignment="Left" Width="35" CornerRadius="18">
+     <Border x:Name="ReminderEmblem" HorizontalAlignment="Left" Width="35" CornerRadius="18">
       <Border.Background><LinearGradientBrush StartPoint="0,0" EndPoint=".2,1"><GradientStop Color="#39DAF8" Offset="0"/><GradientStop Color="#0087CE" Offset="1"/></LinearGradientBrush></Border.Background>
-      <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="White">&#xE8FD;</TextBlock>
+      <TextBlock x:Name="ReminderGlyph" HorizontalAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="20" Foreground="White">&#xE8FD;</TextBlock>
      </Border>
      <TextBlock x:Name="ReminderCount" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="29" FontWeight="SemiBold"/>
     </Grid>
-    <TextBlock DockPanel.Dock="Top" FontSize="15" FontWeight="Bold" Foreground="#005B86" Margin="0,4,0,4">Reminders</TextBlock>
+    <TextBlock x:Name="ReminderTitle" DockPanel.Dock="Top" FontSize="15" FontWeight="Bold" Foreground="#005B86" Margin="0,4,0,4">Reminders</TextBlock>
     <TextBlock DockPanel.Dock="Bottom" FontSize="13" Foreground="#07577E" FontWeight="SemiBold" x:Name="More"/>
     <StackPanel>
      <TextBlock x:Name="First" TextTrimming="CharacterEllipsis" FontSize="13"/>
@@ -52,10 +52,10 @@
   </Button>
   <Button x:Name="NoteTile" Width="152" Height="152" Style="{StaticResource Tile}" Padding="0" Tag="note" AutomationProperties.Name="Edit note" ToolTip="Edit note">
    <DockPanel>
-    <Border DockPanel.Dock="Top" Background="#FFDC81" CornerRadius="9,9,0,0" Height="37">
+    <Border x:Name="NoteBand" DockPanel.Dock="Top" Background="#FFDC81" CornerRadius="9,9,0,0" Height="37">
      <Grid Margin="12,0">
-      <TextBlock VerticalAlignment="Center" FontWeight="Bold" FontSize="15" Foreground="#493B0B">Notes</TextBlock>
-      <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="15" Foreground="#675811">&#xE70F;</TextBlock>
+      <TextBlock x:Name="NoteTitle" VerticalAlignment="Center" FontWeight="Bold" FontSize="15" Foreground="#493B0B">Notes</TextBlock>
+      <TextBlock x:Name="NoteGlyph" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="15" Foreground="#675811">&#xE70F;</TextBlock>
      </Grid>
     </Border>
     <TextBlock DockPanel.Dock="Bottom" x:Name="NoteDate" Foreground="#3F5160" Margin="12,2,8,10" FontSize="11"/>
@@ -73,12 +73,12 @@
   </Border>
   <Border Style="{StaticResource Island}" Margin="7,0" Width="354">
    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-    <Button Style="{StaticResource Key}" Tag="search" ToolTip="Find an app" Width="194" AutomationProperties.Name="Search apps">
-     <Border Background="#29FFFFFF" CornerRadius="18" Padding="12,0" Width="188" Height="33">
+    <Button Style="{StaticResource Key}" Tag="search" ToolTip="Open Daybreak Start" Width="194" AutomationProperties.Name="Daybreak Start">
+     <Border x:Name="SearchField" Background="#29FFFFFF" CornerRadius="18" Padding="12,0" Width="188" Height="33">
       <DockPanel>
        <TextBlock FontSize="16" VerticalAlignment="Center">&#xE721;</TextBlock>
        <TextBlock x:Name="Keys" DockPanel.Dock="Right" FontSize="12" FontFamily="Segoe UI" VerticalAlignment="Center" Foreground="#DBEFF5" Text="Ctrl K"/>
-       <TextBlock VerticalAlignment="Center" FontSize="14" FontFamily="Segoe UI" Margin="9,0" Text="Search apps"/>
+       <TextBlock VerticalAlignment="Center" FontSize="14" FontFamily="Segoe UI" Margin="9,0" Text="Daybreak Start"/>
       </DockPanel>
      </Border>
     </Button>
@@ -98,7 +98,7 @@
     <Button Style="{StaticResource Key}" Tag="settings" ToolTip="Daybreak settings" AutomationProperties.Name="Daybreak settings" Content="&#xE713;"/>
     <Button Style="{StaticResource Key}" Tag="network" ToolTip="Network settings" AutomationProperties.Name="Network settings" Content="&#xE774;"/>
     <Button Style="{StaticResource Key}" Tag="sound" ToolTip="Sound settings" AutomationProperties.Name="Sound settings" Content="&#xE767;"/>
-    <Border Width="1" Height="20" Margin="5,0,7,0" Background="#39FFFFFF"/>
+    <Border Width="1" Height="20" Margin="5,0,7,0" Background="{DynamicResource DbBarMuted}" Opacity=".4"/>
     <Button Style="{StaticResource Key}" Width="98" Tag="date" ToolTip="Date and time settings">
      <StackPanel>
       <TextBlock TextAlignment="Center" x:Name="Time" FontFamily="Segoe UI" FontSize="15" FontWeight="SemiBold"/>

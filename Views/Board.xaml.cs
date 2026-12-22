@@ -17,6 +17,7 @@ internal partial class Board : Canvas
     internal FrameworkElement[] Groups { get; }
     internal const int PulseIndex = 4;
     private readonly List<MeterFace> _meters = [];
+    private readonly Button[] _tiles;
     private DateTime _last;
     private bool _desktop;
     private Profile _profile = new();
@@ -26,6 +27,24 @@ internal partial class Board : Canvas
     {
         InitializeComponent();
         Groups = [Heading, CalendarTile, WeatherPanel, MeterTile, AgentTile, ReminderTile, NoteTile, Dock];
+        _tiles = [CalendarTile, WeatherTile, MeterTile, AgentTile, ReminderTile, NoteTile];
+        foreach (var tile in _tiles)
+        {
+            tile.Foreground = Theme.Ink;
+            if (!Theme.IsDaybreak) tile.BorderBrush = Theme.Line;
+        }
+        if (!Theme.IsDaybreak)
+        {
+            Month.Foreground = Theme.Accent;
+            ReminderEmblem.Background = Theme.Accent;
+            ReminderGlyph.Foreground = Theme.AccentInk;
+            ReminderTitle.Foreground = More.Foreground = Theme.Accent;
+            NoteBand.Background = Theme.Accent;
+            NoteTitle.Foreground = NoteGlyph.Foreground = Theme.AccentInk;
+            NoteDate.Foreground = Theme.Muted;
+            SearchField.Background = Theme.BarAlt;
+            Keys.Foreground = Date.Foreground = Theme.BarMuted;
+        }
         foreach (var group in Groups)
             group.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) =>
             {
@@ -51,7 +70,9 @@ internal partial class Board : Canvas
     {
         _profile = profile;
         _desktop = desktop;
-        Heading.Ink = desktop && profile.LightHeading ? Brushes.White : new SolidColorBrush(Color.FromRgb(7, 17, 30));
+        // The bundled preview sky is bright even in dark themes. The desktop
+        // heading remains independently configurable for the user's wallpaper.
+        Heading.Ink = desktop && profile.LightHeading ? Brushes.White : HeadingInk;
         Mode.Text = desktop ? "Preview" : "Desktop mode";
         ModeButton.ToolTip = desktop ? "Return to the preview window" : "Place widgets on your desktop";
         Dock.Visibility = desktop && (profile.HideDock || profile.CommandCentre) ? Visibility.Hidden : Visibility.Visible;
@@ -60,8 +81,7 @@ internal partial class Board : Canvas
         foreach (var widget in Groups)
             SetZIndex(widget, profile.Position(widget.Name)?.Layer ?? 0);
         if (desktop)
-            foreach (var tile in new[] { CalendarTile, WeatherTile, MeterTile, NoteTile, ReminderTile, AgentTile })
-                tile.ClearValue(Control.BackgroundProperty);
+            foreach (var tile in _tiles) tile.Background = Theme.Glass;
         NoteText.Text = string.IsNullOrWhiteSpace(profile.Note) ? "Click to write a note" : profile.Note;
         NoteDate.Text = profile.Note.Length == 0 ? "" : profile.Edited?.ToLocalTime().ToString("d MMM  ·  HH:mm", English) ?? "";
         var tasks = profile.Tasks;
@@ -121,6 +141,9 @@ internal partial class Board : Canvas
             int days = DateTime.DaysInMonth(now.Year, now.Month);
             int weeks = (start + days + 6) / 7;
             MonthGrid.Rows = weeks + 1;
+            Brush todayInk = Theme.IsDaybreak ? Brushes.White : Theme.AccentInk;
+            Brush todayFill = Theme.IsDaybreak ? new SolidColorBrush(Color.FromRgb(229, 53, 75)) : Theme.Accent;
+            Brush weekend = Theme.IsDaybreak ? new SolidColorBrush(Color.FromRgb(71, 88, 96)) : Theme.Muted;
             for (var i = -7; i < weeks * 7; i++)
             {
                 int number = i - start + 1;
@@ -133,10 +156,10 @@ internal partial class Board : Canvas
                     FontWeight = today ? FontWeights.Bold : FontWeights.SemiBold,
                     VerticalAlignment = VerticalAlignment.Center,
                     TextAlignment = TextAlignment.Center,
-                    Foreground = today ? Brushes.White : (i + 7) % 7 >= 5 ? new SolidColorBrush(Color.FromRgb(71, 88, 96)) : ForegroundInk
+                    Foreground = today ? todayInk : (i + 7) % 7 >= 5 ? weekend : Theme.Ink
                 };
                 MonthGrid.Children.Add(today ?
-                   new Border { CornerRadius = new CornerRadius(12), Background = new SolidColorBrush(Color.FromRgb(229, 53, 75)), Child = text } : text);
+                   new Border { CornerRadius = new CornerRadius(12), Background = todayFill, Child = text } : text);
             }
         }
         if (_last.Date != now.Date || _last.Minute != now.Minute || _last.Hour != now.Hour)
@@ -144,7 +167,7 @@ internal partial class Board : Canvas
         _last = now;
     }
 
-    internal static readonly Brush ForegroundInk = new SolidColorBrush(Color.FromRgb(13, 32, 45));
+    private static readonly Brush HeadingInk = new SolidColorBrush(Color.FromRgb(7, 17, 30));
 
     // Groups use a common design scale. Their anchors follow the current work area.
     internal static Rect[] Layout(double w, double h, double preference)
@@ -190,7 +213,9 @@ internal partial class Board : Canvas
                                ((h - ActualHeight) / 2 + group.Y) / h, group.Width / w, group.Height / h),
             Stretch = Stretch.Fill
         };
-        var tint = new LinearGradientBrush(Color.FromArgb(188, 250, 251, 254), Color.FromArgb(166, 220, 235, 243), 76);
+        Brush tint = Theme.IsDaybreak
+            ? new LinearGradientBrush(Color.FromArgb(188, 250, 251, 254), Color.FromArgb(166, 220, 235, 243), 76)
+            : Theme.Glass.CloneCurrentValue();
         var panel = new DrawingGroup();
         using (var dc = panel.Open())
         {
@@ -303,7 +328,7 @@ internal sealed class MeterFace : StackPanel
         });
         _percent = new TextBlock { Text = "–", FontSize = 20, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center, Margin = new Thickness(0,5,0,0) };
         Children.Add(_percent);
-        Children.Add(new TextBlock { Text = label, TextAlignment = TextAlignment.Center, FontSize = 12, Foreground = Board.ForegroundInk });
+        Children.Add(new TextBlock { Text = label, TextAlignment = TextAlignment.Center, FontSize = 12, Foreground = Theme.Ink });
     }
 
     internal void Update(double? value)
@@ -317,13 +342,18 @@ internal sealed class MeterFace : StackPanel
 internal sealed class MeterRing : FrameworkElement
 {
     internal double Usage;
+    private readonly Pen _track = new(Theme.IsDaybreak
+        ? new SolidColorBrush(Color.FromArgb(44, 240, 254, 255)) : Theme.Line, 5);
+    private readonly Pen _value = new(Theme.IsDaybreak
+        ? new SolidColorBrush(Color.FromRgb(13, 177, 143)) : Theme.Accent, 5)
+        { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
+
     protected override void OnRender(DrawingContext dc)
     {
         var centre = new Point(28, 28);
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(44, 240, 254, 255)), 5), centre, 25, 25);
+        dc.DrawEllipse(null, _track, centre, 25, 25);
         if (Usage <= 0) return;
-        var pen = new Pen(new SolidColorBrush(Color.FromRgb(13, 177, 143)), 5) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round };
-        if (Usage >= 99.99) { dc.DrawEllipse(null, pen, centre, 25, 25); return; }
+        if (Usage >= 99.99) { dc.DrawEllipse(null, _value, centre, 25, 25); return; }
         var a = Math.PI * Usage / 50;
         var arc = new StreamGeometry();
         using (var ctx = arc.Open())
@@ -331,6 +361,6 @@ internal sealed class MeterRing : FrameworkElement
             ctx.BeginFigure(new Point(28, 3), false, false);
             ctx.ArcTo(new Point(28 + 25 * Math.Sin(a), 28 - 25 * Math.Cos(a)), new Size(25, 25), 0, Usage > 50, SweepDirection.Clockwise, true, false);
         }
-        dc.DrawGeometry(null, pen, arc);
+        dc.DrawGeometry(null, _value, arc);
     }
 }

@@ -12,6 +12,7 @@
     <Compile Include="../Services/Profile.cs" Link="Profile.cs" />
     <Compile Include="../Services/PulseSize.cs" Link="PulseSize.cs" />
     <Compile Include="../Services/Signals.cs" Link="Signals.cs" />
+    <Compile Include="../Services/StartIndex.cs" Link="StartIndex.cs" />
     <Compile Include="../Services/Wallpaper.cs" Link="Wallpaper.cs" />
   </ItemGroup>
 </Project>
