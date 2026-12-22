@@ -18,6 +18,8 @@ internal partial class Launcher
     private string? _workspaceMessage;
     internal bool InitialSave { get; set; }
     internal Action<string>? Restored { get; set; }
+    internal WorkspaceFocus AgentFocus { get; set; } = new();
+    internal Action? FocusChanged { get; set; }
 
     private void ReadWorkspaces()
     {
@@ -65,7 +67,10 @@ internal partial class Launcher
             else if (previous?.Windows.Any(w => w.App == ChromeProfiles.Browser) == true)
                 await AppCatalog.GetAsync(_stop.Token);
             if (_closed) return;
-            var editor = new WorkspaceEditor(this, live, previous, capture, _profile.PulsePrivate);
+            var choices = _profile.PulsePrivate ? [] : _snapshot.Agents
+                .Where(a => _profile.PulseThreads.Contains(a.Id))
+                .Select(a => new ThreadChoice(a.Id, a.Name, a.Updated)).ToArray();
+            var editor = new WorkspaceEditor(this, live, previous, capture, _profile.PulsePrivate, choices);
             editor.NameInUse = name => _workspaces.Items.Any(w =>
                 w.Id != previous?.Id && w.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             if (editor.ShowDialog() != true || editor.Result is not { } workspace)
@@ -76,6 +81,8 @@ internal partial class Launcher
             var next = _workspaces.Put(workspace);
             next.Save(Profile.Folder);
             _workspaces = next;
+            AgentFocus.Updated(workspace.Id, workspace);
+            FocusChanged?.Invoke();
             _workspaceMessage = $"Saved “{workspace.Name}”. Select it to restore, or use … to make changes.";
             Choose("Workspaces");
         }
@@ -98,6 +105,13 @@ internal partial class Launcher
             menu.Items.Add(item);
         }
         Add("Restore workspace", () => RestoreWorkspace(workspace));
+        if (workspace.AgentIds.Length > 0 && _profile.PulseThreads.Length > 0)
+            Add("Focus Agent Pulse only", () =>
+            {
+                AgentFocus.Select(workspace);
+                FocusChanged?.Invoke();
+                Dispatch("pulse");
+            });
         Add("Rename or edit…", () => EditWorkspace(workspace, false));
         Add("Update from current windows…", () => EditWorkspace(workspace, true));
         menu.Items.Add(new Separator());
@@ -119,6 +133,8 @@ internal partial class Launcher
             var next = _workspaces.Remove(workspace.Id);
             next.Save(Profile.Folder);
             _workspaces = next;
+            AgentFocus.Updated(workspace.Id, null);
+            FocusChanged?.Invoke();
             if (!_readOnly) Store(_library.Forget(workspace.Key));
             _workspaceMessage = "Layout removed.";
             Refresh(false);
@@ -144,6 +160,12 @@ internal partial class Launcher
             if (_closed) return;
             if (workspace != null && result.Restored != 0 && !_readOnly) Store(_library.Used(workspace.Key));
             _workspaceMessage = result.Summary;
+            string? open = null;
+            if (result.LayoutApplied)
+            {
+                open = AgentFocus.OnRestore(workspace, result.Restored == result.Total, _profile, _snapshot);
+                FocusChanged?.Invoke();
+            }
             if (result.Restored < result.Total)
             {
                 Choose("Workspaces");
@@ -155,7 +177,10 @@ internal partial class Launcher
             else
             {
                 Close();
-                Restored?.Invoke(result.Summary);
+                string message = result.Summary;
+                if (workspace?.OpenThreadId != null && (open == null || !CodexLink.Open(open)))
+                    message += " · Conversation not opened";
+                Restored?.Invoke(message);
             }
         }
         catch (OperationCanceledException) { }

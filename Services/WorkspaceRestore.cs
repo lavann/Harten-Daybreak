@@ -8,6 +8,9 @@ namespace Daybreak;
 
 internal sealed record RestoreResult(int Total, int Restored, int Missing, int Ambiguous, int Unconfirmed)
 {
+    // A previous restore can still be undoable when this attempt moved nothing.
+    internal bool LayoutApplied { get; init; }
+
     internal string Summary
     {
         get
@@ -140,7 +143,7 @@ internal static class WorkspaceRestore
             foreach (int i in visible) WorkspaceWindows.Raise(current[matches[i]], i == visible[^1]);
         }
         var result = new RestoreResult(saved.Length, confirmed.Count, missing, ambiguous,
-            saved.Length - missing - ambiguous - confirmed.Count);
+            saved.Length - missing - ambiguous - confirmed.Count) { LayoutApplied = accepted.Count != 0 };
         LastResult = result.Summary;
         return result;
     }

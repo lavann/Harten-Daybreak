@@ -313,6 +313,7 @@ internal partial class Board : Canvas
 
 internal sealed class MeterFace : StackPanel
 {
+    private double? _displayed;
     private readonly TextBlock _percent;
     private readonly MeterRing _ring = new() { Width = 56, Height = 56 };
 
@@ -333,8 +334,11 @@ internal sealed class MeterFace : StackPanel
 
     internal void Update(double? value)
     {
-        _percent.Text = value.HasValue ? $"{value:0}%" : "–";
-        _ring.Usage = value ?? 0;
+        double? display = value.HasValue ? Math.Round(value.Value, MidpointRounding.AwayFromZero) : null;
+        if (_displayed == display) return;
+        _displayed = display;
+        _percent.Text = display.HasValue ? $"{display:0}%" : "–";
+        _ring.Usage = display ?? 0;
         _ring.InvalidateVisual();
     }
 }

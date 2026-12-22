@@ -89,7 +89,7 @@ internal partial class Settings : Window
     }
 
     private void UpdatePulseLabel() => PulseLabel.Text = Result.PulseThreads.Length == 0
-        ? "Off · Select local Codex threads to get started."
+        ? "Off · Select Codex threads or local agents."
         : $"{Result.PulseThreads.Length} selected · " + (Result.PulsePrivate ? "Counts only" : "Show updates");
 
     private async void ChooseThreads(object sender, RoutedEventArgs e)
@@ -110,7 +110,7 @@ internal partial class Settings : Window
     {
         try
         {
-            var choices = await Task.Run(new AgentPulse().Choices);
+            var choices = await Task.Run(new AgentProviders().Choices);
             if (owner != null && !owner.IsVisible) return null;
             var picker = new PulseSetup(owner, choices, current.PulseThreads, current.PulsePrivate);
             return picker.ShowDialog() == true
@@ -119,7 +119,7 @@ internal partial class Settings : Window
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            MessageBox.Show("Could not read your local Codex sessions. Check CODEX_HOME and file access.", "Agent Pulse");
+            MessageBox.Show("Could not read agent activity. Check access to the local data folders.", "Agent Pulse");
             return null;
         }
     }

@@ -34,7 +34,8 @@ internal sealed class CommandBar : Window
     internal bool ShortcutAvailable { get; private set; }
     internal bool IsReserved => _shell.IsRegistered;
     internal event Action? Failed;
-    internal event Action? PulseOpening;
+    internal Func<bool>? AllowPulseOpening { get; set; }
+    internal Action? ShowAllAgents { get; set; }
     private bool _startOpen;
 
     internal void SetStartShortcut(string text) => _strip.StartShortcut = text;
@@ -152,7 +153,8 @@ internal sealed class CommandBar : Window
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
         Add("Save current workspace…", "save-workspace");
-        Add("Choose Codex threads", "choose");
+        Add("Show all selected agents", "all-agents");
+        Add("Choose agents", "choose");
         menu.Items.Add(new Separator());
         Add("Fixed", "fixed", !AutoHide);
         Add("Auto-hide", "autohide", AutoHide);
@@ -218,8 +220,7 @@ internal sealed class CommandBar : Window
 
     internal void TogglePanel()
     {
-        if (_closing) return;
-        PulseOpening?.Invoke();
+        if (_closing || AllowPulseOpening?.Invoke() == false) return;
         if (_panel != null) { ClosePanel(); return; }
         if (_profile.PulseThreads.Length == 0)
         {
@@ -229,6 +230,7 @@ internal sealed class CommandBar : Window
         Reveal(true);
         _collapse.Stop();
         var panel = new PulseDetails(null, _profile.PulsePrivate, () => Queue("choose"), flyout: true);
+        panel.ShowAll = ShowAllAgents;
         _panel = panel;
         panel.Update(_snapshot);
         PositionPanel(panel);

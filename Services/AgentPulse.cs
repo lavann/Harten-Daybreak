@@ -8,9 +8,32 @@ using System.Text.RegularExpressions;
 
 namespace Daybreak;
 
-internal sealed record ThreadChoice(string Id, string Name, DateTimeOffset? Updated);
+internal sealed record ThreadChoice(string Id, string Name, DateTimeOffset? Updated)
+{
+    // The same title can refer to different conversations. Put a short, distinct
+    // identifier first so a clipped label still distinguishes the targets.
+    internal static ThreadChoice[] ForPicker(IEnumerable<ThreadChoice> source)
+    {
+        var choices = source.DistinctBy(a => a.Id).Select(a => a with
+        {
+            Name = string.IsNullOrWhiteSpace(a.Name) ? "Unnamed agent" : a.Name.ReplaceLineEndings(" ").Trim()
+        }).ToArray();
+        var labels = new Dictionary<string, string>();
+        foreach (var group in choices.GroupBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase))
+        {
+            if (group.Count() == 1) continue;
+            int number = 0;
+            foreach (var item in group.OrderBy(a => a.Id, StringComparer.Ordinal))
+                labels[item.Id] = $"{++number} · {item.Id[^Math.Min(6, item.Id.Length)..]} · {item.Name}";
+        }
+        for (int i = 0; i < choices.Length; i++)
+            if (labels.TryGetValue(choices[i].Id, out var label)) choices[i] = choices[i] with { Name = label };
+        return choices;
+    }
+}
 internal sealed record AgentEntry(string Id, string Name, string Status, string Summary, DateTimeOffset? Updated)
 {
+    internal bool CanOpen => ConversationUrl(Id) != null;
     // Construct a local conversation URL from a canonical ID. Never use text from
     // an agent, a file path or a display name as a shell target.
     internal static string? ConversationUrl(string? id) =>
@@ -18,7 +41,10 @@ internal sealed record AgentEntry(string Id, string Name, string Status, string 
         string.Equals(id, value.ToString("D"), StringComparison.OrdinalIgnoreCase)
             ? $"codex://threads/{value:D}" : null;
 }
-internal sealed record PulseSnapshot(IReadOnlyList<AgentEntry> Agents, DateTimeOffset Checked, string? Error);
+internal sealed record PulseSnapshot(IReadOnlyList<AgentEntry> Agents, DateTimeOffset Checked, string? Error)
+{
+    internal string? Scope { get; init; }
+}
 
 // This reader observes local Codex rollouts only. It never opens the state database,
 // subscribes to a conversation, sends commands or writes into CODEX_HOME.

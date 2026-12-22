@@ -32,6 +32,9 @@ internal sealed class PulseDetails : Window
     private readonly Dictionary<string, TextBlock> counts = new();
     private readonly TextBlock total = Label("", 14, Muted);
     private readonly TextBlock checkedAt = Label("", 13, Muted);
+    private readonly TextBlock _heading = Label("Agent Pulse", 22, Ink, true);
+    private readonly Button _all = new() { Content = "Show all", Visibility = Visibility.Collapsed };
+    internal Action? ShowAll { get; set; }
     private readonly TextBox filter = new()
     {
         MaxLength = 180, Padding = new Thickness(10, 7, 10, 7), BorderBrush = Line,
@@ -142,7 +145,7 @@ internal sealed class PulseDetails : Window
         }
         var choose = new Button
         {
-            Style = TryFindResource("Pill") as Style, Content = "Choose threads", TabIndex = 2,
+            Style = TryFindResource("Pill") as Style, Content = "Choose agents", TabIndex = 2,
             Background = Theme.Soft, Foreground = Ink
         };
         choose.Click += (_, _) =>
@@ -161,8 +164,16 @@ internal sealed class PulseDetails : Window
         }, Dock.Bottom);
 
         var header = new DockPanel { Margin = new Thickness(22, 16, 22, 12) };
+        _all.Style = TryFindResource("Pill") as Style;
+        _all.Padding = new Thickness(9, 5, 9, 5);
+        _all.Margin = new Thickness(9, 0, 0, 0);
+        _all.Click += (_, _) => { filter.Clear(); ShowAll?.Invoke(); };
+        Place(header, _all, Dock.Right);
         Place(header, total, Dock.Right);
-        header.Children.Add(Label("Agent Pulse", 23, Ink, true));
+        _heading.TextWrapping = TextWrapping.NoWrap;
+        _heading.TextTrimming = TextTrimming.CharacterEllipsis;
+        _heading.Margin = new Thickness(0, 0, 8, 0);
+        header.Children.Add(_heading);
         Place(root, header, Dock.Top);
         var summary = new UniformGrid { Rows = 1, Margin = new Thickness(14, 0, 14, 14) };
         foreach (var (status, info) in _states)
@@ -182,11 +193,11 @@ internal sealed class PulseDetails : Window
         }
 
         Place(root, summary, Dock.Top);
-        var prompt = Label("Filter by thread name", 14, Muted);
+        var prompt = Label("Filter by agent name", 14, Muted);
         prompt.Margin = new Thickness(13, 0, 0, 0);
         prompt.IsHitTestVisible = false;
         filter.TabIndex = 0;
-        AutomationProperties.SetName(filter, "Filter by thread name");
+        AutomationProperties.SetName(filter, "Filter by agent name");
         filter.TextChanged += (_, _) =>
         {
             prompt.Visibility = filter.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -215,7 +226,7 @@ internal sealed class PulseDetails : Window
             else if (flyout && filter.IsKeyboardFocused && e.Key == Key.Enter && !e.IsRepeat &&
                      rows.Children.OfType<Button>().FirstOrDefault()?.Tag is AgentEntry match)
             {
-                if (CodexLink.Open(match.Id) && IsVisible) Close();
+                if (match.CanOpen && CodexLink.Open(match.Id) && IsVisible) Close();
             }
             else if (filter.IsKeyboardFocused && e.Key == Key.Down && Keyboard.Modifiers == ModifierKeys.None)
                 rows.Children.OfType<Button>().FirstOrDefault()?.Focus();
@@ -228,6 +239,9 @@ internal sealed class PulseDetails : Window
 
     internal void Update(PulseSnapshot snapshot)
     {
+        _heading.Text = snapshot.Scope == null ? "Agent Pulse" : privacy ? "Workspace" : snapshot.Scope;
+        _heading.ToolTip = _heading.Text;
+        _all.Visibility = snapshot.Scope != null && ShowAll != null ? Visibility.Visible : Visibility.Collapsed;
         foreach (var (status, text) in counts)
             text.Text = snapshot.Agents.Count(a => a.Status == status).ToString("N0");
 
@@ -267,7 +281,7 @@ internal sealed class PulseDetails : Window
         if (!string.IsNullOrWhiteSpace(current.Error))
             next.Add(Message(current.Error, Alert));
         else if (visible.Length == 0)
-            next.Add(Message(query.Length == 0 ? "Choose threads to see their latest activity." : "No thread names match your search.", Muted));
+            next.Add(Message(query.Length == 0 ? "Choose agents to see their latest activity." : "No agent names match your search.", Muted));
         foreach (var entry in visible)
         {
             if (!previous.TryGetValue(entry.Id, out var button) || (AgentEntry)button.Tag != entry)
@@ -303,17 +317,18 @@ internal sealed class PulseDetails : Window
     {
         var button = new Button
         {
-            Style = rowStyle, Tag = entry, Content = ThreadRow(entry), TabIndex = 1, Cursor = Cursors.Hand,
+            Style = rowStyle, Tag = entry, Content = ThreadRow(entry), TabIndex = 1,
+            Cursor = entry.CanOpen ? Cursors.Hand : Cursors.Arrow, Focusable = entry.CanOpen,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            ToolTip = $"Open {entry.Name} in Codex", ClickMode = ClickMode.Release
+            ToolTip = entry.CanOpen ? $"Open {entry.Name} in Codex" : "Read-only activity", ClickMode = ClickMode.Release
         };
-        AutomationProperties.SetName(button, $"Open {entry.Name} in Codex, {entry.Status}");
+        AutomationProperties.SetName(button, entry.CanOpen ? $"Open {entry.Name} in Codex, {entry.Status}" : $"{entry.Name}, {entry.Status}, read-only");
         AutomationProperties.SetHelpText(button, entry.Summary);
         button.Click += (_, _) =>
         {
             // Ignore delayed clicks from a removed or filtered row. Never launch by name or position.
             if (!button.IsVisible || button.Parent != rows || current == null || !current.Agents.Contains(entry)) return;
-            if (CodexLink.Open(entry.Id) && flyout && IsVisible) Close();
+            if (entry.CanOpen && CodexLink.Open(entry.Id) && flyout && IsVisible) Close();
         };
         return button;
     }
@@ -326,7 +341,7 @@ internal sealed class PulseDetails : Window
         arrow.FontFamily = new FontFamily("Segoe UI Symbol");
         arrow.Margin = new Thickness(10, 0, 0, 0);
         arrow.VerticalAlignment = VerticalAlignment.Top;
-        Place(header, arrow, Dock.Right);
+        if (entry.CanOpen) Place(header, arrow, Dock.Right);
         var timestamp = Label(entry.Updated?.ToLocalTime().ToString("g") ?? "No timestamp", 12, Muted);
         timestamp.Margin = new Thickness(12, 2, 0, 0);
         timestamp.VerticalAlignment = VerticalAlignment.Top;
@@ -334,7 +349,7 @@ internal sealed class PulseDetails : Window
         header.Children.Add(Label(entry.Name, 16, Ink, true));
         var status = new DockPanel { Margin = new Thickness(0, 4, 0, 7) };
         Place(status, Label(entry.Status, 13, info.Color, true), Dock.Left);
-        var description = Label(info.Description, 13, Muted);
+        var description = Label(entry.CanOpen ? info.Description : "Status only", 13, Muted);
         description.Margin = new Thickness(10, 0, 0, 0);
         status.Children.Add(description);
         var body = new StackPanel { Children = { header, status } };
@@ -351,7 +366,7 @@ internal sealed class PulseDetails : Window
         };
     }
 
-    private static string CountLabel(int count) => count == 1 ? "1 thread" : $"{count:N0} threads";
+    private static string CountLabel(int count) => count == 1 ? "1 agent" : $"{count:N0} agents";
 
     private static TextBlock Message(string text, Brush color)
     {

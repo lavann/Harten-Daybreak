@@ -59,7 +59,7 @@ public partial class App
     private void OpenRecentThread()
     {
         if (_profile.PulsePrivate || _snapshot.Error != null) return;
-        var entry = _snapshot.Agents.Where(a => a.Updated != null)
+        var entry = _snapshot.Agents.Where(a => a.Updated != null && a.CanOpen)
             .OrderByDescending(a => a.Status == "Active")
             .ThenByDescending(a => a.Updated).FirstOrDefault();
         if (entry != null) CodexLink.Open(entry.Id);
@@ -90,8 +90,14 @@ public partial class App
         {
             var bar = new CommandBar(_profile, _snapshot, Dispatch);
             _bar = bar;
+            bar.ShowAllAgents = ShowAllAgents;
             bar.SetStartShortcut(_registeredShortcut);
-            bar.PulseOpening += () => _start?.Close();
+            bar.AllowPulseOpening = () =>
+            {
+                if (_start?.Busy == true || _dialogOpen || _terminating) return false;
+                _start?.Close();
+                return true;
+            };
             bar.Failed += () =>
             {
                 if (_terminating || _bar != bar) return;

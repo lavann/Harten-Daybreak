@@ -48,7 +48,7 @@ internal sealed class PulseSetup : Window
         var header = new StackPanel();
         Place(body, header, Dock.Top);
         header.Children.Add(new TextBlock { Text = "Agent Pulse", FontWeight = FontWeights.SemiBold, FontSize = 23 });
-        header.Children.Add(Hint("Daybreak reads the selected local Codex session logs to show activity and short excerpts from agent messages. It saves only thread IDs and the privacy setting for this widget."));
+        header.Children.Add(Hint("Choose local Codex threads and status feeds. Daybreak reads the selected activity and saves only IDs and your display preference. Local feed entries are read-only."));
 
         var search = new TextBox
         {
@@ -56,8 +56,8 @@ internal sealed class PulseSetup : Window
             VerticalContentAlignment = VerticalAlignment.Center, Background = Brushes.Transparent,
             Foreground = Ink, CaretBrush = Ink, SelectionBrush = Accent
         };
-        AutomationProperties.SetName(search, "Search threads by name");
-        var prompt = Hint("Search threads by name");
+        AutomationProperties.SetName(search, "Search agents by name");
+        var prompt = Hint("Search agents by name");
         prompt.Margin = new Thickness(12, 0, 0, 0);
         prompt.VerticalAlignment = VerticalAlignment.Center;
         prompt.IsHitTestVisible = false;
@@ -69,7 +69,7 @@ internal sealed class PulseSetup : Window
         var tools = new DockPanel { Margin = new Thickness(0, 2, 0, 5) };
         var all = Action("Select all matching", compact: true);
         var clear = Action("Clear", compact: true);
-        clear.ToolTip = "Clear every selection, including threads outside this search";
+        clear.ToolTip = "Clear every selection, including agents outside this search";
         var count = Hint("");
         count.VerticalAlignment = VerticalAlignment.Center;
         count.Margin = new Thickness(0);
@@ -90,7 +90,7 @@ internal sealed class PulseSetup : Window
         _privacy.FontWeight = FontWeights.SemiBold;
         _privacy.VerticalContentAlignment = VerticalAlignment.Center;
         footer.Children.Add(_privacy);
-        footer.Children.Add(Hint("Show only totals on the widget. Hide thread names and message excerpts."));
+        footer.Children.Add(Hint("Show only counts in Pulse. Hide agent names, links and messages."));
 
         var actions = new DockPanel { Margin = new Thickness(0, 15, 0, 0) };
         var cancel = Action("Cancel");
@@ -101,7 +101,7 @@ internal sealed class PulseSetup : Window
         save.IsDefault = true;
         Place(actions, save, Dock.Right);
         Place(actions, cancel, Dock.Right);
-        var off = Hint("Save with no threads selected to turn off Agent Pulse.");
+        var off = Hint("Save with no agents selected to turn off Agent Pulse.");
         off.Margin = new Thickness(0, 0, 10, 0);
         off.VerticalAlignment = VerticalAlignment.Center;
         actions.Children.Add(off);
@@ -118,7 +118,7 @@ internal sealed class PulseSetup : Window
 
         // Preserve selections outside the current filter, even if a thread is temporarily unavailable.
         var ids = selected.ToHashSet(StringComparer.Ordinal);
-        var available = choices.DistinctBy(choice => choice.Id).ToList();
+        var available = ThreadChoice.ForPicker(choices).ToList();
         var missing = ids.Except(available.Select(choice => choice.Id)).ToArray();
         bool filtering = false;
 
@@ -133,8 +133,8 @@ internal sealed class PulseSetup : Window
             all.IsEnabled = capacity > 0 && unselected > 0;
             all.Content = unselected > capacity && capacity > 0 ? $"Select first {capacity}" : "Select all matching";
             limit.Text = capacity == 0
-                ? "100 threads selected. Deselect a thread to add another."
-                : "Select up to 100 threads, with the newest matches first.";
+                ? "100 agents selected. Deselect one to add another."
+                : "Select up to 100 agents, with the newest matches first.";
             limit.Visibility = threads.Items.Count > Limit || unselected > capacity || capacity == 0
                 ? Visibility.Visible : Visibility.Collapsed;
             save.IsEnabled = ids.Count <= Limit;
@@ -150,8 +150,8 @@ internal sealed class PulseSetup : Window
             threads.Replace(matches, ids);
             filtering = false;
             empty.Text = available.Count == 0
-                ? "No local Codex threads found. Start a local conversation in Codex, then reopen Agent Pulse."
-                : "No threads match this search.";
+                ? "Start a local Codex conversation or add agents.json in Daybreak’s settings folder."
+                : "No agents match this search.";
             empty.Visibility = matches.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             RefreshCount();
         }
@@ -208,7 +208,7 @@ internal sealed class PulseSetup : Window
                 (_, e) => { e.CanExecute = false; e.Handled = true; }));
             ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
             VirtualizingPanel.SetVirtualizationMode(this, VirtualizationMode.Recycling);
-            AutomationProperties.SetName(this, "Local Codex threads");
+            AutomationProperties.SetName(this, "Available agents");
         }
 
         internal void Replace(List<ThreadChoice> matches, HashSet<string> ids)
@@ -233,7 +233,7 @@ internal sealed class PulseSetup : Window
                 RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(ScrollContentPresenter), 1)
             });
             string name = thread.Name.ReplaceLineEndings(" ");
-            row.ToolTip = name;
+            row.ToolTip = $"{name}\n{thread.Id}";
             AutomationProperties.SetName(row, name);
             var check = new CheckBox
             {

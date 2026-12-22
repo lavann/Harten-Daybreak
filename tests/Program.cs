@@ -21,7 +21,10 @@ try
     CheckWeather();
     CheckWallpaper();
     PulseChecks.Run(folder, Expect);
+    AgentProviderChecks.Run(folder, Expect);
+    FocusChecks.Run(folder, Expect);
     StartChecks.Run(folder, Expect);
+    if (args is ["--benchmark"]) PulseBenchmark.Run(folder);
 }
 finally
 {

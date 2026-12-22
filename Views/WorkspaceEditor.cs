@@ -32,13 +32,21 @@ internal sealed class WorkspaceEditor : Window
     private bool _selecting;
     private readonly Dictionary<string,string> _chrome;
     private readonly bool _privacy;
+    private string[] _agentIds;
+    private string? _openThreadId;
 
     internal Workspace? Result { get; private set; }
     internal Func<string, bool>? NameInUse { get; set; }
 
-    internal WorkspaceEditor(Window owner, IReadOnlyList<LiveWindow> windows, Workspace? existing, bool recapture, bool privacy)
+    internal WorkspaceEditor(Window owner, IReadOnlyList<LiveWindow> windows, Workspace? existing, bool recapture,
+        bool privacy, IReadOnlyList<ThreadChoice>? agents = null)
     {
         _privacy = privacy;
+        _agentIds = existing?.AgentIds.ToArray() ?? [];
+        _openThreadId = existing?.OpenThreadId;
+        ThreadChoice[] available = privacy || agents == null ? [] :
+            agents.Where(a => AgentProviders.ValidId(a.Id)).DistinctBy(a => a.Id).ToArray();
+        bool showAgents = available.Length != 0 || _agentIds.Length != 0;
         bool update = existing != null && recapture;
         bool edit = existing != null && !recapture;
         bool hasChrome = edit ? existing!.Windows.Any(w => w.App == ChromeProfiles.Browser) :
@@ -51,9 +59,10 @@ internal sealed class WorkspaceEditor : Window
         ShowInTaskbar = Owner == null;
         WindowStartupLocation = Owner == null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         Width = Math.Min(556, SystemParameters.WorkArea.Width);
-        Height = Math.Min(700, SystemParameters.WorkArea.Height);
+        Height = Math.Min(showAgents ? 758 : 700, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(420, Width);
-        MinHeight = Math.Min(540, Height);
+        double minimum = showAgents ? 608 : 540;
+        MinHeight = Math.Min(minimum, Height);
         Background = Theme.Surface;
         Foreground = Theme.Ink;
         FontFamily = new FontFamily("Segoe UI");
@@ -64,11 +73,11 @@ internal sealed class WorkspaceEditor : Window
         Content = root;
         var footer = new DockPanel();
         var cancel = ActionButton("Cancel");
-        cancel.TabIndex = 5;
+        cancel.TabIndex = 6;
         cancel.IsCancel = true;
         _save = ActionButton(update ? "Replace layout" : edit ? "Save changes" : "Save workspace", true);
         _save.Margin = new Thickness(8, 0, 0, 0);
-        _save.TabIndex = 6;
+        _save.TabIndex = 7;
         // A replacement requires explicit activation, including from the keyboard.
         _save.IsDefault = existing == null;
         _save.Click += (_, _) => Save();
@@ -118,6 +127,7 @@ internal sealed class WorkspaceEditor : Window
         options.Children.Add(_matches);
         options.Children.Add(Hint((privacy && !edit ? "Window titles are hidden. " : "") +
             "Daybreak saves the layout without documents, browser tabs or commands."));
+        if (showAgents) options.Children.Add(AgentOptions(available));
 
         // A saved workspace never needs a live caption. Only the stored window records
         // are carried into Result, even when live titles are visible for selection.
@@ -147,7 +157,7 @@ internal sealed class WorkspaceEditor : Window
         AutomationProperties.SetName(scroll, heading.Text);
         var margin = new Thickness(22, 15, 22, 16);
         list.Margin = new Thickness(4);
-        if (Height < 540)
+        if (Height < minimum)
         {
             // A short work area needs one scroll region for the entire form.
             scroll.Content = new StackPanel { Margin = margin, Children = { top, Frame(list), options } };
@@ -167,6 +177,38 @@ internal sealed class WorkspaceEditor : Window
         _name.TextChanged += (_, _) => Refresh();
         Refresh();
         Loaded += (_, _) => { _name.Focus(); _name.SelectAll(); };
+    }
+
+    private DockPanel AgentOptions(IReadOnlyList<ThreadChoice> available)
+    {
+        var panel = new DockPanel { Margin = new Thickness(0, 13, 0, 0) };
+        var button = ActionButton("Choose agents");
+        button.TabIndex = 5;
+        Place(panel, button, Dock.Right);
+        var heading = Text("Agents", Theme.Ink, 14, true);
+        var summary = Hint("");
+        summary.Margin = new Thickness(0, 1, 8, 0);
+        AutomationProperties.SetLiveSetting(summary, AutomationLiveSetting.Polite);
+        panel.Children.Add(new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { heading, summary } });
+        void Describe()
+        {
+            button.Content = _agentIds.Length == 0 ? "Choose agents" : "Edit links";
+            int missing = _agentIds.Count(id => !available.Any(a => a.Id == id));
+            summary.Text = _privacy ? $"{_agentIds.Length} linked · Private display"
+                : _agentIds.Length == 0 ? "Optionally focus Agent Pulse on restore."
+                : $"{_agentIds.Length} linked" + (missing > 0 ? $" · {missing} unavailable" : "") +
+                    (_openThreadId != null ? " · 1 Codex link" : "");
+        }
+        Describe();
+        button.Click += (_, _) =>
+        {
+            var picker = new WorkspaceAgentPicker(this, available, _agentIds, _openThreadId, _privacy);
+            if (picker.ShowDialog() != true) return;
+            _agentIds = picker.Selected;
+            _openThreadId = picker.OpenThreadId;
+            Describe();
+        };
+        return panel;
     }
 
     private void AddRow(StackPanel list, WorkspaceWindow window, string? title)
@@ -272,7 +314,10 @@ internal sealed class WorkspaceEditor : Window
         }
         var windows = _choices.Where(x => x.Include.IsChecked == true).Select(x => x.Window).ToArray();
         Result = new Workspace(_id, _name.Text.Trim(), _originalCapture ?? DateTimeOffset.UtcNow, windows,
-            _reopen.IsEnabled && _reopen.IsChecked == true);
+            _reopen.IsEnabled && _reopen.IsChecked == true)
+        {
+            AgentIds = _agentIds, OpenThreadId = _openThreadId
+        };
         DialogResult = true;
     }
 

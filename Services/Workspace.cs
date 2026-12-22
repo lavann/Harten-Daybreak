@@ -37,15 +37,22 @@ internal sealed record LiveWindow(nint Handle, uint ProcessId, string Title, Wor
 
 internal sealed record Workspace(string Id, string Name, DateTimeOffset Saved, WorkspaceWindow[] Windows, bool Reopen = false)
 {
+    public string[] AgentIds { get; init; } = [];
+    public string? OpenThreadId { get; init; }
     internal string Key => "workspace:" + Id;
     internal bool Valid => Guid.TryParseExact(Id, "D", out var guid) && guid != Guid.Empty &&
         !string.IsNullOrWhiteSpace(Name) && Name.Length <= 80 && !Name.Any(char.IsControl) &&
-        Saved != default && Windows is { Length: > 0 and <= 256 } && Windows.All(x => x is { Valid: true });
+        Saved != default && Windows is { Length: > 0 and <= 256 } && Windows.All(x => x is { Valid: true }) &&
+        AgentIds is { Length: <= 100 } && AgentIds.All(AgentProviders.ValidId) &&
+        AgentIds.Distinct(StringComparer.Ordinal).Count() == AgentIds.Length &&
+        (OpenThreadId == null || (AgentEntry.ConversationUrl(OpenThreadId) != null && AgentIds.Contains(OpenThreadId)));
 
     internal string Description(bool privacy)
     {
         int displays = Windows.Select(x => x.Device).Distinct().Count();
         string detail = $"{Windows.Length} window{(Windows.Length == 1 ? "" : "s")} · {displays} display{(displays == 1 ? "" : "s")}";
+        if (AgentIds.Length > 0) detail += $" · {AgentIds.Length} agent{(AgentIds.Length == 1 ? "" : "s")}";
+        if (OpenThreadId != null && !privacy) detail += " · Open Codex";
         if (Reopen) detail += " · Reopen apps";
         return privacy ? detail : detail + " · " + string.Join(", ", Windows.Select(x => x.App).Distinct());
     }

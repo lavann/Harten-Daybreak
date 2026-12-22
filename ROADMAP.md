@@ -1,0 +1,41 @@
+# Harten Daybreak roadmap
+
+The aim is to return to a project’s windows, folders and agent conversations from one place. See the [README](README.md) for what you can use today.
+
+## Guiding principles
+
+1. Open source and extensible.
+2. Local-first, with no mandatory cloud subscription.
+3. No unnecessary AI inference costs.
+4. Lightweight and measurable resource consumption.
+5. Reversible Windows customisation.
+6. Support multiple AI providers.
+7. Keep the user in control of consequential actions.
+
+## Shipped through 0.8.2
+
+| Version | What changed |
+| --- | --- |
+| 0.1–0.5 | Desktop widgets, a launcher, optional Agent Pulse for local Codex threads, conversation links, resizing and saved widget positions |
+| 0.6 | Command Centre with a fixed or auto-hiding toolbar |
+| 0.7 | Daybreak Start, app and project search, pins, recent items and four themes |
+| 0.8.0 | Named window layouts with restore and one level of undo |
+| 0.8.1 | Optional reopening of missing Chrome Stable profiles for saved layouts |
+| 0.8.2 | Workspace links to agents, an optional Codex conversation to open on restore, and a [local JSON feed](docs/agent-providers.md) for other tools |
+
+## Where we’re heading
+
+These are directions for exploration. Version numbers indicate the intended order and carry no release dates.
+
+| Target | Direction |
+| --- | --- |
+| Later 0.8.x | Explore optional web links, terminals and window layouts per project |
+| 0.9 | **My Attention** brings requests and errors together with an action to take in the source app |
+| 1.0 | Switch among running desktop apps and explore a taskbar alternative |
+| 1.1 | Connect project folders, File Explorer and Git activity |
+| 1.2 | Measure idle and active resource use, then reduce the largest costs |
+| 1.3 | Expand provider support and investigate Claude Code and VS Code integrations |
+| 1.5 | Explore natural-language commands and automation with review before consequential actions |
+| 2.0 | Prototype an independent shell in a virtual machine, starting with a tested way back to Explorer |
+
+Linux and operating-system research are longer-term questions. [Contributions](CONTRIBUTING.md) can start with a small improvement to the Windows app.

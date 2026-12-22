@@ -137,14 +137,15 @@ internal sealed class CommandStrip : Grid
         string summary = ready
             ? $"Agent Pulse · {_total.Text} total, {active} active, {attention} waiting or failed"
             : failed ? "Agent Pulse · Local activity unavailable" : profile.PulseThreads.Length == 0
-                ? "Agent Pulse · Choose Codex threads" : "Agent Pulse · Checking activity";
+                ? "Agent Pulse · Choose agents" : "Agent Pulse · Checking activity";
+        if (snapshot.Scope != null) summary += " · " + snapshot.Scope;
         Describe(_start, string.IsNullOrWhiteSpace(StartShortcut) ? "Daybreak Start" : $"Daybreak Start  ·  {StartShortcut}");
         AutomationProperties.SetAcceleratorKey(_start, StartShortcut);
         AutomationProperties.SetAcceleratorKey(_pulse, ShortcutAvailable ? "Ctrl+Alt+P" : "");
         Describe(_pulse, ShortcutAvailable ? summary + "  ·  Ctrl+Alt+P" : summary);
-        _codex.IsEnabled = ready && !profile.PulsePrivate;
+        _codex.IsEnabled = ready && !profile.PulsePrivate && snapshot.Agents.Any(a => a.CanOpen && a.Updated != null);
         Describe(_codex, profile.PulsePrivate ? "Thread shortcuts are hidden in privacy mode" :
-            ready ? "Open the most recently active thread in Codex" : "No recent Codex thread available");
+            _codex.IsEnabled ? "Open the most recently active thread in Codex" : "No recent Codex thread available");
 
         bool written = !string.IsNullOrWhiteSpace(profile.Note);
         _written.Visibility = written ? Visibility.Visible : Visibility.Collapsed;

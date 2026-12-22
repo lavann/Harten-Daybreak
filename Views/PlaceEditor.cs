@@ -116,18 +116,12 @@ internal sealed class PlaceEditor : Window
         {
             var selected = profile.PulseThreads.Distinct()
                 .Where(id => AgentEntry.ConversationUrl(id) != null)
-                .Select(id => (Id: id, Name: snapshot.Agents.FirstOrDefault(a => a.Id == id)?.Name))
+                .Select(id => new ThreadChoice(id, snapshot.Agents.FirstOrDefault(a => a.Id == id)?.Name ?? $"Thread {id[..8]}", null))
                 .OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToArray();
             if (selected.Length > 0)
             {
                 AddThread(null, "Open the folder only");
-                foreach (var item in selected)
-                {
-                    string label = string.IsNullOrWhiteSpace(item.Name) ? $"Thread {item.Id[..8]}" : item.Name;
-                    if (selected.Count(t => t.Name == item.Name) > 1 && !string.IsNullOrWhiteSpace(item.Name))
-                        label += " · " + item.Id[..8];
-                    AddThread(item.Id, label);
-                }
+                foreach (var item in ThreadChoice.ForPicker(selected)) AddThread(item.Id, item.Name);
                 _threads.SelectedIndex = 0;
                 if (existing is { Project: true, ThreadId: { } previous })
                     _threads.SelectedIndex = Array.FindIndex(selected, x => x.Id == previous) + 1;
@@ -159,6 +153,7 @@ internal sealed class PlaceEditor : Window
         name.TextTrimming = TextTrimming.CharacterEllipsis;
         var cell = new Border { Child = name, CornerRadius = new CornerRadius(5), Padding = new Thickness(8, 5, 8, 5) };
         var item = new ListBoxItem { Tag = id, Content = cell, Template = ChoiceTemplate(typeof(ListBoxItem)) };
+        if (id != null) item.ToolTip = $"{label}\n{id}";
         AutomationProperties.SetName(item, label);
         void Highlight()
         {

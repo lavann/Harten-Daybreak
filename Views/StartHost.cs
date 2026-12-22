@@ -58,7 +58,9 @@ public partial class App
         if (_start != null) { _start.Close(); return; }
         var bar = _bar;
         bar?.ClosePanel();
-        var window = new Launcher(_profile, _snapshot, Dispatch, _registeredShortcut, () => bar?.IsMouseOver == true);
+        var window = new Launcher(_profile, _allAgents, Dispatch, _registeredShortcut, () => bar?.IsMouseOver == true);
+        window.AgentFocus = _focus;
+        window.FocusChanged = PresentAgents;
         window.InitialSave = saveWorkspace;
         window.Restored = message => _tray?.ShowBalloonTip(4000, "Daybreak Workspaces", message, Forms.ToolTipIcon.Info);
         _start = window;

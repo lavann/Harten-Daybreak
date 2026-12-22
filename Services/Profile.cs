@@ -81,7 +81,7 @@ internal sealed record Profile
             state.PulseScale is < 0.75 or > 2 || !state.TileSize.Valid ||
             state.PulseWindowWidth is < 0 or > 65535 ||
             state.PulseWindowHeight is < 0 or > 65535 ||
-            state.PulseThreads.Any(id => !Guid.TryParseExact(id, "D", out _)) ||
+            state.PulseThreads.Any(id => !AgentProviders.ValidId(id)) ||
             state.City == null || state.Scale is < .75 or > 1.25 || Math.Abs(state.Latitude) > 90 ||
             Math.Abs(state.Longitude) > 180) throw new InvalidDataException("Check the Daybreak settings file.");
         if (state.ThemeName is not ("Daybreak" or "Harten" or "Light" or "Dark"))

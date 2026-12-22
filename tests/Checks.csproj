@@ -8,7 +8,10 @@
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../examples/agents.json" Link="examples/agents.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Services/AgentPulse.cs" Link="AgentPulse.cs" />
+    <Compile Include="../Services/AgentProviders.cs" Link="AgentProviders.cs" />
+    <Compile Include="../Services/WorkspaceFocus.cs" Link="WorkspaceFocus.cs" />
     <Compile Include="../Services/Profile.cs" Link="Profile.cs" />
     <Compile Include="../Services/PulseSize.cs" Link="PulseSize.cs" />
     <Compile Include="../Services/Signals.cs" Link="Signals.cs" />

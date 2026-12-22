@@ -1,6 +1,8 @@
 # Harten Daybreak
 
-A Windows 11 desktop with [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for following local Codex threads. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
+A Windows 11 desktop with [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
+
+[Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
 
 ![Harten Daybreak preview with Agent Pulse, a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
 
@@ -65,7 +67,7 @@ Save an arrangement of app windows under a name and bring it back later.
 
 **What comes back.** Daybreak restores matched windows’ displays, positions, normal sizes and maximised or minimised states. It attempts to restore stacking order and focus. Windows can restrict activation. Positions scale with the available work area, including the taskbar and Command Centre. Windows from disconnected displays fall back to the primary display and may overlap.
 
-**What stays open.** Other windows are left alone. By default Daybreak moves windows that are already open. With **Reopen missing apps when possible** enabled, it can request one launch per absent app with a matching Windows catalogue entry, or one ordinary Chrome window per missing profile as described below. It does not recreate documents, browser tabs, terminal commands or Codex conversations. Daybreak stays on the current virtual desktop.
+**What stays open.** Other windows are left alone. By default Daybreak moves windows that are already open. With **Reopen missing apps when possible** enabled, it can request one launch per absent app with a matching Windows catalogue entry, or one ordinary Chrome window per missing profile as described below. It does not recreate documents, browser tabs or terminal commands. Opening a saved Codex conversation is a separate choice. Daybreak stays on the current virtual desktop.
 
 **Google Chrome profiles.** Open **Workspaces → … → Rename or edit**, tick **Reopen missing apps when possible** and save. This works with existing 0.8.0 layouts. Daybreak matches the saved [Windows browser identity](https://github.com/chromium/chromium/blob/main/chrome/browser/shell_integration_win.cc) to an existing Chrome Stable profile under the standard user data directory. It requests a blank window in each missing profile. An already-open window, including a minimised one, prevents a second launch for that profile. A saved minimised window returns minimised.
 
@@ -75,12 +77,25 @@ Daybreak checks standard installation paths, local profile directory names and t
 
 **Privacy.** Window titles help you choose windows in the save dialog. **Private display** hides those titles and app names in workspace search summaries, but workspace names remain visible. Daybreak stores names, display and window geometry, app labels, optional catalogue identifiers and hashed app, window and title matching keys in `%LOCALAPPDATA%\Harten\Daybreak\workspaces.json`. These hashes are matching hints, not encryption. Raw window titles, process arguments, executable paths, browser URLs and screenshots are not saved by the workspace feature.
 
+### Link agents to a workspace
+
+For example, you can follow 20 agents in Pulse and see only the two working on a release when you restore your review workspace.
+
+1. Select agents in [Agent Pulse](#agent-pulse-for-codex) first. With **Private display** off, open **Workspaces → … → Rename or edit → Choose agents**. For a workspace with links, choose **Edit links**.
+2. Tick the agents you want to see. Keep **Don’t open a conversation** selected, or choose **Open** beside one linked Codex thread. Select **Done** and save the workspace.
+3. **Restore** focuses Pulse on the linked selection once Daybreak verifies all the windows. It opens the chosen conversation only if it is still selected and available and Private display is off. A partial restore keeps the current focus and skips the link.
+4. **… → Focus Agent Pulse only** changes the view without moving windows or opening Codex. **Show all** in Pulse or **Show all selected agents** in the tray brings back your full selection. Start still searches all selected agents.
+
+![Workspace agent picker with a Codex thread and a local build monitor selected and conversation opening turned off](docs/workspace-agents.png)
+
+Workspace links are saved as IDs in `workspaces.json`. Activity text stays out of the workspace file. Focus lasts for this session, and **Undo restore** brings back the previous filter. Undo leaves any opened apps and conversations open. To unlink everything, use **Edit links → Clear all → Done** and save.
+
 ## Daybreak Start
 
 Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key still opens Windows Start.
 
 - **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Press **F5** to refresh. Type part of a name, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
-- **Agents** searches the threads selected in Pulse. A name like “Reviewer 12” also matches “R12”. Select a result to open its Codex conversation. Private display hides threads and any linked projects, even under Pinned or Recent.
+- **Agents** searches the agents selected in Pulse. A name like “Reviewer 12” also matches “R12”. A Codex result opens its conversation. A local feed result shows a read-only status report. Private display hides agents and linked projects, even under Pinned or Recent.
 - **Projects and folders** are opt-in. Choose **Add place**, browse to a folder on a local drive and give it a display name. A project can also link to one selected Codex conversation. Opening a linked project opens the folder in Explorer and the conversation in Codex. Use the **…** menu to edit or remove a place. This leaves the folder and its contents intact.
 - **Pinned** holds starred results. Use the star or **Ctrl+D**. New places start pinned. **Recent** remembers the last 20 distinct items opened from Start. Select **Clear history** there to remove these entries.
 - **Tools** provides quick access to Agent Pulse, notes, reminders, Daybreak settings, Task Manager, sound and network settings.
@@ -105,7 +120,7 @@ In **Settings → Desktop profile**, select **Command Centre**, choose the left 
 
 - **Fixed** reserves a narrow strip using the [Windows appbar API](https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars). Maximised windows fit beside it. If the Windows taskbar already uses that side, Daybreak sits next to it.
 - **Auto-hide** releases the reservation. Hover over the thin strip at the edge of the work area to reveal the toolbar. It temporarily overlays the app and retracts after you move away. Use the pin to toggle modes. Right-click the toolbar to change sides or switch back to Classic.
-- **Start** opens from the sunrise at the top. Click the counters underneath to open **Agent Pulse**. The numbers show total threads, active threads and those waiting or reporting an error. Press **Ctrl+Alt+P** from another app to toggle the Pulse panel when the shortcut is available. If another app owns it, use the toolbar. Type a thread name and press **Enter** to open the first match. **Esc** closes the panel.
+- **Start** opens from the sunrise at the top. Click the counters underneath to open **Agent Pulse**. The numbers show total agents, active agents and those waiting or reporting an error. Press **Ctrl+Alt+P** from another app to toggle the Pulse panel when the shortcut is available. If another app owns it, use the toolbar. Type a name and press **Enter** to open the first match if it is a Codex thread. **Esc** closes the panel.
 - The conversation shortcut opens the most recently updated active thread, falling back to the latest timestamp. **Private display** disables it and hides individual rows. The shortcut is omitted on short displays. Other controls include notes, reminders, app search, File Explorer, CPU and memory, Task Manager, network, sound, settings and the clock.
 
 Command Centre starts with a copy of your Classic positions. Each profile remembers its own layout. Widget sizes, content, weather, privacy and the thread selection are shared. Resetting positions affects only the selected profile.
@@ -122,11 +137,13 @@ To recover a hidden or overlapping widget, right-click the sunrise tray icon and
 
 ## Agent Pulse for Codex
 
-Follow up to 100 local Codex threads from the desktop. The tile shows totals above a scrollable list with priority updates first. Click the **Agent Pulse** heading or **Open** for longer updates, timestamps and a search field. The list refreshes while open.
+Follow up to 100 agents across Codex and local feeds. The tile shows totals above a scrollable list with priority updates first. Click the **Agent Pulse** heading or **Open** for longer updates, timestamps and a search field. The list refreshes while open.
 
-Agent Pulse needs at least one Codex conversation saved locally under your Windows account. No API key, hooks or plugins are required. If the picker is empty, start a local Codex conversation and reopen the picker. If you use a custom `CODEX_HOME`, start Daybreak with the same local directory configured.
+**Other tools** can report status through an optional [local JSON feed](docs/agent-providers.md). Try the [example file](examples/agents.json) without a Codex account. Feed entries only display activity. Daybreak never runs commands or follows links supplied by a feed.
 
-1. Press **Ctrl+P** in Preview to choose threads the first time. Once configured, **Ctrl+P** opens the activity list. Select **Choose threads** there to edit the selection. The sunrise tray menu also has **Choose Codex threads**, and Settings has **Agent Pulse → Choose threads**.
+**Codex** needs at least one conversation saved locally under your Windows account. No API key, hooks or plugins are required. If the picker is empty, start a local Codex conversation and reopen the picker. If you use a custom `CODEX_HOME`, start Daybreak with the same local directory configured.
+
+1. Press **Ctrl+P** in Preview to choose agents the first time. Once configured, **Ctrl+P** opens the activity list. Select **Choose agents** there to edit the selection. The sunrise tray menu also has **Choose agents**, and Settings has **Agent Pulse → Choose agents**.
 2. Search for a name and select threads individually or in bulk. Each selection uses a unique thread ID, so renaming a thread keeps it selected. Threads without a local title use a short ID.
 3. Select **Private display** for counts only, particularly when sharing your screen. The picker itself shows titles so you can choose threads.
 4. Choose **Save**. If you opened the picker from Settings, also choose **Save settings**. Use **Clear** and save to disable the widget.
@@ -135,7 +152,7 @@ Pulse checks files roughly every six seconds and refreshes the list of local nam
 
 ### Open a conversation
 
-Click an agent row on the tile or in the expanded list to open that exact conversation in Codex. In the list, you can also filter by name, press **Tab** to focus a row, then press **Enter**. Private display hides the rows and their links.
+Click a Codex row on the tile or in the expanded list to open that exact conversation in Codex. In the list, you can also filter by name, press **Tab** to focus a row, then press **Enter**. Private display hides the rows and their links.
 
 Daybreak uses the [desktop app’s local chat link](https://learn.chatgpt.com/docs/app/commands#deep-links) with the thread ID. It sends no prompt or message. If Windows cannot launch the link, check the default app for the `codex` protocol. Daybreak offers to copy the link if the launch fails. The conversation must be available to the installed desktop app.
 
@@ -201,6 +218,6 @@ The offline checks cover workspace persistence, display remapping, window matchi
 
 ## Contributing
 
-Issues and pull requests are welcome. For layout changes, include your screen size, Windows scale and a preview with sample data. For shell changes, describe how you tested return to preview, exit and recovery. Keep desktop changes opt-in and avoid including personal settings files or screenshots of private notes.
+See the [contributor guide](CONTRIBUTING.md) for a private test setup, a Pulse benchmark with 20 and 100 fictional threads, and how to send a pull request. The [provider guide](docs/agent-providers.md) covers both the JSON feed and adding a compiled adapter. [Windows checks](.github/workflows/windows.yml) run on pushes to main and pull requests.
 
 The code is available under the [MIT licence](LICENSE). See [artwork details](Assets/README.md) for the generated wallpaper, icon and font information.

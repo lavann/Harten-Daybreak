@@ -94,9 +94,10 @@ internal static class StartIndex
         if (!profile.PulsePrivate && snapshot.Error == null)
         {
             foreach (var row in snapshot.Agents)
-                if (profile.PulseThreads.Contains(row.Id) && AgentEntry.ConversationUrl(row.Id) != null &&
+                if (profile.PulseThreads.Contains(row.Id) && AgentProviders.ValidId(row.Id) &&
                     !string.IsNullOrWhiteSpace(row.Name))
-                    yield return new("thread:" + row.Id, row.Name, row.Summary, "Agents", "\uE8BD", row.Status, row.Updated);
+                    yield return new((row.CanOpen ? "thread:" : "status:") + row.Id, row.Name,
+                        row.Summary, "Agents", row.CanOpen ? "\uE8BD" : "\uE9D9", row.Status, row.Updated);
         }
         foreach (var place in library.Places)
         {
@@ -105,7 +106,7 @@ internal static class StartIndex
             yield return new(place.Key, place.Name, prefix + place.Folder, place.Project ? "Projects" : "Folders",
                 place.Project ? "\uE943" : "\uE8B7");
         }
-        yield return new("cmd:pulse", "Agent Pulse", "View selected Codex threads", "Tools", "\uE9D9");
+        yield return new("cmd:pulse", "Agent Pulse", "View selected agents", "Tools", "\uE9D9");
         yield return new("cmd:note", "Quick note", "Read or edit your desktop note", "Tools", "\uE70B");
         yield return new("cmd:reminders", "Reminders", "Manage the desktop checklist", "Tools", "\uE8FD");
         yield return new("cmd:settings", "Daybreak settings", "Themes, desktop profiles and shortcuts", "Tools", "\uE713");

@@ -25,6 +25,7 @@ internal sealed class PulseTile : Button
     private static Brush Line => Theme.IsDaybreak ? OriginalLine : Theme.Line;
 
     private readonly TextBlock _total = Label("", 16, Accent, true);
+    private readonly TextBlock _heading = Label("Agent Pulse", 17, Ink, true);
     private readonly TextBlock _active = Label("", 13, Ink, true);
     private readonly TextBlock _waiting = Label("", 13, Ink, true);
     private readonly TextBlock _idle = Label("", 13, Ink, true);
@@ -74,7 +75,8 @@ internal sealed class PulseTile : Button
                 : Accent,
             Child = Stroke("M1,11 H5 L8,4 12,18 15,9 17,11 H21", 22, 22, Theme.IsDaybreak ? Brushes.White : Theme.AccentInk)
         });
-        header.Children.Add(Label("Agent Pulse", 17, Ink, true));
+        _heading.MaxWidth = 114;
+        header.Children.Add(_heading);
         header.Children.Add(new Border
         {
             Background = Theme.IsDaybreak ? new SolidColorBrush(Color.FromArgb(105, 255, 255, 255)) : Theme.Soft,
@@ -116,6 +118,8 @@ internal sealed class PulseTile : Button
     internal void Update(PulseSnapshot snapshot, bool privacy)
     {
         var agents = snapshot.Agents;
+        _heading.Text = snapshot.Scope == null ? "Agent Pulse" : privacy ? "Workspace" : snapshot.Scope;
+        _heading.ToolTip = snapshot.Scope == null ? "Agent Pulse" : privacy ? "Workspace" : $"Agent Pulse · {snapshot.Scope}";
         bool failed = !string.IsNullOrEmpty(snapshot.Error);
         bool details = !failed && !privacy && agents.Count > 0;
         int active = agents.Count(a => a.Status == "Active");
@@ -184,7 +188,7 @@ internal sealed class PulseTile : Button
         _breathing = run;
         _dot.BeginAnimation(OpacityProperty, run ? new DoubleAnimation(1, .52, TimeSpan.FromSeconds(1.2))
         {
-            RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true,
+            RepeatBehavior = new RepeatBehavior(2), AutoReverse = true, FillBehavior = FillBehavior.Stop,
             EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
         } : null);
     }
@@ -268,6 +272,7 @@ internal sealed class PulseTile : Button
         private readonly TextBlock _name = Label("", 14, Ink, true);
         private readonly TextBlock _status = Label("", 12, Muted, true);
         private readonly TextBlock _summary = Label("", 12.5, Muted);
+        private readonly Path _launch = Stroke("M2,11 L11,2 M4,2 H11 V9", 13, 13, Accent);
         internal string? Destination { get; private set; }
 
         internal AgentRow()
@@ -279,10 +284,9 @@ internal sealed class PulseTile : Button
             var panel = new DockPanel();
             Content = panel;
             var title = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
-            var launch = Stroke("M2,11 L11,2 M4,2 H11 V9", 13, 13, Accent);
-            launch.Margin = new Thickness(7, 1, 0, 0);
-            DockPanel.SetDock(launch, Dock.Right);
-            title.Children.Add(launch);
+            _launch.Margin = new Thickness(7, 1, 0, 0);
+            DockPanel.SetDock(_launch, Dock.Right);
+            title.Children.Add(_launch);
             _status.Margin = new Thickness(8, 0, 0, 0);
             DockPanel.SetDock(_status, Dock.Right);
             title.Children.Add(_status);
@@ -293,6 +297,7 @@ internal sealed class PulseTile : Button
             panel.Children.Add(_summary);
             Click += (_, e) =>
             {
+                if (Tag is "pulse") return;
                 e.Handled = true;
                 if (Destination is string id) CodexLink.Open(id);
             };
@@ -301,13 +306,16 @@ internal sealed class PulseTile : Button
         internal void Show(AgentEntry? entry)
         {
             Destination = entry?.Id;
-            ToolTip = entry == null ? null : $"Open {entry.Name} in Codex";
+            Tag = entry is { CanOpen: false } ? "pulse" : null;
+            _launch.Visibility = entry?.CanOpen == true ? Visibility.Visible : Visibility.Collapsed;
+            ToolTip = entry == null ? null : entry.CanOpen ? $"Open {entry.Name} in Codex" : "View status in Agent Pulse";
             IsEnabled = entry != null;
             Visibility = entry == null ? Visibility.Collapsed : Visibility.Visible;
             _name.Text = SingleLine(entry?.Name);
             _summary.Text = SingleLine(entry?.Summary);
             _status.Text = entry?.Status ?? "";
-            AutomationProperties.SetName(this, entry == null ? "" : $"Open {_name.Text} in Codex. {_status.Text}. {_summary.Text}");
+            string destination = entry?.CanOpen == true ? "Codex" : "Agent Pulse";
+            AutomationProperties.SetName(this, entry == null ? "" : $"Open {_name.Text} in {destination}. {_status.Text}. {_summary.Text}");
             _status.Foreground = entry?.Status switch
             {
                 "Active" => Theme.Positive, "Waiting" or "Stale" => Theme.Warning, "Error" => Theme.Danger, _ => Muted

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "agents": [
+    {
+      "id": "example-worker",
+      "name": "Example worker",
+      "status": "Active",
+      "summary": "Checking an example",
+      "updated": "2026-10-14T08:21:00Z"
+    }
+  ]
+}

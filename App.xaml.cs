@@ -19,7 +19,9 @@ public partial class App : Application
 {
     private Profile _profile = new();
     private readonly MachineMeter _meter = new();
-    private AgentPulse _reader = new();
+    private AgentProviders _reader = new();
+    private readonly WorkspaceFocus _focus = new();
+    private PulseSnapshot _allAgents = new([], DateTimeOffset.Now, null);
     private PulseDetails? _details;
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
     private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
@@ -135,10 +137,10 @@ public partial class App : Application
         board.Tick(new DateTime(2025, 10, 14, 8, 21, 0));
         board.ShowWeather(new Forecast(13, 3));
         board.AgentTile.Update(new PulseSnapshot([
-            new("a", "Design system", "Active", "Checking colour contrast in dark mode", null),
-            new("b", "Release notes", "Active", "Summarising changes since Friday", null),
-            new("c", "Calendar", "Idle", "Tests passed", null),
-            new("d", "Navigation", "Idle", "Review complete", null)
+            new("00000000-0000-4000-8000-000000000001", "Design system", "Active", "Checking colour contrast in dark mode", null),
+            new("00000000-0000-4000-8000-000000000002", "Release notes", "Active", "Summarising changes since Friday", null),
+            new("local:calendar", "Local · Calendar", "Idle", "Tests passed", null),
+            new("00000000-0000-4000-8000-000000000004", "Navigation", "Idle", "Review complete", null)
         ], DateTimeOffset.Now, null), false);
         board.Readings([9, 61, 42, 2]);
         var size = new Size(1728, 972);
@@ -166,7 +168,8 @@ public partial class App : Application
         Add("Show desktop widgets", "desktop");
         AddProfileMenu(menu);
         Add("Agent Pulse", "pulse");
-        Add("Choose Codex threads", "choose");
+        Add("Show all selected agents", "all-agents");
+        Add("Choose agents", "choose");
         Add("Reset widget positions", "reset-positions");
         Add("Settings", "settings");
         menu.Items.Add(new Forms.ToolStripSeparator());
@@ -189,8 +192,10 @@ public partial class App : Application
                     SelectProfile(key);
                     break;
                 case "codex": OpenRecentThread(); break;
+                case "all-agents": ShowAllAgents(); break;
                 case "pulse" when _profile.PulseThreads.Length > 0:
                     _details = new PulseDetails(DialogOwner, _profile.PulsePrivate, () => Dispatch("choose"));
+                    _details.ShowAll = ShowAllAgents;
                     if (!_profile.PulsePrivate)
                     {
                         _details.ApplySize(_profile.PulseWindowWidth, _profile.PulseWindowHeight);
@@ -295,9 +300,10 @@ public partial class App : Application
         }
         if (next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads))
         {
-            _reader = new AgentPulse();
+            _reader = new AgentProviders();
+            _focus.Reset();
             _nextPulse = DateTimeOffset.MinValue;
-            _snapshot = new([], DateTimeOffset.Now, null);
+            _allAgents = _snapshot = new([], DateTimeOffset.Now, null);
             _board.AgentTile.Update(_snapshot, next.PulsePrivate);
         }
         bool repaint = next.ThemeName != _profile.ThemeName;
@@ -402,11 +408,25 @@ public partial class App : Application
         }
         finally { _readingPulse = false; }
         if (_reader != reader || Dispatcher.HasShutdownStarted) return;
-        bool changed = snapshot.Error != _snapshot.Error || !_snapshot.Agents.SequenceEqual(snapshot.Agents);
+        _allAgents = snapshot;
+        PresentAgents();
+    }
+
+    private void ShowAllAgents()
+    {
+        _focus.Select(null);
+        PresentAgents();
+    }
+
+    private void PresentAgents()
+    {
+        var snapshot = _focus.Filter(_profile, _allAgents);
+        bool changed = snapshot.Scope != _snapshot.Scope || snapshot.Error != _snapshot.Error ||
+            !_snapshot.Agents.SequenceEqual(snapshot.Agents);
         _snapshot = snapshot;
-        _start?.Update(snapshot);
-        if (changed) _board.AgentTile.Update(snapshot, profile.PulsePrivate);
-        _bar?.Update(profile, snapshot, _readings, DateTime.Now);
+        _start?.Update(_allAgents);
+        if (changed) _board.AgentTile.Update(snapshot, _profile.PulsePrivate);
+        _bar?.Update(_profile, snapshot, _readings, DateTime.Now);
         _details?.Update(snapshot);
     }
 

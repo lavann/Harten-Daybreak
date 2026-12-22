@@ -226,7 +226,7 @@
     <Separator Margin="0,12,0,0" Background="{DynamicResource DbLine}"/>
     <TextBlock Style="{StaticResource Title}">Agent Pulse</TextBlock>
     <DockPanel>
-     <Button x:Name="Configure" Style="{StaticResource Pill}" DockPanel.Dock="Right" Click="ChooseThreads">Choose threads</Button>
+     <Button x:Name="Configure" Style="{StaticResource Pill}" DockPanel.Dock="Right" Click="ChooseThreads">Choose agents</Button>
      <TextBlock x:Name="PulseLabel" Style="{StaticResource Hint}" Margin="0,0,12,0" VerticalAlignment="Center"/>
     </DockPanel>
     <DockPanel Margin="0,14,0,4">

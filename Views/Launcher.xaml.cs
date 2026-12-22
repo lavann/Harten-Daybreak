@@ -220,7 +220,7 @@ internal partial class Launcher : Window
                     : ("Keep your window layout", "Save open app windows now and restore their positions later.", "Save current workspace"),
                 "Projects" or "Folders" => ("Keep a place here", "Choose a folder. Projects can also open a Codex conversation.", "Add place"),
                 "Agents" when _profile.PulsePrivate => ("Private display", "Agent names and linked projects are hidden.", "Privacy settings"),
-                "Agents" => ("No visible threads", "Choose local Codex threads in Agent Pulse.", "Choose threads"),
+                "Agents" => ("No visible agents", "Choose Codex threads or local agents in Pulse.", "Choose agents"),
                 "Pinned" => ("No pins yet", "Use the star on any result to pin it here.", "Browse all"),
                 "Recent" => ("No recent items", "Items opened from Daybreak Start appear here.", "Browse all"),
                 _ => (_loading ? "Loading apps…" : "No items found", "Check the Windows app catalogue.", "Refresh apps")
@@ -285,6 +285,22 @@ internal partial class Launcher : Window
     private void Open(Row row)
     {
         if (_busy || _closed || !Results.Items.Contains(row)) return;
+        if (row.Entry.Key.StartsWith("status:", StringComparison.Ordinal))
+        {
+            var agentId = row.Entry.Key[7..];
+            if (_profile.PulsePrivate || !_profile.PulseThreads.Contains(agentId) ||
+                _snapshot.Agents.FirstOrDefault(a => a.Id == agentId && !a.CanOpen) is not { } status) return;
+            _busy = true;
+            try
+            {
+                var view = new PulseDetails(this, false, () => Dispatch("choose"));
+                view.Update(new PulseSnapshot([status], _snapshot.Checked, null));
+                view.ApplySize(500, 450);
+                view.ShowDialog();
+            }
+            finally { _busy = false; }
+            return;
+        }
         if (row.Entry.Key == "cmd:save-workspace") { EditWorkspace(null, true); return; }
         if (row.Entry.Kind == "Workspaces")
         {
