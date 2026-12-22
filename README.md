@@ -69,6 +69,30 @@ Save an arrangement of app windows under a name and bring it back later. [Projec
 
 ![Daybreak Start showing a project workspace and an ordinary window layout in Harten colours](docs/workspaces.png)
 
+### Work profiles
+
+Use **Daybreak Start → Workspaces → Work profiles** to create, edit or apply a profile. To automate it, choose **… → Work profile** beside an existing workspace, select a profile and click **Link profile**. You can also choose a profile when saving a new workspace. A link takes effect on the next successful restore. **Remove link** keeps both the workspace and the profile.
+
+![Linking the Coding profile to a fictional product design workspace](docs/work-profiles.png)
+
+| Preset | Desktop and sidebar meters | Agent Pulse | Weather |
+| --- | --- | --- | --- |
+| Coding | 2 seconds | 5 seconds | As configured |
+| Gaming | 10 seconds | 30 seconds | Paused |
+| Deep work | 5 seconds | 10 seconds | Paused |
+
+All presets start with no priority rules. Longer Pulse intervals can delay new status and attention updates. The separate live Task Manager keeps its own sampling schedule. Pausing weather stops new requests and leaves the last reading in place.
+
+- **Apply now** changes the current session. **Reset** returns to normal updates. Changes to a shared profile apply to linked workspaces the next time they restore. Deleting a profile removes its links without deleting any workspaces.
+- A successful layout restore or a successful launch of selected project items applies the linked profile. An unlinked workspace, cancelled or partial restore, **Restore layout only** or Private display leaves the active profile alone.
+- **Undo restore** also returns to the profile that was active before that layout change. Applying or resetting a profile manually takes precedence over an earlier undo. Opening project items without a layout has no window undo. Use **Reset** or apply another profile to switch back.
+
+**Optional background rules.** In the profile editor choose **Find running apps**. Tick only the apps you want to lower to Below normal. Applying the profile checks all eligible background instances at that executable location once. It skips unavailable apps, other priorities and apps with visible or minimised windows. It does not launch or end any process, monitor future launches or edit startup settings.
+
+Switching profiles, resetting or quitting normally asks Windows to reverse priority changes for the same running instances. A process that has exited or changed priority is left alone. If a change is still pending, use **Reset** to retry. After a crash or a denied reset, a process may retain its lower priority until it exits. The active profile is session-only.
+
+The local workspace library stores links by ID. Rules store the executable name and a fingerprint of its location. Linking or customising profiles uses format 3 of `workspaces.json`. Older Daybreak versions cannot edit this format. Keep a private backup before downgrading. **Private display** hides profile names and editing and allows resetting active settings.
+
 ### Project Workspaces
 
 1. Press **Ctrl+Alt+Space → Save workspace**. To extend an existing layout, choose **Workspaces → … → Rename or edit**.
@@ -92,7 +116,7 @@ Directories must be on a fixed local drive. Network locations, junctions and sym
 
 Each request can create a new window or tab, including when you open the workspace again. Daybreak reports requests accepted by Windows separately from verified window positions. It cannot confirm that a website loaded. Missing locations are disabled in the checklist. If an attempted launch or layout fails, Daybreak skips the linked Codex conversation. Undo does not close opened items.
 
-**Storage and compatibility.** Websites and directory paths you add are saved in plain text in `%LOCALAPPDATA%\Harten\Daybreak\workspaces.json`. Keep private tokens and sensitive query strings out of URLs. The first save with project items switches the library to format 2. Older versions leave it untouched. Remove the last project item and save to return to format 1. Removing a project with no windows also removes its item list.
+**Storage and compatibility.** Websites and directory paths you add are saved in plain text in `%LOCALAPPDATA%\Harten\Daybreak\workspaces.json`. Keep private tokens and sensitive query strings out of URLs. Without linked or customised work profiles, a library with project items uses format 2 and a layout-only library uses format 1. Removing a project with no windows also removes its item list.
 
 ### Window layouts
 

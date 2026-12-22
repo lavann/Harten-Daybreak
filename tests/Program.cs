@@ -16,6 +16,9 @@ try
     TaskbarSessionChecks.Run(folder, Expect);
     CheckWidgetPositions();
     WorkspaceLayoutChecks.Run(Expect);
+    WorkPrioritiesChecks.Run(Expect);
+    WorkProfileChecks.Run(folder, Expect);
+    WorkSessionChecks.Run(Expect).GetAwaiter().GetResult();
     SwitchListChecks.Run(Expect);
     ChromeProfileChecks.Run(folder, Expect);
     CheckWorkspaces();

@@ -1,0 +1,79 @@
+<Window x:Class="Daybreak.WorkProfilesWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Work profiles · Harten Daybreak" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
+ TextOptions.TextFormattingMode="Display" Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}">
+ <Window.Resources>
+  <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource Pill}">
+   <Setter Property="Padding" Value="13,8"/>
+   <Setter Property="FontSize" Value="13"/>
+  </Style>
+ </Window.Resources>
+ <Grid Margin="22,18,22,16">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+   <RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel>
+   <Button DockPanel.Dock="Right" Name="NewProfile" Style="{StaticResource Action}" Click="EditClick">＋ New profile</Button>
+   <TextBlock Name="Heading" Text="Work profiles" FontWeight="SemiBold" FontSize="23" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+  </DockPanel>
+  <TextBlock Grid.Row="1" Name="Intro" Margin="0,9,0,14" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" MaxHeight="76" TextTrimming="CharacterEllipsis"/>
+  <Grid Grid.Row="2">
+   <ListBox Name="Choices" Background="Transparent" Foreground="{DynamicResource DbInk}" BorderThickness="0"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+            AutomationProperties.Name="Work profiles" SelectionChanged="Selected">
+    <ListBox.ItemContainerStyle>
+     <Style TargetType="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+      <Setter Property="AutomationProperties.Name" Value="{Binding Description}"/>
+      <Setter Property="Template">
+       <Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+         <Border Name="Box" Padding="13,10" Margin="0,0,3,7" BorderThickness="1" CornerRadius="10"
+                 Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}">
+          <ContentPresenter/>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+          <Trigger Property="IsSelected" Value="True">
+           <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource DbAccent}"/>
+           <Setter TargetName="Box" Property="Background" Value="{DynamicResource DbHover}"/>
+          </Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </Setter.Value>
+      </Setter>
+     </Style>
+    </ListBox.ItemContainerStyle>
+    <ListBox.ItemTemplate>
+     <DataTemplate>
+      <StackPanel>
+       <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" Margin="8,1,0,0" FontSize="13" Foreground="{DynamicResource DbAccent}" FontWeight="SemiBold"/>
+        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+       </DockPanel>
+       <TextBlock Text="{Binding Detail}" Margin="0,5,0,0" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap" FontSize="13"/>
+      </StackPanel>
+     </DataTemplate>
+    </ListBox.ItemTemplate>
+   </ListBox>
+   <TextBlock Name="Empty" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource DbMuted}">Create a profile to get started.</TextBlock>
+  </Grid>
+  <StackPanel Grid.Row="3" Margin="0,5,0,12">
+   <DockPanel>
+    <Button Name="Delete" DockPanel.Dock="Right" Style="{StaticResource Action}" Foreground="{DynamicResource DbDanger}" Click="DeleteClick" Margin="7,0,0,0">Delete…</Button>
+    <Button Name="Edit" DockPanel.Dock="Right" Style="{StaticResource Action}" Click="EditClick" Margin="7,0,0,0">Edit…</Button>
+    <TextBlock Name="Rules" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap" MaxHeight="55" FontSize="13"/>
+   </DockPanel>
+   <TextBlock Name="Notice" Margin="0,9,0,0" TextWrapping="Wrap" FontSize="13" MaxHeight="58" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+  </StackPanel>
+  <DockPanel Grid.Row="4" LastChildFill="False">
+   <Button Name="Reset" Style="{StaticResource Action}" Click="ResetClick" DockPanel.Dock="Left">Reset</Button>
+   <Button Name="Apply" Style="{StaticResource Action}" Foreground="{DynamicResource DbAccentInk}"
+           Background="{DynamicResource DbAccent}" Click="ApplyClick" DockPanel.Dock="Right" Margin="8,0,0,0">Apply now</Button>
+   <Button Style="{StaticResource Action}" IsCancel="True" DockPanel.Dock="Right">Close</Button>
+  </DockPanel>
+ </Grid>
+</Window>

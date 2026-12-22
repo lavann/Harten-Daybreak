@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 1.3.0
+## Shipped through 1.4.0
 
 | Version | What changed |
 | --- | --- |
@@ -35,6 +35,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 1.1.0 | [Daybreak Task Manager](README.md#daybreak-task-manager) adds local CPU and memory history, process groups and a searchable, sortable process list. |
 | 1.2.0 | Manage individual desktop apps with confirmation, view GPU usage and compare local Codex resource use with selected Agent Pulse counts. |
 | 1.3.0 | [Startup and Background](README.md#startup-and-background-controls) add reversible sign-in choices and controls for individual background apps. |
+| 1.4.0 | [Work profiles](README.md#work-profiles) link Daybreak refresh intervals, weather and temporary background priorities to workspace restores. |
 
 ## Where we’re heading
 

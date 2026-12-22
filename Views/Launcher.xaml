@@ -69,8 +69,10 @@
    <WrapPanel x:Name="Scopes" Margin="0,10,0,9"/>
    <Border x:Name="WorkspaceInfo" Visibility="Collapsed" Background="{DynamicResource DbSoft}" CornerRadius="8" Margin="0,1,0,7" Padding="10,7">
     <DockPanel>
+     <Button x:Name="WorkButton" DockPanel.Dock="Right" Style="{StaticResource Tiny}" Content="Work profiles"
+       ToolTip="Create, apply or reset a work profile" Click="WorkProfilesClick" Foreground="{DynamicResource DbAccent}"/>
      <Button x:Name="UndoLayout" DockPanel.Dock="Right" Style="{StaticResource Tiny}" Content="Undo restore"
-       ToolTip="Put windows back where they were before the last restore" Click="UndoWorkspaceClick" Foreground="{DynamicResource DbAccent}" Visibility="Collapsed"/>
+       ToolTip="Restore the previous window layout and its work profile" Click="UndoWorkspaceClick" Foreground="{DynamicResource DbAccent}" Visibility="Collapsed"/>
      <TextBlock x:Name="WorkspaceHelp" Foreground="{DynamicResource DbInk}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,8,0"/>
     </DockPanel>
    </Border>

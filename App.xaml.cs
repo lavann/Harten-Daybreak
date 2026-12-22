@@ -21,6 +21,8 @@ public partial class App : Application
     private readonly MachineMeter _meter = new();
     private AgentProviders _reader = new();
     private readonly WorkspaceFocus _focus = new();
+    private readonly WorkSession _work = new();
+    private DateTimeOffset _nextMeter = DateTimeOffset.MinValue;
     private PulseSnapshot _allAgents = new([], DateTimeOffset.MinValue, null);
     private PulseDetails? _details;
     private TaskManagerWindow? _tasks;
@@ -81,6 +83,7 @@ public partial class App : Application
         }
 
         CreateBoard();
+        _work.Changed = WorkChanged;
         _board.ShowProfile(_profile, false);
         RefreshAttention(force: true);
         _board.ShowWeather(null, _profile.Weather);
@@ -355,6 +358,14 @@ public partial class App : Application
                     }
                     break;
                 case "exit":
+                    if (_work.Active is { BackgroundApps.Length: > 0 } || _work.Pending != 0)
+                    {
+                        await _work.SetAsync(null);
+                        if (_work.Pending != 0 && MessageBox.Show(
+                            "Some background priorities could not be restored. They may stay lowered until the apps exit. Quit anyway?",
+                            "Work profiles", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+                            != MessageBoxResult.Yes) break;
+                    }
                     _terminating = true;
                     ReleaseBar();
                     Shutdown();
@@ -453,6 +464,20 @@ public partial class App : Application
         _preview.Activate();
     }
 
+    private void WorkChanged()
+    {
+        // Keep the existing two-second cadence when no profile is active. A
+        // one-second clock allows odd sample intervals without rounding them up.
+        _pulse.Interval = TimeSpan.FromSeconds(_work.Active != null &&
+            (_work.MeterSeconds % 2 != 0 || _work.PulseSeconds % 2 != 0) ? 1 : 2);
+        _nextMeter = _nextPulse = DateTimeOffset.MinValue;
+        if (_work.PauseWeather)
+        {
+            if (_weather is { IsCancellationRequested: false }) _weather.Cancel();
+            _nextForecast = DateTimeOffset.MinValue;
+        }
+    }
+
     private async void Pulse(object? sender, EventArgs e)
     {
         _board.Tick(DateTime.Now);
@@ -460,8 +485,11 @@ public partial class App : Application
         if (Desktop && !_dialogOpen && _start?.Busy != true && _resize == null && _move == null &&
             !_displays.SequenceEqual(WidgetArea.Displays(_preview))) ShowDesktop();
         RefreshAgents();
-        if (_profile.Weather && DateTimeOffset.UtcNow >= _nextForecast) RefreshWeather();
+        var now = DateTimeOffset.UtcNow;
+        if (_profile.Weather && !_work.PauseWeather && now >= _nextForecast) RefreshWeather();
         if (_sampling || (!Desktop && _preview.WindowState == WindowState.Minimized)) return;
+        if (!WorkSession.Due(now, _nextMeter, _work.MeterSeconds)) return;
+        _nextMeter = now.AddSeconds(_work.MeterSeconds);
         _sampling = true;
         try
         {
@@ -475,9 +503,8 @@ public partial class App : Application
     private async void RefreshAgents()
     {
         var now = DateTimeOffset.UtcNow;
-        if (_readingPulse || _profile.PulseThreads.Length == 0 ||
-            (now < _nextPulse && _nextPulse - now < TimeSpan.FromSeconds(10))) return;
-        _nextPulse = now.AddSeconds(5);
+        if (_readingPulse || _profile.PulseThreads.Length == 0 || !WorkSession.Due(now, _nextPulse, _work.PulseSeconds)) return;
+        _nextPulse = now.AddSeconds(_work.PulseSeconds);
         var reader = _reader;
         var profile = _profile;
         _readingPulse = true;
@@ -528,6 +555,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _terminating = true;
+        _work.Shutdown();
         UnregisterStartShortcut();
         ReleaseBar();
         ReleaseWindowsTaskbar();

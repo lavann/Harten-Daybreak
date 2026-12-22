@@ -40,9 +40,12 @@ internal sealed record Workspace(string Id, string Name, DateTimeOffset Saved, W
     public string[] AgentIds { get; init; } = [];
     public string? OpenThreadId { get; init; }
     public WorkspaceTarget[] ProjectItems { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WorkProfileId { get; init; }
     internal string Key => "workspace:" + Id;
-    internal Workspace LayoutOnly() => this with { Reopen = false, ProjectItems = [], OpenThreadId = null };
-    internal bool Valid => Guid.TryParseExact(Id, "D", out var guid) && guid != Guid.Empty &&
+    internal Workspace LayoutOnly() => this with { Reopen = false, ProjectItems = [], OpenThreadId = null, WorkProfileId = null };
+    internal bool Valid => Id is { Length: 36 } && Guid.TryParseExact(Id, "D", out var guid) && guid != Guid.Empty &&
+        (WorkProfileId == null || WorkProfile.ValidId(WorkProfileId)) &&
         !string.IsNullOrWhiteSpace(Name) && Name.Length <= 80 && !Name.Any(char.IsControl) &&
         Saved != default && Windows is { Length: <= 256 } && Windows.All(x => x is { Valid: true }) &&
         WorkspaceTarget.ValidSet(ProjectItems) && (Windows.Length > 0 || ProjectItems.Length > 0) &&
@@ -70,44 +73,100 @@ internal sealed record WorkspaceStore
     internal const string FileName = "workspaces.json";
     public int Version { get; init; } = 1;
     public Workspace[] Items { get; init; } = [];
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public WorkProfile[]? Profiles { get; init; }
+    internal WorkProfile[] AvailableProfiles => Profiles ?? WorkProfile.Defaults;
 
-    // Older readers reject unknown versions before editing the library. Keep
-    // a layout-only library compatible, including after removing the last item.
-    private int FormatVersion => Items.Any(w => w.ProjectItems.Length > 0) ? 2 : 1;
+    // An explicit empty list means the user deleted all profiles. Only null supplies defaults.
+    private int FormatVersion => Profiles != null || Items.Any(w => w.WorkProfileId != null) ? 3 :
+        Items.Any(w => w.ProjectItems.Length > 0) ? 2 : 1;
+
+    private static bool SameId(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    internal WorkProfile? FindProfile(string? id) =>
+        id == null ? null : AvailableProfiles.FirstOrDefault(p => SameId(p.Id, id));
+
+    private void Validate()
+    {
+        var profiles = AvailableProfiles;
+        var comparer = StringComparer.OrdinalIgnoreCase;
+        if (Version is < 1 or > 3 || profiles.Length > WorkProfile.Limit ||
+            profiles.Any(p => p == null || !p.Valid) ||
+            profiles.Select(p => p.Name.Trim()).Distinct(comparer).Count() != profiles.Length)
+            throw new InvalidDataException("Invalid work profiles.");
+        var ids = profiles.Select(p => p.Id).ToHashSet(comparer);
+        if (ids.Count != profiles.Length || Items == null || Items.Any(w => w == null || !w.Valid ||
+            (w.WorkProfileId != null && !ids.Contains(w.WorkProfileId))) ||
+            Items.Select(w => w.Id).Distinct(comparer).Count() != Items.Length ||
+            Items.Select(w => w.Name.Trim()).Distinct(comparer).Count() != Items.Length)
+            throw new InvalidDataException("Invalid workspace library.");
+    }
 
     internal static WorkspaceStore Load(string folder)
     {
         string path = Path.Combine(folder, FileName);
         if (!File.Exists(path)) return new();
-        var store = JsonSerializer.Deserialize<WorkspaceStore>(File.ReadAllText(path));
-        if (store == null || store.Items == null || store.Items.Any(x => x == null || !x.Valid) ||
-            store.Version != store.FormatVersion ||
-            store.Items.Select(x => x.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != store.Items.Length ||
-            store.Items.Select(x => x.Name.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != store.Items.Length)
-            throw new InvalidDataException("Invalid workspace library.");
+        var store = JsonSerializer.Deserialize<WorkspaceStore>(File.ReadAllText(path))
+            ?? throw new InvalidDataException("Invalid workspace library.");
+        store.Validate();
+        if (store.Version != store.FormatVersion) throw new InvalidDataException("Invalid workspace version.");
         return store;
     }
 
     internal WorkspaceStore Put(Workspace item)
     {
-        item = item with { Name = item.Name.Trim() };
-        if (!item.Valid) throw new InvalidDataException("Check the name and selected windows.");
-        if (Items.Any(x => x.Id != item.Id && x.Name.Equals(item.Name, StringComparison.OrdinalIgnoreCase)))
+        Validate();
+        if (item == null || !item.Valid) throw new InvalidDataException("Check the name and selected windows.");
+        if (item.WorkProfileId != null && FindProfile(item.WorkProfileId) == null)
+            throw new InvalidDataException("This work profile is unavailable. Choose another profile or remove the link.");
+        var existing = Items.FirstOrDefault(x => SameId(x.Id, item.Id));
+        item = item with { Id = existing?.Id ?? item.Id, Name = item.Name.Trim() };
+        if (Items.Any(x => !SameId(x.Id, item.Id) && x.Name.Trim().Equals(item.Name, StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("A workspace already has that name. Choose another name.");
-        return this with { Items = Items.Where(x => x.Id != item.Id).Prepend(item).ToArray() };
+        return this with { Items = Items.Where(x => !SameId(x.Id, item.Id)).Prepend(item).ToArray() };
     }
 
-    internal WorkspaceStore Remove(string id) => this with { Items = Items.Where(x => x.Id != id).ToArray() };
+    internal WorkspaceStore Remove(string id) => this with { Items = Items.Where(x => !SameId(x.Id, id)).ToArray() };
+
+    internal WorkspaceStore PutProfile(WorkProfile item)
+    {
+        Validate();
+        if (item == null || !item.Valid) throw new InvalidDataException("Check the profile name, intervals and app rules.");
+        var profiles = AvailableProfiles.ToList();
+        item = item with { Name = item.Name.Trim(), BackgroundApps = item.BackgroundApps.ToArray() };
+        if (profiles.Any(p => !SameId(p.Id, item.Id) && p.Name.Trim().Equals(item.Name, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException("A work profile already has that name. Choose another name.");
+        int index = profiles.FindIndex(p => SameId(p.Id, item.Id));
+        if (index >= 0) profiles[index] = item with { Id = profiles[index].Id };
+        else if (profiles.Count == WorkProfile.Limit)
+            throw new InvalidDataException($"You can save up to {WorkProfile.Limit} work profiles.");
+        else profiles.Add(item);
+        return WithProfiles(profiles.ToArray());
+    }
+
+    internal WorkspaceStore RemoveProfile(string id)
+    {
+        Validate();
+        if (FindProfile(id) == null) return this;
+        var unlinked = Items.Select(w => w.WorkProfileId != null && SameId(w.WorkProfileId, id)
+            ? w with { WorkProfileId = null } : w).ToArray();
+        return WithProfiles(AvailableProfiles.Where(p => !SameId(p.Id, id)).ToArray()) with { Items = unlinked };
+    }
+
+    private WorkspaceStore WithProfiles(WorkProfile[] profiles) =>
+        this with { Profiles = WorkProfile.IsDefaultList(profiles) ? null : profiles };
 
     internal void Save(string folder)
     {
+        Validate();
+        var output = Profiles == null ? this : WithProfiles(Profiles);
         Directory.CreateDirectory(folder);
         string temp = Path.Combine(folder, Path.GetRandomFileName());
         try
         {
             using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write))
             {
-                JsonSerializer.Serialize(stream, this with { Version = FormatVersion },
+                JsonSerializer.Serialize(stream, output with { Version = output.FormatVersion },
                     new JsonSerializerOptions { WriteIndented = true });
                 stream.Flush(true);
             }

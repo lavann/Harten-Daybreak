@@ -4,6 +4,20 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.4.0 - 2026-12-22
+
+### Added
+
+- Choose **Work profiles** in Daybreak Start → Workspaces. Edit Coding, Gaming or Deep work, or create a profile with your own meter and Agent Pulse intervals, weather preference and optional background priority rules.
+- Choose **… → Work profile** beside a workspace to apply it automatically after a successful restore. **Restore layout only** skips the profile. **Undo restore** can bring the previous profile back with your windows.
+- **Reset** returns Daybreak to normal updates and releases its temporary priority changes. Profiles never close apps or change Windows startup settings.
+
+### Changed
+
+- Linking or customising profiles uses workspace library format 3. Back up your local workspace file before downgrading. Earlier versions cannot edit a format 3 library.
+
+[Work profiles guide](https://github.com/lavann/Harten-Daybreak/blob/v1.4.0/README.md#work-profiles) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.4.0)
+
 ## 1.3.0 - 2026-12-22
 
 ### Added

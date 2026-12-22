@@ -50,6 +50,14 @@ internal static class ProcessActions
             new NativeTarget(pid, request == BackgroundAction.EndTask, background: true,
                 changePriority: request is BackgroundAction.BelowNormal or BackgroundAction.Normal));
 
+    // The profile controller holds the original PID, creation time and image key.
+    // It cannot request termination or set a priority higher than Normal.
+    internal static WorkPriorityChange ChangeWorkPriority(WorkProcess expected, bool restore)
+    {
+        using var target = new NativeTarget(expected.Pid, false, background: true, changePriority: true);
+        return target.ChangeWorkPriority(expected, restore);
+    }
+
     // The only native implementation is private. Tests inject inert snapshots
     // and record the order of requests without opening any real process.
     internal interface ITarget : IDisposable
@@ -148,7 +156,9 @@ internal static class ProcessActions
             (force ? Terminate : changePriority ? SetInformation : 0), false, pid);
         public void Dispose() => _process.Dispose();
 
-        public Evidence? Inspect()
+        public Evidence? Inspect() => Inspect(restoring: false);
+
+        private Evidence? Inspect(bool restoring)
         {
             const int protectionLevelInfo = 7;
             const uint unprotected = 0xfffffffe;
@@ -190,12 +200,12 @@ internal static class ProcessActions
             {
                 string name = Path.GetFileName(path);
                 if (!BackgroundApps.Candidate(pid, name, started) || !BackgroundApps.SupportedImage(path, name) ||
-                    !Windowless(pid)) return null;
+                    (!restoring && !Windowless(pid))) return null;
                 uint priority = GetPriorityClass(_process);
                 if (priority == 0) return null;
                 return new Evidence(pid, started, path, 0, 0, SameUser: true, SameSession: true,
                     Interactive: true, Elevated: false, Critical: false, Protected: false)
-                    { Windowless = true, Priority = priority };
+                    { Windowless = !restoring, Priority = priority };
             }
 
             nint hwnd = SingleWindow(pid);
@@ -224,6 +234,22 @@ internal static class ProcessActions
                 (verified.Priority, priority) is not ((Normal, BelowNormal) or (BelowNormal, Normal))) return false;
             return WaitForSingleObject(_process, 0) == WaitTimeout && Windowless(pid) &&
                 GetPriorityClass(_process) == verified.Priority && SetPriorityClass(_process, priority);
+        }
+
+        internal WorkPriorityChange ChangeWorkPriority(WorkProcess expected, bool restore)
+        {
+            if (Inspect(restoring: restore) is not { } verified || verified.Started != expected.Started ||
+                !expected.App.Matches(WorkApp.FromImage(verified.Image))) return WorkPriorityChange.Rejected;
+
+            // Only undo may follow our own change into a now-windowed app. All
+            // identity, token, session and protection checks above still apply.
+            bool changed = restore
+                ? verified.Priority == BelowNormal && WaitForSingleObject(_process, 0) == WaitTimeout &&
+                  GetPriorityClass(_process) == BelowNormal && SetPriorityClass(_process, Normal)
+                : SetPriority(verified, BelowNormal);
+            if (!changed) return WorkPriorityChange.Rejected;
+            return GetPriorityClass(_process) == (restore ? Normal : BelowNormal)
+                ? WorkPriorityChange.Confirmed : WorkPriorityChange.Unconfirmed;
         }
     }
 

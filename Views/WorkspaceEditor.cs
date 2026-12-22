@@ -35,14 +35,17 @@ internal sealed class WorkspaceEditor : Window
     private string[] _agentIds;
     private string? _openThreadId;
     private WorkspaceTarget[] _items;
+    private string? _workProfileId;
 
     internal Workspace? Result { get; private set; }
     internal Func<string, bool>? NameInUse { get; set; }
 
     internal WorkspaceEditor(Window owner, IReadOnlyList<LiveWindow> windows, Workspace? existing, bool recapture,
-        bool privacy, IReadOnlyList<ThreadChoice>? agents = null, IReadOnlyList<StartPlace>? places = null)
+        bool privacy, IReadOnlyList<ThreadChoice>? agents = null, IReadOnlyList<StartPlace>? places = null,
+        IReadOnlyList<WorkProfile>? profiles = null)
     {
         _privacy = privacy;
+        _workProfileId = existing?.WorkProfileId;
         _agentIds = existing?.AgentIds.ToArray() ?? [];
         _openThreadId = existing?.OpenThreadId;
         _items = existing?.ProjectItems.ToArray() ?? [];
@@ -63,7 +66,7 @@ internal sealed class WorkspaceEditor : Window
         Width = Math.Min(556, SystemParameters.WorkArea.Width);
         Height = Math.Min(showAgents ? 798 : 740, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(420, Width);
-        double minimum = showAgents ? 670 : 610;
+        double minimum = (showAgents ? 670 : 610) + (!privacy && profiles != null ? 64 : 0);
         MinHeight = Math.Min(minimum, Height);
         Background = Theme.Surface;
         Foreground = Theme.Ink;
@@ -129,6 +132,7 @@ internal sealed class WorkspaceEditor : Window
         options.Children.Add(_matches);
         if (privacy) options.Children.Add(Hint("Private display hides window titles and disables project items. Saved items are kept."));
         else options.Children.Add(ProjectOptions(places ?? []));
+        if (!privacy && profiles != null) options.Children.Add(ProfileOptions(profiles));
         if (showAgents) options.Children.Add(AgentOptions(available));
 
         // A saved workspace never needs a live caption. Only the stored window records
@@ -179,6 +183,49 @@ internal sealed class WorkspaceEditor : Window
         _name.TextChanged += (_, _) => Refresh();
         Refresh();
         Loaded += (_, _) => { _name.Focus(); _name.SelectAll(); };
+    }
+
+    private DockPanel ProfileOptions(IReadOnlyList<WorkProfile> profiles)
+    {
+        var panel = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
+        var button = ActionButton("Choose");
+        button.TabIndex = 5;
+        AutomationProperties.SetName(button, "Choose automatic work profile");
+        Place(panel, button, Dock.Right);
+        var summary = Hint("");
+        summary.Margin = new Thickness(0, 3, 10, 0);
+        summary.MaxHeight = 39;
+        panel.Children.Add(new StackPanel { Children = { Text("Work profile", Theme.Ink, 14, true), summary } });
+        void Select(WorkProfile? profile)
+        {
+            _workProfileId = profile?.Id;
+            button.Content = profile == null ? "Choose" : "Change";
+            summary.Text = profile == null ? "Keep the active profile on restore." : $"Apply {profile.Name} on restore.";
+            summary.ToolTip = profile == null ? summary.Text : WorkProfilesWindow.Summary(profile);
+        }
+        Select(profiles.FirstOrDefault(p => string.Equals(p.Id, _workProfileId, StringComparison.OrdinalIgnoreCase)));
+        button.Click += (_, _) =>
+        {
+            var menu = new ContextMenu { PlacementTarget = button, Background = Theme.Card, Foreground = Theme.Ink };
+            void Option(WorkProfile? profile)
+            {
+                var option = new MenuItem { Header = new TextBlock { Text = profile?.Name ?? "No linked profile" },
+                    IsChecked = _workProfileId == profile?.Id, ToolTip = profile == null ? "Keep the current settings" : WorkProfilesWindow.Summary(profile) };
+                option.Click += (_, _) =>
+                {
+                    if (profile is { BackgroundApps.Length: > 0 } &&
+                        MessageBox.Show(this, "Lower eligible background apps to Below normal on successful restores?\n\n" +
+                            string.Join(", ", profile.BackgroundApps.Select(a => a.Name)), "Link work profile",
+                            MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                    Select(profile);
+                };
+                menu.Items.Add(option);
+            }
+            Option(null);
+            foreach (var profile in profiles) Option(profile);
+            menu.IsOpen = true;
+        };
+        return panel;
     }
 
     private DockPanel ProjectOptions(IReadOnlyList<StartPlace> places)
@@ -349,7 +396,7 @@ internal sealed class WorkspaceEditor : Window
         Result = new Workspace(_id, _name.Text.Trim(), _originalCapture ?? DateTimeOffset.UtcNow, windows,
             _reopen.IsEnabled && _reopen.IsChecked == true)
         {
-            AgentIds = _agentIds, OpenThreadId = _openThreadId, ProjectItems = _items
+            AgentIds = _agentIds, OpenThreadId = _openThreadId, ProjectItems = _items, WorkProfileId = _workProfileId
         };
         DialogResult = true;
     }

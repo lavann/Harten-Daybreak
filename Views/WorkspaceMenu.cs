@@ -19,6 +19,7 @@ internal partial class Launcher
     internal bool InitialSave { get; set; }
     internal Action<string>? Restored { get; set; }
     internal WorkspaceFocus AgentFocus { get; set; } = new();
+    internal WorkSession Work { get; set; } = new();
     internal Action? FocusChanged { get; set; }
 
     private void ReadWorkspaces()
@@ -34,21 +35,35 @@ internal partial class Launcher
 
     private IEnumerable<StartEntry> WorkspaceEntries()
     {
+        if (!_profile.PulsePrivate && _workspaceError == null)
+            yield return new("cmd:work-profiles", "Work profiles", "Manage automatic profiles for saved workspaces", "Tools", "\uE9E9");
         if (_workspaceError != null) yield break;
         yield return new("cmd:save-workspace", "Save current workspace", "Capture app windows and their positions", "Tools", "\uE74E");
         foreach (var workspace in _workspaces.Items)
-            yield return new(workspace.Key, workspace.Name, workspace.Description(_profile.PulsePrivate),
+        {
+            string detail = workspace.Description(_profile.PulsePrivate);
+            if (!_profile.PulsePrivate && _workspaces.FindProfile(workspace.WorkProfileId) is { } work)
+                detail = $"{work.Name}  ·  {detail}";
+            yield return new(workspace.Key, workspace.Name, detail,
                 "Workspaces", "\uE7F4", workspace.ProjectItems.Length > 0 && !_profile.PulsePrivate ? "Open…" : "",
                 workspace.Saved);
+        }
     }
 
     private void UpdateWorkspaceStatus()
     {
-        WorkspaceInfo.Visibility = _scope == "Workspaces" && _workspaces.Items.Length > 0
+        bool resetOnly = _profile.PulsePrivate || _workspaceError != null;
+        WorkButton.Visibility = !resetOnly || Work.Active != null || Work.Pending != 0 ? Visibility.Visible : Visibility.Collapsed;
+        WorkButton.Content = resetOnly ? "Reset work profile" : "Work profiles";
+        WorkButton.ToolTip = resetOnly ? "Return to normal updates and release profile changes" :
+            Work.Active is { } active ? $"Active · {active.Name}\n{WorkProfilesWindow.Summary(active)}" :
+            "Create, apply or reset a work profile";
+        WorkspaceInfo.Visibility = _scope == "Workspaces" && (_workspaces.Items.Length > 0 || WorkButton.Visibility == Visibility.Visible)
             ? Visibility.Visible : Visibility.Collapsed;
         UndoLayout.Visibility = WorkspaceRestore.CanUndo ? Visibility.Visible : Visibility.Collapsed;
-        WorkspaceHelp.Text = _workspaceMessage ?? WorkspaceRestore.LastResult ??
-            "Open a project or restore a layout. Use … to edit your workspace.";
+        WorkspaceHelp.Text = _workspaceMessage ?? (resetOnly ? "Work profile links are unavailable." :
+            Work.Active != null ? $"Active profile · {Work.Active.Name}" : WorkspaceRestore.LastResult) ??
+            "Use … on a workspace to link a work profile.";
     }
 
     private void SaveWorkspaceClick(object sender, RoutedEventArgs e) => EditWorkspace(null, true);
@@ -72,7 +87,7 @@ internal partial class Launcher
                 .Where(a => _profile.PulseThreads.Contains(a.Id))
                 .Select(a => new ThreadChoice(a.Id, a.Name, a.Updated)).ToArray();
             var places = _profile.PulsePrivate ? [] : _library.Places.Where(p => p.VisibleTo(_profile)).ToArray();
-            var editor = new WorkspaceEditor(this, live, previous, capture, _profile.PulsePrivate, choices, places);
+            var editor = new WorkspaceEditor(this, live, previous, capture, _profile.PulsePrivate, choices, places, _workspaces.AvailableProfiles);
             editor.NameInUse = name => _workspaces.Items.Any(w =>
                 w.Id != previous?.Id && w.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
             if (editor.ShowDialog() != true || editor.Result is not { } workspace)
@@ -108,7 +123,8 @@ internal partial class Launcher
         }
         Add(workspace.ProjectItems.Length > 0 && !_profile.PulsePrivate ? "Review and open…" : "Restore workspace",
             () => RestoreWorkspace(workspace));
-        if (workspace.ProjectItems.Length > 0 && workspace.Windows.Length > 0 && !_profile.PulsePrivate)
+        if (!_profile.PulsePrivate) Add("Work profile…", () => ManageProfiles(workspace));
+        if ((workspace.ProjectItems.Length > 0 || workspace.WorkProfileId != null) && workspace.Windows.Length > 0 && !_profile.PulsePrivate)
             Add("Restore layout only", () => OpenWorkspace(workspace, layoutOnly: true));
         if (workspace.AgentIds.Length > 0 && _profile.PulseThreads.Length > 0)
             Add("Focus Agent Pulse only", () =>
@@ -124,6 +140,34 @@ internal partial class Launcher
         _menu = menu;
         menu.Closed += (_, _) => _menu = null;
         menu.IsOpen = true;
+    }
+
+    private void WorkProfilesClick(object sender, RoutedEventArgs e) => ManageProfiles(null);
+
+    private async void ManageProfiles(Workspace? workspace)
+    {
+        if (_busy || _closed || Work.Busy) return;
+        _busy = true;
+        try
+        {
+            if (_profile.PulsePrivate || _workspaceError != null)
+            {
+                if (Work.Active != null || Work.Pending != 0) _workspaceMessage = await Work.SetAsync(null);
+            }
+            else
+            {
+                var view = new WorkProfilesWindow(this, _workspaces, workspace, Work, next =>
+                {
+                    next.Save(Profile.Folder);
+                    _workspaces = next;
+                });
+                view.ShowDialog();
+                _workspaceMessage = view.Message;
+                if (view.Message != null) WorkspaceRestore.Report(view.Message);
+            }
+            if (!_closed) Refresh(true, true);
+        }
+        finally { _busy = false; if (!_closed) Query.Focus(); }
     }
 
     private void RemoveWorkspace(Workspace workspace)
@@ -171,6 +215,7 @@ internal partial class Launcher
         {
             var project = ProjectLaunch.Empty;
             bool hidden = workspace is { ProjectItems.Length: > 0 } && _profile.PulsePrivate;
+            var linked = _workspaces.FindProfile(workspace?.WorkProfileId);
             if (workspace is { ProjectItems.Length: > 0 } && (hidden || layoutOnly))
             {
                 if (workspace.Windows.Length == 0)
@@ -193,7 +238,7 @@ internal partial class Launcher
                 }
                 string? threadName = workspace.OpenThreadId is string id && _profile.PulseThreads.Contains(id) &&
                     _snapshot.Error == null ? _snapshot.Agents.FirstOrDefault(a => a.Id == id && a.Updated != null)?.Name : null;
-                var review = new ProjectReview(this, workspace, profiles, threadName);
+                var review = new ProjectReview(this, workspace, profiles, threadName, workProfile: linked);
                 if (review.ShowDialog() != true || _closed) return;
                 IsHitTestVisible = false;
                 Feedback.Text = "Opening project items…";
@@ -204,6 +249,7 @@ internal partial class Launcher
                     OpenThreadId = review.WithConversation ? workspace.OpenThreadId : null
                 };
             }
+            else if (layoutOnly && workspace != null) workspace = workspace.LayoutOnly();
             IsHitTestVisible = false;
             Feedback.Text = workspace == null ? "Undoing restore…" : "Restoring workspace…";
             bool itemsOnly = workspace is { Windows.Length: 0 };
@@ -215,8 +261,12 @@ internal partial class Launcher
             if (workspace != null && (result.Restored != 0 || project.Sent.Length > 0) && !_readOnly)
                 Store(_library.Used(workspace.Key));
             bool complete = result.Restored == result.Total && project.Complete;
+            var workResult = await Work.OnRestoreAsync(linked, workspace == null, complete, result.LayoutApplied,
+                project.Sent.Length > 0, layoutOnly || hidden || _profile.PulsePrivate);
+            if (_closed) return;
+            if (_profile.PulsePrivate && workResult.Length > 0) workResult = "Work profile updated";
             var message = string.Join(" · ", new[] { itemsOnly ? "" : result.Summary, project.Summary,
-                hidden ? "Project items hidden" : "" }.Where(s => s.Length != 0));
+                hidden ? "Project items hidden" : "", workResult }.Where(s => s.Length != 0));
             WorkspaceRestore.Report(_workspaceMessage = message);
             string? open = null;
             if (itemsOnly && complete && project.Sent.Length > 0)

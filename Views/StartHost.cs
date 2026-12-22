@@ -69,6 +69,7 @@ public partial class App
         bar?.ClosePanel();
         var window = new Launcher(_profile, _allAgents, Dispatch, _registeredShortcut, () => bar?.IsMouseOver == true);
         window.AgentFocus = _focus;
+        window.Work = _work;
         window.UpdateAttention(_attention);
         window.FocusChanged = PresentAgents;
         window.InitialSave = saveWorkspace;

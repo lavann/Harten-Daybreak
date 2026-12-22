@@ -24,7 +24,7 @@ internal sealed class ProjectReview : Window
     internal bool WithConversation => _conversation.IsEnabled && _conversation.IsChecked == true;
 
     internal ProjectReview(Window owner, Workspace workspace, IReadOnlyDictionary<string, string> chrome,
-        string? conversationName, Func<string, bool>? folderAvailable = null)
+        string? conversationName, Func<string, bool>? folderAvailable = null, WorkProfile? workProfile = null)
     {
         _canOpenConversation = workspace.OpenThreadId != null && conversationName != null;
         Title = "Open workspace · Daybreak Start";
@@ -65,6 +65,7 @@ internal sealed class ProjectReview : Window
 
         var body = new StackPanel { Margin = new Thickness(22,16,22,18) };
         body.Children.Add(Label(workspace.Name, Theme.Ink, 22, true));
+        if (workProfile != null) body.Children.Add(Hint($"Work profile on success · {workProfile.Name} · {WorkProfilesWindow.Summary(workProfile)}"));
         body.Children.Add(Hint("Choose what to open this time. Saved choices stay the same. Each request can open a new tab or window."));
         root.Children.Add(new ScrollViewer
         {

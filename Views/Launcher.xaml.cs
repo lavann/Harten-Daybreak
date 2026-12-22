@@ -303,6 +303,7 @@ internal partial class Launcher : Window
             return;
         }
         if (row.Entry.Key == "cmd:save-workspace") { EditWorkspace(null, true); return; }
+        if (row.Entry.Key == "cmd:work-profiles") { ManageProfiles(null); return; }
         if (row.Entry.Kind == "Workspaces")
         {
             if (_workspaces.Items.FirstOrDefault(w => w.Key == row.Entry.Key) is { } named)
