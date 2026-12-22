@@ -132,11 +132,13 @@ Command Centre resumes when you next launch Daybreak. **Open preview** temporari
 
 Select agents in [Agent Pulse](#agent-pulse-for-codex). With **Command Centre** enabled, the agent widget shows **My Attention** and stays visible when the list is clear. **Classic** keeps the full Agent Pulse widget. Both profiles have **My Attention** in Daybreak Start and the sunrise tray menu.
 
-Click the **bell** on the toolbar or the widget heading to see the whole list. Each selected agent can have one item, based on its latest local activity. Workspace focus filters Pulse only. A decision in a different project still appears here.
+Click the **bell** on the toolbar or the widget heading to see the whole list. Workspace focus filters Pulse only. A decision in a different project still appears here.
+
+**An agent can keep working while it waits for you.** If it asks two questions through Codex, both stay in My Attention. Answering the second leaves the first in place. Each **Unanswered question** has its own entry, alongside any new error or report from that agent. The bell counts items, so the total can exceed the number of agents.
 
 | Group | What appears |
 | --- | --- |
-| Decisions | An explicit input or approval request. A request older than ten minutes appears as **Check request** if it is still the latest signal. Confirm it in the source app. |
+| Decisions | Unanswered Codex questions and current requests for input or approval. Older unconfirmed status signals appear as **Check request**. Answer in the source app. |
 | Errors | A failed turn or an error reported by a local feed. |
 | Ready to review | A completed turn with a fresh final report from the past 24 hours, or an explicit completion from a local feed. A silent finish, interrupted turn or earlier update does not qualify. |
 
@@ -144,7 +146,18 @@ Click the **bell** on the toolbar or the widget heading to see the whole list. E
 
 **Open in Codex** takes you to the conversation. Opening it leaves the item on the list. **Mark reviewed** hides that error or report locally across restarts. **Undo review** reverses the most recent mark during this session. A newer report can appear again. Decisions stay with the source app and cannot be dismissed here. Daybreak never approves, retries or sends messages on your behalf.
 
-The list reflects local records and may miss requests while an agent keeps working, or if the source omits a status change. New activity supersedes an older item. Missing or stale activity is flagged separately. No model calls are used to rank reports. **Private display** shows counts only. When you mark an item, Daybreak stores its agent ID, category and timestamp in `%LOCALAPPDATA%\Harten\Daybreak\attention.json`. The file holds up to 512 entries and contains no message text.
+### How Daybreak tracks replies
+
+For selected local Codex conversations, Daybreak follows structured question requests and matches replies by thread, request and question. It also recognises explicit cancellation or delivery failure. Progress updates, other messages, completed work, opening the conversation and restarting Daybreak leave an unanswered question in place. There is no age limit for a tracked question. A later report can still replace an earlier report.
+
+Ask and answer using the Codex question controls. Daybreak cannot infer questions or answers from ordinary chat text. If Codex does not record a matching reply locally, a question can remain visible. Approval status and local JSON feeds still depend on the latest provider update. Missing or stale activity is flagged separately. No model calls are used.
+
+Daybreak starts with the last 1 MiB of each selected session, so it can miss questions from before tracking began. It then follows appended records in order, including work done while Daybreak was closed. Catch-up runs in batches of up to 4 MiB per thread per refresh. Individual records over 512 KiB are skipped. Tracking is bounded to 512 open questions across the selection. Keep a conversation selected for continuous tracking.
+
+**Private display** shows counts only. The local folder `%LOCALAPPDATA%\Harten\Daybreak` holds two files for My Attention.
+
+- `questions.json` stores thread IDs, file positions, timestamps, fingerprints and hashed request identifiers. Daybreak re-reads the original question for display when available. It does not save the question, options or your answer in this file.
+- `attention.json` stores up to 512 reviewed items by agent ID, category and timestamp. It contains no message text.
 
 In **Settings → Command Centre → My Attention on the desktop**, choose **Always** (default), **Only when needed** or **Sidebar only**. The last option hides the agent widget and leaves the bell and Start available. Clearing the Pulse selection turns off both agent widgets.
 
@@ -197,7 +210,7 @@ Updates are short excerpts of visible assistant messages. If the most recent tur
 
 ### Local data and compatibility
 
-Pulse uses the local `sessions` directory and optional `session_index.jsonl` under `CODEX_HOME`, defaulting to `%USERPROFILE%\.codex`. It discovers local rollout files by ID. For the selected threads it reads up to the last 1 MiB of each changed file and caches a small result in memory. The layout and event formats are implementation details that may change across Codex versions. Archived, cloud-only and unsaved sessions without local rollouts are outside its scope.
+Pulse uses the local `sessions` directory and optional `session_index.jsonl` under `CODEX_HOME`, defaulting to `%USERPROFILE%\.codex`. It discovers local rollout files by ID. For current status it reads up to the last 1 MiB of each selected changed file and caches a small result in memory. [Question tracking](#how-daybreak-tracks-replies) separately follows new records. The layout and event formats are implementation details that may change across Codex versions. Archived, cloud-only and unsaved sessions without local rollouts are outside its scope.
 
 Daybreak saves the selection, privacy preference and widget dimensions in the existing settings file. It sends no session data to a network service, makes no model requests and does not modify Codex files or control agents. The reader excludes prompts, reasoning and tool output from display. Filters reduce common sensitive text in excerpts, but titles and assistant messages can still contain confidential information. Use **Private display** to hide them.
 

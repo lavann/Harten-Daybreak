@@ -196,15 +196,21 @@ internal sealed class AttentionDetails : Window
             if (view.Parent == _rows) _rows.Children.Remove(view);
             _rows.Children.Insert(i, view);
         }
-        if (anchor != null && next.FirstOrDefault(row => row.Item.Agent.Id == anchor.Item.Agent.Id) is { } replacement)
+        // One agent may have several questions and a current report at the same time.
+        // Preserve the observation being read, never jump to that agent's first item.
+        Row? Match(Row old) => next.FirstOrDefault(row => row.View == old.View)
+            ?? next.FirstOrDefault(row => row.Item.Agent.Id == old.Item.Agent.Id &&
+                row.Item.QuestionKey == old.Item.QuestionKey && row.Item.Kind == old.Item.Kind &&
+                row.Item.Agent.Updated == old.Item.Agent.Updated);
+        if (anchor != null && Match(anchor) is { } replacement)
         {
             _scroll.UpdateLayout();
             _scroll.ScrollToVerticalOffset(Top(replacement) - offset);
         }
         if (focused == null || !IsActive) return;
-        if (focused.View.Parent == _rows)
+        if (Match(focused) is { } target)
         {
-            if (!focused.View.IsKeyboardFocusWithin) (reviewing ? focused.Review : focused.Open)?.Focus();
+            if (!target.View.IsKeyboardFocusWithin) (reviewing ? target.Review : target.Open)?.Focus();
         }
         else if (reviewing && _undo.IsVisible) _undo.Focus();
         else _pulse.Focus();
@@ -238,13 +244,15 @@ internal sealed class AttentionDetails : Window
         }
         var actions = new WrapPanel();
         Button? open = null, review = null;
-        bool Current(Button button) => !_closed && !_privacy && button.IsVisible && view.Parent == _rows;
+        bool Current(Button button) => !_closed && !_privacy && button.IsVisible && view.Parent == _rows &&
+            _visible.Any(row => row.View == view);
         if (agent.CanOpen)
         {
             open = ActionButton("Open in Codex ↗", compact: true);
             open.Foreground = Theme.Accent;
             open.ToolTip = $"Open {name} in Codex";
             AutomationProperties.SetName(open, $"Open {name} in Codex");
+            AutomationProperties.SetHelpText(open, $"{item.Label}. {agent.Summary}");
             open.Click += (sender, _) =>
             {
                 if (Current((Button)sender) && agent.CanOpen) CodexLink.Open(agent.Id);

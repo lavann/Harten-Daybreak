@@ -106,6 +106,7 @@ internal static class AgentProviderChecks
             File.Delete(rollout);
             File.Delete(feed);
             File.Delete(Path.Combine(root, "state.json"));
+            File.Delete(Path.Combine(root, QuestionTracker.FileName));
             Directory.Delete(sessions);
             Directory.Delete(home);
             Directory.Delete(root);

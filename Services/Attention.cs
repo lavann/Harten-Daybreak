@@ -8,8 +8,10 @@ namespace Daybreak;
 
 internal sealed record AttentionItem(AgentEntry Agent, string Kind)
 {
+    internal string? QuestionKey { get; init; }
     internal string Label => Kind switch
     {
+        "Decision" when QuestionKey != null => "Unanswered question",
         "Decision" => Agent.Status == "Stale" ? "Check request" : "Needs a decision",
         "Error" => "Error",
         _ => "Ready to review"
@@ -25,8 +27,8 @@ internal sealed record AttentionSnapshot(IReadOnlyList<AttentionItem> Items, Dat
     internal static readonly AttentionSnapshot Empty = new([], DateTimeOffset.MinValue, null, false, 0);
 }
 
-// Each provider supplies one latest observation per selected agent. A review
-// refers to that exact observation, never to the whole conversation.
+// Open questions and the latest observation have independent lifetimes.
+// A review refers to an error or report, never to a question or conversation.
 internal sealed class AttentionInbox
 {
     internal const string FileName = "attention.json";
@@ -65,10 +67,23 @@ internal sealed class AttentionInbox
         var selected = profile.PulseThreads.ToHashSet(StringComparer.Ordinal);
         var items = new List<AttentionItem>();
         int unavailable = 0;
+        bool incomplete = false;
         foreach (var agent in all.Agents)
         {
             if (!selected.Remove(agent.Id)) continue;
+            incomplete |= agent.QuestionCheckIncomplete;
+            foreach (var q in agent.Questions)
+            {
+                var question = agent with
+                {
+                    Name = profile.PulsePrivate ? "" : agent.Name,
+                    Summary = profile.PulsePrivate ? "" : q.Text,
+                    Status = "Waiting", Updated = q.At, PendingInput = true, Completed = false, Questions = []
+                };
+                items.Add(new(question, "Decision") { QuestionKey = q.Key });
+            }
             var kind = Classify(agent, all.Checked);
+            if (kind == "Decision" && agent.QuestionSignal && agent.Questions.Count > 0) continue;
             if (kind == null)
             {
                 if (agent.Status is "Unknown" or "Stale") unavailable++;
@@ -77,9 +92,11 @@ internal sealed class AttentionInbox
             if (kind != "Decision" && agent.Updated is { } at &&
                 Array.Exists(_seen, r => r.Id == agent.Id && r.Kind == kind && r.At == at)) continue;
             // Redact at the UI boundary too, including tooltips and automation names.
-            items.Add(new(profile.PulsePrivate ? agent with { Name = "", Summary = "" } : agent, kind));
+            items.Add(new(profile.PulsePrivate ? agent with { Name = "", Summary = "", Questions = [] } :
+                agent with { Questions = [] }, kind));
         }
         string? error = all.Error == null ? null : "Agent activity is unavailable. Check Agent Pulse.";
+        if (incomplete) error = "Some questions are still being checked or couldn’t be saved. Check Codex for updates.";
         if (_readOnly) error = "Review history unavailable. Check attention.json in Daybreak’s local folder.";
         if (all.Checked == DateTimeOffset.MinValue) error = "Checking agent activity…";
         var ordered = items.OrderBy(i => i.Kind == "Decision" ? 0 : i.Kind == "Error" ? 1 : 2)

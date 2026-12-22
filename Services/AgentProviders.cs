@@ -22,7 +22,8 @@ internal sealed class AgentProviders
 
     // Explicit registration only. No extension directory, dynamic loading or executable configuration.
     internal AgentProviders(string? home = null, string? folder = null)
-        : this([new CodexProvider(home), new LocalJsonProvider(folder ?? Profile.Folder)]) { }
+        : this([new CodexProvider(home, folder ?? (home == null ? Profile.Folder : null)),
+            new LocalJsonProvider(folder ?? Profile.Folder)]) { }
 
     internal AgentProviders(IEnumerable<IAgentProvider> providers)
     {
@@ -112,6 +113,9 @@ internal sealed class AgentProviders
             {
                 var row = found.GetValueOrDefault(Bare(id)) ??
                     new AgentEntry(id, "Unavailable agent", "Unknown", problem ?? "No current activity record.", null);
+                if (group.Key != "") row = row with { Questions = [], QuestionCheckIncomplete = false };
+                if (privacy && row.Questions.Any(q => q.Text.Length != 0))
+                    row = row with { Questions = row.Questions.Select(q => q with { Text = "" }).ToArray() };
                 rows.Add(privacy ? row with { Id = id, Name = "", Summary = "" } : row with { Id = id });
             }
         }
@@ -124,9 +128,9 @@ internal sealed class AgentProviders
     }
 }
 
-internal sealed class CodexProvider(string? home) : IAgentProvider
+internal sealed class CodexProvider(string? home, string? folder) : IAgentProvider
 {
-    private readonly AgentPulse _reader = new(home);
+    private readonly AgentPulse _reader = new(home, folder);
     public string Prefix => "";
     public IReadOnlyList<ThreadChoice> Choices() => _reader.Choices();
     public PulseSnapshot Read(IReadOnlyList<string> selected, bool privacy, DateTimeOffset now) =>

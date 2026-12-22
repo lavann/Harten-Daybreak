@@ -35,6 +35,9 @@ internal sealed record AgentEntry(string Id, string Name, string Status, string 
 {
     internal bool Completed { get; init; }
     internal bool PendingInput { get; init; }
+    internal bool QuestionSignal { get; init; }
+    internal IReadOnlyList<PendingQuestion> Questions { get; init; } = [];
+    internal bool QuestionCheckIncomplete { get; init; }
     internal bool CanOpen => ConversationUrl(Id) != null;
     // Construct a local conversation URL from a canonical ID. Never use text from
     // an agent, a file path or a display name as a shell target.
@@ -53,6 +56,7 @@ internal sealed record PulseSnapshot(IReadOnlyList<AgentEntry> Agents, DateTimeO
 internal sealed class AgentPulse
 {
     private readonly string _home;
+    private readonly QuestionTracker _questions;
     private readonly Dictionary<string, Cached> _cache = new();
     private Dictionary<string, Source>? _sources;
     private DateTimeOffset _indexed;
@@ -60,8 +64,9 @@ internal sealed class AgentPulse
     private sealed record Source(string File, ThreadChoice Choice);
     private sealed record Cached(string Path, long Length, DateTime Written, bool Private, TurnSample Sample);
 
-    internal AgentPulse(string? home = null)
+    internal AgentPulse(string? home = null, string? questionFolder = null)
     {
+        _questions = new QuestionTracker(questionFolder);
         string? configured = home ?? Environment.GetEnvironmentVariable("CODEX_HOME");
         _home = string.IsNullOrWhiteSpace(configured)
             ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".codex")
@@ -128,17 +133,23 @@ internal sealed class AgentPulse
     private static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read,
         FileShare.ReadWrite | FileShare.Delete, 4096, FileOptions.SequentialScan);
 
-    private TurnSample Inspect(Source source, bool privacy)
+    private TurnSample Inspect(Source source, bool privacy, DateTimeOffset now)
     {
         var file = new FileInfo(source.File);
         if (!file.Exists || (file.Attributes & FileAttributes.ReparsePoint) != 0) return new();
         var id = source.Choice.Id;
         if (_cache.TryGetValue(id, out var cached) && cached.Path == source.File &&
             cached.Length == file.Length && cached.Written == file.LastWriteTimeUtc && cached.Private == privacy)
+        {
+            if (_questions.CaughtUp(id)) return cached.Sample;
+            using var follow = OpenShared(source.File);
+            _questions.Read(id, follow, follow.Length, privacy, now);
             return cached.Sample;
+        }
 
         using var input = OpenShared(source.File);
         var size = input.Length;
+        _questions.Read(id, input, size, privacy, now);
         // Large sessions may contain years of tool output. Start at the end and only
         // widen the read for an open turn with no recent visible agent message.
         TurnSample sample;
@@ -159,6 +170,7 @@ internal sealed class AgentPulse
     // Called serially by the refresh timer on a worker thread.
     internal PulseSnapshot Read(IReadOnlyList<string> selected, bool privacy, DateTimeOffset now)
     {
+        _questions.Begin(selected, privacy);
         if (_private != privacy)
         {
             _sources = null;
@@ -178,14 +190,18 @@ internal sealed class AgentPulse
                 row = new(id, "Thread " + id[..8], "Unknown", "No local session file. Check the selection.", null);
             else
             {
-                try { row = Inspect(source, privacy).Entry(id, source.Choice.Name, now); }
+                try { row = Inspect(source, privacy, now).Entry(id, source.Choice.Name, now); }
                 catch (Exception e) when (e is UnauthorizedAccessException or IOException)
                 {
                     row = new(id, source.Choice.Name, "Unknown", "Session file is unavailable.", null);
                 }
             }
-            agents.Add(privacy ? row with { Name = "", Summary = "" } : row);
+            agents.Add(_questions.Attach(privacy ? row with { Name = "", Summary = "" } : row));
         }
+        _questions.Flush();
+        if (_questions.SaveFailed)
+            for (int i = 0; i < agents.Count; i++)
+                agents[i] = agents[i] with { QuestionCheckIncomplete = true };
         static int Order(AgentEntry x) => x.Status switch
         {
             "Waiting" => 0, "Error" => 1, "Active" => 2, "Stale" => 3, "Unknown" => 4, _ => 5
@@ -200,6 +216,7 @@ internal sealed class TurnSample
     private string _status = "Unknown", _summary = "";
     private DateTimeOffset? _updated, _sleepUntil;
     private bool _boundary, _lastReport, _sameTurn, _completed, _private;
+    private bool _questionSignal;
     private string _endTurnId = "";
     internal bool Sufficient => _boundary || (_updated != null && _summary.Length > 0);
 
@@ -268,6 +285,7 @@ internal sealed class TurnSample
                         IsOpenRequest(payload) && at <= sample._updated)
                     {
                         sample._status = "Waiting";
+                        sample._questionSignal = true;
                         sample._summary = "";
                     }
                     delivered = null;
@@ -370,7 +388,11 @@ internal sealed class TurnSample
                 if (Field(p, "namespace") is "" or "functions" &&
                     Field(p, "name") is "request_user_input" or "request_user_input_async" or
                         "functions.request_user_input" or "functions.request_user_input_async" &&
-                    IsOpenRequest(p)) Mark(at, "Waiting");
+                    IsOpenRequest(p))
+                {
+                    _questionSignal = true;
+                    Mark(at, "Waiting");
+                }
                 Mark(at);
                 if (Field(p, "name") == "sleep" && Field(p, "namespace") == "clock")
                 {
@@ -475,6 +497,7 @@ internal sealed class TurnSample
         return new AgentEntry(id, _private ? "" : name, state, _private ? "" : prefix + summary, _updated)
         {
             Completed = state == "Idle" && _completed,
+            QuestionSignal = _questionSignal,
             PendingInput = _status == "Waiting" && state is "Waiting" or "Stale"
         };
     }

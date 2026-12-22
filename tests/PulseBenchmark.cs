@@ -60,6 +60,7 @@ internal static class PulseBenchmark
         {
             foreach (var path in paths) File.Delete(path);
             File.Delete(index);
+            File.Delete(Path.Combine(folder, QuestionTracker.FileName));
             Directory.Delete(sessions);
             Directory.Delete(home);
         }

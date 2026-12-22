@@ -133,8 +133,10 @@ internal sealed class CommandStrip : Grid
         _inboxFrame.Background = count > 0 ? Theme.BarWarm : Theme.BarAlt;
         _alert.Stroke = _attention.Foreground = count > 0 ? Theme.Bar : issue ? Theme.BarWarm : Theme.BarMuted;
         var details = data.Error ?? (data.Unavailable == 0 ? "" : $"{data.Unavailable} unavailable");
+        string decisions = data.Decisions == 1 ? "1 decision" : $"{data.Decisions} decisions";
+        string errors = data.Errors == 1 ? "1 error" : $"{data.Errors} errors";
         Describe(_inbox, $"My Attention · {count} total across all selected agents · " +
-            $"{data.Decisions} decisions, {data.Errors} errors, {data.Reviews} to review" +
+            $"{decisions}, {errors}, {data.Reviews} to review" +
             (details.Length == 0 ? "" : " · " + details));
     }
 

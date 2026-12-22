@@ -146,9 +146,10 @@ internal sealed class PulseTile : Button
         Animate();
         var entries = privacy ? [] : data.Items.Select(i => i.Agent with
         {
-            Status = i is { Kind: "Decision", Agent.Status: "Stale" } ? "Check" : i.Kind
+            Status = i.QuestionKey != null ? "Question" :
+                i is { Kind: "Decision", Agent.Status: "Stale" } ? "Check" : i.Kind
         }).ToArray();
-        ShowRows(entries, true);
+        ShowRows(entries, privacy ? null : data.Items);
         _notice.Text = _hint.Text = "";
         if (privacy)
         {
@@ -208,26 +209,50 @@ internal sealed class PulseTile : Button
         AutomationProperties.SetName(this, $"Open Agent Pulse. {_total.Text} total. {_active.Text} {_waiting.Text} {_idle.Text} {_other.Text}. {_notice.Text} {_hint.Text}");
     }
 
-    private void ShowRows(IReadOnlyList<AgentEntry> entries, bool attention = false)
+    // Pulse has one row per agent. Attention can have several distinct events for that agent.
+    private readonly record struct RowKey(string? Id, string? Kind = null, DateTimeOffset? Updated = null,
+        string? Question = null);
+
+    private void ShowRows(IReadOnlyList<AgentEntry> entries, IReadOnlyList<AttentionItem>? attention = null)
     {
+        var rows = _rows.Children;
+        RowKey Key(int index) => attention == null ? new(entries[index].Id) :
+            new(entries[index].Id, attention[index].Kind, entries[index].Updated, attention[index].QuestionKey);
+        var focused = rows.OfType<AgentRow>().FirstOrDefault(row => row.IsKeyboardFocused)?.Key;
+        double Top(AgentRow row) => row.TranslatePoint(default, _rows).Y;
+        var anchor = _scroll.VerticalOffset > 0
+            ? rows.OfType<AgentRow>().FirstOrDefault(row => Top(row) + row.ActualHeight > _scroll.VerticalOffset) : null;
+        RowKey? anchorKey = anchor?.Key;
+        double offset = anchor == null ? 0 : Top(anchor) - _scroll.VerticalOffset;
         _scroll.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         _message.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        var rows = _rows.Children;
         // Never retarget a button while a click may be in progress. A removed
         // button loses its launch destination and all accessible text immediately.
         for (int i = rows.Count - 1; i >= 0; i--)
         {
             var row = (AgentRow)rows[i];
-            if (i < entries.Count && row.Destination == entries[i].Id) continue;
+            if (i < entries.Count && row.Key == Key(i)) continue;
             row.Show(null);
             rows.RemoveAt(i);
         }
         for (int i = 0; i < entries.Count; i++)
         {
-            var entry = entries[i];
-            if (i == rows.Count || ((AgentRow)rows[i]).Destination != entry.Id)
+            var key = Key(i);
+            if (i == rows.Count || ((AgentRow)rows[i]).Key != key)
                 rows.Insert(i, new AgentRow());
-            ((AgentRow)rows[i]).Show(entry, attention);
+            ((AgentRow)rows[i]).Show(entries[i], key);
+        }
+        if (anchorKey != null && rows.OfType<AgentRow>().FirstOrDefault(row => row.Key == anchorKey) is { } replacement &&
+            replacement != anchor)
+        {
+            _scroll.UpdateLayout();
+            _scroll.ScrollToVerticalOffset(Top(replacement) - offset);
+        }
+        if (focused != null && Window.GetWindow(this)?.IsActive == true)
+        {
+            var target = rows.OfType<AgentRow>().FirstOrDefault(row => row.Key == focused);
+            if (target == null) Focus();
+            else if (!target.IsKeyboardFocused) target.Focus();
         }
     }
 
@@ -323,7 +348,7 @@ internal sealed class PulseTile : Button
         private readonly TextBlock _status = Label("", 12, Muted, true);
         private readonly TextBlock _summary = Label("", 12.5, Muted);
         private readonly Path _launch = Stroke("M2,11 L11,2 M4,2 H11 V9", 13, 13, Accent);
-        internal string? Destination { get; private set; }
+        internal RowKey Key { get; private set; }
 
         internal AgentRow()
         {
@@ -349,17 +374,19 @@ internal sealed class PulseTile : Button
             {
                 if (Tag is "pulse" or "attention") return;
                 e.Handled = true;
-                if (Destination is string id) CodexLink.Open(id);
+                if (Key.Id is string id && Parent != null && IsVisible) CodexLink.Open(id);
             };
         }
 
-        internal void Show(AgentEntry? entry, bool attention = false)
+        internal void Show(AgentEntry? entry, RowKey key = default)
         {
-            Destination = entry?.Id;
+            Key = entry == null ? default : key;
+            bool attention = Key.Kind != null;
             Tag = entry is { CanOpen: false } ? attention ? "attention" : "pulse" : null;
             _launch.Visibility = entry?.CanOpen == true ? Visibility.Visible : Visibility.Collapsed;
             string destination = entry?.CanOpen == true ? "Codex" : attention ? "My Attention" : "Agent Pulse";
             ToolTip = entry == null ? null : $"Open {entry.Name} in {destination}";
+            if (Key.Question != null && entry != null) ToolTip += $"\n{entry.Summary}";
             IsEnabled = entry != null;
             Visibility = entry == null ? Visibility.Collapsed : Visibility.Visible;
             _name.Text = SingleLine(entry?.Name);
@@ -368,7 +395,7 @@ internal sealed class PulseTile : Button
             AutomationProperties.SetName(this, entry == null ? "" : $"Open {_name.Text} in {destination}. {_status.Text}. {_summary.Text}");
             _status.Foreground = entry?.Status switch
             {
-                "Review" => Accent, "Active" => Theme.Positive, "Waiting" or "Stale" or "Decision" or "Check" => Theme.Warning,
+                "Review" => Accent, "Active" => Theme.Positive, "Waiting" or "Stale" or "Decision" or "Check" or "Question" => Theme.Warning,
                 "Error" => Theme.Danger, _ => Muted
             };
         }
