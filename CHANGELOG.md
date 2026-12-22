@@ -11,6 +11,7 @@ Historical entries were backfilled from the source history. Each date is the UTC
 - Open **Daybreak Shell preview** from Start, the tray or the sidebar menu. The windowed prototype includes a Start menu, dock, live meters, Scratchpad, Calculator and System monitor. Scratchpad text is temporary.
 - The optional **VM lab** runs the prototype on a separate Windows desktop for up to three minutes. Explorer stays on the original desktop. Return using the visible button or **Ctrl+Shift+F11**. No sign-in shell, startup entry or Windows policy changes are made.
 - Windows release checks require the packaged shell to launch and switch tools and return to the original Explorer desktop after normal exit, unexpected worker exit, a stalled interface and a simulated supervisor disconnect.
+- A separate startup timeout check verifies that an unready shell leaves Explorer in front and shuts down.
 
 [Shell preview and VM guide](https://github.com/lavann/Harten-Daybreak/blob/v2.0.0/README.md#daybreak-shell) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.0.0)
 

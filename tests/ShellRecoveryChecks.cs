@@ -17,6 +17,8 @@ internal static class ShellRecoveryChecks
             Step(slow, 21, ready: true) == LabSignal.FailedStart, "late ready cannot switch an expired trial");
         expect(Step(new(), 0, ready: true, exit: true) == LabSignal.Exited, "exit wins the startup race");
         expect(Step(new(), 1, ready: true, request: true) == LabSignal.Return, "return before entrance");
+        var unready = new ShellRecovery();
+        expect(Step(unready, 20, beat: true) == LabSignal.FailedStart, "heartbeat alone never grants entry");
         var normal = new ShellRecovery();
         expect(Step(normal, 4, true) == LabSignal.Enter && Step(normal, 5, true) == LabSignal.Running,
             "enter once per session");

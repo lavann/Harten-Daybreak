@@ -25,5 +25,9 @@ foreach ($test in 'return', 'exit', 'stall', 'disconnect') {
         throw "Missing or duplicate evidence for $test."
     }
 }
+if (@($lines | Where-Object { $_ -clike 'PASS not-ready *' }).Count -ne 1 -or
+    @($lines | Where-Object { $_ -clike 'ENTER not-ready *' }).Count -ne 0) {
+    throw 'The startup timeout did not keep Explorer active.'
+}
 if ((Get-FileHash -LiteralPath $file.FullName).Hash -cne $before) { throw 'The package changed during testing.' }
 Write-Output "PASS shell VM recovery gate · SHA256 $before"

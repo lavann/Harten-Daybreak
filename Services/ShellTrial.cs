@@ -60,7 +60,7 @@ internal static class ShellTrial
         Environment.GetEnvironmentVariable("RUNNER_OS") == "Windows";
 
     internal static string DesktopName(string id) => "DaybreakTrial-" + id;
-    internal static bool TestCase(string name) => name is "return" or "exit" or "stall" or "disconnect";
+    internal static bool TestCase(string name) => name is "return" or "exit" or "stall" or "disconnect" or "not-ready";
 
     internal static async void Start(Application app, bool check)
     {
@@ -77,7 +77,7 @@ internal static class ShellTrial
                 MessageBoxResult.No) != MessageBoxResult.Yes)
             { app.Shutdown(0); return; }
 
-            string[] scenarios = check ? ["return", "exit", "stall", "disconnect"] : ["trial"];
+            string[] scenarios = check ? ["return", "exit", "stall", "disconnect", "not-ready"] : ["trial"];
             foreach (string scenario in scenarios)
                 await Task.Run(() => Supervise(scenario, log));
             code = 0;
@@ -115,7 +115,7 @@ internal static class ShellTrial
         using var worker = TrialDesktop.StartWorker(name, id, scenario);
         var recovery = new ShellRecovery();
         var clock = Stopwatch.StartNew();
-        bool entered = false, back = false;
+        bool switched = false, entered = false, back = false, closed = false;
         LabSignal reason = LabSignal.Waiting;
         log.Add($"START {scenario} · Explorer verified, temporary desktop created");
         try
@@ -127,7 +127,7 @@ internal static class ShellTrial
                     signals.Return.WaitOne(0), worker.HasExited);
                 if (reason == LabSignal.Enter)
                 {
-                    if (!TrialDesktop.Enter(trial, name, explorer))
+                    if (!TrialDesktop.Enter(trial, name, explorer, out switched))
                         throw new InvalidOperationException("Could not verify entry into the trial desktop.");
                     entered = true;
                     signals.Entered.Set();
@@ -146,15 +146,26 @@ internal static class ShellTrial
         }
         finally
         {
-            if (entered || TrialDesktop.Active(name))
-                back = TrialDesktop.Return(home, name, check);
+            // The OS may have switched just before verification was interrupted
+            // by a secure desktop. Keep recovery armed even without the acknowledgement.
+            if (switched)
+                back = TrialDesktop.Return(home, name, check, out _);
             else back = TrialDesktop.Active(TrialDesktop.Home);
-            if (back) signals.Home.Set();
+            // Do not race a worker that has switched home and is about to
+            // acknowledge its own recovery from the simulated disconnect.
+            if (back && entered && scenario == "disconnect") signals.Recovered.WaitOne(2000);
+            if (back || !switched) signals.Home.Set();
+            closed = worker.WaitForExit(8000);
         }
 
-        bool closed = worker.WaitForExit(8000);
         if (!back || !TrialDesktop.Active(TrialDesktop.Home) || TrialDesktop.Explorer() != explorer)
             throw new InvalidOperationException("Could not confirm the original Explorer window.");
+        if (check && scenario == "not-ready" && !switched && !entered && closed &&
+            reason == LabSignal.FailedStart && worker.ExitCode == 74)
+        {
+            log.Add("PASS not-ready · no desktop switch, timed-out worker exited and Explorer verified");
+            return;
+        }
         if (!entered || !closed)
             throw new InvalidOperationException($"Worker not ready or not closed ({reason}, exit {(closed ? worker.ExitCode : -1)}).");
         if (check)
@@ -163,7 +174,7 @@ internal static class ShellTrial
             {
                 "return" => reason == LabSignal.Return && worker.ExitCode == 0,
                 "exit" => reason == LabSignal.Exited && worker.ExitCode == 73,
-                "stall" => reason == LabSignal.Unresponsive && worker.ExitCode == 0,
+                "stall" => reason == LabSignal.Unresponsive && worker.ExitCode == 74,
                 "disconnect" => signals.Recovered.WaitOne(0) && worker.ExitCode == 0,
                 _ => false
             };

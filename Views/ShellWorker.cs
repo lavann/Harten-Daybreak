@@ -87,13 +87,17 @@ internal static class ShellWorker
                 signals.Beat.Set();
                 if (scenario == "trial" || tested) return;
                 tested = true;
-                try { Exercise(view, signals, name, scenario); }
-                catch (Exception) { signals.Return.Set(); }
+                view.Dispatcher.InvokeAsync(() =>
+                {
+                    if (done || signals.Home.WaitOne(0)) return;
+                    try { Exercise(view, signals, name, scenario); }
+                    catch (Exception) { signals.Return.Set(); }
+                }, DispatcherPriority.ContextIdle);
             };
 
             view.ContentRendered += (_, _) =>
             {
-                if (timer.IsEnabled) return;
+                if (timer.IsEnabled || scenario == "not-ready") return;
                 handle = new WindowInteropHelper(view).Handle;
                 if (!TrialDesktop.OwnSurface(name, handle) || view.ActualHeight < 320 || view.ActualWidth < 480 ||
                     !RegisterHotKey(handle, EmergencyKey, 0x4006, 0x7A)) // Ctrl+Shift+F11, no repeats
@@ -120,12 +124,21 @@ internal static class ShellWorker
                 if (!parent.HasExited && !signals.Disconnected.WaitOne(0) &&
                     lifetime.Elapsed.TotalSeconds < ShellRecovery.SessionSeconds + ShellRecovery.StartSeconds + 5)
                     continue;
-                if (TrialDesktop.Return(home, name, scenario != "trial"))
+                if (TrialDesktop.Return(home, name, scenario != "trial", out bool switched))
                 {
-                    signals.Recovered.Set();
+                    if (switched) signals.Recovered.Set();
                     signals.Home.Set();
                 }
                 break;
+            }
+            // This watchdog runs only inside the disposable shell process.
+            // Give its dispatcher a chance to exit normally. If the UI never
+            // rendered or remains hung after recovery, retire this worker.
+            if (signals.Home.WaitOne(0))
+            {
+                Thread.Sleep(3500);
+                if (!TrialDesktop.Active(name) || TrialDesktop.Return(home, name, scenario != "trial", out _))
+                    Environment.Exit(74);
             }
         }
         finally
@@ -140,7 +153,8 @@ internal static class ShellWorker
     private static void Exercise(ShellHome view, TrialSignals signals, string name, string scenario)
     {
         static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if (!ShellTrial.Hosted || !TrialDesktop.Active(name)) throw new InvalidOperationException();
+        if (!ShellTrial.Hosted || !TrialDesktop.Presented(name, new WindowInteropHelper(view).Handle))
+            throw new InvalidOperationException();
         Press(view.StartButton);
         if (view.StartPanel.Visibility != Visibility.Visible) throw new InvalidOperationException();
         Press(view.StartCalc);
@@ -152,7 +166,7 @@ internal static class ShellWorker
         if (calc.IsVisible || view.Tool("monitor")?.IsVisible != false) throw new InvalidOperationException();
         Press(view.CalcButton);
         if (!ReferenceEquals(calc, view.Tool("calc")) || !calc.IsVisible ||
-            !TrialDesktop.OwnSurface(name, new WindowInteropHelper(calc).Handle))
+            !TrialDesktop.Presented(name, new WindowInteropHelper(calc).Handle))
             throw new InvalidOperationException();
         switch (scenario)
         {
@@ -168,7 +182,8 @@ internal static class ShellWorker
                 break;
             case "stall":
                 signals.Exercised.Set();
-                Thread.Sleep(TimeSpan.FromSeconds(ShellRecovery.HeartbeatSeconds + 2));
+                // Exercise an unresponsive dispatcher that cannot close itself.
+                Thread.Sleep(Timeout.Infinite);
                 break;
             case "disconnect":
                 // Ask the worker's independent return path to act before the supervisor.

@@ -24,7 +24,7 @@ Use a disposable Windows virtual machine with an active interactive Explorer des
 - A separate supervisor watches for worker exit, missing UI heartbeats and the time limit. The worker also watches its supervisor. Neither path takes over the lock screen or a security prompt. If both processes fail, recover using the VM console and checkpoint.
 - This experiment has no permanent shell registration. It does not edit Winlogon, change your startup settings, stop Explorer or start your regular Daybreak profile. Use the windowed preview on a daily PC.
 
-The [Windows workflow](.github/workflows/windows.yml) checks the packaged EXE before releasing version 2 builds. A fresh hosted VM must enter the trial desktop and return to the same Explorer window on all four paths. The disconnect test exercises the worker’s backup path by signalling supervisor loss. This is a prototype milestone. General app compatibility, multi-monitor shell management and full-time Explorer replacement remain future work.
+The [Windows workflow](.github/workflows/windows.yml) checks the packaged EXE before releasing version 2 builds. A fresh hosted VM must enter the trial desktop and return to the same Explorer window on all four paths. The disconnect test signals supervisor loss and requires the worker itself to restore Explorer. A fifth test withholds startup readiness and checks that Explorer stays active and the worker exits. This is a prototype milestone. General app compatibility, multi-monitor shell management and full-time Explorer replacement remain future work.
 
 ## Getting started
 

@@ -67,6 +67,12 @@ internal static class TrialDesktop
         GetWindowThreadProcessId(hwnd, out int pid) == GetCurrentThreadId() && pid == Environment.ProcessId &&
         FindWindowW("Shell_TrayWnd", null) == 0;
 
+    internal static bool Presented(string name, nint hwnd) =>
+        Active(name) && OwnSurface(name, hwnd) && !IsIconic(hwnd) &&
+        GetWindowRect(hwnd, out var area) && area.Right > Math.Max(0, area.Left) &&
+        area.Bottom > Math.Max(0, area.Top) && area.Left < GetSystemMetrics(0) && area.Top < GetSystemMetrics(1) &&
+        DwmGetWindowAttribute(hwnd, 14, out int cloaked, sizeof(int)) == 0 && cloaked == 0;
+
     internal static Desktop OpenHome()
     {
         var home = OpenDesktopW(Home, 0, false, ReadSwitch);
@@ -93,9 +99,12 @@ internal static class TrialDesktop
         throw new Win32Exception(error);
     }
 
-    internal static bool Enter(Desktop trial, string name, nint original)
+    internal static bool Enter(Desktop trial, string name, nint original, out bool switched)
     {
-        if (original == 0 || Explorer() != original || !ConsoleAvailable() || !SwitchDesktop(trial)) return false;
+        switched = false;
+        if (original == 0 || Explorer() != original || !ConsoleAvailable()) return false;
+        switched = SwitchDesktop(trial);
+        if (!switched) return false;
         for (int i = 0; i < 40; i++)
         {
             if (Active(name)) return true;
@@ -104,8 +113,9 @@ internal static class TrialDesktop
         return false;
     }
 
-    internal static bool Return(Desktop home, string name, bool automatic)
+    internal static bool Return(Desktop home, string name, bool automatic, out bool switched)
     {
+        switched = false;
         // A lock screen, UAC prompt or another desktop is never ours to switch.
         // Keep the recovery handle while the user is away from this desktop.
         var wait = Stopwatch.StartNew();
@@ -113,7 +123,7 @@ internal static class TrialDesktop
         {
             string input = Input();
             if (input.Equals(Home, StringComparison.OrdinalIgnoreCase)) return true;
-            if (input.Equals(name, StringComparison.OrdinalIgnoreCase)) SwitchDesktop(home);
+            if (input.Equals(name, StringComparison.OrdinalIgnoreCase)) switched |= SwitchDesktop(home);
             Thread.Sleep(100);
         }
         return Active(Home);
@@ -169,6 +179,12 @@ internal static class TrialDesktop
     [DllImport("user32.dll")] private static extern nint GetShellWindow();
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out int pid);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Bounds { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
+    [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Bounds area);
+    [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint window, uint key, out int value, int size);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern nint FindWindowW(string kind, string? title);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
