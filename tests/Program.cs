@@ -26,6 +26,8 @@ try
     ProcessMonitorChecks.Run(Expect);
     GpuMonitorChecks.Run(Expect);
     ProcessActionsChecks.Run(Expect);
+    BackgroundAppsChecks.Run(Expect);
+    StartupAppsChecks.Run(Expect);
     CodexActivityChecks.Run(Expect);
     ProcessListChecks.Run(Expect);
     CheckWallpaper();

@@ -11,11 +11,29 @@ using System.Text;
 namespace Daybreak;
 
 internal readonly record struct ProcessActionResult(bool Success, string Message);
+internal enum BackgroundAction { BelowNormal, Normal, EndTask }
 
 internal static class ProcessActions
 {
+    private const uint Normal = 0x0020, BelowNormal = 0x4000;
+
     // Cheap selection filter only. Never treat the displayed name as authorization.
-    internal static bool Candidate(ProcessLine? row) =>
+    internal static bool Candidate(ProcessLine? row) => row is { IsBackground: false } && SingleApp(row);
+
+    internal static bool BackgroundCandidate(ProcessLine? row) =>
+        row is { IsBackground: true, Id: int pid } && SingleApp(row) &&
+        BackgroundApps.Candidate(pid, row.Name, row.Started);
+
+    internal static bool BackgroundCandidate(ProcessLine? row, BackgroundAction action) =>
+        BackgroundCandidate(row) && action switch
+        {
+            BackgroundAction.BelowNormal => row!.Priority == Normal,
+            BackgroundAction.Normal => row!.Priority == BelowNormal,
+            BackgroundAction.EndTask => true,
+            _ => false
+        };
+
+    private static bool SingleApp(ProcessLine row) =>
         row is { Count: 1, Id: > 4, Started: > 0, Name.Length: > 4 } && row.Id != Environment.ProcessId &&
         row.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && row.Name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0 &&
         Path.GetFileNameWithoutExtension(row.Name).ToUpperInvariant() is not
@@ -27,6 +45,11 @@ internal static class ProcessActions
     internal static ProcessActionResult Run(ProcessLine? row, bool endTask, Func<bool> confirm) =>
         RunCore(row, endTask, confirm, (pid, force) => new NativeTarget(pid, force));
 
+    internal static ProcessActionResult RunBackground(ProcessLine? row, BackgroundAction action, Func<bool> confirm) =>
+        RunBackgroundCore(row, action, confirm, (pid, request) =>
+            new NativeTarget(pid, request == BackgroundAction.EndTask, background: true,
+                changePriority: request is BackgroundAction.BelowNormal or BackgroundAction.Normal));
+
     // The only native implementation is private. Tests inject inert snapshots
     // and record the order of requests without opening any real process.
     internal interface ITarget : IDisposable
@@ -35,11 +58,20 @@ internal static class ProcessActions
         bool Request(Evidence verified, bool endTask);
     }
 
+    internal interface IBackgroundTarget : ITarget
+    {
+        bool SetPriority(Evidence verified, uint priority);
+    }
+
     internal sealed record Evidence(int Pid, long Started, string Image, nint Window, uint Thread,
         bool SameUser, bool SameSession, bool Interactive, bool Elevated, bool Critical, bool Protected)
     {
+        internal bool Windowless { get; init; }
+        internal uint? Priority { get; init; }
+
         internal bool Eligible(ProcessLine row) =>
-            Pid == row.Id && Started == row.Started && Window != 0 && Thread != 0 &&
+            Pid == row.Id && Started == row.Started && Windowless == row.IsBackground &&
+            (Windowless ? Window == 0 && Thread == 0 : Window != 0 && Thread != 0) &&
             SameUser && SameSession && Interactive && !Elevated && !Critical && !Protected &&
             string.Equals(Path.GetFileName(Image), row.Name, StringComparison.OrdinalIgnoreCase);
     }
@@ -66,17 +98,54 @@ internal static class ProcessActions
             return new(true, endTask ? "End task requested for the selected process."
                 : "Close requested. Check the app for a save prompt.");
         }
-        catch (Exception ex) when (ex is Win32Exception or UnauthorizedAccessException or SecurityException or
-            IOException or InvalidOperationException or ArgumentException or ExternalException or NotSupportedException)
+        catch (Exception ex) when (Unavailable(ex))
         {
             return new(false, "Daybreak could not verify this app. Refresh or use Windows Task Manager.");
         }
     }
 
-    private sealed class NativeTarget(int pid, bool force) : ITarget
+    internal static ProcessActionResult RunBackgroundCore(ProcessLine? row, BackgroundAction action, Func<bool> confirm,
+        Func<int, BackgroundAction?, IBackgroundTarget> open)
     {
-        private const uint QueryLimited = 0x1000, Synchronize = 0x100000, Terminate = 1, WaitTimeout = 258;
-        private readonly SafeProcessHandle _process = OpenProcess(QueryLimited | Synchronize | (force ? Terminate : 0), false, pid);
+        if (!BackgroundCandidate(row, action) || row?.Id is not int pid)
+            return new(false, "Select one eligible background app. Only Normal and Below normal can be switched.");
+        try
+        {
+            using var original = open(pid, null);
+            if (original.Inspect() is not { } first || !first.Eligible(row) ||
+                (action != BackgroundAction.EndTask && first.Priority != row.Priority))
+                return new(false, "Check the selection. The app must be running in the background under your account.");
+            bool end = action == BackgroundAction.EndTask;
+            if (!confirm()) return new(false, end ? "End task cancelled." : "Priority change cancelled.");
+
+            using var current = open(pid, action);
+            if (current.Inspect() is not { } fresh || first != fresh || !fresh.Eligible(row))
+                return new(false, "The app or its priority changed. Refresh and select it again.");
+            if (end)
+                return current.Request(fresh, true) ? new(true, "End task requested for the selected background process.")
+                    : new(false, "Windows declined the request. Check the app in Windows Task Manager.");
+
+            uint priority = action == BackgroundAction.BelowNormal ? BelowNormal : Normal;
+            if (!current.SetPriority(fresh, priority) || current.Inspect() != (fresh with { Priority = priority }))
+                return new(false, "Couldn’t confirm the priority change. Refresh to check this process.");
+            return new(true, priority == BelowNormal ? "Priority set to Below normal." : "Priority set to Normal.");
+        }
+        catch (Exception ex) when (Unavailable(ex))
+        {
+            return new(false, "Daybreak could not verify this background app. Refresh or use Windows Task Manager.");
+        }
+    }
+
+    private static bool Unavailable(Exception ex) => ex is Win32Exception or UnauthorizedAccessException or
+        SecurityException or IOException or InvalidOperationException or ArgumentException or ExternalException or
+        NotSupportedException or InvalidCastException;
+
+    private sealed class NativeTarget(int pid, bool force, bool background = false, bool changePriority = false)
+        : IBackgroundTarget
+    {
+        private const uint QueryLimited = 0x1000, Synchronize = 0x100000, Terminate = 1, SetInformation = 0x200, WaitTimeout = 258;
+        private readonly SafeProcessHandle _process = OpenProcess(QueryLimited | Synchronize |
+            (force ? Terminate : changePriority ? SetInformation : 0), false, pid);
         public void Dispose() => _process.Dispose();
 
         public Evidence? Inspect()
@@ -117,6 +186,18 @@ internal static class ProcessActions
                     sids.Any(s => s.IsWellKnown(WellKnownSidType.ServiceSid))) return null;
             }
 
+            if (background)
+            {
+                string name = Path.GetFileName(path);
+                if (!BackgroundApps.Candidate(pid, name, started) || !BackgroundApps.SupportedImage(path, name) ||
+                    !Windowless(pid)) return null;
+                uint priority = GetPriorityClass(_process);
+                if (priority == 0) return null;
+                return new Evidence(pid, started, path, 0, 0, SameUser: true, SameSession: true,
+                    Interactive: true, Elevated: false, Critical: false, Protected: false)
+                    { Windowless = true, Priority = priority };
+            }
+
             nint hwnd = SingleWindow(pid);
             if (hwnd == 0 || !IsWindowEnabled(hwnd)) return null;
             uint thread = GetWindowThreadProcessId(hwnd, out int owner);
@@ -127,13 +208,37 @@ internal static class ProcessActions
 
         public bool Request(Evidence verified, bool endTask)
         {
-            if (endTask != force || WaitForSingleObject(_process, 0) != WaitTimeout ||
-                !IsWindowVisible(verified.Window) || !IsWindowEnabled(verified.Window) ||
+            if (endTask != force || changePriority || WaitForSingleObject(_process, 0) != WaitTimeout) return false;
+            if (background)
+                return force && verified.Windowless && Windowless(pid) && TerminateProcess(_process, 1);
+            if (!IsWindowVisible(verified.Window) || !IsWindowEnabled(verified.Window) ||
                 GetWindowThreadProcessId(verified.Window, out int owner) != verified.Thread || owner != pid)
                 return false;
             // No wait, retries, elevation, descendant traversal or automatic escalation.
             return endTask ? TerminateProcess(_process, 1) : PostMessageW(verified.Window, 0x0010, 0, 0); // WM_CLOSE
         }
+
+        public bool SetPriority(Evidence verified, uint priority)
+        {
+            if (!background || !changePriority || force || !verified.Windowless ||
+                (verified.Priority, priority) is not ((Normal, BelowNormal) or (BelowNormal, Normal))) return false;
+            return WaitForSingleObject(_process, 0) == WaitTimeout && Windowless(pid) &&
+                GetPriorityClass(_process) == verified.Priority && SetPriorityClass(_process, priority);
+        }
+    }
+
+    // A failed enumeration or an ambiguous owner cannot establish the absence
+    // of windows. Count owned, tool, minimized and other virtual desktop windows.
+    private static bool Windowless(int pid)
+    {
+        bool observedDesktop = false;
+        bool complete = EnumWindows((window, _) =>
+        {
+            if (!BackgroundApps.HasWindow(IsWindowVisible(window), IsIconic(window))) return true;
+            observedDesktop = true;
+            return GetWindowThreadProcessId(window, out int owner) != 0 && owner > 0 && owner != pid;
+        }, 0);
+        return complete && observedDesktop;
     }
 
     private static bool TokenValue(SafeAccessTokenHandle token, int kind, out uint value) =>
@@ -184,6 +289,7 @@ internal static class ProcessActions
     private delegate bool WindowCallback(nint hwnd, nint arg);
     [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, nint arg);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint window);
     [DllImport("user32.dll")] private static extern nint GetWindow(nint window, uint command);
     [DllImport("user32.dll")] private static extern int GetWindowLongW(nint window, int index);
@@ -197,6 +303,8 @@ internal static class ProcessActions
     [DllImport("kernel32.dll")] private static extern bool IsProcessCritical(SafeProcessHandle process, out bool critical);
     [DllImport("kernel32.dll")] private static extern uint WaitForSingleObject(SafeProcessHandle process, uint timeout);
     [DllImport("kernel32.dll")] private static extern bool TerminateProcess(SafeProcessHandle process, uint exitCode);
+    [DllImport("kernel32.dll")] private static extern uint GetPriorityClass(SafeProcessHandle process);
+    [DllImport("kernel32.dll")] private static extern bool SetPriorityClass(SafeProcessHandle process, uint priority);
     [DllImport("kernel32.dll")] private static extern bool ProcessIdToSessionId(int pid, out uint session);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, StringBuilder image, ref int length);

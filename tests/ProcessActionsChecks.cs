@@ -73,6 +73,104 @@ internal static class ProcessActionsChecks
         var missing = ProcessActions.RunCore(row, false, () => throw new Exception("Unexpected confirmation"),
             (_, _) => throw new IOException());
         expect(!missing.Success && missing.Message.Length > 0, "a vanished process produces an actionable failure");
+        CheckBackground(row, original, expect);
+    }
+
+    private static void CheckBackground(ProcessLine visible, Evidence app, Action<bool, string> expect)
+    {
+        const uint normal = 0x20, lower = 0x4000;
+        const BackgroundAction reduce = BackgroundAction.BelowNormal, restore = BackgroundAction.Normal,
+            end = BackgroundAction.EndTask;
+        var row = visible with { IsBackground = true, Priority = normal };
+        var initial = app with { Windowless = true, Window = 0, Thread = 0, Priority = normal };
+        var reduced = initial with { Priority = lower };
+        var steps = new List<string>();
+        ProcessActionResult Perform(BackgroundAction action, Evidence? before, Evidence? after,
+            Evidence? final = null, bool consent = true, bool sent = true)
+        {
+            steps.Clear();
+            var selection = action == restore ? row with { Priority = lower } : row;
+            return ProcessActions.RunBackgroundCore(selection, action, () => { steps.Add("confirm"); return consent; },
+                (pid, permission) =>
+                {
+                    if (pid != row.Id || (permission != null && permission != action))
+                        throw new Exception("Incorrect process or rights");
+                    steps.Add(permission?.ToString() ?? "query");
+                    return new FakeBackground(permission, permission == null ? before : after, final, steps, sent);
+                });
+        }
+
+        expect(!ProcessActions.Candidate(row) && !ProcessActions.BackgroundCandidate(visible) &&
+            !ProcessActions.BackgroundCandidate(null), "never cross the desktop and background controls");
+        expect(ProcessActions.BackgroundCandidate(row, reduce) && !ProcessActions.BackgroundCandidate(row, restore) &&
+            ProcessActions.BackgroundCandidate(row with { Priority = lower }, restore) &&
+            !ProcessActions.BackgroundCandidate(row with { Priority = lower }, reduce), "only switch between the two allowed priorities");
+        foreach (uint? other in new uint?[] { null, 0, 0x40, 0x80, 0x100, 0x8000 })
+            expect(!ProcessActions.BackgroundCandidate(row with { Priority = other }, reduce) &&
+                !ProcessActions.BackgroundCandidate(row with { Priority = other }, restore),
+                "leave unknown and unrelated priority classes alone");
+        foreach (var invalid in new[] { row with { Count = 2 }, row with { Started = null }, row with { Id = null },
+            row with { Id = Environment.ProcessId }, row with { Name = "Harten.Daybreak.exe" }, row with { Name = "explorer.exe" } })
+            expect(!ProcessActions.BackgroundCandidate(invalid, end), "reject ambiguous background rows and shell processes");
+        expect(!ProcessActions.BackgroundCandidate(row, (BackgroundAction)99), "unknown command has no privileges");
+
+        foreach (var invalid in new Evidence?[] { null, app, initial with { Window = 77 }, initial with { Thread = 13 },
+            initial with { Started = 765432 }, initial with { Pid = app.Pid + 1 }, initial with { SameUser = false },
+            initial with { SameSession = false }, initial with { Interactive = false }, initial with { Elevated = true },
+            initial with { Critical = true }, initial with { Protected = true } })
+        {
+            expect(!Perform(reduce, invalid, initial).Success && steps.SequenceEqual(["query", "inspect", "dispose"]),
+                "a failed background check never reaches confirmation");
+            expect(!Perform(end, initial, invalid).Success && !steps.Contains("terminate"),
+                "never end a changed, protected or newly visible app");
+        }
+        expect(!Perform(reduce, reduced, reduced).Success && !steps.Contains("confirm"),
+            "reject a priority that changed before the first check");
+        foreach (var changed in new[] { app, reduced, initial with { Image = @"C:\Changed\Example.exe" } })
+            expect(!Perform(reduce, initial, changed).Success && !steps.Contains("set"),
+                "never overwrite a priority or identity change during the prompt");
+        foreach (var action in new[] { reduce, end })
+        {
+            var cancelled = Perform(action, initial, initial, consent: false);
+            expect(!cancelled.Success && cancelled.Message.Contains("cancelled") &&
+                steps.SequenceEqual(["query", "inspect", "confirm", "dispose"]), "background cancellation requests no write access");
+            expect(!Perform(action, initial, initial, reduced, sent: false).Success && steps.Count(x => x is "set" or "terminate") == 1,
+                "a declined background request is never retried");
+        }
+        expect(Perform(reduce, initial, initial, reduced).Success && steps.SequenceEqual(
+            ["query", "inspect", "confirm", "BelowNormal", "inspect", "set", "inspect", "dispose", "dispose"]),
+            "confirm before requesting priority access and verify the new class on the same handle");
+        expect(Perform(restore, reduced, reduced, initial).Success && !steps.Contains("terminate"),
+            "restore normal priority without requesting an end task");
+        foreach (var stale in new Evidence?[] { null, initial, reduced with { Started = 456789 } })
+            expect(!Perform(reduce, initial, initial, stale).Success, "never claim a change without verified readback");
+        expect(Perform(end, initial, initial).Success && steps.SequenceEqual(
+            ["query", "inspect", "confirm", "EndTask", "inspect", "terminate", "dispose", "dispose"]),
+            "a single background end request uses the freshly verified handle");
+    }
+
+    private sealed class FakeBackground(BackgroundAction? permission, Evidence? sample, Evidence? after,
+        List<string> steps, bool sent) : ProcessActions.IBackgroundTarget
+    {
+        private bool _changed;
+        public Evidence? Inspect() { steps.Add("inspect"); return _changed ? after : sample; }
+        public bool Request(Evidence verified, bool endTask)
+        {
+            if (!endTask || permission != BackgroundAction.EndTask || !ReferenceEquals(sample, verified))
+                throw new Exception("Unexpected end request");
+            steps.Add("terminate");
+            return sent;
+        }
+        public bool SetPriority(Evidence verified, uint priority)
+        {
+            if (!ReferenceEquals(sample, verified) ||
+                (permission, priority) is not ((BackgroundAction.BelowNormal, 0x4000) or (BackgroundAction.Normal, 0x20)))
+                throw new Exception("Unexpected priority request");
+            steps.Add("set");
+            _changed = sent;
+            return sent;
+        }
+        public void Dispose() => steps.Add("dispose");
     }
 
     private sealed class FakeTarget(int number, Evidence? sample, List<string> steps, bool sent) : ProcessActions.ITarget

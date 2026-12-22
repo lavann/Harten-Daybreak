@@ -27,6 +27,8 @@
     <Compile Include="../Services/ProcessMonitor.cs" Link="ProcessMonitor.cs" />
     <Compile Include="../Services/GpuMonitor.cs" Link="GpuMonitor.cs" />
     <Compile Include="../Services/ProcessActions.cs" Link="ProcessActions.cs" />
+    <Compile Include="../Services/BackgroundApps.cs" Link="BackgroundApps.cs" />
+    <Compile Include="../Services/StartupApps.cs" Link="StartupApps.cs" />
     <Compile Include="../Services/CodexActivity.cs" Link="CodexActivity.cs" />
     <Compile Include="../Services/ProcessList.cs" Link="ProcessList.cs" />
     <Compile Include="../Services/StartIndex.cs" Link="StartIndex.cs" />

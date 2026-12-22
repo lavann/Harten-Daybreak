@@ -33,15 +33,7 @@
   </Style>
  </Window.Resources>
  <Grid Margin="20,14,20,12">
-  <Grid.RowDefinitions>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="*"/>
-   <RowDefinition Height="Auto"/>
-   <RowDefinition Height="Auto"/>
-  </Grid.RowDefinitions>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,14">
    <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Click="OpenWindows" ToolTip="Open Windows Task Manager for system actions">
     <StackPanel Orientation="Horizontal">
@@ -52,15 +44,27 @@
    <Border DockPanel.Dock="Left" Background="{DynamicResource DbSoft}" CornerRadius="10">
     <StackPanel Orientation="Horizontal">
      <Button x:Name="AllProcesses" Style="{StaticResource Action}" Click="ScopeClick">All processes</Button>
+     <Button x:Name="BackgroundTab" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="Your apps without visible or minimised windows">Background</Button>
+     <Button x:Name="StartupTab" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="Manage what runs when you sign in">Startup</Button>
      <Button x:Name="Codex" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="Show Codex processes and Agent Pulse activity">Codex</Button>
     </StackPanel>
    </Border>
-   <StackPanel Orientation="Horizontal" Margin="15,4,0,0" VerticalAlignment="Center">
+   <StackPanel Name="LiveStatus" Orientation="Horizontal" Margin="15,4,0,0" VerticalAlignment="Center">
     <Ellipse Name="Indicator" Width="7" Height="7" Fill="{DynamicResource DbPositive}"/>
     <TextBlock Name="Mode" Margin="7,0,0,0" FontSize="13" Text="Live" Foreground="{DynamicResource DbMuted}"/>
    </StackPanel>
   </DockPanel>
-  <Border Grid.Row="1" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="12" Padding="15,12">
+  <d:StartupView x:Name="StartupPanel" Grid.Row="1" Visibility="Collapsed"/>
+  <Grid Name="ProcessesPanel" Grid.Row="1">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+  <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="12" Padding="15,12">
    <Grid>
     <Grid.ColumnDefinitions>
      <ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1"/><ColumnDefinition Width="*"/>
@@ -90,7 +94,7 @@
     </DockPanel>
    </Grid>
   </Border>
-  <Border Name="CodexPanel" Grid.Row="2" Margin="0,12,0,0" CornerRadius="10" Padding="14,11" Background="{DynamicResource DbCard}" Visibility="Collapsed">
+  <Border Name="CodexPanel" Grid.Row="1" Margin="0,12,0,0" CornerRadius="10" Padding="14,11" Background="{DynamicResource DbCard}" Visibility="Collapsed">
    <DockPanel>
     <Button Name="PulseButton" DockPanel.Dock="Right" Style="{StaticResource Action}" VerticalAlignment="Center" Margin="8,0,0,0"
             Click="ShowPulse" Visibility="Collapsed">Agent Pulse  ↗</Button>
@@ -102,7 +106,9 @@
     </StackPanel>
    </DockPanel>
   </Border>
-  <DockPanel Grid.Row="3" Margin="0,15,0,10">
+  <TextBlock Grid.Row="1" Name="BackgroundHint" Margin="2,12,2,0" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}"
+             FontSize="13" Visibility="Collapsed">Processes without windows can include helpers for open apps. Lower their priority to give other work preference.</TextBlock>
+  <DockPanel Grid.Row="2" Margin="0,15,0,10">
    <Button x:Name="Freeze" DockPanel.Dock="Right" Style="{StaticResource Action}" Width="92" Margin="10,0,0,0" Click="FreezeClick">Pause</Button>
    <Border DockPanel.Dock="Right" Background="{DynamicResource DbSoft}" CornerRadius="10" Margin="10,0,0,0">
     <StackPanel Orientation="Horizontal">
@@ -127,11 +133,11 @@
     </DockPanel>
    </Border>
   </DockPanel>
-  <Grid Grid.Row="4">
+  <Grid Grid.Row="3">
    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
    <Grid Margin="10,0,23,0">
     <Grid.ColumnDefinitions>
-     <ColumnDefinition/><ColumnDefinition Width="68"/><ColumnDefinition Width="74"/><ColumnDefinition Width="102"/><ColumnDefinition Width="74"/><ColumnDefinition Width="80"/>
+     <ColumnDefinition/><ColumnDefinition Width="68"/><ColumnDefinition Width="74"/><ColumnDefinition Width="102"/><ColumnDefinition Width="74"/><ColumnDefinition Width="100"/>
     </Grid.ColumnDefinitions>
     <Button Name="ByName" Style="{StaticResource Header}" Tag="Name" HorizontalContentAlignment="Left">Name</Button>
     <Button Name="ByPid" Grid.Column="1" Style="{StaticResource Header}" Tag="Pid" ToolTip="Sort individual processes by process ID">PID</Button>
@@ -156,6 +162,7 @@
       <ListBox.ItemContainerStyle>
        <Style TargetType="ListBoxItem">
         <Setter Property="Height" Value="35"/>
+        <Setter Property="MaxWidth" Value="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=ScrollContentPresenter}}"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
         <Setter Property="AutomationProperties.Name" Value="{Binding Label}"/>
@@ -178,7 +185,7 @@
        <DataTemplate>
         <Grid>
          <Grid.ColumnDefinitions>
-          <ColumnDefinition/><ColumnDefinition Width="68"/><ColumnDefinition Width="74"/><ColumnDefinition Width="102"/><ColumnDefinition Width="74"/><ColumnDefinition Width="80"/>
+          <ColumnDefinition/><ColumnDefinition Width="68"/><ColumnDefinition Width="74"/><ColumnDefinition Width="102"/><ColumnDefinition Width="74"/><ColumnDefinition Width="100"/>
          </Grid.ColumnDefinitions>
          <DockPanel Name="ProcessName" VerticalAlignment="Center">
           <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Width="23" Margin="4,0,0,0" FontSize="12" Foreground="{DynamicResource DbAccent}" VerticalAlignment="Center" Text="{Binding Glyph}"/>
@@ -207,17 +214,20 @@
     </Grid>
    </Border>
   </Grid>
-  <DockPanel Grid.Row="5" Margin="0,11,0,0">
+  <DockPanel Grid.Row="4" Margin="0,11,0,0">
    <Button DockPanel.Dock="Right" Name="EndTask" Style="{StaticResource Action}" Margin="8,0,0,0" IsEnabled="False"
            Foreground="{DynamicResource DbDanger}" Click="ActionClick" ToolTip="Stop the selected process after confirmation. Unsaved work may be lost.">End task…</Button>
    <Button DockPanel.Dock="Right" Name="CloseApp" Style="{StaticResource Action}" Margin="8,0,0,0" IsEnabled="False"
            Click="ActionClick" ToolTip="Ask the selected app window to close after confirmation.">Close app…</Button>
+   <Button DockPanel.Dock="Right" Name="ChangePriority" Style="{StaticResource Action}" Margin="8,0,0,0" IsEnabled="False"
+           Visibility="Collapsed" Click="ActionClick" ToolTip="Change the scheduling priority for this running process only.">Lower priority…</Button>
    <TextBlock Name="Selection" VerticalAlignment="Center" Margin="3,0,0,0" TextTrimming="CharacterEllipsis"
               Text="Select a process to manage it." Foreground="{DynamicResource DbMuted}" FontSize="13"/>
   </DockPanel>
-  <DockPanel Grid.Row="6" LastChildFill="False" Margin="2,10,2,0" TextBlock.FontSize="12" TextBlock.Foreground="{DynamicResource DbMuted}">
+  <DockPanel Grid.Row="5" LastChildFill="False" Margin="2,10,2,0" TextBlock.FontSize="12" TextBlock.Foreground="{DynamicResource DbMuted}">
    <TextBlock DockPanel.Dock="Right" Text="Memory in MiB   ·   — unavailable" ToolTip="Working set includes shared pages. Some Windows counters are restricted."/>
    <TextBlock Name="Report" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Off"/>
   </DockPanel>
+  </Grid>
  </Grid>
 </Window>

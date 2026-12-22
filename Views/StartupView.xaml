@@ -1,0 +1,163 @@
+<UserControl x:Class="Daybreak.StartupView" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ FontFamily="Segoe UI" FontSize="14" Foreground="{DynamicResource DbInk}"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <UserControl.Resources>
+  <Style x:Key="StartupAction" TargetType="Button" BasedOn="{StaticResource Pill}">
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Height" Value="34"/>
+   <Setter Property="Padding" Value="13,0"/>
+  </Style>
+  <Style x:Key="Cell" TargetType="TextBlock">
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Margin" Value="0,0,8,0"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+  </Style>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="*"/>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel Margin="0,0,0,8">
+   <Button DockPanel.Dock="Right" Style="{StaticResource StartupAction}" Click="OpenSettings"
+           AutomationProperties.Name="Open Startup Apps in Windows Settings" TabIndex="3" Margin="9,0,0,0">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock Text="Windows Startup Apps"/>
+     <TextBlock Margin="8,1,0,0" FontSize="12" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8A7;"/>
+    </StackPanel>
+   </Button>
+   <Button DockPanel.Dock="Right" Name="Reload" Style="{StaticResource StartupAction}" Click="ReloadClick"
+           ToolTip="Refresh startup apps (F5)" AutomationProperties.Name="Refresh startup apps" TabIndex="2" Margin="9,0,0,0">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock Margin="0,2,7,0" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72C;"/>
+     <TextBlock Text="Refresh"/>
+    </StackPanel>
+   </Button>
+   <Border CornerRadius="9" BorderThickness="1" Background="{DynamicResource DbCard}" Padding="11,0,5,0">
+    <Border.Style>
+     <Style TargetType="Border">
+      <Setter Property="BorderBrush" Value="{DynamicResource DbLine}"/>
+      <Style.Triggers>
+       <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+      </Style.Triggers>
+     </Style>
+    </Border.Style>
+    <DockPanel>
+     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE721;" Margin="0,0,9,0"
+                VerticalAlignment="Center" Foreground="{DynamicResource DbAccent}"/>
+     <Button Name="ClearFilter" DockPanel.Dock="Right" Width="24" Height="24" Content="&#xE711;" FontSize="11"
+             Style="{StaticResource Key}" Foreground="{DynamicResource DbInk}" Click="ClearClick" TabIndex="1"
+             AutomationProperties.Name="Clear startup filter" Visibility="Collapsed"/>
+     <Grid>
+      <TextBlock Name="Prompt" Text="Find a startup app" TextTrimming="CharacterEllipsis" IsHitTestVisible="False"
+                 VerticalAlignment="Center" Foreground="{DynamicResource DbMuted}"/>
+      <TextBox Name="Query" Background="Transparent" Foreground="{DynamicResource DbInk}" CaretBrush="{DynamicResource DbAccent}"
+               BorderThickness="0" Padding="0" MaxLength="128" AutomationProperties.Name="Find a startup app" TabIndex="0"
+               VerticalContentAlignment="Center"/>
+     </Grid>
+    </DockPanel>
+   </Border>
+  </DockPanel>
+  <Grid Grid.Row="1" Margin="14,7,32,8" TextBlock.FontWeight="SemiBold">
+   <Grid.ColumnDefinitions>
+    <ColumnDefinition/><ColumnDefinition Width="149"/><ColumnDefinition Width="119"/><ColumnDefinition Width="94"/>
+   </Grid.ColumnDefinitions>
+   <TextBlock Style="{StaticResource Cell}" Text="Name"/>
+   <TextBlock Grid.Column="1" Style="{StaticResource Cell}" Text="Status"/>
+   <TextBlock Grid.Column="2" Style="{StaticResource Cell}" Text="Source"/>
+   <TextBlock Grid.Column="3" Style="{StaticResource Cell}" Text="Scope"/>
+  </Grid>
+  <Border Grid.Row="2" Background="{DynamicResource DbCard}" CornerRadius="11" BorderBrush="{DynamicResource DbLine}"
+          BorderThickness="1" Padding="0,5">
+   <Grid>
+    <ListBox Name="Rows" Background="Transparent" Foreground="{DynamicResource DbInk}" BorderThickness="0"
+             AutomationProperties.Name="Startup apps" TabIndex="4" SelectionMode="Single" SelectionChanged="Selected"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
+             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling">
+     <ListBox.Template>
+      <ControlTemplate TargetType="ListBox">
+       <ScrollViewer Name="PART_ScrollViewer" CanContentScroll="True" Focusable="False"
+                     HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible">
+        <ItemsPresenter/>
+       </ScrollViewer>
+      </ControlTemplate>
+     </ListBox.Template>
+     <ListBox.ItemContainerStyle>
+      <Style TargetType="ListBoxItem">
+       <Setter Property="Height" Value="40"/>
+       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+       <Setter Property="AutomationProperties.Name" Value="{Binding Description}"/>
+       <Setter Property="ToolTip" Value="{Binding Description}"/>
+       <Setter Property="Template">
+        <Setter.Value>
+         <ControlTemplate TargetType="ListBoxItem">
+          <Border Name="Panel" CornerRadius="7" Background="Transparent" Margin="4,0" Padding="8,0"
+                  BorderThickness="1" BorderBrush="Transparent">
+           <ContentPresenter VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Panel" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+           <Trigger Property="IsSelected" Value="True"><Setter TargetName="Panel" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Panel" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </Setter.Value>
+       </Setter>
+      </Style>
+     </ListBox.ItemContainerStyle>
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <Grid>
+        <Grid.ColumnDefinitions>
+         <ColumnDefinition/><ColumnDefinition Width="149"/><ColumnDefinition Width="119"/><ColumnDefinition Width="94"/>
+        </Grid.ColumnDefinitions>
+        <TextBlock Text="{Binding Name}" Style="{StaticResource Cell}" FontWeight="SemiBold" FontSize="14" Foreground="{DynamicResource DbInk}"/>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+         <Ellipse Name="Dot" Height="7" Width="7" Margin="0,0,7,0" StrokeThickness="1.5" Stroke="{DynamicResource DbMuted}" Fill="Transparent"/>
+         <TextBlock Name="State" Text="{Binding Status}" Style="{StaticResource Cell}" FontWeight="SemiBold"/>
+        </StackPanel>
+        <TextBlock Grid.Column="2" Text="{Binding Source}" Style="{StaticResource Cell}"/>
+        <TextBlock Grid.Column="3" Text="{Binding Scope}" Style="{StaticResource Cell}"/>
+       </Grid>
+       <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Enabled}" Value="True">
+         <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource DbPositive}"/>
+         <Setter TargetName="Dot" Property="Stroke" Value="{DynamicResource DbPositive}"/>
+         <Setter TargetName="State" Property="Foreground" Value="{DynamicResource DbPositive}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Enabled}" Value="{x:Null}">
+         <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource DbMuted}"/>
+        </DataTrigger>
+       </DataTemplate.Triggers>
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock Name="Empty" Text="Reading startup apps…" IsHitTestVisible="False"
+               VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource DbMuted}"/>
+   </Grid>
+  </Border>
+  <TextBlock Grid.Row="3" Name="Warning" Margin="3,9,3,0" Foreground="{DynamicResource DbWarning}" FontSize="13"
+             Visibility="Collapsed" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+  <DockPanel Grid.Row="4" Margin="3,11,0,0">
+   <Button Name="Toggle" DockPanel.Dock="Right" Style="{StaticResource StartupAction}" Click="ToggleClick"
+           Margin="12,0,0,0" IsEnabled="False" TabIndex="5" MinWidth="100"
+           Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}">Change…</Button>
+   <TextBlock Name="Selection" VerticalAlignment="Center" TextWrapping="Wrap" MaxHeight="54" FontSize="13"
+              Foreground="{DynamicResource DbMuted}" AutomationProperties.LiveSetting="Polite"/>
+  </DockPanel>
+  <DockPanel Grid.Row="5" Margin="3,10,2,0">
+   <TextBlock DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource DbMuted}" Margin="8,0,0,0"
+              Text="Changes apply at your next sign-in."/>
+   <TextBlock Name="Count" FontSize="12" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbMuted}"
+              AutomationProperties.LiveSetting="Polite"/>
+  </DockPanel>
+ </Grid>
+</UserControl>

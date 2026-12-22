@@ -42,6 +42,19 @@ internal static class ProcessListChecks
         expect(View("editor")[0] is { Cpu: null, WorkingSet: null, Gpu: 20 }, "missing totals stay unknown while GPU shows the highest available reading");
         sample = sample[1..];
         expect(View("editor").Single() is { Group: false, Id: 2, Started: 200 }, "exited processes leave the group immediately");
+        sample = [
+            new(131, "Worker.exe", 1, 4096, 4, 124, IsBackground: true, Priority: 0x20),
+            new(132, "Worker.exe", 1, 4096, 2, 125, IsBackground: true, Priority: 0x4000),
+            new(133, "Helper.exe", 3, 8192, 1, 126, IsBackground: true, Priority: 0x20)
+        ];
+        expanded.Add("Worker.exe");
+        var workers = View("worker", by: ProcessSort.Priority, desc: false);
+        expect(workers[0] is { Group: true, ThreadLabel: "Mixed" } && !ProcessActions.BackgroundCandidate(workers[0]),
+            "groups with different priorities have a neutral label and cannot be acted on");
+        expect(workers[1] is { Nested: true, Id: 132, PriorityName: "Below normal", IsBackground: true } &&
+            workers[2] is { Id: 131, PriorityName: "Normal" }, "background sorting follows scheduling priority rather than raw flag value");
+        expect(View(group: false, by: ProcessSort.Priority).Last().Id == 132,
+            "individual priority sorting preserves each worker identity");
         var tools = StartIndex.Core(new Profile(), new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary());
         expect(tools.Any(t => t.Key == "cmd:tasks" && t.Kind == "Tools") && tools.Any(t => t.Key == "cmd:taskmgr"),
             "Start keeps Windows Task Manager separate from Daybreak Task Manager");

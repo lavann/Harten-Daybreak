@@ -21,7 +21,9 @@ internal partial class TaskManagerWindow : Window
     private readonly Func<(PulseSnapshot? Pulse, bool Private)>? _readPulse;
     private readonly Action? _openPulse;
     private CodexActivity? _codex;
-    private bool _codexOnly, _acting, _refreshingRows;
+    private enum Scope { All, Codex, Background, Startup }
+    private Scope _scope;
+    private bool _acting, _refreshingRows;
     private bool _reading, _closed, _paused, _group = true, _descending = true;
     private ProcessSort _sort = ProcessSort.Memory;
     private WindowState _restore = WindowState.Normal;
@@ -38,6 +40,7 @@ internal partial class TaskManagerWindow : Window
         _columns = [(ByName, ProcessSort.Name, "Name"), (ByPid, ProcessSort.Pid, "PID"),
             (ByCpu, ProcessSort.Cpu, "CPU"), (ByMemory, ProcessSort.Memory, "Memory"), (ByGpu, ProcessSort.Gpu, "GPU"),
             (ByThreads, ProcessSort.Threads, "Threads")];
+        SizeChanged += (_, _) => UpdateLiveStatus();
         Headers();
         Rows.SelectionChanged += (_, _) => { if (!_refreshingRows) SelectionChanged(); };
         Query.TextChanged += (_, _) =>
@@ -60,6 +63,17 @@ internal partial class TaskManagerWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
+            if (_scope == Scope.Startup)
+            {
+                if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+                { StartupPanel.FocusSearch(); e.Handled = true; }
+                else if (e.Key == Key.Escape)
+                {
+                    if (!StartupPanel.ClearSearch()) Close();
+                    e.Handled = true;
+                }
+                return;
+            }
             if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             { Query.Focus(); Query.SelectAll(); e.Handled = true; }
             else if (e.Key == Key.Escape)
@@ -87,18 +101,26 @@ internal partial class TaskManagerWindow : Window
 
     private void RefreshMode()
     {
-        if (_closed || !IsVisible || WindowState == WindowState.Minimized || _paused)
+        bool visible = !_closed && IsVisible && WindowState != WindowState.Minimized;
+        if (!visible || _scope != Scope.Startup) StartupPanel.Clear();
+        if (!visible || _scope == Scope.Startup || _paused)
         {
-            _timer.Stop();
-            _monitor?.Dispose();
-            _monitor = null;
+            StopSampling();
+            if (visible && _scope == Scope.Startup) StartupPanel.Refresh();
             return;
         }
         if (_monitor != null) return;
-        _monitor = new ProcessMonitor();
+        _monitor = new ProcessMonitor(_scope == Scope.Background);
         _timer.Start();
         // Standalone startup can make the window visible before the dispatcher loop starts.
         Dispatcher.InvokeAsync(Read, DispatcherPriority.Background);
+    }
+
+    private void StopSampling()
+    {
+        _timer.Stop();
+        _monitor?.Dispose();
+        _monitor = null;
     }
 
     private async void Read()
@@ -118,7 +140,11 @@ internal partial class TaskManagerWindow : Window
             Indicator.SetResourceReference(Shape.FillProperty, "DbWarning");
             Report.Text = "Couldn’t refresh processes. Retrying…";
         }
-        finally { _reading = false; }
+        finally
+        {
+            _reading = false;
+            if (_monitor != null && _monitor != source) _ = Dispatcher.InvokeAsync(Read, DispatcherPriority.Background);
+        }
     }
 
     internal void Present(ProcessSnapshot sample)
@@ -130,7 +156,7 @@ internal partial class TaskManagerWindow : Window
         CpuGraph.Add(sample.Timestamp, sample.Cpu);
         RamGraph.Add(sample.Timestamp, sample.Memory);
         GpuGraph.Add(sample.Timestamp, sample.Gpu);
-        if (_codexOnly) ShowCodex(sample);
+        if (_scope == Scope.Codex) ShowCodex(sample);
         Mode.Text = "Live · 2 s";
         Indicator.SetResourceReference(Shape.FillProperty, "DbPositive");
         _expanded.RemoveWhere(name => !sample.Processes.Any(p => string.Equals(name, p.Name, StringComparison.OrdinalIgnoreCase)));
@@ -144,7 +170,12 @@ internal partial class TaskManagerWindow : Window
         var focus = Rows.IsKeyboardFocusWithin;
         var scroll = Rows.Template?.FindName("PART_ScrollViewer", Rows) as ScrollViewer;
         double position = reset ? 0 : scroll?.VerticalOffset ?? 0;
-        var source = _codexOnly ? _codex?.Processes ?? [] : _snapshot.Processes;
+        var source = _scope switch
+        {
+            Scope.Codex => _codex?.Processes ?? [],
+            Scope.Background => BackgroundApps.Select(_snapshot.Processes),
+            _ => _snapshot.Processes
+        };
         var lines = ProcessList.Build(source, Query.Text, _sort, _descending, _expanded, _group);
         _refreshingRows = true;
         Rows.ItemsSource = lines;
@@ -167,13 +198,15 @@ internal partial class TaskManagerWindow : Window
             }
         }
         _refreshingRows = false;
-        if (reset || (previous != null && Rows.SelectedItem == null)) SelectionChanged();
+        if (reset || (previous != null && (Rows.SelectedItem is not ProcessLine selectedRow ||
+            previous.Priority != selectedRow.Priority || previous.IsBackground != selectedRow.IsBackground))) SelectionChanged();
         int matches = lines.Where(p => !p.Nested).Sum(p => p.Count);
         int total = source.Count;
         string count = matches == total ? $"{total:N0}" : $"{matches:N0} of {total:N0}";
         Report.Text = $"{count} {(total == 1 ? "process" : "processes")}   ·   Updated {_snapshot.Timestamp.ToLocalTime():HH:mm:ss}";
         Empty.Text = total > 0 ? "No matching processes." :
-            _codexOnly ? "No Codex processes detected." : "Process list unavailable. Retrying…";
+            _scope == Scope.Codex ? "No Codex processes detected." :
+            _scope == Scope.Background ? "No eligible background apps found." : "Process list unavailable. Retrying…";
         Empty.Visibility = lines.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -192,25 +225,53 @@ internal partial class TaskManagerWindow : Window
             button.SetResourceReference(ForegroundProperty, key == _sort ? "DbAccent" : "DbMuted");
             AutomationProperties.SetItemStatus(button, key != _sort ? "" : _descending ? "Descending" : "Ascending");
         }
-        foreach (var button in new[] { Grouped, Individual, AllProcesses, Codex })
+        foreach (var (button, active) in new[] { (Grouped, _group), (Individual, !_group), (AllProcesses, _scope == Scope.All),
+            (Codex, _scope == Scope.Codex), (BackgroundTab, _scope == Scope.Background), (StartupTab, _scope == Scope.Startup) })
         {
-            bool active = button == Grouped ? _group : button == Individual ? !_group : button == Codex ? _codexOnly : !_codexOnly;
             button.SetResourceReference(BackgroundProperty, active ? "DbAccent" : "DbSoft");
             button.SetResourceReference(ForegroundProperty, active ? "DbAccentInk" : "DbInk");
             AutomationProperties.SetItemStatus(button, active ? "Selected" : "");
         }
     }
 
+    private void UpdateLiveStatus() =>
+        LiveStatus.Visibility = _scope == Scope.Startup || ActualWidth < 734 ? Visibility.Collapsed : Visibility.Visible;
+
     private void ScopeClick(object sender, RoutedEventArgs e)
     {
-        if (_codexOnly == (sender == Codex)) return;
-        _codexOnly = sender == Codex;
+        var next = sender == StartupTab ? Scope.Startup : sender == BackgroundTab ? Scope.Background :
+            sender == Codex ? Scope.Codex : Scope.All;
+        if (_scope == next || _acting) return;
+        bool fresh = next is Scope.Startup or Scope.Background || _scope is Scope.Startup or Scope.Background;
+        _scope = next;
+        bool background = next == Scope.Background;
+        var lastColumn = background ? ProcessSort.Priority : ProcessSort.Threads;
+        _columns[^1] = (ByThreads, lastColumn, background ? "Priority" : "Threads");
+        if (_sort is ProcessSort.Priority or ProcessSort.Threads) _sort = lastColumn;
         _codex = null;
-        CodexPanel.Visibility = _codexOnly ? Visibility.Visible : Visibility.Collapsed;
-        if (_codexOnly && _snapshot != null) ShowCodex(_snapshot);
+        if (fresh)
+        {
+            StopSampling();
+            _snapshot = null;
+            Rows.ItemsSource = null;
+            Empty.Text = _paused ? "Resume to read this list." : "Reading processes…";
+            Empty.Visibility = Visibility.Visible;
+            Report.Text = "";
+            CodexTotals.Text = "Codex";
+            Activity.Text = "";
+        }
+        ProcessesPanel.Visibility = next == Scope.Startup ? Visibility.Collapsed : Visibility.Visible;
+        StartupPanel.Visibility = next == Scope.Startup ? Visibility.Visible : Visibility.Collapsed;
+        CodexPanel.Visibility = next == Scope.Codex ? Visibility.Visible : Visibility.Collapsed;
+        BackgroundHint.Visibility = ChangePriority.Visibility = next == Scope.Background ? Visibility.Visible : Visibility.Collapsed;
+        CloseApp.Visibility = next == Scope.Background ? Visibility.Collapsed : Visibility.Visible;
+        if (next == Scope.Codex && _snapshot != null) ShowCodex(_snapshot);
+        UpdateLiveStatus();
         Headers();
         if (Query.Text.Length == 0) Display(reset: true);
         else Query.Clear();
+        SelectionChanged();
+        if (fresh) RefreshMode();
     }
 
     private void ShowCodex(ProcessSnapshot sample)
@@ -233,31 +294,46 @@ internal partial class TaskManagerWindow : Window
     private void SelectionChanged()
     {
         var line = Rows.SelectedItem as ProcessLine;
-        bool available = !_acting && ProcessActions.Candidate(line);
-        CloseApp.IsEnabled = EndTask.IsEnabled = available;
+        bool background = _scope == Scope.Background;
+        bool available = !_acting && (background ? ProcessActions.BackgroundCandidate(line) : ProcessActions.Candidate(line));
+        CloseApp.IsEnabled = !background && available;
+        EndTask.IsEnabled = available;
+        bool restore = line?.Priority == 0x4000;
+        ChangePriority.Content = restore ? "Restore normal…" : "Lower priority…";
+        ChangePriority.IsEnabled = available && background && ProcessActions.BackgroundCandidate(line,
+            restore ? BackgroundAction.Normal : BackgroundAction.BelowNormal);
         Selection.Text = line == null ? "Select a process to manage it." :
             line.Group ? "Expand the group and select one process." :
-            available ? $"{line.Name}  ·  PID {line.Pid}" : "This process can’t be managed here.";
+            available ? $"{line.Name}  ·  PID {line.Pid}" + (background ? $"  ·  {line.PriorityName}" : "") :
+            "This process can’t be managed here.";
         Selection.ToolTip = Selection.Text;
         Selection.SetResourceReference(ForegroundProperty, "DbMuted");
     }
 
     private void ActionClick(object sender, RoutedEventArgs e)
     {
-        if (_acting || _closed || Rows.SelectedItem is not ProcessLine row || !ProcessActions.Candidate(row)) return;
+        if (_acting || _closed || _scope == Scope.Startup || Rows.SelectedItem is not ProcessLine row) return;
+        bool background = _scope == Scope.Background;
         bool endTask = sender == EndTask;
+        var action = endTask ? BackgroundAction.EndTask :
+            row.Priority == 0x4000 ? BackgroundAction.Normal : BackgroundAction.BelowNormal;
+        if (background ? (!endTask && sender != ChangePriority) || !ProcessActions.BackgroundCandidate(row, action)
+                       : (!endTask && sender != CloseApp) || !ProcessActions.Candidate(row)) return;
         string name = $"{row.Name} (PID {row.Pid})";
-        string question = endTask ?
-            $"End {name} immediately?\n\nUnsaved work will be lost. Other windows or background tasks in this process may also stop." :
+        string title = endTask ? "End task" : background ? "Change priority" : "Close app";
+        string question = endTask && background ?
+            $"End {name} immediately?\n\nThis may interrupt an open app or lose unsaved work. The app may restart this process. Startup settings stay unchanged." :
+            endTask ?
+            $"End {name} immediately?\n\nUnsaved work may be lost. Related work may stop. This does not change startup settings." :
+            background ? $"Set {name} to {(action == BackgroundAction.Normal ? "Normal" : "Below normal")} priority?\n\nThis applies only to the running process. You can change it back from Background." :
             $"Ask {name} to close?\n\nThe app may prompt you to save your work.";
         _acting = true;
         try
         {
             // Capture the selected instance before showing a dialog. Its row can move as usage changes.
-            var result = ProcessActions.Run(row, endTask, () =>
-                MessageBox.Show(this, question, endTask ? "End task" : "Close app",
-                    MessageBoxButton.YesNo, endTask ? MessageBoxImage.Warning : MessageBoxImage.Question,
-                    MessageBoxResult.No) == MessageBoxResult.Yes);
+            bool Confirm() => MessageBox.Show(this, question, title, MessageBoxButton.YesNo,
+                endTask ? MessageBoxImage.Warning : MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+            var result = background ? ProcessActions.RunBackground(row, action, Confirm) : ProcessActions.Run(row, endTask, Confirm);
             if (_closed) return;
             Rows.SelectedItem = null;
             Selection.Text = result.Message;
@@ -265,6 +341,7 @@ internal partial class TaskManagerWindow : Window
             Selection.SetResourceReference(ForegroundProperty, result.Success ? "DbPositive" : "DbWarning");
         }
         finally { _acting = false; }
+        if (!_paused && !_closed) Read();
     }
 
     private void SortClick(object sender, RoutedEventArgs e)

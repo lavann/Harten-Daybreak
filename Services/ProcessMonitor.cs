@@ -13,11 +13,12 @@ internal sealed record ProcessSnapshot(IReadOnlyList<ProcessRow> Processes, doub
 
 // WorkingSet is in bytes. Started is the creation FILETIME, used to distinguish recycled process IDs.
 internal sealed record ProcessRow(int Id, string Name, double? Cpu, long? WorkingSet, int? Threads, long? Started = null,
-    double? Gpu = null);
+    double? Gpu = null, bool IsBackground = false, uint? Priority = null);
 
-internal sealed class ProcessMonitor : IDisposable
+internal sealed class ProcessMonitor(bool background = false) : IDisposable
 {
-    internal readonly record struct Reading(int Id, string Name, long? Started, long? CpuTicks, long? WorkingSet, int? Threads);
+    internal readonly record struct Reading(int Id, string Name, long? Started, long? CpuTicks, long? WorkingSet,
+        int? Threads, uint? BackgroundPriority = null);
 
     private readonly MachineMeter _machine = new();
     private readonly GpuMonitor _gpu = new();
@@ -42,7 +43,7 @@ internal sealed class ProcessMonitor : IDisposable
             var (cpu, memory) = _machine.SampleCpuMemory();
             var timestamp = Stopwatch.GetTimestamp();
             int processors = (int)GetActiveProcessorCount(ushort.MaxValue); // ALL_PROCESSOR_GROUPS
-            var rows = Calculate(ReadProcesses(), timestamp, processors, gpu);
+            var rows = Calculate(ReadProcesses(background), timestamp, processors, gpu);
             return new ProcessSnapshot(rows, cpu, memory, DateTimeOffset.UtcNow, gpu?.Total);
         }
         finally
@@ -87,7 +88,8 @@ internal sealed class ProcessMonitor : IDisposable
                 next[reading.Id] = (started, ticks);
             }
             rows.Add(new ProcessRow(reading.Id, reading.Name, cpu, reading.WorkingSet, reading.Threads, reading.Started,
-                known ? gpu?.ForProcess(reading.Id, reading.Started, last.Started) : null));
+                known ? gpu?.ForProcess(reading.Id, reading.Started, last.Started) : null,
+                IsBackground: reading.BackgroundPriority.HasValue, Priority: reading.BackgroundPriority));
         }
         // Drop exited or inaccessible processes. A later observation needs its own new baseline.
         _previous = next;
@@ -96,13 +98,14 @@ internal sealed class ProcessMonitor : IDisposable
         return rows;
     }
 
-    private static IEnumerable<Reading> ReadProcesses()
+    private static IEnumerable<Reading> ReadProcesses(bool background)
     {
         const uint processesOnly = 0x00000002, queryLimitedInformation = 0x1000;
         const int invalidParameter = 87, noMoreFiles = 18;
         using var snapshot = CreateToolhelp32Snapshot(processesOnly, 0);
         if (snapshot.IsInvalid) throw new Win32Exception(Marshal.GetLastPInvokeError());
         long captured = DateTime.UtcNow.ToFileTimeUtc();
+        var scan = background ? BackgroundApps.Capture() : null;
         var entry = new ProcessEntry { Size = (uint)Marshal.SizeOf<ProcessEntry>() };
         uint memorySize = (uint)Marshal.SizeOf<MemoryCounters>();
         if (!Process32FirstW(snapshot, ref entry)) throw new Win32Exception(Marshal.GetLastPInvokeError());
@@ -129,7 +132,8 @@ internal sealed class ProcessMonitor : IDisposable
             }
             string name = Path.GetFileName(entry.Executable) ?? "";
             yield return new Reading(entry.Id, string.IsNullOrWhiteSpace(name) ? "Unknown" : name,
-                started, cpu, workingSet, entry.Threads >= 0 ? entry.Threads : null);
+                started, cpu, workingSet, entry.Threads >= 0 ? entry.Threads : null,
+                scan?.Inspect(process, entry.Id, name, started));
         } while (Process32NextW(snapshot, ref entry));
         int error = Marshal.GetLastPInvokeError();
         if (error != noMoreFiles) throw new Win32Exception(error);

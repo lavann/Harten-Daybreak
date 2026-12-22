@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.3.0 - 2026-12-22
+
+### Added
+
+- Open **Startup** in Daybreak Task Manager to review sign-in apps. Enable or disable supported entries for your account after confirmation. The original command or shortcut stays in place. Shared entries are read-only, with a link to Windows Startup Apps.
+- Use **Background** to inspect eligible processes without windows. You can lower the CPU priority of one running process, restore it to Normal or end it after confirmation. Ending a helper can interrupt an open app or lose unsaved work. These controls leave startup settings alone.
+
+[Startup and background controls](https://github.com/lavann/Harten-Daybreak/blob/v1.3.0/README.md#startup-and-background-controls) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.3.0)
+
 ## 1.2.0 - 2026-12-22
 
 ### Added

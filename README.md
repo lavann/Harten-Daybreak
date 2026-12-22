@@ -196,6 +196,25 @@ Process names, IDs, creation times and counters stay in memory. The process view
 
 To run this window on its own, use `Harten.Daybreak.exe --tasks Harten` with the actual filename of your download. The theme argument is optional. This mode skips the saved profile, tray, desktop, global shortcuts and Agent Pulse.
 
+#### Startup and background controls
+
+Open Daybreak Task Manager from the CPU and memory meters. Choose **Startup** to change what runs at your next sign-in or **Background** to manage something running now. Opening either view makes no changes.
+
+![Startup view with fictional personal and shared entries](docs/startup.png)
+
+**Startup** lists existing desktop registrations from the [Windows Run keys and Startup folders](https://support.microsoft.com/en-us/windows/experience/startup-boot/configure-startup-applications-in-windows). Search by name and select a **This user** row. Choose **Disable** or **Enable** and confirm. To undo, select the same row and choose the opposite action. **Refresh** or **F5** reads any changes made elsewhere. Your choice persists in Windows after Daybreak exits. It leaves running apps, commands and shortcuts alone.
+
+Daybreak compares the registration and current approval again before changing just the user’s Explorer startup approval. This Windows data format is undocumented and can change. Unrecognised formats, shared registrations and unsupported files are read-only. Use **Windows Startup Apps** for other entries, including packaged apps. The list does not cover services, scheduled tasks or every way a program can start. Startup commands are compared locally and are never displayed or saved in a Daybreak profile.
+
+![Background view with fictional processes, resource usage and priority](docs/background.png)
+
+**Background** shows eligible processes in your interactive Windows session with no visible or minimised top-level window. A windowless helper can belong to an open app. Expand a group to select one process by PID.
+
+- **Lower priority** changes Normal to Below normal so other work takes precedence when the CPU is busy. **Restore normal** reverses it. This setting applies to the running process and doesn’t cap CPU or memory use.
+- **End task** can interrupt work or lose unsaved data. An app may restart its helper. Ending one process leaves other processes and future sign-ins alone.
+
+Each action needs confirmation. Daybreak rechecks identity, permissions and window state before acting. Elevated, protected, critical and service processes are excluded. Background classification runs only while this tab is sampling. Opening Startup stops the process sampler.
+
 ### Application switching
 
 In Command Centre, look for the **overlapping windows** button below the folder shortcut. Its number is the total number of available windows. The running apps appear underneath. This works with the sidebar on either side, fixed or set to auto-hide.
