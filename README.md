@@ -1,10 +1,10 @@
 # Harten Daybreak
 
-A sunrise wallpaper, a weekday in the sky, and small widgets for Windows 11. Built with C# and WPF. Runs as a normal user and keeps Explorer and the Windows taskbar in place.
+A sunrise wallpaper, desktop widgets and an optional [Agent Pulse](#agent-pulse-for-codex) for following local Codex threads on Windows 11. Built with C# and WPF. Runs as a normal user and keeps Explorer and the Windows taskbar in place.
 
-![Harten Daybreak preview with a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
+![Harten Daybreak preview with Agent Pulse, a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
 
-*The preview is rendered by the app with sample data. Weather starts off. Notes and reminders start empty.*
+*The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
 ## Try it
 
@@ -22,6 +22,34 @@ dotnet run --project Daybreak.csproj -c Release
 4. For the matching background, choose a static **Picture** in Windows Background settings, then select **Apply sunrise** in Daybreak. That button changes the wallpaper immediately. **Restore previous** uses the original file on disk. Keep that file in place.
 
 The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Daybreak.png) is also available separately. Use Windows Background settings for slideshows, Spotlight, spanning displays or a manual reset. Daybreak cannot reliably identify every Spotlight configuration or restore a slideshow. It checks the display and image path before restoring a previous picture.
+
+## Agent Pulse for Codex
+
+Follow up to 100 local Codex threads from the desktop. The tile shows totals and two priority updates. Click it to see the full list, timestamps and a search field. The list refreshes while open.
+
+1. Press **Ctrl+P** in Preview or right-click the sunrise tray icon and select **Choose Codex threads**. You can also open **Settings → Agent Pulse → Choose threads**.
+2. Search for a name and select threads individually or in bulk. Each selection uses a unique thread ID, so renaming a thread keeps it selected. Threads without a local title use a short ID.
+3. Select **Private display** for counts only, particularly when sharing your screen. The picker itself shows titles so you can choose threads.
+4. Choose **Save**. If you opened the picker from Settings, also choose **Save settings**. Use **Clear** and save to disable the widget.
+
+Pulse checks files roughly every six seconds and refreshes the list of local names about once a minute. You can start the application directly in desktop mode with `Harten.Daybreak.exe --desktop`.
+
+| State | What the local record indicates |
+| --- | --- |
+| Active | Recent activity in an open turn. A scheduled sleep also counts as active until its expected wake time. |
+| Waiting | A recent recognised input or approval request. Confirm any action in Codex. |
+| Idle | Last turn ended or was interrupted. This includes unloaded threads. |
+| Stale | An open turn or input request has no new activity for over ten minutes, allowing for scheduled sleeps. |
+| Error | A failed turn was recorded. |
+| Unknown | The selected file or a readable activity record is missing. |
+
+Updates are short excerpts of visible assistant messages. If the most recent turn ended silently, a previous report may appear with its own date and an **Earlier update** label. The timestamp on the row refers to the latest activity. A status is an estimate from local records. Check Codex for authoritative approvals, runtime state and job completion.
+
+### Local data and compatibility
+
+Pulse uses the local `sessions` directory and optional `session_index.jsonl` under `CODEX_HOME`, defaulting to `%USERPROFILE%\.codex`. It discovers local rollout files by ID. For the selected threads it reads up to the last 1 MiB of each changed file and caches a small result in memory. The layout and event formats are implementation details that may change across Codex versions. Archived, cloud-only and unsaved sessions without local rollouts are outside its scope.
+
+Daybreak saves the selection and privacy preference in the existing settings file. It sends no session data to a network service, makes no model requests and does not modify Codex files or control agents. The reader excludes prompts, reasoning and tool output from display. Filters reduce common sensitive text in excerpts, but titles and assistant messages can still contain confidential information. Use **Private display** to hide them.
 
 ## What works
 
@@ -54,7 +82,7 @@ dotnet publish Daybreak.csproj -c Release -r win-x64 --self-contained false -p:P
 .\artifacts\Harten.Daybreak.exe --render example.png
 ```
 
-The offline checks cover profile persistence, malformed weather responses and simulated wallpaper changes. The render command writes a new PNG with sample data. Use a fresh output filename. The executable requires a compatible [Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+The offline checks cover profile persistence, synthetic Codex sessions, privacy, malformed weather responses and simulated wallpaper changes. The render command writes a new PNG with sample data without loading your profile or Codex sessions. Use a fresh output filename. The executable requires a compatible [Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ## Contributing
 

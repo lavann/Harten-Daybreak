@@ -14,6 +14,7 @@ try
     CheckProfile();
     CheckWeather();
     CheckWallpaper();
+    PulseChecks.Run(folder, Expect);
 }
 finally
 {
@@ -33,7 +34,8 @@ void CheckProfile()
 {
     string path = Path.Combine(folder, "state.json");
     Profile defaults = Profile.Load(folder);
-    Expect(!defaults.Weather && defaults.Tasks.Count == 0 && !File.Exists(path), "clean start with weather off");
+    Expect(!defaults.Weather && defaults.Tasks.Count == 0 && defaults.PulseThreads.Length == 0 && !File.Exists(path),
+        "clean start with weather off and no selected agents");
 
     var sample = defaults with
     {
@@ -41,12 +43,14 @@ void CheckProfile()
         Edited = new DateTimeOffset(2024, 2, 29, 18, 30, 0, TimeSpan.FromHours(1)),
         Tasks = ["One", "Two", "Three"],
         LightHeading = true, HideDock = true, Weather = true,
-        City = "São Paulo", Latitude = -23.55, Longitude = -46.63, Scale = 1.25
+        City = "São Paulo", Latitude = -23.55, Longitude = -46.63, Scale = 1.25,
+        PulseThreads = ["aaaaaaaa-0000-4000-8000-000000000001"], PulsePrivate = true
     };
     sample.Save(folder);
     Profile loaded = Profile.Load(folder);
     Expect(loaded.Tasks.SequenceEqual(sample.Tasks), "reminders keep their order");
-    Expect((loaded with { Tasks = sample.Tasks }) == sample, "profile fields round trip");
+    Expect(loaded.PulseThreads.SequenceEqual(sample.PulseThreads), "agent selection round trip");
+    Expect((loaded with { Tasks = sample.Tasks, PulseThreads = sample.PulseThreads }) == sample, "profile fields round trip");
     (sample with { Note = "", Tasks = [], Scale = 0.75 }).Save(folder);
     Expect(Profile.Load(folder) is { Note: "", Tasks.Count: 0, Scale: 0.75 }, "edits replace old state");
     Expect(Directory.EnumerateFiles(folder).Count() == 1, "save leaves no temporary files");
@@ -55,6 +59,8 @@ void CheckProfile()
     {
         "{", "null", """{"Note":null}""", """{"Tasks":[null]}""",
         """{"Scale":1.26}""", """{"Scale":0.74}""", """{"Latitude":-91}""", """{"Longitude":181}""",
+        """{"PulseThreads":null}""", """{"PulseThreads":["not-an-id"]}""", """{"PulseThreads":[null]}""",
+        JsonSerializer.Serialize(new { PulseThreads = Enumerable.Repeat(sample.PulseThreads[0], 101).ToArray() }),
         JsonSerializer.Serialize(new { Tasks = Enumerable.Repeat("task", 101).ToArray() }),
         JsonSerializer.Serialize(new { Tasks = new[] { new string('a', 181) } }),
         JsonSerializer.Serialize(new { Note = new string('x', 4001) })

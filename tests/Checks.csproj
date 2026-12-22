@@ -8,6 +8,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Services/AgentPulse.cs" Link="AgentPulse.cs" />
     <Compile Include="../Services/Profile.cs" Link="Profile.cs" />
     <Compile Include="../Services/Signals.cs" Link="Signals.cs" />
     <Compile Include="../Services/Wallpaper.cs" Link="Wallpaper.cs" />

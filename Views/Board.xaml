@@ -3,6 +3,7 @@
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="clr-namespace:Daybreak"
  ClipToBounds="True">
  <d:DayHeading x:Name="Heading" Width="720" Height="62" Ink="#07111E" IsHitTestVisible="False"/>
+ <d:PulseTile x:Name="AgentTile" Visibility="Hidden"/>
  <Grid x:Name="LeftGroup" Width="316" Height="316">
   <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="12"/><RowDefinition/></Grid.RowDefinitions>
   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>

@@ -1,6 +1,7 @@
 using System;
 using System.Globalization;
 using System.IO;
+using System.Threading.Tasks;
 using System.Windows;
 
 namespace Daybreak;
@@ -22,7 +23,44 @@ internal partial class Settings : Window
         Place.Text = state.City;
         Lat.Text = state.Latitude.ToString(CultureInfo.InvariantCulture);
         Lon.Text = state.Longitude.ToString(CultureInfo.InvariantCulture);
+        UpdatePulseLabel();
         RefreshButtons();
+    }
+
+    private void UpdatePulseLabel() => PulseLabel.Text = Result.PulseThreads.Length == 0
+        ? "Off · Select local Codex threads to get started."
+        : $"{Result.PulseThreads.Length} selected · " + (Result.PulsePrivate ? "Counts only" : "Show updates");
+
+    private async void ChooseThreads(object sender, RoutedEventArgs e)
+    {
+        Configure.IsEnabled = false;
+        try
+        {
+            if (await SelectPulse(this, Result) is { } next)
+            {
+                Result = next;
+                UpdatePulseLabel();
+            }
+        }
+        finally { Configure.IsEnabled = true; }
+    }
+
+    internal static async Task<Profile?> SelectPulse(Window? owner, Profile current)
+    {
+        try
+        {
+            var choices = await Task.Run(new AgentPulse().Choices);
+            if (owner != null && !owner.IsVisible) return null;
+            var picker = new PulseSetup(owner, choices, current.PulseThreads, current.PulsePrivate);
+            return picker.ShowDialog() == true
+                ? current with { PulseThreads = picker.Selected.ToArray(), PulsePrivate = picker.Privacy }
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            MessageBox.Show("Could not read your local Codex sessions. Check CODEX_HOME and file access.", "Agent Pulse");
+            return null;
+        }
     }
 
     private void RefreshButtons() => RestoreButton.IsEnabled = Wallpaper.CanRestore(Profile.Folder);

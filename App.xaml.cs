@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,11 @@ public partial class App : Application
 {
     private Profile _profile = new();
     private readonly MachineMeter _meter = new();
+    private AgentPulse _reader = new();
+    private PulseDetails? _details;
+    private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
+    private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
+    private bool _readingPulse;
     private readonly List<DesktopHost> _hosts = [];
     private readonly DispatcherTimer _pulse = new() { Interval = TimeSpan.FromSeconds(2) };
     private Board _board = null!;
@@ -75,13 +81,17 @@ public partial class App : Application
         {
             if (Keyboard.Modifiers != ModifierKeys.Control) return;
             if (key.Key == Key.K) Dispatch("search");
+            else if (key.Key == Key.P) Dispatch("pulse");
             else if (key.Key == Key.OemComma) Dispatch("settings");
             else return;
             key.Handled = true;
         };
         MainWindow = _preview;
         CreateTray();
+        bool desktopStart = e.Args is ["--desktop"];
+        if (desktopStart) _preview.ShowActivated = false;
         _preview.Show();
+        if (desktopStart) ShowDesktop();
         _pulse.Tick += Pulse;
         _pulse.Start();
         Pulse(null, EventArgs.Empty);
@@ -101,11 +111,18 @@ public partial class App : Application
         board.ShowProfile(new Profile
         {
             Weather = true, Tasks = ["Morning walk", "Water plants", "Buy coffee"],
+            PulseThreads = ["sample"],
             Note = "Take the long way home by the lake.",
             Edited = new DateTimeOffset(new DateTime(2025, 10, 14, 8, 16, 0, DateTimeKind.Local))
         }, false);
         board.Tick(new DateTime(2025, 10, 14, 8, 21, 0));
         board.ShowWeather(new Forecast(13, 3));
+        board.AgentTile.Update(new PulseSnapshot([
+            new("a", "Design system", "Active", "Checking colour contrast in dark mode", null),
+            new("b", "Release notes", "Active", "Summarising changes since Friday", null),
+            new("c", "Calendar", "Idle", "Tests passed", null),
+            new("d", "Navigation", "Idle", "Review complete", null)
+        ], DateTimeOffset.Now, null), false);
         board.Readings([9, 61, 42, 2]);
         var size = new Size(1728, 972);
         board.Measure(size);
@@ -127,6 +144,8 @@ public partial class App : Application
         void Add(string label, string command) => menu.Items.Add(label, null, (_, _) => Dispatcher.InvokeAsync(() => Dispatch(command)));
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
+        Add("Agent Pulse", "pulse");
+        Add("Choose Codex threads", "choose");
         Add("Settings", "settings");
         menu.Items.Add(new Forms.ToolStripSeparator());
         Add("Quit Harten Daybreak", "exit");
@@ -134,7 +153,7 @@ public partial class App : Application
         _tray.DoubleClick += (_, _) => Dispatcher.InvokeAsync(() => Dispatch("preview"));
     }
 
-    private void Dispatch(string key)
+    private async void Dispatch(string key)
     {
         if (_dialogOpen) return;
         _dialogOpen = true;
@@ -142,6 +161,20 @@ public partial class App : Application
         {
             switch (key)
             {
+                case "pulse" when _profile.PulseThreads.Length > 0:
+                    _details = new PulseDetails(DialogOwner, _profile.PulsePrivate, () => Dispatch("choose"));
+                    _details.Update(_snapshot);
+                    try { _details.ShowDialog(); }
+                    finally { _details = null; }
+                    break;
+                case "pulse":
+                case "choose":
+                    if (await Settings.SelectPulse(DialogOwner, _profile) is { } changes && Commit(changes))
+                    {
+                        if (Desktop) ShowDesktop();
+                        RefreshAgents();
+                    }
+                    break;
                 case "switch": if (Desktop) ShowPreview(); else ShowDesktop(); break;
                 case "preview": ShowPreview(); break;
                 case "desktop": ShowDesktop(); break;
@@ -188,6 +221,13 @@ public partial class App : Application
             MessageBox.Show("Daybreak could not save your changes. Check free space and access to\n" + Profile.Folder, "Harten Daybreak");
             return false;
         }
+        if (next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads))
+        {
+            _reader = new AgentPulse();
+            _nextPulse = DateTimeOffset.MinValue;
+            _snapshot = new([], DateTimeOffset.Now, null);
+            _board.AgentTile.Update(_snapshot, next.PulsePrivate);
+        }
         _profile = next;
         _board.ShowProfile(next, Desktop);
         return true;
@@ -200,6 +240,7 @@ public partial class App : Application
         _board.ShowProfile(_profile, true);
         _area = SystemParameters.WorkArea;
         var rects = Board.Layout(_area.Width, _area.Height, _profile.Scale);
+        _board.PositionWhenDisabled(rects);
         for (int i = 0; i < _board.Groups.Length; i++)
         {
             var group = _board.Groups[i];
@@ -236,11 +277,37 @@ public partial class App : Application
     {
         _board.Tick(DateTime.Now);
         if (Desktop && !_dialogOpen && _area != SystemParameters.WorkArea) ShowDesktop();
+        RefreshAgents();
         if (_profile.Weather && DateTimeOffset.UtcNow >= _nextForecast) RefreshWeather();
         if (_sampling || (!Desktop && _preview.WindowState == WindowState.Minimized)) return;
         _sampling = true;
         try { _board.Readings(await Task.Run(_meter.Sample)); }
         finally { _sampling = false; }
+    }
+
+    private async void RefreshAgents()
+    {
+        var now = DateTimeOffset.UtcNow;
+        if (_readingPulse || _profile.PulseThreads.Length == 0 ||
+            (now < _nextPulse && _nextPulse - now < TimeSpan.FromSeconds(10))) return;
+        _nextPulse = now.AddSeconds(5);
+        var reader = _reader;
+        var profile = _profile;
+        _readingPulse = true;
+        PulseSnapshot snapshot;
+        try
+        {
+            snapshot = await Task.Run(() => reader.Read(profile.PulseThreads, profile.PulsePrivate, now));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            snapshot = new([], now, "Could not read local sessions. Check CODEX_HOME and file access.");
+        }
+        finally { _readingPulse = false; }
+        if (_reader != reader || Dispatcher.HasShutdownStarted) return;
+        _snapshot = snapshot;
+        _board.AgentTile.Update(snapshot, profile.PulsePrivate);
+        _details?.Update(snapshot);
     }
 
     private async void RefreshWeather()

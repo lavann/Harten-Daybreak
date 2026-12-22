@@ -7,7 +7,7 @@ using System.Windows.Media;
 
 namespace Daybreak;
 
-// Four ordinary tool windows keep the unused parts of the desktop accessible.
+// Separate tool windows keep the unused parts of the desktop accessible.
 // Explorer owns the real taskbar and desktop throughout.
 internal sealed class DesktopHost : Window
 {

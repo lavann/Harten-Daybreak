@@ -24,7 +24,7 @@ internal partial class Board : Canvas
     internal Board()
     {
         InitializeComponent();
-        Groups = [Heading, LeftGroup, RightGroup, Dock];
+        Groups = [Heading, LeftGroup, RightGroup, Dock, AgentTile];
         foreach (var group in Groups)
             group.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) =>
             {
@@ -54,9 +54,10 @@ internal partial class Board : Canvas
         Mode.Text = desktop ? "Preview" : "Desktop mode";
         ModeButton.ToolTip = desktop ? "Return to the preview window" : "Place widgets on your desktop";
         Dock.Visibility = desktop && profile.HideDock ? Visibility.Hidden : Visibility.Visible;
+        AgentTile.Visibility = profile.PulseThreads.Length == 0 ? Visibility.Hidden : Visibility.Visible;
         Keys.Visibility = desktop ? Visibility.Collapsed : Visibility.Visible;
         if (desktop)
-            foreach (var tile in new[] { CalendarTile, WeatherTile, MeterTile, NoteTile, ReminderTile })
+            foreach (var tile in new[] { CalendarTile, WeatherTile, MeterTile, NoteTile, ReminderTile, AgentTile })
                 tile.ClearValue(Control.BackgroundProperty);
         NoteText.Text = string.IsNullOrWhiteSpace(profile.Note) ? "Click to write a note" : profile.Note;
         NoteDate.Text = profile.Note.Length == 0 ? "" : profile.Edited?.ToLocalTime().ToString("d MMM  ·  HH:mm", English) ?? "";
@@ -150,12 +151,14 @@ internal partial class Board : Canvas
         var left = Math.Min(.074 * w, (w - 2 * 316 * scale) / 4);
         var right = Math.Min(.061 * w, (w - 2 * 316 * scale) / 4);
         var bottom = h - 64 * scale;
-        var y = Math.Min(.575 * h, bottom - 346 * scale);
+        var y = Math.Min(.575 * h, bottom - 362 * scale);
+        var rightX = w - right - 316 * scale;
         return [
             new Rect((w - 720 * scale) / 2, .165 * h, 720 * scale, 62 * scale),
             new Rect(left, y, 316 * scale, 316 * scale),
-            new Rect(w - right - 316 * scale, y + 91 * scale, 316 * scale, 152 * scale),
-            new Rect((w - 790 * scale) / 2, bottom, 790 * scale, 52 * scale)
+            new Rect(rightX, y + 179 * scale, 316 * scale, 152 * scale),
+            new Rect((w - 790 * scale) / 2, bottom, 790 * scale, 52 * scale),
+            new Rect(rightX, y - 15 * scale, 316 * scale, 182 * scale)
         ];
     }
 
@@ -174,7 +177,7 @@ internal partial class Board : Canvas
         return image;
     }
 
-    private void Frost(Button tile, Rect group, double x, double y, double width)
+    private void Frost(Button tile, Rect group, double x, double y, double width, double height = 152)
     {
         double s = group.Width / 316;
         double ratio = Math.Max(ActualWidth / _frost.PixelWidth, ActualHeight / _frost.PixelHeight);
@@ -182,14 +185,14 @@ internal partial class Board : Canvas
         var backing = new ImageBrush(_frost)
         {
             Viewbox = new Rect(((w - ActualWidth) / 2 + group.X + x * s) / w,
-                               ((h - ActualHeight) / 2 + group.Y + y * s) / h, width * s / w, 152 * s / h),
+                               ((h - ActualHeight) / 2 + group.Y + y * s) / h, width * s / w, height * s / h),
             Stretch = Stretch.Fill
         };
         var tint = new LinearGradientBrush(Color.FromArgb(188, 250, 251, 254), Color.FromArgb(166, 220, 235, 243), 76);
         var panel = new DrawingGroup();
         using (var dc = panel.Open())
         {
-            var bounds = new Rect(0, 0, width, 152);
+            var bounds = new Rect(0, 0, width, height);
             dc.DrawRectangle(backing, null, bounds);
             dc.DrawRectangle(tint, null, bounds);
         }
@@ -201,6 +204,8 @@ internal partial class Board : Canvas
     {
         if (_desktop || ActualWidth <= 0 || ActualHeight <= 0) return;
         var rects = Layout(ActualWidth, ActualHeight, _profile.Scale);
+        PositionWhenDisabled(rects);
+        if (AgentTile.Visibility == Visibility.Visible) Frost(AgentTile, rects[4], 0, 0, 316, 182);
         Frost(CalendarTile, rects[1], 0, 0, 152);
         Frost(WeatherTile, rects[1], 164, 0, 152);
         Frost(MeterTile, rects[1], 0, 164, 316);
@@ -214,6 +219,12 @@ internal partial class Board : Canvas
             SetTop(group, r.Y);
             group.LayoutTransform = new ScaleTransform(r.Width / group.Width, r.Height / group.Height);
         }
+    }
+
+    internal void PositionWhenDisabled(Rect[] rects)
+    {
+        if (AgentTile.Visibility != Visibility.Visible)
+            rects[2].Offset(0, -88 * rects[2].Width / 316);
     }
 }
 

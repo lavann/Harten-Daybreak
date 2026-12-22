@@ -18,6 +18,8 @@ internal sealed record Profile
     public double Latitude { get; init; } = 51.507;
     public double Longitude { get; init; } = -0.128;
     public double Scale { get; init; } = 1;
+    public string[] PulseThreads { get; init; } = [];
+    public bool PulsePrivate { get; init; }
     internal const int NoteLimit = 4000, ItemLimit = 100, ItemLength = 180;
 
     internal static string Folder => Path.Combine(
@@ -30,6 +32,8 @@ internal sealed record Profile
         var state = JsonSerializer.Deserialize<Profile>(File.ReadAllText(path));
         if (state == null || state.Note == null || state.Note.Length > NoteLimit ||
             state.Tasks == null || state.Tasks.Count > ItemLimit || state.Tasks.Any(t => t == null || t.Length > ItemLength) ||
+            state.PulseThreads == null || state.PulseThreads.Length > 100 ||
+            state.PulseThreads.Any(id => !Guid.TryParseExact(id, "D", out _)) ||
             state.City == null || state.Scale is < .75 or > 1.25 || Math.Abs(state.Latitude) > 90 ||
             Math.Abs(state.Longitude) > 180) throw new InvalidDataException("Check the Daybreak settings file.");
         return state;
