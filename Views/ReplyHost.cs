@@ -43,7 +43,8 @@ public partial class App
         var question = _attention.Items.SingleOrDefault(i => i.Agent.Id == agent && i.QuestionKey == key && i.CanAnswer);
         if (question == null) return;
         Dispatch("attention");
-        if (_attentionDetails?.IsVisible == true) AnswerQuestion(question);
+        if (_attentionDetails?.IsVisible == true && _attentionDetails.RevealQuestion(question))
+            AnswerQuestion(question);
     }
 
     private async void AnswerQuestion(AttentionItem item)

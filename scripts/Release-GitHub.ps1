@@ -45,7 +45,9 @@ function Publish-DaybreakVersion {
     }
 
     function Assert-ReleaseIdentity($Release) {
-        if (!$Release.id -or $Release.tag_name -cne $tag -or $Release.target_commitish -cne $Commit -or
+        # GitHub can report the default branch when the tag already exists.
+        # Test-TagTarget checks the commit the remote tag actually resolves to.
+        if (!$Release.id -or $Release.tag_name -cne $tag -or $Release.target_commitish -cnotin $Commit, 'main' -or
             $Release.prerelease -or $Release.name -cne $title -or
             ($Release.body -replace '\r\n', "`n").Trim() -cne ($Notes -replace '\r\n', "`n").Trim()) {
             throw "Conflicting GitHub Release for $tag. Check the target commit and notes."
@@ -66,6 +68,7 @@ function Publish-DaybreakVersion {
         if (!$tagExists) { throw "Release $tag has no matching tag." }
         Assert-ReleaseIdentity $release
         if (!$release.draft) {
+            Assert-ReleaseAssets $release -Complete
             Write-Output "$tag is already published at $Commit. Leaving it unchanged."
             return
         }

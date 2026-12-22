@@ -98,6 +98,7 @@ try {
     Assert-Rejected $publish 'Interrupted upload'
     Assert-Check ($state.Release.draft -and $state.Release.assets.Count -eq 1) 'Interrupted release must remain a draft.'
     $state.FailUpload = $false
+    $state.Release.target_commitish = 'main'
     $first = $state.Release.assets[0]
     $valid = $first.digest
     $first.digest = 'incorrect'
@@ -108,6 +109,10 @@ try {
     $writes = $state.Writes
     & $publish | Out-Null
     Assert-Check ($state.Writes -eq $writes) 'Published release was overwritten.'
+    $first.digest = 'wrong-after-publication'
+    Assert-Rejected $publish 'mismatched asset'
+    $first.digest = $valid
+    Assert-Check ($state.Writes -eq $writes) 'Published assets were overwritten.'
     $state.Annotation.object.sha = 'a' * 40
     Assert-Rejected $publish 'points elsewhere'
     Assert-Check ($state.Writes -eq $writes) 'Conflicting tag was overwritten.'

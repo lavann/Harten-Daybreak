@@ -4,6 +4,20 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 0.9.3 - 2026-12-22
+
+### Added
+
+- In **My Attention**, select **Decisions**, **Errors** or **To review** to narrow the list. The counts, desktop widget and sidebar still show the full inbox.
+- Press **Ctrl+F** to search agent names, questions and updates. Combine words or use a short name such as `H12` for Hart 12. **Esc** clears the filters. Search text stays in the window and is never saved.
+- If a filter hides a decision, **Show hidden decisions** takes you to the full decisions list. Opening a question from the desktop also reveals it in My Attention.
+
+### Fixed
+
+- Keep the same agent labels when filtering conversations with identical names. Keep keyboard focus on the answer action when a reply changes to **Queued**.
+
+[Release](https://github.com/lavann/Harten-Daybreak/releases/tag/v0.9.3) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v0.9.3)
+
 ## 0.9.2 - 2026-12-22
 
 ### Added

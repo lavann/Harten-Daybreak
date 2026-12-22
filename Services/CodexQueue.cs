@@ -30,7 +30,8 @@ internal static class CodexQueue
             string? body = answer == null ? null : QuestionReply.Format(target, answer);
             var hello = await rpc.Request("initialize", new
             {
-                clientInfo = new { name = "harten_daybreak", title = "Harten Daybreak", version = "0.9.2" },
+                clientInfo = new { name = "harten_daybreak", title = "Harten Daybreak",
+                    version = typeof(CodexQueue).Assembly.GetName().Version!.ToString(3) },
                 capabilities = new { experimentalApi = true }
             }, stop);
             if (!SamePath(home, TurnSample.Field(hello, "codexHome"))) return QueueResult.Unavailable;

@@ -146,9 +146,17 @@ Click the **bell** on the toolbar or the widget heading to see the whole list. W
 | Errors | A failed turn or an error reported by a local feed. |
 | Ready to review | A completed turn with a fresh final report from the past 24 hours, or an explicit completion from a local feed. A silent finish, interrupted turn or earlier update does not qualify. |
 
-![My Attention in Harten colours with one fictional decision, one build error and one completed report](docs/my-attention.png)
+![My Attention with category filters, search, one fictional question, one build error and one completed report](docs/my-attention.png)
 
 **Open in Codex** takes you to the conversation. Opening it leaves the item on the list. **Mark reviewed** hides that error or report locally across restarts. **Undo review** reverses the most recent mark during this session. A newer report can appear again. Decisions cannot be marked reviewed.
+
+### Filter My Attention
+
+Select **Decisions**, **Errors** or **To review** to narrow the list. **All** searches across categories. The counts at the top, on the bell and in the desktop widget always cover the full inbox. New items appear as the list updates.
+
+Press **Ctrl+F** to search names, questions, status labels and updates. Every word must match the same item. For example, `R12 build` finds a build mentioned by Reviewer 12. Search stays in the current window and is unavailable in **Private display**.
+
+If a decision is outside the results, select **Show 1 hidden decision** (or the displayed count) to see all decisions. Clicking a question on the desktop brings that exact question into view. **Clear filters** or **Esc** restores the full inbox. Press **Esc** again to close the window.
 
 ### Answer from My Attention
 

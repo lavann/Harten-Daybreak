@@ -12,6 +12,7 @@
     <Compile Include="../Services/AgentPulse.cs" Link="AgentPulse.cs" />
     <Compile Include="../Services/AgentProviders.cs" Link="AgentProviders.cs" />
     <Compile Include="../Services/Attention.cs" Link="Attention.cs" />
+    <Compile Include="../Services/AttentionFilter.cs" Link="AttentionFilter.cs" />
     <Compile Include="../Services/QuestionEvents.cs" Link="QuestionEvents.cs" />
     <Compile Include="../Services/QuestionTracker.cs" Link="QuestionTracker.cs" />
     <Compile Include="../Services/QuestionReply.cs" Link="QuestionReply.cs" />
