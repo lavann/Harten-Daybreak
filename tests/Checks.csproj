@@ -16,5 +16,6 @@
     <Compile Include="../Services/Wallpaper.cs" Link="Wallpaper.cs" />
     <Compile Include="../Services/Workspace.cs" Link="Workspace.cs" />
     <Compile Include="../Services/WorkspaceLayout.cs" Link="WorkspaceLayout.cs" />
+    <Compile Include="../Services/ChromeProfiles.cs" Link="ChromeProfiles.cs" />
   </ItemGroup>
 </Project>

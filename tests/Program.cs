@@ -15,6 +15,7 @@ try
     CheckProfiles();
     CheckWidgetPositions();
     WorkspaceLayoutChecks.Run(Expect);
+    ChromeProfileChecks.Run(folder, Expect);
     CheckWorkspaces();
     CheckIndependentSizing();
     CheckWeather();

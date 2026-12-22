@@ -30,9 +30,10 @@ internal static class WorkspaceWindows
         var windows = new List<LiveWindow>();
         var handles = new List<nint>();
         // Keep COM calls out of the native enumeration callback.
-        EnumWindows((hwnd, _) => { handles.Add(hwnd); return true; }, 0);
+        if (!EnumWindows((hwnd, _) => { handles.Add(hwnd); return true; }, 0))
+            throw new InvalidOperationException("Windows could not enumerate the desktop.");
         var desktops = DesktopManager();
-        if (desktops == null) return windows;
+        if (desktops == null) throw new InvalidOperationException("Windows could not identify the current desktop.");
         try
         {
             foreach (nint hwnd in handles)

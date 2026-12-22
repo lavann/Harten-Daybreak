@@ -30,14 +30,20 @@ internal sealed class WorkspaceEditor : Window
     private readonly string _id;
     private readonly DateTimeOffset? _originalCapture;
     private bool _selecting;
+    private readonly Dictionary<string,string> _chrome;
+    private readonly bool _privacy;
 
     internal Workspace? Result { get; private set; }
     internal Func<string, bool>? NameInUse { get; set; }
 
     internal WorkspaceEditor(Window owner, IReadOnlyList<LiveWindow> windows, Workspace? existing, bool recapture, bool privacy)
     {
+        _privacy = privacy;
         bool update = existing != null && recapture;
         bool edit = existing != null && !recapture;
+        bool hasChrome = edit ? existing!.Windows.Any(w => w.App == ChromeProfiles.Browser) :
+            windows.Any(w => w.Info.App == ChromeProfiles.Browser);
+        _chrome = hasChrome ? ChromeProfiles.Discover(AppCatalog.ChromeModels()) : new();
         _id = existing?.Id ?? Guid.NewGuid().ToString("D");
         _originalCapture = edit ? existing!.Saved : null;
         Title = "Workspaces · Daybreak Start";
@@ -174,7 +180,10 @@ internal sealed class WorkspaceEditor : Window
         string caption = title?.ReplaceLineEndings(" ").Replace('\t', ' ').Trim() ?? "";
         if (caption == window.App) caption = "";
         var info = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        info.Children.Add(Text(window.App, Theme.Ink, 14, true));
+        bool chrome = window.App == ChromeProfiles.Browser;
+        string? profile = chrome ? _chrome.GetValueOrDefault(window.AppKey) : null;
+        string app = profile != null && !_privacy ? $"{window.App} · {profile}" : window.App;
+        info.Children.Add(Text(app, Theme.Ink, 14, true));
         if (caption.Length > 0) info.Children.Add(Text(caption, Theme.Muted, 13));
         var details = new StackPanel { Margin = new Thickness(12, 0, 0, 0) };
         var monitor = Text(display, Theme.Ink, 13);
@@ -191,8 +200,9 @@ internal sealed class WorkspaceEditor : Window
             IsChecked = true, Content = content, TabIndex = 3, Cursor = Cursors.Hand, VerticalContentAlignment = VerticalAlignment.Center,
             HorizontalContentAlignment = HorizontalAlignment.Stretch, Foreground = Theme.Ink
         };
-        string name = caption.Length > 0 ? $"{window.App}, {caption}" : window.App;
-        string mapping = window.CatalogId == null ? "Existing windows only" : "Windows catalogue match";
+        string name = caption.Length > 0 ? $"{app}, {caption}" : app;
+        string mapping = profile != null ? "Opens this Chrome profile with a blank tab" :
+            chrome || window.CatalogId == null ? "Existing windows only" : "Windows catalogue match";
         AutomationProperties.SetName(include, $"{name}, {display}, {size}, {state}");
         AutomationProperties.SetHelpText(include, mapping);
         include.ToolTip = $"{name}\n{display} · {size} · {state}\n{mapping}";
@@ -227,7 +237,10 @@ internal sealed class WorkspaceEditor : Window
     {
         if (_selecting) return;
         int selected = _choices.Count(x => x.Include.IsChecked == true);
-        int mapped = _choices.Count(x => x.Include.IsChecked == true && x.Window.CatalogId != null);
+        int chrome = _choices.Count(x => x.Include.IsChecked == true && x.Window.App == ChromeProfiles.Browser &&
+            _chrome.ContainsKey(x.Window.AppKey));
+        int mapped = chrome + _choices.Count(x => x.Include.IsChecked == true &&
+            x.Window.App != ChromeProfiles.Browser && x.Window.CatalogId != null);
         _count.Text = $"{selected} of {_choices.Count} selected";
         _all.IsEnabled = selected < _choices.Count;
         _none.IsEnabled = selected > 0;
@@ -240,6 +253,7 @@ internal sealed class WorkspaceEditor : Window
             : selected > 256 ? "Choose up to 256 windows for one workspace."
             : name.Any(char.IsControl) ? "Remove line breaks and control characters from the workspace name."
             : selected == 0 ? "Select a window to include it in the layout."
+            : chrome > 0 ? $"{mapped} of {selected} can reopen. Chrome opens a blank window for each missing profile."
             : selected == 1 && mapped == 1 ? "The selected window matches an app in the Windows catalogue."
             : selected == 1 ? "No match for this window in the Windows app catalogue."
             : $"The Windows app catalogue matches {mapped} of {selected} selected windows.";

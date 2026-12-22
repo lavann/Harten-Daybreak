@@ -61,20 +61,32 @@ internal static class WorkspaceRestore
         await AppCatalog.GetAsync(token);
         var open = WorkspaceWindows.Capture();
         var pending = new HashSet<string>();
-        foreach (var group in saved.GroupBy(w => w.AppKey))
+        var models = AppCatalog.ChromeModels();
+        foreach (var chosen in ChromeProfiles.Missing(saved, open.Select(w => w.Info)))
         {
             token.ThrowIfCancellationRequested();
-            if (open.Any(w => w.Info.AppKey == group.Key)) continue;
-            var chosen = group.First();
+            if (chosen.App == ChromeProfiles.Browser)
+            {
+                // Launch only the exact saved Chrome profile, never generic Chrome.
+                if (WorkspaceWindows.Capture().Any(w => w.Info.AppKey == chosen.AppKey)) continue;
+                if (ChromeProfiles.Open(chosen, models)) pending.Add(chosen.AppKey);
+                continue;
+            }
             if (chosen.CatalogId == null || AppCatalog.ForWindow(chosen.AppKey) is not { } app ||
                 chosen.CatalogId != app.Id) continue;
             // Once per app. Never use an argument, path, URL or command from a snapshot.
-            if (AppCatalog.Launch(app)) pending.Add(group.Key);
+            if (AppCatalog.Launch(app)) pending.Add(chosen.AppKey);
         }
-        for (int attempt = 0; attempt < 32 && pending.Count > 0; attempt++)
+        // Chrome may hand off to an existing process. Wait for a stable native
+        // window with the requested profile, not just any new browser process.
+        var previous = new HashSet<string>();
+        for (int attempt = 0; attempt < 48 && pending.Count > 0; attempt++)
         {
             await Task.Delay(250, token);
-            foreach (var current in WorkspaceWindows.Capture()) pending.Remove(current.Info.AppKey);
+            var visible = WorkspaceWindows.Capture().Select(w => w.Info).ToArray();
+            foreach (var current in visible)
+                if (previous.Contains(current.SessionKey)) pending.Remove(current.AppKey);
+            previous = visible.Select(x => x.SessionKey).ToHashSet();
         }
     }
 
@@ -122,7 +134,7 @@ internal static class WorkspaceRestore
                         w.Info.AppKey == earlier.Info.AppKey && w.Info.SessionKey == earlier.Info.SessionKey);
                     if (actual != null && AtTarget(actual.Info, saved[i].State, targets[i])) confirmed.Add(i);
                 }
-                if (confirmed.Count == accepted.Count) break;
+                if (confirmed.Count == accepted.Count && (!reopen || pass > 0)) break;
             }
             var visible = accepted.Where(i => confirmed.Contains(i) && saved[i].State != "Minimized").ToList();
             foreach (int i in visible) WorkspaceWindows.Raise(current[matches[i]], i == visible[^1]);

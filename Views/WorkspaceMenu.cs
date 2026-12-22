@@ -62,6 +62,8 @@ internal partial class Launcher
                 Feedback.Text = "Reading open app windows…";
                 live = await WorkspaceRestore.Snapshot(_stop.Token);
             }
+            else if (previous?.Windows.Any(w => w.App == ChromeProfiles.Browser) == true)
+                await AppCatalog.GetAsync(_stop.Token);
             if (_closed) return;
             var editor = new WorkspaceEditor(this, live, previous, capture, _profile.PulsePrivate);
             editor.NameInUse = name => _workspaces.Items.Any(w =>
@@ -146,7 +148,9 @@ internal partial class Launcher
             {
                 Choose("Workspaces");
                 Activate();
-                Notice(result.Summary);
+                Notice(result.Missing == 0 ? result.Summary :
+                    workspace?.Reopen == false ? "Use … → Rename or edit to enable reopening missing apps." :
+                    "Open the missing app or profile manually, then try again.");
             }
             else
             {
