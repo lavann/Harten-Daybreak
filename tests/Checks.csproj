@@ -29,6 +29,8 @@
     <Compile Include="../Services/PulseSize.cs" Link="PulseSize.cs" />
     <Compile Include="../Services/Signals.cs" Link="Signals.cs" />
     <Compile Include="../Services/ControlSystem.cs" Link="ControlSystem.cs" />
+    <Compile Include="../Services/ShellCalculator.cs" Link="ShellCalculator.cs" />
+    <Compile Include="../Services/ShellRecovery.cs" Link="ShellRecovery.cs" />
     <Compile Include="../Services/ControlDevices.cs" Link="ControlDevices.cs" />
     <Compile Include="../Services/ProcessMonitor.cs" Link="ProcessMonitor.cs" />
     <Compile Include="../Services/GpuMonitor.cs" Link="GpuMonitor.cs" />

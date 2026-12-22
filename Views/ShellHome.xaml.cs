@@ -1,0 +1,350 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+
+namespace Daybreak;
+
+// The prototype only hosts built-in windows. VM supervision and Explorer
+// recovery live outside this surface, including the emergency shortcut.
+internal sealed partial class ShellHome : Window
+{
+    private static readonly string[] Keys = ["note", "calc", "monitor"];
+    private readonly Dictionary<string, Window> _tools = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, WindowState> _restore = new(StringComparer.Ordinal);
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
+    private readonly MachineMeter _meter = new();
+    private readonly Stopwatch _elapsed = new();
+    private readonly bool _trial;
+    private Popup? _start;
+    private string? _front;
+    private DateTime _lastDate;
+    private bool _closing, _positioning;
+    internal bool ReturnRequested { get; private set; }
+
+    internal ShellHome(bool trial)
+    {
+        InitializeComponent();
+        _trial = trial;
+        using var icon = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
+        Logo.Source = new IconBitmapDecoder(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad)
+            .Frames.MaxBy(frame => frame.PixelWidth);
+        if (trial)
+        {
+            Title = "Daybreak Shell · VM lab prototype";
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            MinWidth = MinHeight = 0;
+            Left = Top = 0;
+            Width = SystemParameters.PrimaryScreenWidth;
+            Height = SystemParameters.PrimaryScreenHeight;
+            Mode.Text = "VM lab · Explorer in 3:00";
+            Mode.ToolTip = "The supervised trial returns to Explorer within three minutes.";
+            ReturnText.Text = "Return to Explorer";
+            RecoveryKey.Text = "Ctrl+Shift+F11";
+            RecoveryKey.Visibility = Visibility.Visible;
+            AutomationProperties.SetAcceleratorKey(ReturnButton, RecoveryKey.Text);
+        }
+        else
+        {
+            var area = SystemParameters.WorkArea;
+            MinWidth = Math.Min(MinWidth, area.Width);
+            MinHeight = Math.Min(MinHeight, area.Height);
+            Width = Math.Min(Width, Math.Max(MinWidth, area.Width * .92));
+            Height = Math.Min(Height, Math.Max(MinHeight, area.Height * .92));
+        }
+        AutomationProperties.SetName(ReturnButton, ReturnText.Text);
+        ReturnButton.ToolTip = ReturnText.Text + " (Esc)";
+        PaintDock();
+        PreviewKeyDown += HandleKeys;
+        _timer.Tick += (_, _) => Tick();
+        Loaded += (_, _) =>
+        {
+            _elapsed.Start();
+            Tick();
+            _timer.Start();
+        };
+        StateChanged += (_, _) =>
+        {
+            CloseStart();
+            if (WindowState == WindowState.Minimized) _timer.Stop();
+            else if (IsLoaded && !_closing) { Tick(); _timer.Start(); }
+        };
+        Deactivated += (_, _) => CloseStart();
+    }
+
+    private void Tick()
+    {
+        if (_closing) return;
+        var (cpu, memory) = _meter.SampleCpuMemory();
+        Present(DateTime.Now, cpu, memory);
+        Countdown(Home.ActualWidth);
+    }
+
+    private void Countdown(double width)
+    {
+        if (!_trial) return;
+        int left = Math.Max(0, 180 - (int)_elapsed.Elapsed.TotalSeconds);
+        string label = width >= 735 ? "VM lab · Explorer in" : "VM lab ·";
+        Mode.Text = $"{label} {left / 60}:{left % 60:00}";
+    }
+
+    // Shared with offscreen rendering. No device calls or windows opened here.
+    internal void Present(DateTime now, double? cpu, double? memory)
+    {
+        if (_lastDate != now.Date)
+        {
+            _lastDate = now.Date;
+            Heading.Day = now.DayOfWeek;
+            Date.Text = now.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+        }
+        Clock.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        SetMeter(Cpu, CpuFill, cpu);
+        SetMeter(Memory, MemoryFill, memory);
+        AutomationProperties.SetHelpText(MetricsButton, $"CPU {Cpu.Text}, memory {Memory.Text}");
+    }
+
+    private static void SetMeter(TextBlock text, Border fill, double? value)
+    {
+        double? reading = value is double number && double.IsFinite(number) ? Math.Clamp(Math.Round(number), 0, 100) : null;
+        string label = reading.HasValue ? $"{reading:0}%" : "—";
+        if (text.Text == label && fill.RenderTransform is ScaleTransform) return;
+        text.Text = label;
+        fill.RenderTransform = new ScaleTransform((reading ?? 0) / 100, 1);
+    }
+
+    private void Adapt(object sender, SizeChangedEventArgs e)
+    {
+        double width = e.NewSize.Width;
+        Countdown(width);
+        Brand.Visibility = width < (_trial ? 674 : 505) ? Visibility.Collapsed : Visibility.Visible;
+        Prototype.Visibility = width < 495 ? Visibility.Collapsed : Visibility.Visible;
+        NoteLabel.Visibility = CalcLabel.Visibility = MonitorLabel.Visibility =
+            width < 607 ? Visibility.Collapsed : Visibility.Visible;
+        Heading.Height = Math.Clamp(e.NewSize.Height * .074, 31, 78);
+        Widgets.Margin = new Thickness(width < 640 ? 18 : 38, 0, width < 640 ? 18 : 38,
+            e.NewSize.Height < 490 ? 8 : 25);
+        if (_start?.IsOpen == true) CloseStart();
+    }
+
+    internal void ShowStart()
+    {
+        if (_closing) return;
+        if (IsVisible && _start == null)
+        {
+            // A popup keeps Start accessible above our own tool windows.
+            Home.Children.Remove(StartPanel);
+            StartPanel.Margin = new Thickness(0);
+            StartPanel.PreviewKeyDown += HandleKeys;
+            _start = new Popup
+            {
+                PlacementTarget = StartButton, Placement = PlacementMode.Top, VerticalOffset = -9,
+                Child = StartPanel, AllowsTransparency = true, StaysOpen = true
+            };
+        }
+        StartPanel.Visibility = Visibility.Visible;
+        StartButton.Background = Theme.BarAlt;
+        if (_start == null) return;
+        Activate();
+        StartPanel.MaxHeight = Math.Max(80, Desktop.ActualHeight);
+        _start.IsOpen = true;
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_start.IsOpen && !_closing) StartNote.Focus();
+        }, DispatcherPriority.Input);
+    }
+
+    private void CloseStart()
+    {
+        if (_start != null) _start.IsOpen = false;
+        StartPanel.Visibility = Visibility.Collapsed;
+        StartButton.ClearValue(BackgroundProperty);
+    }
+
+    private void StartClick(object sender, RoutedEventArgs e)
+    {
+        if (StartPanel.Visibility == Visibility.Visible) CloseStart();
+        else ShowStart();
+    }
+
+    private void ClickAway(object sender, MouseButtonEventArgs e)
+    {
+        if (!StartButton.IsMouseOver && !StartPanel.IsMouseOver) CloseStart();
+    }
+
+    internal Window? Tool(string key) => _tools.GetValueOrDefault(key);
+
+    internal void OpenTool(string key)
+    {
+        if (_closing || !Keys.Contains(key, StringComparer.Ordinal)) return;
+        CloseStart();
+        if (!_tools.TryGetValue(key, out var window))
+        {
+            window = ShellTools.Open(key);
+            window.Owner = this;
+            window.ShowInTaskbar = false;
+            _tools.Add(key, window);
+            _restore[key] = WindowState.Normal;
+            window.PreviewKeyDown += HandleKeys;
+            window.Activated += (_, _) => { CloseStart(); _front = key; PaintDock(); };
+            window.StateChanged += (_, _) =>
+            {
+                if (_closing) return;
+                if (window.WindowState == WindowState.Minimized)
+                {
+                    // Without Explorer, the default minimised caption would
+                    // otherwise sit over the bottom of the desktop.
+                    if (_front == key) _front = null;
+                    window.Hide();
+                }
+                else _restore[key] = window.WindowState;
+                PaintDock();
+            };
+            window.Closed += (_, _) =>
+            {
+                _tools.Remove(key);
+                _restore.Remove(key);
+                if (_front == key) _front = null;
+                if (!_closing) PaintDock();
+            };
+            if (_trial) PlaceTrialTool(window, key);
+        }
+        if (window.WindowState == WindowState.Minimized) window.WindowState = _restore[key];
+        if (!window.IsVisible) window.Show();
+        window.Activate();
+        PaintDock();
+    }
+
+    private void PlaceTrialTool(Window window, string key)
+    {
+        // Leave both the return control and the dock exposed on the VM display.
+        window.ResizeMode = ResizeMode.CanMinimize;
+        window.WindowStartupLocation = WindowStartupLocation.Manual;
+        double top = (TopBand.ActualHeight > 0 ? TopBand.ActualHeight : 55) + 7;
+        double width = Math.Max(1, (ActualWidth > 0 ? ActualWidth : Width) - 16);
+        double height = Math.Max(1, (Desktop.ActualHeight > 0 ? Desktop.ActualHeight : Height - 160) - 14);
+        window.MinWidth = Math.Min(width, window.MinWidth);
+        window.MinHeight = Math.Min(height, window.MinHeight);
+        window.Width = Math.Min(window.Width, width);
+        window.Height = Math.Min(window.Height, height);
+        double across = key switch { "note" => .29, "calc" => .71, _ => .5 };
+        window.Left = 8 + (width - window.Width) * across;
+        window.Top = top + (height - window.Height) / 2;
+        window.LocationChanged += (_, _) =>
+        {
+            if (_positioning || _closing || window.WindowState != WindowState.Normal) return;
+            _positioning = true;
+            try
+            {
+                window.Left = Math.Clamp(window.Left, 8, 8 + Math.Max(0, width - window.Width));
+                window.Top = Math.Clamp(window.Top, top, top + Math.Max(0, height - window.Height));
+            }
+            finally { _positioning = false; }
+        };
+    }
+
+    private void LaunchClick(object sender, RoutedEventArgs e) => OpenTool((string)((Button)sender).Tag);
+
+    private void DockClick(object sender, RoutedEventArgs e)
+    {
+        string key = (string)((Button)sender).Tag;
+        if (_front == key && Tool(key) is { IsVisible: true } current)
+            current.WindowState = WindowState.Minimized;
+        else OpenTool(key);
+    }
+
+    private void MinimiseAll(object sender, RoutedEventArgs e)
+    {
+        CloseStart();
+        foreach (var window in _tools.Values.ToArray())
+            if (window.IsVisible) window.WindowState = WindowState.Minimized;
+    }
+
+    private void PaintDock()
+    {
+        void Paint(Button button, Border mark, string title, int index)
+        {
+            string key = (string)button.Tag;
+            var window = Tool(key);
+            bool current = _front == key && window?.IsVisible == true;
+            string verb = window == null ? "Open" : current ? "Minimise" : window.IsVisible ? "Switch to" : "Restore";
+            button.Background = current ? Theme.BarAlt : Brushes.Transparent;
+            mark.Visibility = window != null ? Visibility.Visible : Visibility.Hidden;
+            mark.Width = current ? 20 : 7;
+            mark.Background = current ? Theme.BarAccent : Theme.BarMuted;
+            button.ToolTip = $"{verb} {title} · Ctrl+{index} to open";
+            AutomationProperties.SetName(button, $"{verb} {title}");
+            AutomationProperties.SetItemStatus(button, window == null ? "Closed" : current ? "Active" :
+                window.IsVisible ? "Open" : "Minimised");
+        }
+        Paint(NoteButton, NoteMark, "Scratchpad", 1);
+        Paint(CalcButton, CalcMark, "Calculator", 2);
+        Paint(MonitorButton, MonitorMark, "System monitor", 3);
+        HomeButton.IsEnabled = _tools.Values.Any(window => window.IsVisible);
+    }
+
+    private void HandleKeys(object sender, KeyEventArgs e)
+    {
+        if (_closing || e.Handled) return;
+        Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        bool home = sender == this || sender == StartPanel;
+        if (home && key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+        {
+            e.Handled = true;
+            if (e.IsRepeat) return;
+            if (StartPanel.Visibility == Visibility.Visible) { CloseStart(); StartButton.Focus(); }
+            else ReturnToExplorer();
+        }
+        else if (home && key == Key.F4 && Keyboard.Modifiers == ModifierKeys.Alt)
+        {
+            e.Handled = true;
+            ReturnToExplorer();
+        }
+        else if (Keyboard.Modifiers == ModifierKeys.Control && key is Key.D1 or Key.D2 or Key.D3 or Key.Space or Key.Tab)
+        {
+            e.Handled = true;
+            if (e.IsRepeat) return;
+            if (key == Key.Space)
+            {
+                if (StartPanel.Visibility == Visibility.Visible) { CloseStart(); StartButton.Focus(); }
+                else ShowStart();
+            }
+            else if (key == Key.Tab)
+            {
+                var open = Keys.Where(_tools.ContainsKey).ToArray();
+                if (open.Length != 0) OpenTool(open[(Array.IndexOf(open, _front) + 1) % open.Length]);
+            }
+            else OpenTool(Keys[(int)key - (int)Key.D1]);
+        }
+    }
+
+    private void ReturnClick(object sender, RoutedEventArgs e) => ReturnToExplorer();
+
+    internal void ReturnToExplorer()
+    {
+        if (_closing) return;
+        ReturnRequested = _trial;
+        Close();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (e.Cancel) return;
+        _closing = true;
+        _timer.Stop();
+        CloseStart();
+        foreach (var window in _tools.Values.ToArray()) window.Close();
+    }
+}

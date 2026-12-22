@@ -1,0 +1,29 @@
+#requires -Version 7.3
+# CI gate. Do not run an automated desktop switch on a developer's machine or self-hosted runner.
+[CmdletBinding()]
+param([Parameter(Mandatory)] [string] $Executable)
+$ErrorActionPreference = 'Stop'
+if (!$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
+    $env:RUNNER_OS -cne 'Windows') { throw 'A disposable GitHub-hosted Windows VM is required.' }
+$file = Get-Item -LiteralPath $Executable
+if ($file.Name -cnotmatch '^Harten\.Daybreak-v\d+\.\d+\.\d+-win-x64\.exe$' -or
+    $file.VersionInfo.ProductVersion -cne ($file.Name.Split('-')[1].Substring(1) + '+' + $env:GITHUB_SHA)) {
+    throw 'Unexpected package identity.'
+}
+$work = [IO.Directory]::CreateTempSubdirectory('daybreak-vm-check-').FullName
+$report = Join-Path $work 'shell-vm-check.txt'
+$before = (Get-FileHash -LiteralPath $file.FullName).Hash
+$worker = Start-Process -FilePath $file.FullName -ArgumentList '--shell-vm-check' -WorkingDirectory $work -WindowStyle Hidden -PassThru
+if (!$worker.WaitForExit(145000)) { throw 'VM trial timed out. Discard this runner.' }
+if (!(Test-Path -LiteralPath $report)) { throw "No VM evidence was produced. Exit $($worker.ExitCode)." }
+$lines = Get-Content -LiteralPath $report
+$lines | ForEach-Object { Write-Output $_ }
+if ($worker.ExitCode -ne 0) { throw "VM recovery did not pass. Exit $($worker.ExitCode)." }
+foreach ($test in 'return', 'exit', 'stall', 'disconnect') {
+    if (@($lines | Where-Object { $_ -clike "ENTER $test *" }).Count -ne 1 -or
+        @($lines | Where-Object { $_ -clike "PASS $test *" }).Count -ne 1) {
+        throw "Missing or duplicate evidence for $test."
+    }
+}
+if ((Get-FileHash -LiteralPath $file.FullName).Hash -cne $before) { throw 'The package changed during testing.' }
+Write-Output "PASS shell VM recovery gate · SHA256 $before"

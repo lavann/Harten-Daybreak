@@ -1,0 +1,222 @@
+<Window x:Class="Daybreak.ShellHome" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="clr-namespace:Daybreak"
+ Title="Daybreak Shell · Windowed preview" Width="1180" Height="748" MinWidth="520" MinHeight="378"
+ WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" Background="{DynamicResource DbSurface}"
+ Icon="/Assets/Daybreak.ico">
+ <Window.Resources>
+  <Style x:Key="DockAction" TargetType="Button" BasedOn="{StaticResource Flat}">
+   <Setter Property="Foreground" Value="{DynamicResource DbBarInk}"/>
+   <Setter Property="Height" Value="49"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Padding" Value="13,0"/>
+   <Setter Property="HorizontalContentAlignment" Value="Center"/>
+   <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+  </Style>
+  <Style x:Key="DockText" TargetType="TextBlock">
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="Margin" Value="9,0,0,0"/>
+  </Style>
+  <Style x:Key="BarMark" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource DbBarAccent}"/>
+   <Setter Property="VerticalAlignment" Value="Bottom"/>
+   <Setter Property="HorizontalAlignment" Value="Center"/>
+   <Setter Property="Margin" Value="0,0,0,2"/>
+   <Setter Property="CornerRadius" Value="2"/>
+   <Setter Property="Height" Value="3"/>
+   <Setter Property="Width" Value="20"/>
+   <Setter Property="Visibility" Value="Hidden"/>
+  </Style>
+  <Style x:Key="Outline" TargetType="Path">
+   <Setter Property="Width" Value="24"/>
+   <Setter Property="Height" Value="24"/>
+   <Setter Property="StrokeThickness" Value="1.8"/>
+   <Setter Property="StrokeLineJoin" Value="Round"/>
+   <Setter Property="StrokeStartLineCap" Value="Round"/>
+   <Setter Property="StrokeEndLineCap" Value="Round"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="MenuTool" TargetType="Button" BasedOn="{StaticResource Flat}">
+   <Setter Property="Height" Value="54"/>
+   <Setter Property="Padding" Value="10,0"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Background" Value="{DynamicResource DbCard}"/>
+   <Setter Property="Margin" Value="0,3"/>
+   <EventSetter Event="Click" Handler="LaunchClick"/>
+   <Style.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="MenuGlyph" TargetType="TextBlock">
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="FontSize" Value="21"/>
+   <Setter Property="Width" Value="36"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbAccent}"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Muted" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+ </Window.Resources>
+ <Grid Name="Home" ClipToBounds="True" PreviewMouseDown="ClickAway" SizeChanged="Adapt">
+  <Grid.Background>
+   <ImageBrush ImageSource="/Assets/Daybreak.png" Stretch="UniformToFill"/>
+  </Grid.Background>
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="*"/>
+   <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <Border Name="TopBand" Background="{DynamicResource DbDock}" Padding="17,10">
+   <DockPanel LastChildFill="True">
+    <Button DockPanel.Dock="Right" x:Name="ReturnButton" Style="{StaticResource Pill}"
+            Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}"
+            Padding="14,7" Click="ReturnClick" TabIndex="6" FontSize="14">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Text="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center"/>
+      <TextBlock Name="ReturnText" Text="Close preview" VerticalAlignment="Center" Margin="9,0,0,0"/>
+     </StackPanel>
+    </Button>
+    <TextBlock Name="RecoveryKey" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,14,0"
+               FontSize="13" Foreground="{DynamicResource DbBarInk}" Visibility="Collapsed"/>
+    <TextBlock Name="Brand" Text="Daybreak Shell" Foreground="{DynamicResource DbBarInk}" FontSize="17"
+               FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,13,0"/>
+    <Border Name="Prototype" CornerRadius="7" Background="{DynamicResource DbBarAlt}" Padding="9,4" VerticalAlignment="Center" Margin="0,0,12,0">
+     <TextBlock FontSize="12" FontWeight="SemiBold" Text="Prototype" Foreground="{DynamicResource DbBarWarm}"/>
+    </Border>
+    <TextBlock Name="Mode" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource DbBarInk}"
+               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Windowed preview"/>
+   </DockPanel>
+  </Border>
+
+  <Grid Grid.Row="1" Name="Desktop">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="*"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="6*"/>
+    <RowDefinition Height="Auto"/>
+   </Grid.RowDefinitions>
+   <d:DayHeading Grid.Row="1" x:Name="Heading" Height="56" MaxWidth="740" Margin="44,0" Ink="#071522" IsHitTestVisible="False"/>
+   <Grid Grid.Row="3" Name="Widgets" Margin="38,0,38,25">
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <Border HorizontalAlignment="Left" Width="205" Height="110" Background="{DynamicResource DbGlass}"
+            BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="16" Padding="18,9">
+     <StackPanel VerticalAlignment="Center">
+      <TextBlock x:Name="Clock" Text="—" FontWeight="Light" FontSize="46" Foreground="{DynamicResource DbInk}"
+                 Typography.NumeralAlignment="Tabular" LineHeight="52"/>
+      <TextBlock x:Name="Date" Margin="2,1,0,0" TextTrimming="CharacterEllipsis" FontSize="14"
+                 Foreground="{DynamicResource DbInk}" FontWeight="SemiBold"/>
+     </StackPanel>
+    </Border>
+    <Button Grid.Column="1" Style="{StaticResource Tile}" BorderBrush="{DynamicResource DbLine}" Tag="monitor"
+            HorizontalAlignment="Right" Width="205" Height="110" Padding="17,12" TabIndex="5"
+            x:Name="MetricsButton" Click="LaunchClick" ToolTip="Open System monitor (Ctrl+3)" AutomationProperties.Name="Open System monitor">
+     <StackPanel VerticalAlignment="Center">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" x:Name="Cpu" FontWeight="SemiBold" Text="—"/>
+       <TextBlock Text="CPU" Foreground="{DynamicResource DbMuted}" FontSize="13" FontWeight="SemiBold"/>
+      </DockPanel>
+      <Grid Margin="0,6,0,13" Height="5">
+       <Border CornerRadius="3" Background="{DynamicResource DbLine}"/>
+       <Border x:Name="CpuFill" CornerRadius="3" Background="{DynamicResource DbAccent}"/>
+      </Grid>
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" x:Name="Memory" FontWeight="SemiBold" Text="—"/>
+       <TextBlock Text="Memory" Foreground="{DynamicResource DbMuted}" FontSize="13" FontWeight="SemiBold"/>
+      </DockPanel>
+      <Grid Margin="0,6,0,0" Height="5">
+       <Border CornerRadius="3" Background="{DynamicResource DbLine}"/>
+       <Border x:Name="MemoryFill" CornerRadius="3" Background="{DynamicResource DbPositive}"/>
+      </Grid>
+     </StackPanel>
+    </Button>
+   </Grid>
+  </Grid>
+
+  <StackPanel Grid.Row="2" Name="BottomBand" HorizontalAlignment="Center" Margin="10,0,10,13">
+   <Border Background="#B310202C" HorizontalAlignment="Center" CornerRadius="9" Padding="11,3" Margin="0,0,0,8">
+    <TextBlock x:Name="Hint" Text="Closing Scratchpad discards its text." FontSize="12.5" Foreground="White"/>
+   </Border>
+   <Border Background="{DynamicResource DbDock}" BorderBrush="#47FFFFFF" BorderThickness="1" CornerRadius="17" Padding="6">
+    <StackPanel Orientation="Horizontal">
+     <Button x:Name="StartButton" Style="{StaticResource DockAction}" TabIndex="0" Click="StartClick"
+             ToolTip="Open Start (Ctrl+Space)" AutomationProperties.Name="Start" AutomationProperties.AcceleratorKey="Ctrl+Space">
+      <StackPanel Orientation="Horizontal">
+       <Image x:Name="Logo" Width="29" Height="29" RenderOptions.BitmapScalingMode="HighQuality"/>
+       <TextBlock Text="Start" Style="{StaticResource DockText}"/>
+      </StackPanel>
+     </Button>
+     <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
+     <Button x:Name="NoteButton" Tag="note" Style="{StaticResource DockAction}" Click="DockClick" TabIndex="1">
+      <Grid>
+       <StackPanel Orientation="Horizontal">
+        <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarWarm}" Data="M5,3 H19 Q21,3 21,5 V14 L14,21 H5 Q3,21 3,19 V5 Q3,3 5,3 Z M14,21 V14 H21 M7,8 H16 M7,12 H10"/>
+        <TextBlock Name="NoteLabel" Style="{StaticResource DockText}" Text="Scratchpad"/>
+       </StackPanel>
+       <Border Name="NoteMark" Style="{StaticResource BarMark}"/>
+      </Grid>
+     </Button>
+     <Button x:Name="CalcButton" Tag="calc" Style="{StaticResource DockAction}" Click="DockClick" TabIndex="2">
+      <Grid>
+       <StackPanel Orientation="Horizontal">
+        <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarCool}" Data="M6,2 H18 Q20,2 20,4 V20 Q20,22 18,22 H6 Q4,22 4,20 V4 Q4,2 6,2 Z M8,7 H16 M8,12 H9 M12,12 H13 M16,12 H16.1 M8,17 H9 M12,17 H13 M16,17 H16.1"/>
+        <TextBlock Name="CalcLabel" Style="{StaticResource DockText}" Text="Calculator"/>
+       </StackPanel>
+       <Border Name="CalcMark" Style="{StaticResource BarMark}"/>
+      </Grid>
+     </Button>
+     <Button x:Name="MonitorButton" Tag="monitor" Style="{StaticResource DockAction}" Click="DockClick" TabIndex="3">
+      <Grid>
+       <StackPanel Orientation="Horizontal">
+        <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarAccent}" Data="M4,3 H20 Q22,3 22,5 V17 Q22,19 20,19 H4 Q2,19 2,17 V5 Q2,3 4,3 Z M5,12 H8 L10,7 13,15 16,10 19,10 M9,22 H15"/>
+        <TextBlock Name="MonitorLabel" Style="{StaticResource DockText}" Text="Monitor"/>
+       </StackPanel>
+       <Border Name="MonitorMark" Style="{StaticResource BarMark}"/>
+      </Grid>
+     </Button>
+     <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
+     <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="4"
+             ToolTip="Minimise all Daybreak tools" AutomationProperties.Name="Minimise all Daybreak tools">
+      <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarInk}" Data="M2,18 V5 Q2,3 4,3 H20 Q22,3 22,5 V18 Z M8,22 H16 M8,9 L12,13 16,9"/>
+     </Button>
+    </StackPanel>
+   </Border>
+  </StackPanel>
+
+  <Border Name="StartPanel" Grid.Row="1" Width="338" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+          Margin="18,0,0,8" Padding="14" CornerRadius="15" Background="{DynamicResource DbSurface}"
+          BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Visibility="Collapsed"
+          KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel>
+     <TextBlock Margin="5,0,0,8" Text="Start" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource DbInk}"/>
+     <Button Name="StartNote" Tag="note" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Scratchpad" AutomationProperties.AcceleratorKey="Ctrl+1">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="Ctrl+1" Style="{StaticResource Muted}"/>
+       <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE70B;"/>
+       <StackPanel><TextBlock Text="Scratchpad" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Temporary notes"/></StackPanel>
+      </DockPanel>
+     </Button>
+     <Button Name="StartCalc" Tag="calc" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Calculator" AutomationProperties.AcceleratorKey="Ctrl+2">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="Ctrl+2" Style="{StaticResource Muted}"/>
+       <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8EF;"/>
+       <StackPanel><TextBlock Text="Calculator" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Quick calculations"/></StackPanel>
+      </DockPanel>
+     </Button>
+     <Button Name="StartMonitor" Tag="monitor" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open System monitor" AutomationProperties.AcceleratorKey="Ctrl+3">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="Ctrl+3" Style="{StaticResource Muted}"/>
+       <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE9D9;"/>
+       <StackPanel><TextBlock Text="System monitor" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Read-only performance"/></StackPanel>
+      </DockPanel>
+     </Button>
+     <TextBlock Text="Ctrl+Tab switches open tools" Style="{StaticResource Muted}" Margin="5,10,0,0"/>
+    </StackPanel>
+   </ScrollViewer>
+  </Border>
+ </Grid>
+</Window>

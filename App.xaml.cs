@@ -29,6 +29,7 @@ public partial class App : Application
     private PulseDetails? _details;
     private TaskManagerWindow? _tasks;
     private ControlCentre? _controls;
+    private ShellHome? _shellPreview;
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
     private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
     private bool _readingPulse;
@@ -49,6 +50,25 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // A prototype session never enters the regular sidebar, tray,
+        // personal settings, search, weather or agent startup path.
+        if (e.Args is ["--shell-preview"] or ["--shell-preview", _])
+        {
+            Theme.Apply(e.Args.Length == 2 ? e.Args[1] : "Harten");
+            var preview = new ShellHome(trial: false);
+            MainWindow = preview;
+            preview.Closed += (_, _) => Shutdown();
+            preview.Show();
+            return;
+        }
+        if (e.Args is ["--shell-lab"] or ["--shell-vm-check"])
+        {
+            ShellTrial.Start(this, check: e.Args[0] == "--shell-vm-check");
+            return;
+        }
+        if (e.Args is ["--shell-display", ..]) { ShellWorker.Start(this, e.Args); return; }
+        if (e.Args is [var flag, ..] && flag.StartsWith("--shell-", StringComparison.Ordinal))
+        { Shutdown(2); return; }
         if (e.Args is ["--controls"] or ["--controls", _])
         {
             Theme.Apply(e.Args.Length == 2 ? e.Args[1] : "Daybreak");
@@ -230,6 +250,7 @@ public partial class App : Application
         Add("Daybreak Task Manager", "tasks");
         _tasksMenuItem = (Forms.ToolStripMenuItem)menu.Items[1]!;
         Add("Control Centre", "controls");
+        Add("Daybreak Shell preview", "shell-preview");
         Add("Project Centre", "project-centre");
         Add("Search files", "files");
         Add("Save current workspace…", "save-workspace");
@@ -259,6 +280,16 @@ public partial class App : Application
         {
             switch (key)
             {
+                case "shell-preview":
+                    if (_shellPreview == null)
+                    {
+                        _shellPreview = new ShellHome(trial: false);
+                        _shellPreview.Closed += (_, _) => _shellPreview = null;
+                        _shellPreview.Show();
+                    }
+                    if (_shellPreview?.WindowState == WindowState.Minimized) _shellPreview.WindowState = WindowState.Normal;
+                    _shellPreview?.Activate();
+                    break;
                 case "controls":
                     if (_controls == null)
                     {

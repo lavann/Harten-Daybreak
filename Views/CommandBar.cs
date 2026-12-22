@@ -170,6 +170,7 @@ internal sealed partial class CommandBar : Window
         Add("Project Centre", "project-centre");
         Add("Daybreak Task Manager", "tasks");
         Add("Control Centre", "controls");
+        Add("Daybreak Shell preview", "shell-preview");
         Add("My Attention", "attention");
         Add("Save current workspace…", "save-workspace");
         Add("Show all selected agents", "all-agents");

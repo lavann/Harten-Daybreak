@@ -8,6 +8,24 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Daybreak Shell
+
+**Daybreak 2.0** includes a shell prototype. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window and leaves Explorer in place.
+
+![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
+
+Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+2** for Calculator and **Ctrl+3** for System monitor. **Ctrl+Tab** cycles the open tools. Dock buttons switch, minimise and restore them. **Esc** dismisses Start or closes the home screen. Scratchpad text is discarded on close or recovery.
+
+### Disposable VM trial
+
+Use a disposable Windows virtual machine with an active interactive Explorer desktop. Keep its console and a checkpoint available. Run the packaged executable with `--shell-lab` inside the VM and confirm the trial. Daybreak opens a separate temporary desktop for up to three minutes. It supplies its own home, launcher, tool windows, switching and live meters there. Only the three built-in tools are available. The original Explorer process and its windows stay on the original desktop. Windows desktops in a session share resources and are **not a security boundary**.
+
+- Select **Return to Explorer** or press **Ctrl+Shift+F11**. Use the visible return control on the home screen to leave early.
+- A separate supervisor watches for worker exit, missing UI heartbeats and the time limit. The worker also watches its supervisor. Neither path takes over the lock screen or a security prompt. If both processes fail, recover using the VM console and checkpoint.
+- This experiment has no permanent shell registration. It does not edit Winlogon, change your startup settings, stop Explorer or start your regular Daybreak profile. Use the windowed preview on a daily PC.
+
+The [Windows workflow](.github/workflows/windows.yml) checks the packaged EXE before releasing version 2 builds. A fresh hosted VM must enter the trial desktop and return to the same Explorer window on all four paths. The disconnect test exercises the worker’s backup path by signalling supervisor loss. This is a prototype milestone. General app compatibility, multi-monitor shell management and full-time Explorer replacement remain future work.
+
 ## Getting started
 
 On Windows 11 x64, download the **win-x64.exe** from the [latest release](https://github.com/lavann/Harten-Daybreak/releases/latest) and install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) if needed. The EXE is unsigned and runs without an installer. The **win-x64.zip** includes the same app, the licence and artwork notes. For a ZIP, extract the files before running the app.

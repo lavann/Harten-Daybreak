@@ -78,6 +78,12 @@ jobs:
           New-Item -ItemType Directory -Path $bundle | Out-Null
           Copy-Item -LiteralPath "artifacts/releases/v$env:VERSION/assets" -Destination $bundle -Recurse
           ./scripts/Test-Changelog.ps1 -ReleaseTag "v$env:VERSION" -NotesPath "$bundle/notes.md"
+      - name: Exercise shell startup and Explorer recovery in the disposable VM
+        if: env.PACKAGE == 'true' && startsWith(env.VERSION, '2.')
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          ./scripts/Test-ShellTrial.ps1 -Executable "$env:RUNNER_TEMP/daybreak-bundle/assets/Harten.Daybreak-v$env:VERSION-win-x64.exe"
       - name: Save checked downloads and release notes
         if: env.PACKAGE == 'true'
         id: bundle
