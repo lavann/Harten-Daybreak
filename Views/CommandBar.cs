@@ -27,6 +27,7 @@ internal sealed partial class CommandBar : Window
     private HwndSource? _source;
     private bool _closing, _shown;
     private PulseDetails? _panel;
+    private ContextMenu? _more;
     private Profile _profile;
     private PulseSnapshot _snapshot;
     internal bool Right { get; }
@@ -86,7 +87,8 @@ internal sealed partial class CommandBar : Window
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
-            if (!IsMouseOver && !_startOpen && _panel == null && _switcher == null && ContextMenu?.IsOpen != true && !IsMouseCaptureWithin)
+            if (!IsMouseOver && !_startOpen && _panel == null && _switcher == null &&
+                ContextMenu?.IsOpen != true && _more?.IsOpen != true && !IsMouseCaptureWithin)
                 Reveal(false);
         };
         _reveal.Tick += (_, _) =>
@@ -117,6 +119,7 @@ internal sealed partial class CommandBar : Window
         ShortcutAvailable = RegisterHotKey(hwnd, Shortcut, 0x4003, 0x50);
         _strip.ShortcutAvailable = ShortcutAvailable;
         _strip.Update(_profile, _snapshot, readings, DateTime.Now);
+        if (_shown) _strip.KeyboardStatus(OnScreenKeyboard.IsVisible());
         Show();
         _shell.Attach();
         ConfigureSwitching();
@@ -124,6 +127,12 @@ internal sealed partial class CommandBar : Window
 
     private nint WindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
+        // Keep the insertion point in the user's app when clicking the keyboard.
+        if (message == 0x0021 && _strip.OverKeyboard) // WM_MOUSEACTIVATE
+        {
+            handled = true;
+            return 3; // MA_NOACTIVATE
+        }
         if (message == 0x0312 && wParam == SwitchKey && _switchKeyRegistered)
         {
             handled = true;
@@ -142,7 +151,18 @@ internal sealed partial class CommandBar : Window
         Dispatcher.InvokeAsync(() =>
         {
             if (_closing || !IsEnabled) return;
-            if (command == "switch-windows") ChooseApp(null);
+            if (command == "more")
+            {
+                if (_more?.IsOpen == true) return;
+                var menu = _strip.MoreMenu(Right);
+                if (menu.Items.Count == 0) return;
+                _more = menu;
+                _collapse.Stop();
+                menu.Closed += (_, _) => { if (_more == menu) _more = null; DelayHide(); };
+                menu.IsOpen = true;
+            }
+            else if (command == "osk") _dispatch(command);
+            else if (command == "switch-windows") ChooseApp(null);
             else if (command == "pulse") TogglePanel();
             else
             {
@@ -170,6 +190,7 @@ internal sealed partial class CommandBar : Window
         Add("Project Centre", "project-centre");
         Add("Daybreak Task Manager", "tasks");
         Add("Control Centre", "controls");
+        Add("On-Screen Keyboard", "osk");
         Add("Daybreak Shell preview", "shell-preview");
         Add("My Attention", "attention");
         Add("Save current workspace…", "save-workspace");
@@ -220,6 +241,7 @@ internal sealed partial class CommandBar : Window
         _profile = profile;
         _snapshot = snapshot;
         _strip.Update(profile, snapshot, readings, now);
+        if (_shown) _strip.KeyboardStatus(OnScreenKeyboard.IsVisible());
         _panel?.Update(snapshot);
         if (reconfigure) ConfigureSwitching();
     }
@@ -245,7 +267,11 @@ internal sealed partial class CommandBar : Window
         _strip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         Background = show ? _dark : _edge;
         _shell.SetRevealed(show);
-        if (show) ResumeSwitching();
+        if (show)
+        {
+            _strip.KeyboardStatus(OnScreenKeyboard.IsVisible());
+            ResumeSwitching();
+        }
         else SuspendSwitching();
         if (show && SystemParameters.ClientAreaAnimation)
         {
@@ -323,6 +349,7 @@ internal sealed partial class CommandBar : Window
         _collapse.Stop();
         _reveal.Stop();
         if (ContextMenu != null) ContextMenu.IsOpen = false;
+        if (_more != null) _more.IsOpen = false;
         ClosePanel();
         StopSwitching();
         if (_source is { IsDisposed: false })

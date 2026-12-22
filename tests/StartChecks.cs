@@ -24,6 +24,9 @@ internal static class StartChecks
         var tools = StartIndex.Core(new Profile(), new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary()).ToArray();
         expect(StartIndex.Find(tools, library, "Control Centre", "Tools").First().Key == "cmd:controls",
             "Control Centre is directly searchable in Start");
+        expect(StartIndex.Find(tools, library, "osk", "Tools").First().Key == "cmd:osk" &&
+            StartIndex.Find(tools, library, "keyboard", "All").Any(e => e.Key == "cmd:osk"),
+            "Windows On-Screen Keyboard is searchable by abbreviation and name");
         expect(StartIndex.Find(tools, library, "shell preview", "Tools").First().Key == "cmd:shell-preview" &&
             !tools.Any(item => item.Key.Contains("shell-lab")), "Start only offers the windowed preview");
         foreach (string word in new[] { "volume", "brightness", "battery", "bluetooth", "power" })

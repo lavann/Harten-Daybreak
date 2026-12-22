@@ -21,6 +21,8 @@ try
     WorkspaceActivityChecks.Run(Expect);
     WorkSessionChecks.Run(Expect).GetAwaiter().GetResult();
     SwitchListChecks.Run(Expect);
+    SidebarLayoutChecks.Run(Expect);
+    OnScreenKeyboardChecks.Run(Expect);
     ChromeProfileChecks.Run(folder, Expect);
     CheckWorkspaces();
     WorkspaceTargetChecks.Run(folder, Expect);

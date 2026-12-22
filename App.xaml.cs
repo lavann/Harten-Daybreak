@@ -271,8 +271,16 @@ public partial class App : Application
 
     private async void Dispatch(string key)
     {
-        if (_terminating || _dialogOpen || _move != null || _resize != null || _start?.Busy == true ||
-            _projects?.Editing == true) return;
+        if (_terminating) return;
+        // Showing an input device must leave an in-progress edit intact.
+        if (key == "osk")
+        {
+            if (!OnScreenKeyboard.Show())
+                MessageBox.Show("Windows could not show the On-Screen Keyboard. Try Windows Settings → Accessibility → Keyboard.",
+                    "Harten Daybreak", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (_dialogOpen || _move != null || _resize != null || _start?.Busy == true || _projects?.Editing == true) return;
         if (key is not ("search" or "switch-work")) _start?.Close();
         _bar?.ClosePanel();
         _dialogOpen = true;

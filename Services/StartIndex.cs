@@ -119,6 +119,7 @@ internal static class StartIndex
         yield return new("cmd:settings", "Daybreak settings", "Themes, desktop profiles and shortcuts", "Tools", "\uE713");
         yield return new("cmd:tasks", "Daybreak Task Manager", "Live processes, CPU and memory", "Tools", "\uE950");
         yield return new("cmd:controls", "Control Centre", "Volume, mute, brightness, displays, network, Bluetooth, battery and power", "Tools", "\uE713");
+        yield return new("cmd:osk", "On-Screen Keyboard", "Show or restore the Windows accessibility keyboard · OSK", "Tools", "\uE765");
         yield return new("cmd:shell-preview", "Daybreak Shell preview", "Try the prototype desktop in a window", "Tools", "\uE7F4");
         yield return new("cmd:taskmgr", "Windows Task Manager", "System activity", "Tools", "\uE950");
         yield return new("cmd:sound", "Sound settings", "Windows audio devices", "Tools", "\uE767");

@@ -12,7 +12,7 @@
     <Nullable>enable</Nullable>
     <ApplicationIcon>Assets\Daybreak.ico</ApplicationIcon>
     <RollForward>LatestMajor</RollForward>
-    <Version>2.0.0</Version>
+    <Version>2.0.1</Version>
     <Description>Desktop widgets and an app launcher for Windows</Description>
     <Authors>Harten Daybreak contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>

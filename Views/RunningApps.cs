@@ -30,7 +30,9 @@ internal sealed class RunningApps : DockPanel
     };
     private readonly Dictionary<string, AppButton> _buttons = new(StringComparer.Ordinal);
     private string? _active;
-    private const double RowHeight = 41;
+    private const double RowHeight = SidebarLayout.Row;
+    internal int GroupCount => _buttons.Count;
+    internal event Action? OccupancyChanged;
     internal event Action<SwitchGroup?>? Selected;
 
     internal RunningApps()
@@ -52,21 +54,15 @@ internal sealed class RunningApps : DockPanel
             HorizontalAlignment = HorizontalAlignment.Right, Child = _count
         });
         _all.Content = heading;
-        _all.Height = 33;
+        _all.Height = SidebarLayout.Minimum;
         _all.Background = Theme.BarAlt;
-        _all.Margin = new Thickness(0, 2, 0, 3);
+        double gap = (SidebarLayout.Picker - _all.Height) / 2;
+        _all.Margin = new Thickness(0, gap, 0, gap);
         _all.Click += (_, _) => Selected?.Invoke(null);
         SetDock(_all, Dock.Top);
         Children.Add(_all);
         _scroll.Content = _stack;
-        SizeChanged += (_, e) =>
-        {
-            // Let the row grow to the available height but expose only whole
-            // buttons. The picker remains available even on very short screens.
-            double available = Math.Max(0, e.NewSize.Height - _all.Height - _all.Margin.Top - _all.Margin.Bottom);
-            _scroll.Height = RowHeight * Math.Floor(available / RowHeight);
-            _scroll.VerticalAlignment = VerticalAlignment.Top;
-        };
+        _scroll.VerticalAlignment = VerticalAlignment.Top;
         _scroll.PreviewMouseWheel += (_, e) =>
         {
             if (_scroll.ScrollableHeight == 0) return;
@@ -87,9 +83,12 @@ internal sealed class RunningApps : DockPanel
         Update([], _ => null, false, false);
     }
 
+    internal void SetRows(int rows) => _scroll.Height = rows * RowHeight;
+
     internal void Update(IReadOnlyList<SwitchGroup> groups, Func<LiveWindow, ImageSource?> icon,
         bool right, bool shortcut, bool unavailable = false)
     {
+        int previous = GroupCount;
         int total = groups.Sum(group => group.Windows.Count);
         _thumb.HorizontalAlignment = right ? HorizontalAlignment.Right : HorizontalAlignment.Left;
         _count.Text = unavailable ? "!" : total.ToString();
@@ -129,6 +128,7 @@ internal sealed class RunningApps : DockPanel
         if (active != _active && !IsMouseOver && !IsKeyboardFocusWithin && current != null)
             current.Control.BringIntoView();
         _active = active;
+        if (GroupCount != previous) OccupancyChanged?.Invoke();
     }
 
     private sealed class AppButton
@@ -143,8 +143,9 @@ internal sealed class RunningApps : DockPanel
 
         internal AppButton(Action<SwitchGroup> select)
         {
-            Control.Height = RowHeight - 3;
-            Control.Margin = new Thickness(0, 1, 0, 2);
+            Control.Height = SidebarLayout.Minimum;
+            double gap = (RowHeight - Control.Height) / 2;
+            Control.Margin = new Thickness(0, gap, 0, gap);
             RenderOptions.SetBitmapScalingMode(_icon, BitmapScalingMode.HighQuality);
             _badge = new Border
             {

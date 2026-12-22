@@ -51,6 +51,8 @@
     <Compile Include="../Services/Workspace.cs" Link="Workspace.cs" />
     <Compile Include="../Services/WorkspaceWindows.cs" Link="WorkspaceWindows.cs" />
     <Compile Include="../Services/SwitchList.cs" Link="SwitchList.cs" />
+    <Compile Include="../Services/SidebarLayout.cs" Link="SidebarLayout.cs" />
+    <Compile Include="../Services/OnScreenKeyboard.cs" Link="OnScreenKeyboard.cs" />
     <Compile Include="../Services/WorkspaceTarget.cs" Link="WorkspaceTarget.cs" />
     <Compile Include="../Services/ProjectLaunch.cs" Link="ProjectLaunch.cs" />
     <Compile Include="../Services/ProjectActivity.cs" Link="ProjectActivity.cs" />

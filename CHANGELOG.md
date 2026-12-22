@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.0.1 - 2026-12-22
+
+### Fixed
+
+- The Command Centre sidebar adapts to display scaling and the number of open apps. Buttons stay at least 40 logical pixels tall. Extra shortcuts move to **… More** and long app lists scroll independently.
+- Use the new **On-Screen Keyboard** button below the meters to open or restore the Windows accessibility keyboard. It stays available even when running apps are hidden. You can also search for **OSK** in Daybreak Start.
+
+[Command Centre guide](https://github.com/lavann/Harten-Daybreak/blob/v2.0.1/README.md#command-centre) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.0.1)
+
 ## 2.0.0 - 2026-12-22
 
 ### Added

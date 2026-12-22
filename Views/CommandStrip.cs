@@ -17,13 +17,17 @@ internal sealed class CommandStrip : Grid
 {
     private readonly StackPanel _top = new();
     private readonly StackPanel _bottom = new();
+    private readonly Grid _body = new();
     internal RunningApps Apps { get; } = new();
     private readonly List<Button> _icons = [];
     private readonly List<Grid> _dividers = [];
-    private readonly Button _start, _work, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock, _tray;
+    private readonly Button _start, _work, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock, _keyboard;
     private readonly TextBlock _startLabel = Text("Start", 11, Theme.BarInk);
-    private readonly Button _projects;
-    private readonly Button _controls;
+    private readonly Button _more;
+    private readonly Path _keyboardGlyph = Icon(
+        "M3,5 H21 Q23,5 23,7 V17 Q23,19 21,19 H3 Q1,19 1,17 V7 Q1,5 3,5 Z " +
+        "M5,9 h.2 M8.5,9 h.2 M12,9 h.2 M15.5,9 h.2 M19,9 h.2 " +
+        "M5,12 h.2 M8.5,12 h.2 M12,12 h.2 M15.5,12 h.2 M19,12 h.2 M8,15 H16", Theme.BarInk, 23);
     private readonly TextBlock _workspace = Text("", 12, Theme.BarInk);
     private readonly TextBlock _profile = Text("", 12, Theme.BarInk);
     private readonly Border _workCard = new();
@@ -58,14 +62,22 @@ internal sealed class CommandStrip : Grid
         TextElement.SetFontFamily(this, new FontFamily("Segoe UI"));
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         KeyboardNavigation.SetDirectionalNavigation(this, KeyboardNavigationMode.Cycle);
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        RowDefinitions.Add(new RowDefinition());
-        RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _body.RowDefinitions.Add(new RowDefinition());
+        _body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         SetRow(_bottom, 2);
         SetRow(Apps, 1);
-        Children.Add(_top);
-        Children.Add(Apps);
-        Children.Add(_bottom);
+        _body.Children.Add(_top);
+        _body.Children.Add(Apps);
+        _body.Children.Add(_bottom);
+        // Below the smallest useful layout even the core controls must scroll.
+        Children.Add(new ScrollViewer
+        {
+            Content = _body, VerticalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false,
+            PanningMode = PanningMode.VerticalOnly
+        });
+        Apps.OccupancyChanged += ResetLayout;
 
         using var icon = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
         var frames = new IconBitmapDecoder(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad).Frames;
@@ -92,7 +104,7 @@ internal sealed class CommandStrip : Grid
         _work = Add(_top, "switch-work", "Switch workspace or work profile",
             new Grid { Children = { _workCard, _workGlyph } });
         UpdateWork(null, null, false);
-        _projects = AddIcon(_top, "project-centre", "Project Centre",
+        AddIcon(_top, "project-centre", "Project Centre",
             Icon("M3,7 H21 Q22,7 22,9 V19 Q22,21 20,21 H4 Q2,21 2,19 V9 Q2,7 3,7 Z " +
                 "M8,7 V4 Q8,3 9,3 H15 Q16,3 16,4 V7 M2,12 Q12,16 22,12 M12,12 V16", Theme.BarAccent, 21));
 
@@ -136,16 +148,17 @@ internal sealed class CommandStrip : Grid
                 _badge
             }
         });
-        Divide(_top);
         AddIcon(_top, "explorer", "Open File Explorer",
             Icon("M4,4 H10 L13,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,10 H22", Theme.BarWarm));
+        Divide(_top);
 
         _meters = Fit(new StackPanel { Children = { _cpu, _ram } });
         _usage = Add(_bottom, "tasks", "Open Daybreak Task Manager", new Grid { Children = { _meters, _taskGlyph } });
         Divide(_bottom);
-        _tray = AddIcon(_bottom, "system-tray", "Focus Windows system tray · Win+B",
+        _keyboard = AddIcon(_bottom, "osk", "Show Windows On-Screen Keyboard", _keyboardGlyph);
+        AddIcon(_bottom, "system-tray", "Focus Windows system tray · Win+B",
             Icon("M5,15 L12,8 19,15", Theme.BarInk, 20));
-        _controls = AddIcon(_bottom, "controls", "Control Centre · Audio, brightness, network and power",
+        AddIcon(_bottom, "controls", "Control Centre · Audio, brightness, network and power",
             Icon("M6,3 V7 M6,13 V21 M18,3 V12 M18,18 V21 M3,10 A3,3 0 1 0 9,10 A3,3 0 1 0 3,10 M15,15 A3,3 0 1 0 21,15 A3,3 0 1 0 15,15", Theme.BarAccent));
         AddIcon(_bottom, "network", "Network settings",
             Icon("M1,8 Q12,-1 23,8 M5,12 Q12,6 19,12 M8,16 Q12,12 16,16 M12,19 v1", Theme.BarInk));
@@ -157,6 +170,10 @@ internal sealed class CommandStrip : Grid
         AddIcon(_bottom, "settings", "Daybreak settings", gear);
         _pinMark.RenderTransformOrigin = new Point(.5, .5);
         _pin = AddIcon(_bottom, "pin", "Pin the command bar", _pinMark);
+        var dots = Icon("M5,12 h.2 M12,12 h.2 M19,12 h.2", Theme.BarInk, 24);
+        dots.StrokeThickness = 3.5;
+        _more = AddIcon(_bottom, "more", "More sidebar commands", dots);
+        AutomationProperties.SetHelpText(_more, "Show commands that do not fit on the sidebar");
         Divide(_bottom);
         _clock = Add(_bottom, "date", "Date and time settings", new StackPanel { Children = { _time, _date } });
     }
@@ -215,8 +232,7 @@ internal sealed class CommandStrip : Grid
         if (Apps.Visibility != visibility)
         {
             Apps.Visibility = visibility;
-            _measuredHeight = double.NaN;
-            InvalidateMeasure();
+            ResetLayout();
         }
         bool failed = !string.IsNullOrEmpty(snapshot.Error);
         bool ready = !failed && profile.PulseThreads.Length > 0 && snapshot.Agents.Count > 0;
@@ -258,46 +274,87 @@ internal sealed class CommandStrip : Grid
 
     private static readonly RotateTransform LoosePin = new(38);
 
+    internal bool OverKeyboard => _keyboard.IsMouseOver;
+
+    internal void KeyboardStatus(bool visible)
+    {
+        _keyboardGlyph.Stroke = visible ? Theme.BarAccent : Theme.BarInk;
+        _keyboard.Background = visible ? Theme.BarAlt : Brushes.Transparent;
+        Describe(_keyboard, visible ? "Windows On-Screen Keyboard is visible" : "Show Windows On-Screen Keyboard");
+    }
+
+    internal ContextMenu MoreMenu(bool right)
+    {
+        var menu = new ContextMenu
+        {
+            PlacementTarget = _more, Background = Theme.Card, Foreground = Theme.Ink,
+            Placement = right ? System.Windows.Controls.Primitives.PlacementMode.Left :
+                System.Windows.Controls.Primitives.PlacementMode.Right
+        };
+        foreach (var button in _top.Children.OfType<Button>().Concat(_bottom.Children.OfType<Button>()))
+        {
+            if (button == _more || button.Visibility != Visibility.Collapsed) continue;
+            string command = (string)button.Tag;
+            var item = new MenuItem
+            {
+                Header = command switch
+                {
+                    "date" => "Date and time settings",
+                    "tasks" => "Daybreak Task Manager",
+                    "controls" => "Control Centre",
+                    _ => button.ToolTip
+                },
+                IsEnabled = button.IsEnabled,
+                MinHeight = SidebarLayout.Minimum
+            };
+            item.Click += (_, _) => InvokeCommand?.Invoke(command);
+            menu.Items.Add(item);
+        }
+        return menu;
+    }
+
+    private void ResetLayout()
+    {
+        _measuredHeight = double.NaN;
+        InvalidateMeasure();
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         double height = availableSize.Height;
         if (_measuredHeight == height) return base.MeasureOverride(availableSize);
         _measuredHeight = height;
-        double scale = Math.Clamp((height - 480) / 240, 0, 1);
-        bool apps = Apps.Visibility == Visibility.Visible;
-        bool compact = height < 400;
-        _projects.Visibility = height >= (apps ? 690 : 540) ? Visibility.Visible : Visibility.Collapsed;
-        _controls.Visibility = height >= (apps ? 730 : 580) ? Visibility.Visible : Visibility.Collapsed;
-        bool meters = height >= (apps ? 640 : 540);
-        _startLabel.Visibility = height >= 580 ? Visibility.Visible : Visibility.Collapsed;
-        _start.Height = height >= 580 ? 54 : 38;
-        _work.Height = compact ? 28 : 48 + Math.Round(4 * scale);
+        var layout = SidebarLayout.Fit(height, Apps.Visibility == Visibility.Visible, Apps.GroupCount);
+        _body.Height = layout.Height;
+        Apps.SetRows(layout.AppRows);
+        _startLabel.Visibility = layout.Start > SidebarLayout.Minimum ? Visibility.Visible : Visibility.Collapsed;
+        _start.Height = layout.Start;
+        _work.Height = layout.Work;
+        bool compact = layout.Work == SidebarLayout.Minimum;
         _workGlyph.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
         _workCard.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        _pulse.Height = 42 + Math.Round(16 * scale);
-        _inbox.Height = 30 + Math.Round(10 * scale);
+        _pulse.Height = layout.Pulse;
+        _inbox.Height = layout.Inbox;
+        bool meters = layout.Usage > SidebarLayout.Minimum;
         _meters.Visibility = meters ? Visibility.Visible : Visibility.Collapsed;
         _taskGlyph.Visibility = meters ? Visibility.Collapsed : Visibility.Visible;
-        _usage.Height = meters ? Math.Clamp(height - 568, 70, 90) : 26;
-        _clock.Height = 36 + Math.Round(10 * scale);
-        double gap = height < 450 ? 2 : apps ? 3 + Math.Round(5 * scale) : 5 + Math.Round(9 * scale);
-        _top.Margin = new Thickness(0, gap / 2, 0, 0);
-        _bottom.Margin = new Thickness(0, 0, 0, gap / 2);
-        foreach (var line in _dividers) line.Height = gap;
-        _codex.Visibility = height >= (apps ? 580 : 480) ? Visibility.Visible : Visibility.Collapsed;
-        _usage.Visibility = apps && compact ? Visibility.Collapsed : Visibility.Visible;
-        _clock.Visibility = height < (apps ? 516 : 420) ? Visibility.Collapsed : Visibility.Visible;
-        _tray.Visibility = height < 450 ? Visibility.Collapsed : Visibility.Visible;
-        double space = height - _start.Height - _work.Height - _pulse.Height - _inbox.Height -
-            (_usage.Visibility == Visibility.Visible ? _usage.Height : 0) -
-            (_clock.Visibility == Visibility.Visible ? _clock.Height : 0) - gap * (_dividers.Count + 1) - 4;
-        // Keep the switcher button visible on short displays. Spare space goes
-        // to the scrollable list of app icons between the two tool sections.
-        if (apps) space -= 40 + 41 * Math.Clamp(Math.Floor((height - 360) / 100), 0, 6);
-        int visible = _icons.Count(b => b.Visibility == Visibility.Visible);
-        foreach (var icon in _icons) icon.Height = Math.Clamp(Math.Floor(space / visible), 24, apps ? 39 : 48);
+        _usage.Visibility = layout.Usage > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _usage.Height = layout.Usage;
+        _clock.Visibility = layout.Clock > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _clock.Height = layout.Clock;
+        _top.Margin = new Thickness(0, layout.Gap / 2, 0, 0);
+        _bottom.Margin = new Thickness(0, 0, 0, layout.Gap / 2);
+        foreach (var line in _dividers) line.Height = layout.Gap;
+        foreach (var icon in _icons)
+        {
+            icon.Visibility = layout.Shows((string)icon.Tag) ? Visibility.Visible : Visibility.Collapsed;
+            icon.Height = layout.ButtonHeight;
+        }
+        // Restack immediately when changing child heights during a parent
+        // measure pass. Otherwise a cached row can overlap the next button.
         _top.InvalidateMeasure();
         _bottom.InvalidateMeasure();
+        _body.InvalidateMeasure();
         return base.MeasureOverride(availableSize);
     }
 
