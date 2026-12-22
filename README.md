@@ -343,7 +343,9 @@ In Command Centre, look for the **overlapping windows** button above the running
 
 - **One window** — click its app icon to bring the window forward. Daybreak restores a minimised window and leaves a visible window’s size and position alone.
 - **Several windows** — click the numbered app icon and choose the window you want. **All apps** returns to the full list. Windows may group separate browser profiles under different icons.
-- **Open windows** — select the overlapping windows button, right-click the sidebar and choose **Switch windows**, or press **Ctrl+Alt+W**. Search by app name or title. Use **↑** and **↓** to select, **Enter** to switch, **Ctrl+F** to return to search and **Esc** to close. If another app owns the shortcut, use the button.
+- **Open windows** — select the overlapping windows button, right-click the sidebar and choose **Switch windows**, or press **Ctrl+Alt+W**. Search by app name or title.
+- **Choose a window** — click **↑** or **↓** in the footer to move the highlight. Click **Switch** to bring that window forward or **Close** to dismiss the list. You can also click a row to switch directly. If the highlighted window disappears, select another before switching.
+- **Keyboard shortcuts** — use **↑** and **↓** to select, **Enter** to switch, **Ctrl+F** to return to search and **Esc** to close.
 
 ![Open windows showing fictional Explorer, Notepad and Calculator windows, including active and minimised windows](docs/open-windows.png)
 

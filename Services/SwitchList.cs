@@ -14,6 +14,13 @@ internal sealed record SwitchGroup(string Key, string Name, IReadOnlyList<LiveWi
 
 internal static class SwitchList
 {
+    internal static int MoveSelection(int count, int selected, int delta)
+    {
+        if (count <= 0) return -1;
+        if (selected < 0) return delta switch { > 0 => 0, < 0 => count - 1, _ => -1 };
+        return (int)Math.Clamp((long)selected + delta, 0, count - 1);
+    }
+
     internal static IReadOnlyList<SwitchGroup> Build(IReadOnlyList<LiveWindow> captured, nint foreground,
         bool privacy, IReadOnlyList<SwitchGroup>? previous = null)
     {

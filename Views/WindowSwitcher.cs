@@ -34,6 +34,7 @@ internal sealed class WindowSwitcher : Window
         PanningMode = PanningMode.VerticalOnly, Focusable = false
     };
     private readonly Button _all = new();
+    private readonly Button _previous, _next, _switch;
     private IReadOnlyList<SwitchGroup> _groups = [];
     private Row[] _rows = [];
     private Row? _selection;
@@ -117,17 +118,40 @@ internal sealed class WindowSwitcher : Window
             Refresh(false);
         };
 
-        var footer = new DockPanel();
-        _count.Margin = new Thickness(0, 0, 12, 0);
-        _feedback.TextAlignment = TextAlignment.Right;
+        _previous = FooterButton(Symbol("\uE74A", Theme.Ink), "Select previous window", "Up");
+        _next = FooterButton(Symbol("\uE74B", Theme.Ink), "Select next window", "Down");
+        _previous.Click += (_, _) => MoveSelection(-1);
+        _next.Click += (_, _) => MoveSelection(1);
+        var enter = Keycap("Enter", Theme.AccentInk);
+        var escape = Keycap("Esc", Theme.Muted);
+        _switch = FooterButton(ActionLabel("Switch", Theme.AccentInk, enter), "Switch to selected window", "Enter");
+        _switch.Background = Theme.Accent;
+        _switch.Click += (_, _) => SwitchSelected();
+        var dismiss = FooterButton(ActionLabel("Close", Theme.Ink, escape), "Close window switcher", "Esc");
+        dismiss.Click += (_, _) => Close();
+        var actions = new WrapPanel
+        {
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Children = { _previous, _next, _switch, dismiss }
+        };
+        var footer = new DockPanel { Children = { _count, actions } };
+        _count.MaxWidth = 98;
+        _count.HorizontalAlignment = HorizontalAlignment.Left;
+        footer.SizeChanged += (_, e) =>
+        {
+            bool compact = e.NewSize.Width < 380;
+            enter.Visibility = escape.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            bool stack = e.NewSize.Width < 320;
+            DockPanel.SetDock(_count, stack ? Dock.Top : Dock.Left);
+            _count.Margin = stack ? new Thickness(0, 0, 0, 6) : new Thickness(0);
+        };
+        _feedback.Margin = new Thickness(0, 0, 0, 6);
         _feedback.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetLiveSetting(_feedback, AutomationLiveSetting.Polite);
-        footer.Children.Add(_count);
-        footer.Children.Add(_feedback);
         Place(root, new Border
         {
             Background = Theme.Card, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(16, 10, 16, 10), Child = footer
+            Padding = new Thickness(14, 8, 14, 8), Child = new StackPanel { Children = { _feedback, footer } }
         }, Dock.Bottom);
         _empty.TextAlignment = TextAlignment.Center;
         _empty.TextWrapping = TextWrapping.Wrap;
@@ -147,6 +171,7 @@ internal sealed class WindowSwitcher : Window
             _search.Clear();
             _list.Children.Clear();
         };
+        Select(-1, false);
         Hint();
     }
 
@@ -167,12 +192,14 @@ internal sealed class WindowSwitcher : Window
         if (_closed) return;
         _feedback.Foreground = Theme.Warning;
         _feedback.Text = message;
+        _feedback.Visibility = Visibility.Visible;
     }
 
     private void Hint()
     {
         _feedback.Foreground = Theme.Muted;
-        _feedback.Text = _privacy ? "Private display  ·  Enter to switch" : "↑ ↓  Select     Enter  Switch     Esc  Close";
+        _feedback.Text = _privacy ? "Private display" : "";
+        _feedback.Visibility = _privacy ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private static Identity Id(LiveWindow w) => new(w.Handle, w.ProcessId, w.Info.AppKey, w.Info.SessionKey);
@@ -287,11 +314,27 @@ internal sealed class WindowSwitcher : Window
             AutomationProperties.SetItemStatus(_selection.Button, "");
         }
         _selection = index < 0 || index >= _rows.Length ? null : _rows[index];
+        _previous.IsEnabled = _rows.Length > 0 && (_selection == null || index > 0);
+        _next.IsEnabled = _rows.Length > 0 && (_selection == null || index < _rows.Length - 1);
+        _switch.IsEnabled = _selection != null;
         if (_selection == null) return;
         _selection.Button.Background = Theme.Hover;
         _selection.Mark.Background = Theme.Accent;
         AutomationProperties.SetItemStatus(_selection.Button, "Selected");
         if (reveal) { _selection.Button.BringIntoView(); Hint(); }
+    }
+
+    private void MoveSelection(int delta)
+    {
+        if (_closed || _rows.Length == 0) return;
+        int index = _selection == null ? -1 : Array.IndexOf(_rows, _selection);
+        _search.Focus();
+        Select(SwitchList.MoveSelection(_rows.Length, index, delta), true);
+    }
+
+    private void SwitchSelected()
+    {
+        if (_selection != null) Request(_selection.Button);
     }
 
     private void Request(Button button)
@@ -307,23 +350,46 @@ internal sealed class WindowSwitcher : Window
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
         { _search.Focus(); _search.SelectAll(); }
         else if (Keyboard.Modifiers != ModifierKeys.None) return;
-        else if (e.Key == Key.Enter && _search.IsKeyboardFocused)
+        else if (e.Key == Key.Enter && (_search.IsKeyboardFocused || _switch.IsKeyboardFocused))
         {
-            if (!e.IsRepeat && _selection != null) Request(_selection.Button);
+            if (!e.IsRepeat) SwitchSelected();
         }
         else if (e.IsRepeat && e.Key is Key.Enter or Key.Space && _list.IsKeyboardFocusWithin) { }
         else if (_rows.Length > 0 && e.Key is Key.Up or Key.Down or Key.PageUp or Key.PageDown)
         {
             int step = e.Key is Key.PageUp or Key.PageDown ? Math.Max(1, (int)(_scroll.ViewportHeight / RowHeight)) : 1;
-            bool back = e.Key is Key.Up or Key.PageUp;
-            int index = _selection == null ? (back ? _rows.Length - 1 : 0)
-                : Math.Clamp(Array.IndexOf(_rows, _selection) + (back ? -step : step), 0, _rows.Length - 1);
-            _search.Focus();
-            Select(index, true);
+            MoveSelection(e.Key is Key.Up or Key.PageUp ? -step : step);
         }
         else return;
         e.Handled = true;
     }
+
+    private Button FooterButton(UIElement content, string name, string key)
+    {
+        var button = new Button
+        {
+            Content = content, Style = TryFindResource("Pill") as Style, TabIndex = 3,
+            Height = 40, MinWidth = 40, Margin = new Thickness(6, 0, 0, 0),
+            Padding = new Thickness(10, 0, 10, 0), ToolTip = $"{name} ({key})",
+            Cursor = Cursors.Hand, HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(button, name);
+        AutomationProperties.SetAcceleratorKey(button, key);
+        return button;
+    }
+
+    private static Border Keycap(string key, Brush ink) => new()
+    {
+        Child = Label(key, ink, 11), BorderBrush = ink, BorderThickness = new Thickness(1),
+        CornerRadius = new CornerRadius(4), Padding = new Thickness(4, 1, 4, 1),
+        Margin = new Thickness(7, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Opacity = .8
+    };
+
+    private static StackPanel ActionLabel(string text, Brush ink, Border key) => new()
+    {
+        Orientation = Orientation.Horizontal, Children = { Label(text, ink, 13, true), key }
+    };
 
     private Button IconButton(string glyph, string label)
     {

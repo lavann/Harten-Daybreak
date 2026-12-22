@@ -17,6 +17,22 @@ internal static class SwitchListChecks
 
     internal static void Run(Action<bool, string> expect)
     {
+        expect(SwitchList.MoveSelection(0, -1, 1) == -1 && SwitchList.MoveSelection(0, 0, -1) == -1,
+            "empty switcher has no selection");
+        expect(SwitchList.MoveSelection(5, -1, 1) == 0 && SwitchList.MoveSelection(5, -1, -1) == 4 &&
+            SwitchList.MoveSelection(5, -1, 8) == 0 && SwitchList.MoveSelection(5, -1, -8) == 4,
+            "arrows and pages enter an unselected list at the appropriate end");
+        expect(SwitchList.MoveSelection(1, -1, -1) == 0 && SwitchList.MoveSelection(1, 0, 1) == 0 &&
+            SwitchList.MoveSelection(1, 0, -1) == 0, "a single row stays selected in either direction");
+        expect(SwitchList.MoveSelection(5, 0, -1) == 0 && SwitchList.MoveSelection(5, 4, 1) == 4 &&
+            SwitchList.MoveSelection(5, 0, 1) == 1 && SwitchList.MoveSelection(5, 4, -1) == 3,
+            "arrow navigation stops at the first and last windows without wrapping");
+        expect(SwitchList.MoveSelection(12, 2, 5) == 7 && SwitchList.MoveSelection(12, 7, -5) == 2 &&
+            SwitchList.MoveSelection(12, 7, int.MaxValue) == 11 && SwitchList.MoveSelection(12, 2, int.MinValue) == 0,
+            "page steps clamp to the available rows without overflowing");
+        expect(SwitchList.MoveSelection(3, -1, 0) == -1 && SwitchList.MoveSelection(3, 1, 0) == 1,
+            "a zero step leaves selection unchanged");
+
         const int denied = 5;
         var taskManager = Path.Combine(Environment.SystemDirectory, "Taskmgr.exe");
         var systemCommand = WorkspaceWindows.RestoreCommand(taskManager.ToUpperInvariant(), denied);

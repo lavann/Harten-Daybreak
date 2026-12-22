@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.0.2 - 2026-12-22
+
+### Fixed
+
+- In **Open windows**, click **↑** or **↓** to select a window, **Switch** to bring it forward or **Close** to dismiss the list. The keyboard shortcuts still work.
+- If the selected window closes, **Switch** stays disabled until you choose another window.
+
+[Application switching guide](https://github.com/lavann/Harten-Daybreak/blob/v2.0.2/README.md#application-switching) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.0.2)
+
 ## 2.0.1 - 2026-12-22
 
 ### Fixed

@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.0.1
+## Shipped through 2.0.2
 
 | Version | What changed |
 | --- | --- |
@@ -43,6 +43,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 1.9.0 | [Control Centre](README.md#control-centre) adds sound and supported brightness controls, system status and shortcuts to Windows settings. |
 | 2.0.0 | [Daybreak Shell](README.md#daybreak-shell) adds a windowed preview and a temporary Windows desktop trial with a VM recovery gate. |
 | 2.0.1 | The [Command Centre sidebar](README.md#command-centre) adapts to available space and opens or restores the Windows On-Screen Keyboard. |
+| 2.0.2 | [Open windows](README.md#application-switching) adds clickable arrows, Switch and Close buttons alongside keyboard shortcuts. |
 
 ## Where we’re heading
 
