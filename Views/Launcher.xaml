@@ -51,6 +51,7 @@
    <DockPanel LastChildFill="True" Margin="2,0,0,12">
     <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Content="&#xE711;" ToolTip="Close (Esc)" AutomationProperties.Name="Close Start" Click="Dismiss"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Content="&#xE713;" ToolTip="Settings and themes" AutomationProperties.Name="Settings and themes" Click="SettingsClick"/>
+    <Button x:Name="SaveLayout" DockPanel.Dock="Right" Style="{StaticResource Tiny}" Click="SaveWorkspaceClick" ToolTip="Save current workspace (Ctrl+Shift+S)" AutomationProperties.Name="Save current workspace" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" Margin="0,0,6,0" Content="＋ Save workspace" Padding="10,0" FontWeight="SemiBold"/>
     <Button x:Name="AddPlace" DockPanel.Dock="Right" Style="{StaticResource Tiny}" Click="AddClick" ToolTip="Add a project or folder" Background="{DynamicResource DbSoft}" Margin="0,0,6,0" Content="＋ Add place" Padding="10,0"/>
     <Image Source="/Assets/Daybreak.ico" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" Margin="0,0,10,0"/>
     <TextBlock Text="Daybreak Start" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
@@ -66,6 +67,13 @@
     </DockPanel>
    </Border>
    <WrapPanel x:Name="Scopes" Margin="0,10,0,9"/>
+   <Border x:Name="WorkspaceInfo" Visibility="Collapsed" Background="{DynamicResource DbSoft}" CornerRadius="8" Margin="0,1,0,7" Padding="10,7">
+    <DockPanel>
+     <Button x:Name="UndoLayout" DockPanel.Dock="Right" Style="{StaticResource Tiny}" Content="Undo restore"
+       ToolTip="Put windows back where they were before the last restore" Click="UndoWorkspaceClick" Foreground="{DynamicResource DbAccent}" Visibility="Collapsed"/>
+     <TextBlock x:Name="WorkspaceHelp" Foreground="{DynamicResource DbInk}" FontSize="12.5" TextWrapping="Wrap" VerticalAlignment="Center" Margin="2,0,8,0"/>
+    </DockPanel>
+   </Border>
    <DockPanel Margin="4,1,3,5">
     <Button x:Name="ClearRecent" Style="{StaticResource Tiny}" DockPanel.Dock="Right" FontSize="12" Height="24" Visibility="Collapsed" Click="ForgetHistory">Clear history</Button>
     <TextBlock x:Name="Caption" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource DbMuted}" VerticalAlignment="Center" TextWrapping="Wrap"/>
@@ -91,7 +99,7 @@
      <DataTemplate>
       <DockPanel Height="59">
        <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Margin="0,0,4,0" Foreground="{Binding PinInk}" Content="{Binding PinIcon}" ToolTip="{Binding PinLabel}" AutomationProperties.Name="{Binding PinLabel}" Click="PinClick"/>
-       <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Content="&#xE712;" Visibility="{Binding Options}" Click="OptionsClick" ToolTip="Edit or remove place" AutomationProperties.Name="Edit or remove place"/>
+       <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Content="&#xE712;" Visibility="{Binding Options}" Click="OptionsClick" ToolTip="{Binding OptionsText}" AutomationProperties.Name="{Binding OptionsText}"/>
        <Button Style="{StaticResource Flat}" Click="EntryClick" ToolTip="{Binding Hint}" AutomationProperties.Name="{Binding Hint}" Padding="6,0,4,0" FontSize="14" VerticalContentAlignment="Center">
         <DockPanel>
          <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Width="36" Height="36" CornerRadius="9" Margin="0,0,10,0">

@@ -1,6 +1,6 @@
 # Harten Daybreak
 
-A Windows 11 desktop with a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for following local Codex threads. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
+A Windows 11 desktop with [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for following local Codex threads. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
 
 ![Harten Daybreak preview with Agent Pulse, a calendar, weather, four usage meters, reminders, a note and an app dock over a sunrise](docs/preview.png)
 
@@ -51,6 +51,25 @@ dotnet run --project Daybreak.csproj -c Release
 4. For the matching background, choose a static **Picture** in Windows Background settings, then select **Apply sunrise** in Daybreak. That button changes the wallpaper immediately. **Restore previous** uses the original file on disk. Keep that file in place.
 
 The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Daybreak.png) is also available separately. Use Windows Background settings for slideshows, Spotlight, spanning displays or a manual reset. Daybreak cannot reliably identify every Spotlight configuration or restore a slideshow. It checks the display and image path before restoring a previous picture.
+
+## Workspaces
+
+Save an arrangement of app windows under a name and bring it back later.
+
+1. Arrange your windows, open **Daybreak Start** with **Ctrl+Alt+Space** and select **Save workspace**. You can also press **Ctrl+Shift+S** while Start is open or right-click the toolbar or tray icon and choose **Save current workspace**.
+2. Enter a name, tick the windows to include and save. Daybreak records the current virtual desktop’s eligible windows, including minimised ones. Its own widgets and system overlays are excluded.
+3. Open **Workspaces** in Start or search for your layout by name. Click its **Restore** row or select it with the arrow keys and press **Enter**. Use the star to pin a frequent workspace.
+4. Use **… → Rename or edit** to change the name, remove individual windows or change reopening preferences. **Update from current windows** replaces the layout only after you select **Replace layout**. Removing a workspace does not close apps or delete files.
+
+![Daybreak Workspaces showing two example window layouts in Harten colours](docs/workspaces.png)
+
+**What comes back.** Daybreak restores matched windows’ displays, positions, normal sizes and maximised or minimised states. It attempts to restore stacking order and focus. Windows can restrict activation. Positions scale with the available work area, including the taskbar and Command Centre. Windows from disconnected displays fall back to the primary display and may overlap.
+
+**What stays open.** Other windows are left alone. By default Daybreak moves windows that are already open. With **Reopen missing apps when possible** enabled, it can request one launch per absent app with an exact Windows catalogue match. It does not recreate documents, browser profiles or tabs, terminal commands or Codex conversations. Profile-specific browser windows may need to be opened manually before restoring. Daybreak stays on the current virtual desktop.
+
+**Verification and undo.** If Daybreak cannot match a window unambiguously or verify its geometry and state, it shows a partial result. Reopen **Workspaces → Undo restore** to move the affected windows back to their previous positions. Undo is one level, lasts until Daybreak quits, and only moves the same window instances. It never closes an app that was reopened.
+
+**Privacy.** Window titles help you choose windows in the save dialog. **Private display** hides those titles and app names in workspace search summaries, but workspace names remain visible. Daybreak stores names, display and window geometry, app labels, optional catalogue identifiers and hashed app, window and title matching keys in `%LOCALAPPDATA%\Harten\Daybreak\workspaces.json`. These hashes are matching hints, not encryption. Raw window titles, process arguments, executable paths, browser URLs and screenshots are not saved by the workspace feature.
 
 ## Daybreak Start
 
@@ -174,7 +193,7 @@ dotnet publish Daybreak.csproj -c Release -r win-x64 --self-contained false -p:P
 .\artifacts\Harten.Daybreak.exe --render harten-preview.png Harten
 ```
 
-The offline checks cover profile persistence, synthetic Codex sessions, privacy, malformed weather responses and simulated wallpaper changes. The render command writes a new PNG with sample data without loading your profile or Codex sessions. Use a fresh output filename. The executable requires a compatible [Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
+The offline checks cover workspace persistence, display remapping, window matching, profile persistence, synthetic Codex sessions, privacy, malformed weather responses and simulated wallpaper changes. They do not move real windows. The render command writes a new PNG with sample data without loading your profile or Codex sessions. Use a fresh output filename. The executable requires a compatible [Windows Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ## Contributing
 

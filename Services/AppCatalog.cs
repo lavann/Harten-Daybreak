@@ -17,7 +17,7 @@ internal sealed record InstalledApp(string Id, string Name, string Source, strin
 internal static class AppCatalog
 {
     // Keep launch material in this process. Only opaque, stable IDs belong in a profile.
-    private sealed record Entry(InstalledApp App, byte[]? ShellId, string? Path);
+    private sealed record Entry(InstalledApp App, byte[]? ShellId, string? Path, string? WindowKey = null);
     private sealed record Catalog(Dictionary<string, Entry> Entries, IReadOnlyList<InstalledApp> Apps, long Created);
     private static readonly object Gate = new();
     private static Catalog? _current;
@@ -150,7 +150,8 @@ internal static class AppCatalog
             byte[] bytes = new byte[size];
             Marshal.Copy(list, bytes, 0, bytes.Length);
             var app = new InstalledApp(id, name, "Start", Glyph(name));
-            entries.Add(id, new Entry(app, bytes, null));
+            var windowKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("id:" + identity.ToUpperInvariant())));
+            entries.Add(id, new Entry(app, bytes, null, windowKey));
         }
         finally { Marshal.FreeCoTaskMem(list); }
     }
@@ -185,6 +186,14 @@ internal static class AppCatalog
             }
         }
         catch (Exception ex) when (Unavailable(ex)) { /* The other Start menu may still be accessible. */ }
+    }
+
+    // Only a Windows catalogue item with the same native app identity may be
+    // reopened. A workspace never supplies an executable, arguments or a URI.
+    internal static InstalledApp? ForWindow(string appKey)
+    {
+        lock (Gate)
+            return _current?.Entries.Values.FirstOrDefault(e => e.WindowKey == appKey && e.ShellId != null)?.App;
     }
 
     internal static bool Launch(InstalledApp app)

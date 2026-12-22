@@ -14,6 +14,8 @@ try
     CheckProfile();
     CheckProfiles();
     CheckWidgetPositions();
+    WorkspaceLayoutChecks.Run(Expect);
+    CheckWorkspaces();
     CheckIndependentSizing();
     CheckWeather();
     CheckWallpaper();
@@ -22,7 +24,7 @@ try
 }
 finally
 {
-    foreach (string file in new[] { "state.json", "start.json", "wallpaper-restore.json", "original.jpg", "day.png", "other.jpg" })
+    foreach (string file in new[] { "state.json", "start.json", "workspaces.json", "wallpaper-restore.json", "original.jpg", "day.png", "other.jpg" })
         File.Delete(Path.Combine(folder, file));
     Directory.Delete(folder); // Nonrecursive. Unexpected files should fail the test.
 }
@@ -142,6 +144,42 @@ void CheckWidgetPositions()
         "reset only changes layout");
     (restored with { Positions = new() { ["bad"] = new WidgetPosition(-2, 5) } }).Save(folder);
     Expect(Profile.Load(folder) is { Positions: null, Note: "keep" }, "invalid coordinates leave data accessible");
+}
+
+void CheckWorkspaces()
+{
+    string path = Path.Combine(folder, WorkspaceStore.FileName);
+    var frame = new WorkspaceBounds(-1000, 120, 800, 600);
+    var info = new WorkspaceWindow("test", "Editor", "instance", "opaque", "Screen", new(-1280,0,1280,1024), frame, "Normal");
+    var live = new LiveWindow(12, 52, "Do not write my title", info, @"C:\Private\Editor.exe");
+    var saved = new Workspace(Guid.NewGuid().ToString("D"), "Design", DateTimeOffset.UtcNow, [live.Info]);
+    var store = WorkspaceStore.Load(folder);
+    Expect(store.Items.Length == 0, "new workspace library");
+    store.Put(saved).Save(folder);
+    var file = File.ReadAllText(path);
+    Expect(!file.Contains(live.Title) && !file.Contains("Private") && !file.Contains("ProcessId"), "transient window details omitted");
+    var loaded = WorkspaceStore.Load(folder);
+    Expect(loaded.Items.Single().Windows.Single() == info, "window properties survive a restart");
+    var changed = loaded.Put(saved with { Name = "  Writing  ", Reopen = true });
+    Expect(changed.Items is [{ Name: "Writing", Reopen: true }], "rename keeps the same slot");
+    Expect(loaded.Items.Single().Name == "Design", "new version leaves source alone");
+    bool duplicate = false;
+    try { changed.Put(saved with { Id = Guid.NewGuid().ToString("D"), Name = "writing" }); }
+    catch (InvalidDataException) { duplicate = true; }
+    Expect(duplicate, "reject duplicate names");
+    Expect(changed.Remove(saved.Id).Items.Length == 0, "remove layout");
+    Expect(!(info with { CatalogId = "file:///file.exe" }).Valid, "refuse arbitrary launch strings");
+    Expect(!(info with { State = "Run" }).Valid && !(frame with { Width = -1 }).Valid, "validate stored states and geometry");
+    Expect(!(saved with { Windows = [] }).Valid, "reject empty layout");
+    Expect((info with { CatalogId = "app:" + new string('A',64) }).Valid, "accept known catalogue key format");
+    foreach (string invalid in new[] { "null", "{", """{"Version":2}""", """{"Items":[null]}""" })
+    {
+        File.WriteAllText(path, invalid);
+        bool rejected = false;
+        try { WorkspaceStore.Load(folder); }
+        catch (Exception e) when (e is InvalidDataException or JsonException) { rejected = true; }
+        Expect(rejected && File.ReadAllText(path) == invalid,"preserve damaged workspace store");
+    }
 }
 
 void CheckIndependentSizing()

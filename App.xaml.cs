@@ -161,6 +161,7 @@ public partial class App : Application
         void Add(string label, string command) => menu.Items.Add(label, null, (_, _) => Dispatcher.InvokeAsync(() => Dispatch(command)));
         Add("Daybreak Start", "search");
         _startMenuItem = (Forms.ToolStripMenuItem)menu.Items[0]!;
+        Add("Save current workspace…", "save-workspace");
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
         AddProfileMenu(menu);
@@ -255,6 +256,7 @@ public partial class App : Application
                     }
                     break;
                 case "search": ToggleStart(); break;
+                case "save-workspace": ToggleStart(true); break;
                 case "note":
                     var draft = _profile.Note;
                     while (Editors.Note(DialogOwner, draft) is string note && note != _profile.Note)

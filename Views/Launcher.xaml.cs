@@ -23,16 +23,17 @@ internal partial class Launcher : Window
         public string PinIcon => Pinned ? "\uE735" : "\uE734";
         public Brush PinInk => Pinned ? Theme.Accent : Theme.Muted;
         public string PinLabel => (Pinned ? "Unpin " : "Pin ") + Entry.Name;
-        public string Hint => Entry.Name + Environment.NewLine + Entry.Detail;
-        public Visibility Options => Entry.Key.StartsWith("place:") ? Visibility.Visible : Visibility.Collapsed;
+        public string Hint => (Entry.Kind == "Workspaces" ? "Restore " : "") + Entry.Name + Environment.NewLine + Entry.Detail;
+        public string OptionsText => Entry.Kind == "Workspaces" ? "Manage workspace " + Entry.Name : "Edit or remove place";
+        public Visibility Options => Entry.Kind == "Workspaces" || Entry.Key.StartsWith("place:") ? Visibility.Visible : Visibility.Collapsed;
         public string Badge => Entry.Status != "" ? Entry.Status : Entry.Kind switch
         {
-            "Projects" => "Project", "Folders" => "Folder", "Tools" => "Tool", _ => "App"
+            "Workspaces" => "Restore", "Projects" => "Project", "Folders" => "Folder", "Tools" => "Tool", _ => "App"
         };
         public Brush StatusInk => Entry.Status switch
         {
             "Active" => Theme.Positive, "Waiting" or "Stale" => Theme.Warning, "Error" => Theme.Danger,
-            _ => Entry.Kind is "Projects" or "Folders" ? Theme.Accent : Theme.Muted
+            _ => Entry.Kind is "Projects" or "Folders" or "Workspaces" ? Theme.Accent : Theme.Muted
         };
     }
 
@@ -59,12 +60,12 @@ internal partial class Launcher : Window
         _snapshot = snapshot;
         _shortcut = shortcut;
         _overBar = overBar;
-        foreach (var name in new[] { "All", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools" })
+        foreach (var name in new[] { "All", "Workspaces", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools" })
         {
             var tab = new Button
             {
                 Content = name, Style = (Style)FindResource("Tiny"), FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, 1, 3, 1), Padding = new Thickness(9, 0, 9, 0)
+                Margin = new Thickness(0, 1, 2, 1), Padding = new Thickness(8, 0, 8, 0)
             };
             tab.Click += (_, _) => Choose(name);
             Scopes.Children.Add(tab);
@@ -89,7 +90,9 @@ internal partial class Launcher : Window
                 AddPlace.IsEnabled = false;
                 _error = "Could not read start.json. Saved places are unchanged.";
             }
-            Choose("All");
+            ReadWorkspaces();
+            Choose(InitialSave ? "Workspaces" : "All");
+            if (InitialSave) _ = Dispatcher.InvokeAsync(() => EditWorkspace(null, true));
             await LoadApps(false);
         };
         Deactivated += (_, _) => Dispatcher.InvokeAsync(() =>
@@ -114,7 +117,7 @@ internal partial class Launcher : Window
         var area = SystemParameters.WorkArea;
         var margin = bar == null ? 18 : 8;
         double extra = bar?.AutoHide == true ? 54 : 0;
-        Width = Math.Min(568, Math.Max(1, area.Width - 2 * margin - extra));
+        Width = Math.Min(608, Math.Max(1, area.Width - 2 * margin - extra));
         Height = Math.Min(716, Math.Max(1, area.Height - 2 * margin));
         Left = bar == null ? area.X + (area.Width - Width) / 2
             : bar.Right ? area.Right - margin - extra - Width : area.Left + margin + extra;
@@ -164,6 +167,7 @@ internal partial class Launcher : Window
     }
 
     private IEnumerable<StartEntry> Items() => StartIndex.Core(_profile, _snapshot, _library)
+        .Concat(WorkspaceEntries())
         .Concat(_apps.Select(a => new StartEntry(a.Id, a.Name, a.Source, "Apps", a.Glyph)));
 
     private static ScrollViewer? Scroller(DependencyObject root)
@@ -194,7 +198,8 @@ internal partial class Launcher : Window
         Prompt.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearText.Visibility = Query.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         PrivateState.Content = _profile.PulsePrivate ? "Private display" : "Agent Pulse";
-        Prompt.Text = _scope == "All" ? "Search apps, agents, projects and folders" : "Search " + _scope.ToLowerInvariant();
+        Prompt.Text = _scope == "All" ? "Search apps, workspaces, agents and places" : "Search " + _scope.ToLowerInvariant();
+        UpdateWorkspaceStatus();
         ClearRecent.Visibility = _scope == "Recent" && _library.Recent.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Feedback.Foreground = _error != null ? Theme.Warning : Theme.Muted;
         Feedback.Text = _error ?? (_loading ? "Loading Windows apps…" :
@@ -210,6 +215,9 @@ internal partial class Launcher : Window
         var empty = Query.Text.Trim() != "" ? ("No matching items", "Try another name or a shorter search.", "Clear search") :
             _scope switch
             {
+                "Workspaces" => _workspaceError != null
+                    ? ("Workspace library unavailable", _workspaceError, "Browse all")
+                    : ("Keep your window layout", "Save open app windows now and restore their positions later.", "Save current workspace"),
                 "Projects" or "Folders" => ("Keep a place here", "Choose a folder. Projects can also open a Codex conversation.", "Add place"),
                 "Agents" when _profile.PulsePrivate => ("Private display", "Agent names and linked projects are hidden.", "Privacy settings"),
                 "Agents" => ("No visible threads", "Choose local Codex threads in Agent Pulse.", "Choose threads"),
@@ -225,6 +233,10 @@ internal partial class Launcher : Window
         if (Query.Text.Trim() != "") { ClearClick(sender, args); return; }
         switch (_scope)
         {
+            case "Workspaces":
+                if (_workspaceError == null) EditWorkspace(null, true);
+                else Choose("All");
+                break;
             case "Projects": case "Folders": Edit(null); break;
             case "Agents": Dispatch("choose"); break;
             case "Apps": RefreshClick(sender,args); break;
@@ -234,6 +246,13 @@ internal partial class Launcher : Window
 
     private void HandleKeys(object sender, KeyEventArgs e)
     {
+        if (_busy) { e.Handled = true; return; }
+        if (e.Key == Key.S && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) EditWorkspace(null, true);
+            return;
+        }
         if (e.Key == Key.Escape) Close();
         else if (e.Key == Key.F5) RefreshClick(sender,e);
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D && Results.SelectedItem is Row pin)
@@ -266,6 +285,13 @@ internal partial class Launcher : Window
     private void Open(Row row)
     {
         if (_busy || _closed || !Results.Items.Contains(row)) return;
+        if (row.Entry.Key == "cmd:save-workspace") { EditWorkspace(null, true); return; }
+        if (row.Entry.Kind == "Workspaces")
+        {
+            if (_workspaces.Items.FirstOrDefault(w => w.Key == row.Entry.Key) is { } named)
+                RestoreWorkspace(named);
+            return;
+        }
         _busy = true;
         bool success = false;
         string id = row.Entry.Key;
@@ -329,6 +355,12 @@ internal partial class Launcher : Window
 
     private void OptionsClick(object sender, RoutedEventArgs e)
     {
+        if (sender is Button { DataContext: Row workspaceRow } source && workspaceRow.Entry.Kind == "Workspaces")
+        {
+            if (_workspaces.Items.FirstOrDefault(w => w.Key == workspaceRow.Entry.Key) is { } named)
+                WorkspaceOptions(source, named);
+            return;
+        }
         if (sender is not Button { DataContext: Row row } button ||
             _library.Places.FirstOrDefault(p => p.Key == row.Entry.Key) is not { } place) return;
         var menu = new ContextMenu { PlacementTarget = button, Background = Theme.Card, Foreground = Theme.Ink };

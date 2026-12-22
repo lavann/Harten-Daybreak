@@ -53,12 +53,14 @@ public partial class App
         _startSource = null;
     }
 
-    private void ToggleStart()
+    private void ToggleStart(bool saveWorkspace = false)
     {
         if (_start != null) { _start.Close(); return; }
         var bar = _bar;
         bar?.ClosePanel();
         var window = new Launcher(_profile, _snapshot, Dispatch, _registeredShortcut, () => bar?.IsMouseOver == true);
+        window.InitialSave = saveWorkspace;
+        window.Restored = message => _tray?.ShowBalloonTip(4000, "Daybreak Workspaces", message, Forms.ToolTipIcon.Info);
         _start = window;
         window.Closed += (_, _) =>
         {

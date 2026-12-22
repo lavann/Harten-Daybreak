@@ -9,6 +9,7 @@ obj/
 artifacts/
 state.json
 start.json
+workspaces.json
 wallpaper-restore.json
 Sunrise-v1.png
 example.png

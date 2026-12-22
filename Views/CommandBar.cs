@@ -151,6 +151,7 @@ internal sealed class CommandBar : Window
         }
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
+        Add("Save current workspace…", "save-workspace");
         Add("Choose Codex threads", "choose");
         menu.Items.Add(new Separator());
         Add("Fixed", "fixed", !AutoHide);

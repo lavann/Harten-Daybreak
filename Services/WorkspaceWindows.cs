@@ -1,0 +1,304 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Win32.SafeHandles;
+
+namespace Daybreak;
+
+// Coordinates crossing this boundary are physical virtual-screen pixels.
+// The caller owns matching. Only LiveWindow carries a handle, caption or executable path.
+internal static class WorkspaceWindows
+{
+    internal static IReadOnlyList<WorkspaceScreen> Screens()
+    {
+        using var pixels = new PixelScope();
+        var screens = new List<WorkspaceScreen>();
+        EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
+        {
+            if (Display(monitor, out var info)) screens.Add(info.Screen);
+            return true;
+        }, 0);
+        return screens;
+    }
+
+    internal static IReadOnlyList<LiveWindow> Capture()
+    {
+        using var pixels = new PixelScope();
+        var windows = new List<LiveWindow>();
+        var handles = new List<nint>();
+        // Keep COM calls out of the native enumeration callback.
+        EnumWindows((hwnd, _) => { handles.Add(hwnd); return true; }, 0);
+        var desktops = DesktopManager();
+        if (desktops == null) return windows;
+        try
+        {
+            foreach (nint hwnd in handles)
+                if (Inspect(hwnd, desktops, readTitle: true) is { } live) windows.Add(live);
+        }
+        finally { Marshal.ReleaseComObject(desktops); }
+        return windows;
+    }
+
+    internal static bool Place(LiveWindow window, WorkspaceBounds target, string state)
+    {
+        if (!target.Valid || state is not ("Normal" or "Maximized" or "Minimized")) return false;
+
+        using var pixels = new PixelScope();
+        var rect = new Rect(target.Left, target.Top, target.Right, target.Bottom);
+        if (!Display(MonitorFromRect(in rect, 0), out var destination) || !StillMatches(window)) return false;
+
+        const uint asyncPlacement = 4; // WPF_ASYNCWINDOWPLACEMENT
+        var placement = new Placement
+        {
+            Size = (uint)Marshal.SizeOf<Placement>(),
+            Flags = asyncPlacement,
+            Show = state switch { "Maximized" => 3, "Minimized" => 7, _ => 4 }, // Avoid activation where possible.
+            Min = new Point(-1, -1), Max = new Point(-1, -1),
+            Normal = rect.Offset(-destination.InsetX, -destination.InsetY)
+        };
+        // Success means the request was accepted. The target application can
+        // enforce its own sizing rules or process it later on its UI thread.
+        return SetWindowPlacement(window.Handle, in placement);
+    }
+
+    internal static bool Raise(LiveWindow window, bool activate)
+    {
+        const int topmost = 0x8;
+        const uint noSize = 1, noMove = 2, noActivate = 0x10, noOwnerZOrder = 0x200, asyncPosition = 0x4000;
+        using var pixels = new PixelScope();
+        nint hwnd = window.Handle;
+        if (!StillMatches(window) || IsIconic(hwnd) || (GetWindowLongW(hwnd, -20) & topmost) != 0) return false;
+        // HWND_TOP stays within the ordinary window band. Windows may decline
+        // foreground activation even after an explicit user request.
+        if (!SetWindowPos(hwnd, 0, 0, 0, 0, 0, noSize | noMove | noActivate | noOwnerZOrder | asyncPosition))
+            return false;
+        return !activate || (GetWindowThreadProcessId(hwnd, out uint pid) != 0 && pid == window.ProcessId &&
+            SetForegroundWindow(hwnd));
+    }
+
+    private static bool StillMatches(LiveWindow window)
+    {
+        if (window.Handle == 0 || window.ProcessId == 0) return false;
+        var desktops = DesktopManager();
+        if (desktops == null) return false;
+        try
+        {
+            // A recycled HWND or a change of virtual desktop invalidates a previously
+            // selected window. Never use the title alone as authority to move it.
+            var current = Inspect(window.Handle, desktops, readTitle: false);
+            return current != null && current.ProcessId == window.ProcessId &&
+                current.Info.SessionKey == window.Info.SessionKey && current.Info.AppKey == window.Info.AppKey;
+        }
+        finally { Marshal.ReleaseComObject(desktops); }
+    }
+
+    private static LiveWindow? Inspect(nint hwnd, IVirtualDesktopManager desktops, bool readTitle)
+    {
+        if (!IsWindowVisible(hwnd) || hwnd == GetShellWindow()) return null;
+        uint thread = GetWindowThreadProcessId(hwnd, out uint pid);
+        if (thread == 0 || pid == 0 || pid == Environment.ProcessId) return null;
+        const int tool = 0x80, appWindow = 0x40000, noActivate = 0x08000000;
+        const int child = 0x40000000, caption = 0x00C00000, systemMenu = 0x80000;
+        int style = GetWindowLongW(hwnd, -16), extra = GetWindowLongW(hwnd, -20);
+        if ((style & child) != 0 || (extra & (tool | noActivate)) != 0 ||
+            ((extra & appWindow) == 0 && (GetWindow(hwnd, 4) != 0 || (style & (caption | systemMenu)) == 0)))
+            return null;
+        if (DwmGetWindowAttribute(hwnd, 14, out uint cloaked, sizeof(uint)) != 0 || cloaked != 0 ||
+            desktops.IsWindowOnCurrentVirtualDesktop(hwnd, out int here) != 0 || here == 0) return null;
+
+        var classBuffer = new StringBuilder(256);
+        if (GetClassNameW(hwnd, classBuffer, classBuffer.Capacity) == 0) return null;
+        string kind = classBuffer.ToString();
+        if (kind is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or
+            "tooltips_class32" or "DV2ControlHost" or "XamlExplorerHostIslandWindow" or
+            "CEF-OSC-WIDGET" or "#32768") return null;
+        if (kind == "#32770" && (style & 0x20000) == 0 && (extra & appWindow) == 0) return null;
+
+        using var process = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
+        if (process.IsInvalid) return null;
+        var image = new StringBuilder(32768);
+        int length = image.Capacity;
+        if (!QueryFullProcessImageNameW(process, 0, image, ref length)) return null;
+        string path = image.ToString();
+        string name = Path.GetFileNameWithoutExtension(path);
+        string exe = name.ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(name) || exe is "HARTEN.DAYBREAK" or "DAYBREAK" or
+            "STARTMENUEXPERIENCEHOST" or "SHELLEXPERIENCEHOST" or "SEARCHHOST" or "SEARCHAPP" or
+            "TEXTINPUTHOST" or "WIDGETS" or "LOCKAPP" or "SYSTEMSETTINGSBROKER" ||
+            (exe == "EXPLORER" && kind is not ("CabinetWClass" or "ExploreWClass"))) return null;
+
+        var placement = new Placement { Size = (uint)Marshal.SizeOf<Placement>() };
+        if (!GetWindowPlacement(hwnd, ref placement) || placement.Normal.Width <= 0 || placement.Normal.Height <= 0 ||
+            !Display(MonitorFromWindow(hwnd, 2), out var display)) return null;
+        // Non-tool top-level windows use workspace coordinates for rcNormalPosition.
+        // Add only the selected display's left/top inset, never its screen origin.
+        var bounds = placement.Normal.Offset(display.InsetX, display.InsetY).Bounds;
+        string state = placement.Show switch { 2 => "Minimized", 3 => "Maximized", _ => "Normal" };
+
+        string? model = WindowModel(hwnd) ?? ProcessModel(process);
+        if (exe == "APPLICATIONFRAMEHOST" && model == null) return null;
+        string appKey = Digest(model == null ? "exe:" + path.ToUpperInvariant() : "id:" + model.ToUpperInvariant());
+        GetProcessTimes(process, out long created, out _, out _, out _);
+        string session = Digest(FormattableString.Invariant($"{hwnd:X}/{pid}/{created}/{thread}/{kind}"));
+        string title = "";
+        if (readTitle)
+        {
+            var text = new StringBuilder(32768);
+            if (GetWindowTextW(hwnd, text, text.Capacity) > 0) title = text.ToString();
+        }
+        if (GetWindowThreadProcessId(hwnd, out uint actual) != thread || actual != pid) return null;
+        var info = new WorkspaceWindow(appKey, Friendly(name, model), session, title.Length == 0 ? "" : Digest(title),
+            display.Device, display.Work.Bounds, bounds, state);
+        return new LiveWindow(hwnd, pid, title, info, path, model);
+    }
+
+    private static string Friendly(string name, string? model) => name.ToUpperInvariant() switch
+    {
+        "EXPLORER" => "File Explorer", "CHROME" => "Google Chrome", "MSEDGE" => "Microsoft Edge",
+        "FIREFOX" => "Firefox", "CODE" => "Visual Studio Code", "DEVENV" => "Visual Studio",
+        "CHATGPT" => "ChatGPT", "CODEX" => "Codex", "NOTEPAD" => "Notepad",
+        "WINDOWSTERMINAL" => "Windows Terminal", "TASKMGR" => "Task Manager",
+        "SYSTEMSETTINGS" => "Settings", "CALCULATORAPP" => "Calculator",
+        "APPLICATIONFRAMEHOST" when model != null => model.Split('_', '!')[0].Split('.')[^1],
+        _ => name
+    };
+
+    private static string Digest(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+
+    private static string? ProcessModel(SafeProcessHandle process)
+    {
+        var id = new StringBuilder(512);
+        int length = id.Capacity;
+        return GetApplicationUserModelId(process, ref length, id) == 0 && id.Length > 0 ? id.ToString() : null;
+    }
+
+    // Windows can assign a distinct taskbar identity to each window in a process.
+    private static string? WindowModel(nint hwnd)
+    {
+        if (SHGetPropertyStoreForWindow(hwnd, typeof(IPropertyStore).GUID, out var store) != 0) return null;
+        try
+        {
+            var key = new PropertyKey(new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), 5);
+            if (store.GetValue(in key, out var value) != 0) return null;
+            try
+            {
+                string? text = value.Type == 31 ? Marshal.PtrToStringUni(value.Pointer) : null; // VT_LPWSTR
+                return string.IsNullOrWhiteSpace(text) ? null : text;
+            }
+            finally { PropVariantClear(ref value); }
+        }
+        finally { Marshal.ReleaseComObject(store); }
+    }
+
+    private static IVirtualDesktopManager? DesktopManager()
+    {
+        try { return (IVirtualDesktopManager)new VirtualDesktopManager(); }
+        catch (COMException) { return null; }
+    }
+
+    private static bool Display(nint monitor, out MonitorInfo info)
+    {
+        info = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+        return monitor != 0 && GetMonitorInfoW(monitor, ref info) && info.Work.Width > 0 && info.Work.Height > 0;
+    }
+
+    private readonly struct PixelScope : IDisposable
+    {
+        private readonly nint _previous;
+        public PixelScope() => _previous = SetThreadDpiAwarenessContext(-4); // PER_MONITOR_AWARE_V2
+        public void Dispose()
+        {
+            if (_previous != 0) SetThreadDpiAwarenessContext(_previous);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct Point(int X, int Y);
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct Rect(int Left, int Top, int Right, int Bottom)
+    {
+        internal int Width => Right - Left;
+        internal int Height => Bottom - Top;
+        internal WorkspaceBounds Bounds => new(Left, Top, Width, Height);
+        internal Rect Offset(int x, int y) => new(Left + x, Top + y, Right + x, Bottom + y);
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Placement
+    {
+        public uint Size, Flags, Show;
+        public Point Min, Max;
+        public Rect Normal;
+    }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct MonitorInfo
+    {
+        public uint Size;
+        public Rect Monitor, Work;
+        public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
+        internal readonly int InsetX => Work.Left - Monitor.Left;
+        internal readonly int InsetY => Work.Top - Monitor.Top;
+        internal readonly WorkspaceScreen Screen => new(Device, Work.Bounds, (Flags & 1) != 0);
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private readonly record struct PropertyKey(Guid Format, uint Id);
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PropVariant
+    {
+        public ushort Type, Reserved1, Reserved2, Reserved3;
+        public nint Pointer, Padding;
+    }
+
+    [ComImport, Guid("AA509086-5CA9-4C25-8F95-589D3C07B48A")]
+    private class VirtualDesktopManager { }
+
+    [ComImport, Guid("A5CD92FF-29BE-454C-8D04-D82879FB3F1B"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IVirtualDesktopManager
+    {
+        [PreserveSig] int IsWindowOnCurrentVirtualDesktop(nint hwnd, out int current);
+    }
+
+    [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IPropertyStore
+    {
+        [PreserveSig] int GetCount(out uint count);
+        [PreserveSig] int GetAt(uint index, out PropertyKey property);
+        [PreserveSig] int GetValue(in PropertyKey key, out PropVariant value);
+    }
+
+    private delegate bool WindowCallback(nint hwnd, nint arg);
+    private delegate bool MonitorCallback(nint monitor, nint dc, nint clip, nint arg);
+    [DllImport("user32.dll")] private static extern bool EnumWindows(WindowCallback callback, nint arg);
+    [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(nint dc, nint clip, MonitorCallback callback, nint arg);
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfoW(nint monitor, ref MonitorInfo info);
+    [DllImport("user32.dll")] private static extern nint MonitorFromWindow(nint hwnd, uint flags);
+    [DllImport("user32.dll")] private static extern nint MonitorFromRect(in Rect rect, uint flags);
+    [DllImport("user32.dll")] private static extern nint SetThreadDpiAwarenessContext(nint context);
+    [DllImport("user32.dll")] private static extern nint GetShellWindow();
+    [DllImport("user32.dll")] private static extern nint GetWindow(nint hwnd, uint command);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
+    [DllImport("user32.dll")] private static extern int GetWindowLongW(nint hwnd, int index);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int GetWindowTextW(nint hwnd, StringBuilder text, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int GetClassNameW(nint hwnd, StringBuilder text, int size);
+    [DllImport("user32.dll")] private static extern bool GetWindowPlacement(nint hwnd, ref Placement placement);
+    [DllImport("user32.dll")] private static extern bool SetWindowPlacement(nint hwnd, in Placement placement);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
+    [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(nint hwnd);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, uint attribute, out uint value, int size);
+    [DllImport("kernel32.dll")] private static extern SafeProcessHandle OpenProcess(uint access, bool inherit, uint pid);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern bool QueryFullProcessImageNameW(SafeProcessHandle process, uint flags, StringBuilder text, ref int size);
+    [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(SafeProcessHandle process, out long created,
+        out long exited, out long kernel, out long user);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern int GetApplicationUserModelId(SafeProcessHandle process, ref int size, StringBuilder text);
+    [DllImport("shell32.dll")] private static extern int SHGetPropertyStoreForWindow(nint hwnd, in Guid iid, out IPropertyStore store);
+    [DllImport("ole32.dll")] private static extern int PropVariantClear(ref PropVariant value);
+}

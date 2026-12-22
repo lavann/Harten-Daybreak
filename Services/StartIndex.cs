@@ -143,6 +143,7 @@ internal static class StartIndex
             if (e.Attention) return 10000;
             if (last >= 0) return 10001 + last;
             if (e.Status == "Active") return 10100;
+            if (e.Kind == "Workspaces") return 10101;
             if (e.Kind is "Projects" or "Folders") return 10101;
             if (e.Kind == "Agents") return 10102;
             if (e.Kind == "Tools") return 10103;
