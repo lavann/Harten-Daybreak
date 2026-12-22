@@ -93,7 +93,7 @@ public partial class App : Application
         };
         MainWindow = _preview;
         CreateTray();
-        bool desktopStart = e.Args is ["--desktop"];
+        bool desktopStart = e.Args is ["--desktop"] || (_profile.CommandCentre && e.Args is not ["--preview"]);
         if (desktopStart) _preview.ShowActivated = false;
         _preview.Show();
         if (desktopStart) ShowDesktop();
@@ -149,6 +149,7 @@ public partial class App : Application
         void Add(string label, string command) => menu.Items.Add(label, null, (_, _) => Dispatcher.InvokeAsync(() => Dispatch(command)));
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
+        AddProfileMenu(menu);
         Add("Agent Pulse", "pulse");
         Add("Choose Codex threads", "choose");
         Add("Reset widget positions", "reset-positions");
@@ -161,12 +162,17 @@ public partial class App : Application
 
     private async void Dispatch(string key)
     {
-        if (_dialogOpen || _move != null || _resize != null) return;
+        if (_terminating || _dialogOpen || _move != null || _resize != null) return;
+        _bar?.ClosePanel();
         _dialogOpen = true;
         try
         {
             switch (key)
             {
+                case "classic": case "fixed": case "autohide": case "pin": case "left": case "right":
+                    SelectProfile(key);
+                    break;
+                case "codex": OpenRecentThread(); break;
                 case "pulse" when _profile.PulseThreads.Length > 0:
                     _details = new PulseDetails(DialogOwner, _profile.PulsePrivate, () => Dispatch("choose"));
                     if (!_profile.PulsePrivate)
@@ -216,17 +222,18 @@ public partial class App : Application
                 case "preview": ShowPreview(); break;
                 case "desktop": ShowDesktop(); break;
                 case "reset-positions":
-                    if (_profile.Positions != null && Commit(_profile with { Positions = null }) && Desktop)
+                    if (_profile.ActivePositions != null && Commit(_profile.ClearPositions()) && Desktop)
                         ShowDesktop();
                     break;
                 case "settings":
+                    bool wasCentre = _profile.CommandCentre;
                     var settings = new Settings(_profile, DialogOwner);
                     if (settings.ShowDialog() == true && Commit(settings.Result))
                     {
                         _weather?.Cancel();
                         _nextForecast = DateTimeOffset.MinValue;
                         _board.ShowWeather(null, _profile.Weather);
-                        if (Desktop) ShowDesktop();
+                        if (Desktop || (_profile.CommandCentre && !wasCentre)) ShowDesktop();
                         Pulse(null, EventArgs.Empty);
                     }
                     break;
@@ -247,7 +254,11 @@ public partial class App : Application
                         reminders = list;
                     }
                     break;
-                case "exit": Shutdown(); break;
+                case "exit":
+                    _terminating = true;
+                    ReleaseBar();
+                    Shutdown();
+                    break;
                 default: SystemLinks.Open(key); break;
             }
         }
@@ -256,6 +267,7 @@ public partial class App : Application
 
     private bool Commit(Profile next)
     {
+        next = next.PrepareLayout();
         try { next.Save(Profile.Folder); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -271,6 +283,7 @@ public partial class App : Application
         }
         _profile = next;
         _board.ShowProfile(next, Desktop);
+        _bar?.Update(next, _snapshot, _readings, DateTime.Now);
         return true;
     }
 
@@ -279,6 +292,7 @@ public partial class App : Application
         ReleaseDesktop();
         _preview.Hide();
         _board.ShowProfile(_profile, true);
+        SyncBar();
         _displays = WidgetArea.Displays(_preview);
         _area = _displays[0].Bounds;
         var rects = DesktopRects();
@@ -304,6 +318,7 @@ public partial class App : Application
 
     private void ShowPreview()
     {
+        ReleaseBar();
         if (Desktop)
         {
             ReleaseDesktop();
@@ -324,7 +339,12 @@ public partial class App : Application
         if (_profile.Weather && DateTimeOffset.UtcNow >= _nextForecast) RefreshWeather();
         if (_sampling || (!Desktop && _preview.WindowState == WindowState.Minimized)) return;
         _sampling = true;
-        try { _board.Readings(await Task.Run(_meter.Sample)); }
+        try
+        {
+            _readings = await Task.Run(_meter.Sample);
+            _board.Readings(_readings);
+            _bar?.Update(_profile, _snapshot, _readings, DateTime.Now);
+        }
         finally { _sampling = false; }
     }
 
@@ -348,8 +368,10 @@ public partial class App : Application
         }
         finally { _readingPulse = false; }
         if (_reader != reader || Dispatcher.HasShutdownStarted) return;
+        bool changed = snapshot.Error != _snapshot.Error || !_snapshot.Agents.SequenceEqual(snapshot.Agents);
         _snapshot = snapshot;
-        _board.AgentTile.Update(snapshot, profile.PulsePrivate);
+        if (changed) _board.AgentTile.Update(snapshot, profile.PulsePrivate);
+        _bar?.Update(profile, snapshot, _readings, DateTime.Now);
         _details?.Update(snapshot);
     }
 
@@ -366,6 +388,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _terminating = true;
+        ReleaseBar();
         _pulse.Stop();
         _weather?.Cancel();
         _weather?.Dispose();

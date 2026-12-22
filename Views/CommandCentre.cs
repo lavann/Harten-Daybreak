@@ -1,0 +1,120 @@
+using System;
+using System.ComponentModel;
+using System.Linq;
+using System.Windows;
+using Forms = System.Windows.Forms;
+
+namespace Daybreak;
+
+public partial class App
+{
+    private CommandBar? _bar;
+    private double?[] _readings = new double?[4];
+    private bool _terminating;
+
+    private void AddProfileMenu(Forms.ContextMenuStrip menu)
+    {
+        var profiles = new Forms.ToolStripMenuItem("Desktop profile");
+        Forms.ToolStripMenuItem Option(string title, string key)
+        {
+            var item = new Forms.ToolStripMenuItem(title);
+            item.Click += (_, _) => Dispatcher.InvokeAsync(() => Dispatch(key));
+            profiles.DropDownItems.Add(item);
+            return item;
+        }
+        var classic = Option("Classic", "classic");
+        var fixedBar = Option("Command Centre · Fixed", "fixed");
+        var hidden = Option("Command Centre · Auto-hide", "autohide");
+        profiles.DropDownItems.Add(new Forms.ToolStripSeparator());
+        var left = Option("Left edge", "left");
+        var right = Option("Right edge", "right");
+        profiles.DropDownOpening += (_, _) =>
+        {
+            classic.Checked = !_profile.CommandCentre;
+            fixedBar.Checked = _profile.CommandCentre && !_profile.BarAutoHide;
+            hidden.Checked = _profile.CommandCentre && _profile.BarAutoHide;
+            left.Checked = !_profile.BarRight;
+            right.Checked = _profile.BarRight;
+            left.Enabled = right.Enabled = _profile.CommandCentre;
+        };
+        menu.Items.Add(profiles);
+    }
+
+    private void SelectProfile(string key)
+    {
+        var next = key switch
+        {
+            "classic" => _profile with { CommandCentre = false },
+            "fixed" => _profile with { CommandCentre = true, BarAutoHide = false },
+            "autohide" => _profile with { CommandCentre = true, BarAutoHide = true },
+            "pin" => _profile with { BarAutoHide = !_profile.BarAutoHide },
+            "left" => _profile with { BarRight = false },
+            "right" => _profile with { BarRight = true },
+            _ => throw new ArgumentOutOfRangeException(nameof(key))
+        };
+        if (next != _profile && !Commit(next)) return;
+        ShowDesktop();
+    }
+
+    private void OpenRecentThread()
+    {
+        if (_profile.PulsePrivate || _snapshot.Error != null) return;
+        var entry = _snapshot.Agents.Where(a => a.Updated != null)
+            .OrderByDescending(a => a.Status == "Active")
+            .ThenByDescending(a => a.Updated).FirstOrDefault();
+        if (entry != null) CodexLink.Open(entry.Id);
+        else _bar?.TogglePanel();
+    }
+
+    private void ReleaseBar()
+    {
+        var previous = _bar;
+        _bar = null;
+        previous?.Release();
+    }
+
+    private void SyncBar()
+    {
+        if (!_profile.CommandCentre)
+        {
+            ReleaseBar();
+            return;
+        }
+        if (_bar != null && _bar.AutoHide == _profile.BarAutoHide && _bar.Right == _profile.BarRight)
+        {
+            _bar.Update(_profile, _snapshot, _readings, DateTime.Now);
+            return;
+        }
+        ReleaseBar();
+        try
+        {
+            var bar = new CommandBar(_profile, _snapshot, Dispatch);
+            _bar = bar;
+            bar.Failed += () =>
+            {
+                if (_terminating || _bar != bar) return;
+                RestoreClassic();
+                if (Desktop) ShowDesktop();
+            };
+            bar.Start(_readings);
+        }
+        catch (Exception error) when (error is InvalidOperationException or Win32Exception or ArgumentException)
+        {
+            RestoreClassic();
+        }
+    }
+
+    private void RestoreClassic()
+    {
+        ReleaseBar();
+        var classic = _profile with { CommandCentre = false };
+        if (!Commit(classic))
+        {
+            _profile = classic;
+            _board.ShowProfile(classic, true);
+        }
+        _tray?.ShowBalloonTip(6000, "Classic layout restored",
+            "Windows couldn’t position the toolbar. Try the other edge or auto-hide in Settings.",
+            Forms.ToolTipIcon.Warning);
+    }
+}

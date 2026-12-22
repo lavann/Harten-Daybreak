@@ -1,0 +1,286 @@
+using System;
+using System.ComponentModel;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
+
+namespace Daybreak;
+
+// The window owns its reservation, keyboard shortcut and pop-out. It never
+// changes the Windows taskbar, the registry or other applications' windows.
+internal sealed class CommandBar : Window
+{
+    private const double BarWidth = 54;
+    private const int Shortcut = 0x4442;
+    private readonly CommandStrip _strip = new();
+    private readonly Action<string> _dispatch;
+    private readonly ShellBar _shell;
+    private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(550) };
+    private readonly DispatcherTimer _reveal = new() { Interval = TimeSpan.FromMilliseconds(110) };
+    private readonly Brush _edge = new SolidColorBrush(Color.FromRgb(21, 131, 139));
+    private readonly Brush _dark = new SolidColorBrush(Color.FromRgb(14, 35, 48));
+    private HwndSource? _source;
+    private bool _closing, _shown;
+    private PulseDetails? _panel;
+    private Profile _profile;
+    private PulseSnapshot _snapshot;
+    internal bool Right { get; }
+    internal bool AutoHide { get; }
+    internal bool ShortcutAvailable { get; private set; }
+    internal bool IsReserved => _shell.IsRegistered;
+    internal event Action? Failed;
+
+    internal CommandBar(Profile profile, PulseSnapshot snapshot, Action<string> dispatch)
+    {
+        _profile = profile;
+        _snapshot = snapshot;
+        _dispatch = dispatch;
+        Right = profile.BarRight;
+        AutoHide = profile.BarAutoHide;
+        Title = "Command Centre · Harten Daybreak";
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        ShowActivated = false;
+        ShowInTaskbar = false;
+        Topmost = true;
+        var area = SystemParameters.WorkArea;
+        Width = AutoHide ? 4 : BarWidth;
+        Height = area.Height;
+        Left = Right ? area.Right - Width : area.Left;
+        Top = area.Top;
+        Content = _strip;
+        _shown = !AutoHide;
+        _strip.Visibility = _shown ? Visibility.Visible : Visibility.Collapsed;
+        Background = _shown ? _dark : _edge;
+        _strip.InvokeCommand += Queue;
+        _shell = new ShellBar(this, Right, AutoHide, BarWidth);
+        _shell.PlacementChanged += () =>
+        {
+            if (_closing) return;
+            if (_panel != null) PositionPanel(_panel);
+        };
+        _shell.Failed += () => Dispatcher.InvokeAsync(() => { if (!_closing) Failed?.Invoke(); });
+        _collapse.Tick += (_, _) =>
+        {
+            _collapse.Stop();
+            if (!IsMouseOver && _panel == null && ContextMenu?.IsOpen != true && !IsMouseCaptureWithin)
+                Reveal(false);
+        };
+        _reveal.Tick += (_, _) =>
+        {
+            _reveal.Stop();
+            if (IsMouseOver) Reveal(true);
+        };
+        MouseEnter += (_, _) =>
+        {
+            _collapse.Stop();
+            if (!_shown) _reveal.Start();
+        };
+        MouseLeave += (_, _) => { _reveal.Stop(); DelayHide(); };
+        ContextMenu = Options();
+        ContextMenu.Closed += (_, _) => DelayHide();
+        PreviewKeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Escape) { ClosePanel(); Reveal(false); e.Handled = true; }
+        };
+    }
+
+    internal void Start(double?[] readings)
+    {
+        var hwnd = new WindowInteropHelper(this).EnsureHandle();
+        _source = HwndSource.FromHwnd(hwnd);
+        _source?.AddHook(WindowMessage);
+        // MOD_NOREPEAT | MOD_CONTROL | MOD_ALT. A conflicting shortcut is left alone.
+        ShortcutAvailable = RegisterHotKey(hwnd, Shortcut, 0x4003, 0x50);
+        _strip.ShortcutAvailable = ShortcutAvailable;
+        _strip.Update(_profile, _snapshot, readings, DateTime.Now);
+        Show();
+        _shell.Attach();
+    }
+
+    private nint WindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
+    {
+        if (message == 0x0312 && wParam == Shortcut)
+        {
+            handled = true;
+            Queue("pulse");
+        }
+        return 0;
+    }
+
+    private void Queue(string command)
+    {
+        Dispatcher.InvokeAsync(() =>
+        {
+            if (_closing || !IsEnabled) return;
+            if (command == "pulse") TogglePanel();
+            else
+            {
+                ClosePanel();
+                _dispatch(command);
+                DelayHide();
+            }
+        });
+    }
+
+    private ContextMenu Options()
+    {
+        var menu = new ContextMenu();
+        void Add(string text, string action, bool selected = false)
+        {
+            var item = new MenuItem { Header = text, IsChecked = selected };
+            item.Click += (_, _) => Queue(action);
+            menu.Items.Add(item);
+        }
+        Add("Agent Pulse", "pulse");
+        Add("Choose Codex threads", "choose");
+        menu.Items.Add(new Separator());
+        Add("Fixed", "fixed", !AutoHide);
+        Add("Auto-hide", "autohide", AutoHide);
+        Add(Right ? "Move to left edge" : "Move to right edge", Right ? "left" : "right");
+        menu.Items.Add(new Separator());
+        Add("Daybreak settings", "settings");
+        Add("Windows taskbar settings", "taskbar");
+        Add("Switch to Classic", "classic");
+        Add("Quit Daybreak", "exit");
+        menu.Opened += (_, _) =>
+        {
+            ((MenuItem)menu.Items[0]).InputGestureText = ShortcutAvailable ? "Ctrl+Alt+P" : "";
+            _collapse.Stop();
+        };
+        return menu;
+    }
+
+    internal void Update(Profile profile, PulseSnapshot snapshot, double?[] readings, DateTime now)
+    {
+        if (_closing) return;
+        if (profile.PulsePrivate != _profile.PulsePrivate ||
+            !ReferenceEquals(profile.PulseThreads, _profile.PulseThreads)) ClosePanel();
+        _profile = profile;
+        _snapshot = snapshot;
+        _strip.Update(profile, snapshot, readings, now);
+        _panel?.Update(snapshot);
+    }
+
+    internal void RefreshPlacement()
+    {
+        if (!_closing) _shell.Refresh();
+    }
+
+    private void DelayHide()
+    {
+        if (AutoHide && !_closing && _shown && !IsMouseOver && _panel == null)
+        {
+            _collapse.Stop();
+            _collapse.Start();
+        }
+    }
+
+    internal void Reveal(bool show)
+    {
+        if (_closing || !AutoHide || _shown == show) return;
+        _shown = show;
+        _strip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Background = show ? _dark : _edge;
+        _shell.SetRevealed(show);
+        if (show && SystemParameters.ClientAreaAnimation)
+        {
+            var slide = new TranslateTransform();
+            _strip.RenderTransform = slide;
+            slide.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(Right ? BarWidth : -BarWidth, 0, TimeSpan.FromMilliseconds(130))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop
+                });
+        }
+    }
+
+    internal void TogglePanel()
+    {
+        if (_closing) return;
+        if (_panel != null) { ClosePanel(); return; }
+        if (_profile.PulseThreads.Length == 0)
+        {
+            _dispatch("choose");
+            return;
+        }
+        Reveal(true);
+        _collapse.Stop();
+        var panel = new PulseDetails(null, _profile.PulsePrivate, () => Queue("choose"), flyout: true);
+        _panel = panel;
+        panel.Update(_snapshot);
+        PositionPanel(panel);
+        panel.Closed += (_, _) =>
+        {
+            if (panel == _panel) _panel = null;
+            DelayHide();
+        };
+        panel.Deactivated += (_, _) => Dispatcher.InvokeAsync(() =>
+        {
+            if (_panel == panel && !panel.IsActive && !IsMouseOver && ContextMenu?.IsOpen != true)
+                ClosePanel();
+        }, DispatcherPriority.Background);
+        panel.Show();
+        panel.Activate();
+    }
+
+    private void PositionPanel(PulseDetails panel)
+    {
+        var area = SystemParameters.WorkArea;
+        double gap = 8, overlay = AutoHide ? BarWidth : 0;
+        double space = Math.Max(1, area.Width - overlay - 2 * gap);
+        panel.MinWidth = Math.Min(420, space);
+        panel.MinHeight = Math.Min(200, Math.Max(1, area.Height - 2 * gap));
+        panel.Width = Math.Min(480, space);
+        panel.Height = Math.Min(_profile.PulsePrivate ? 240 : 850, Math.Max(1, area.Height - 2 * gap));
+        panel.Top = area.Top + gap;
+        panel.Left = Right ? area.Right - overlay - gap - panel.Width : area.Left + overlay + gap;
+    }
+
+    internal void ClosePanel() => _panel?.Close();
+
+    internal void Release()
+    {
+        if (_closing) return;
+        Cleanup();
+        Close();
+    }
+
+    private void Cleanup()
+    {
+        _closing = true;
+        _collapse.Stop();
+        _reveal.Stop();
+        if (ContextMenu != null) ContextMenu.IsOpen = false;
+        ClosePanel();
+        if (_source is { IsDisposed: false })
+        {
+            if (ShortcutAvailable) UnregisterHotKey(_source.Handle, Shortcut);
+            _source.RemoveHook(WindowMessage);
+        }
+        _shell.Dispose();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        if (!_closing)
+        {
+            Cleanup();
+            // Alt+F4 should never leave an invisible reservation or a missing dock.
+            Dispatcher.InvokeAsync(() => _dispatch("classic"));
+        }
+        base.OnClosing(e);
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint virtualKey);
+    [DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(nint hwnd, int id);
+}

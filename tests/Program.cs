@@ -12,6 +12,7 @@ string folder = Directory.CreateTempSubdirectory("DaybreakChecks-").FullName;
 try
 {
     CheckProfile();
+    CheckProfiles();
     CheckWidgetPositions();
     CheckIndependentSizing();
     CheckWeather();
@@ -87,6 +88,32 @@ void CheckProfile()
         try { Profile.Load(folder); }
         catch (Exception error) when (error is InvalidDataException or JsonException) { rejected = true; }
         Expect(rejected && File.ReadAllText(path) == invalid, $"invalid settings are preserved ({invalid})");
+    }
+}
+
+void CheckProfiles()
+{
+    var path = Path.Combine(folder, "state.json");
+    File.WriteAllText(path, """{"Note":"Keep me","Positions":{"NoteTile":{"X":0.1,"Y":0.4}}}""");
+    var classic = Profile.Load(folder);
+    Expect(!classic.CommandCentre && !classic.BarAutoHide && !classic.BarRight, "existing installs keep Classic");
+    var centre = (classic with { CommandCentre = true }).PrepareLayout();
+    Expect(centre.Position("NoteTile") == classic.Position("NoteTile"), "initial Centre positions follow Classic");
+    Expect(!ReferenceEquals(centre.CommandPositions, classic.Positions), "independent layouts");
+    centre = centre.WithPosition("NoteTile", new WidgetPosition(.7, .9));
+    foreach (var hide in new[]{false,true})
+    foreach (var right in new[]{false,true})
+    {
+        (centre with { BarAutoHide = hide, BarRight = right }).Save(folder);
+        var profile = Profile.Load(folder);
+        Expect(profile.CommandCentre && profile.BarAutoHide == hide && profile.BarRight == right,
+            "remember placement and visibility");
+        Expect(profile.Position("NoteTile")?.X == .7 && profile.Note == "Keep me", "preserve moved widget and content");
+        var back = profile with { CommandCentre = false };
+        Expect(back.Position("NoteTile")?.X == .1, "restore Classic layout");
+        Expect((back.ClearPositions() with { CommandCentre = true }).Position("NoteTile")?.X == .7,
+            "Classic reset leaves Command Centre intact");
+        Expect(profile.ClearPositions().Position("NoteTile") == null, "reset does not fall back to Classic");
     }
 }
 

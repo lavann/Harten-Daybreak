@@ -25,6 +25,9 @@ internal sealed record Profile
     public List<string> Tasks { get; init; } = [];
     public bool LightHeading { get; init; }
     public bool HideDock { get; init; }
+    public bool CommandCentre { get; init; }
+    public bool BarAutoHide { get; init; }
+    public bool BarRight { get; init; }
     public bool Weather { get; init; }
     public string City { get; init; } = "London";
     public double Latitude { get; init; } = 51.507;
@@ -40,17 +43,25 @@ internal sealed record Profile
     public double PulseWindowWidth { get; init; }
     public double PulseWindowHeight { get; init; }
     public Dictionary<string, WidgetPosition>? Positions { get; init; }
+    public Dictionary<string, WidgetPosition>? CommandPositions { get; init; }
 
-    internal WidgetPosition? Position(string key) => Positions?.GetValueOrDefault(key);
+    // Start with Classic's positions, then keep each profile's layout independent.
+    internal Dictionary<string, WidgetPosition>? ActivePositions =>
+        CommandCentre ? CommandPositions ?? Positions : Positions;
+    internal WidgetPosition? Position(string key) => ActivePositions?.GetValueOrDefault(key);
+    internal Profile ClearPositions() => CommandCentre
+        ? this with { CommandPositions = new() } : this with { Positions = null };
+    internal Profile PrepareLayout() => CommandCentre && CommandPositions == null
+        ? this with { CommandPositions = Positions == null ? new() : new(Positions) } : this;
 
     internal Profile WithPosition(string key, WidgetPosition position)
     {
         var next = new Dictionary<string, WidgetPosition>();
-        if (Positions != null)
-            foreach (var item in Positions.OrderBy(pair => pair.Value.Layer))
+        if (ActivePositions != null)
+            foreach (var item in ActivePositions.OrderBy(pair => pair.Value.Layer))
                 if (item.Key != key) next[item.Key] = item.Value with { Layer = next.Count + 1 };
         next[key] = position with { Layer = next.Count + 1 };
-        return this with { Positions = next };
+        return CommandCentre ? this with { CommandPositions = next } : this with { Positions = next };
     }
     internal const int NoteLimit = 4000, ItemLimit = 100, ItemLength = 180;
 
@@ -74,6 +85,9 @@ internal sealed record Profile
         if (state.Positions is { } positions &&
             (positions.Count > 32 || positions.Values.Any(p => p == null || !p.Valid)))
             state = state with { Positions = null };
+        if (state.CommandPositions is { } centre &&
+            (centre.Count > 32 || centre.Values.Any(p => p == null || !p.Valid)))
+            state = state with { CommandPositions = null };
         return state.PulseScale is double old
             ? state with { PulseWidthFactor = old, PulseHeightFactor = old, PulseScale = null }
             : state;

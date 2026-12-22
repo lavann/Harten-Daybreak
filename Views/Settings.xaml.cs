@@ -9,14 +9,20 @@ namespace Daybreak;
 internal partial class Settings : Window
 {
     internal Profile Result { get; private set; }
+    private readonly Profile _initial;
 
     internal Settings(Profile state, Window? owner)
     {
         InitializeComponent();
         if (owner != null) { Owner = owner; WindowStartupLocation = WindowStartupLocation.CenterOwner; }
         MaxHeight = SystemParameters.WorkArea.Height;
-        Result = state;
-        ResetLayout.IsEnabled = state.Positions?.Count > 0;
+        Result = _initial = state;
+        (state.CommandCentre ? CentreMode : ClassicMode).IsChecked = true;
+        (state.BarAutoHide ? BarAutoHide : BarFixed).IsChecked = true;
+        (state.BarRight ? BarRight : BarLeft).IsChecked = true;
+        ClassicMode.Checked += (_, _) => UpdateResetButton();
+        CentreMode.Checked += (_, _) => UpdateResetButton();
+        UpdateResetButton();
         SizeSlider.Value = state.Scale * 100;
         PulseWidth.Value = state.PulseWidthFactor * 100;
         PulseHeight.Value = state.PulseHeightFactor * 100;
@@ -30,11 +36,18 @@ internal partial class Settings : Window
         RefreshButtons();
     }
 
+    private void UpdateResetButton()
+    {
+        bool centre = CentreMode.IsChecked == true;
+        ResetLayout.IsEnabled = (Result with { CommandCentre = centre }).ActivePositions?.Count > 0;
+        bool pending = !ResetLayout.IsEnabled && (_initial with { CommandCentre = centre }).ActivePositions?.Count > 0;
+        ResetLayout.Content = pending ? "Positions will reset on save" : "Reset widget positions";
+    }
+
     private void ResetPositions(object sender, RoutedEventArgs args)
     {
-        Result = Result with { Positions = null };
-        ResetLayout.Content = "Positions will reset on save";
-        ResetLayout.IsEnabled = false;
+        Result = (Result with { CommandCentre = CentreMode.IsChecked == true }).ClearPositions();
+        UpdateResetButton();
     }
 
     private void UpdatePulseLabel() => PulseLabel.Text = Result.PulseThreads.Length == 0
@@ -132,6 +145,8 @@ internal partial class Settings : Window
             Result = Result with { Latitude = latitude, Longitude = longitude, City = Place.Text.Trim() };
         }
         Result = Result with { Weather = Online.IsChecked == true, Scale = SizeSlider.Value / 100,
+            CommandCentre = CentreMode.IsChecked == true,
+            BarAutoHide = BarAutoHide.IsChecked == true, BarRight = BarRight.IsChecked == true,
             PulseWidthFactor = Math.Round(PulseWidth.Value) / 100,
             PulseHeightFactor = Math.Round(PulseHeight.Value) / 100,
             LightHeading = WhiteHeading.IsChecked == true, HideDock = NoDock.IsChecked == true };

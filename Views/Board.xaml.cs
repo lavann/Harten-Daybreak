@@ -54,7 +54,7 @@ internal partial class Board : Canvas
         Heading.Ink = desktop && profile.LightHeading ? Brushes.White : new SolidColorBrush(Color.FromRgb(7, 17, 30));
         Mode.Text = desktop ? "Preview" : "Desktop mode";
         ModeButton.ToolTip = desktop ? "Return to the preview window" : "Place widgets on your desktop";
-        Dock.Visibility = desktop && profile.HideDock ? Visibility.Hidden : Visibility.Visible;
+        Dock.Visibility = desktop && (profile.HideDock || profile.CommandCentre) ? Visibility.Hidden : Visibility.Visible;
         AgentTile.Visibility = profile.PulseThreads.Length == 0 ? Visibility.Hidden : Visibility.Visible;
         Keys.Visibility = desktop ? Visibility.Collapsed : Visibility.Visible;
         foreach (var widget in Groups)

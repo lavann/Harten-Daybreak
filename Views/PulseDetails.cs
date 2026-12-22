@@ -28,6 +28,7 @@ internal sealed class PulseDetails : Window
     };
 
     private readonly bool privacy;
+    private readonly bool flyout;
     private readonly Dictionary<string, TextBlock> counts = new();
     private readonly TextBlock total = Label("", 14, Muted);
     private readonly TextBlock checkedAt = Label("", 13, Muted);
@@ -69,9 +70,10 @@ internal sealed class PulseDetails : Window
         }
     }
 
-    internal PulseDetails(Window? owner, bool privacy, Action configure)
+    internal PulseDetails(Window? owner, bool privacy, Action configure, bool flyout = false)
     {
         this.privacy = privacy;
+        this.flyout = flyout;
         Title = "Agent Pulse · Harten Daybreak";
         if (owner?.IsVisible == true) Owner = owner;
         ShowInTaskbar = Owner is null;
@@ -92,6 +94,21 @@ internal sealed class PulseDetails : Window
         Height = Math.Min(privacy ? 240 : 700, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(460, Width);
         MinHeight = Math.Min(privacy ? 240 : 400, Height);
+        if (flyout)
+        {
+            Title = "Agent Pulse · Command Centre";
+            WindowStyle = WindowStyle.None;
+            ResizeMode = ResizeMode.NoResize;
+            WindowStartupLocation = WindowStartupLocation.Manual;
+            ShowInTaskbar = false;
+            Topmost = true;
+            BorderThickness = new Thickness(1);
+            BorderBrush = Line;
+            PreviewKeyDown += (_, e) =>
+            {
+                if (e.Key == Key.Escape) { e.Handled = true; Close(); }
+            };
+        }
         Background = Paint(0xF4F8FA);
         Foreground = Ink;
         FontFamily = new FontFamily("Segoe UI");
@@ -114,6 +131,11 @@ internal sealed class PulseDetails : Window
             Style = TryFindResource("Pill") as Style, Content = "Close", Background = Accent,
             Foreground = Brushes.White, IsCancel = true, TabIndex = 3, Margin = new Thickness(8, 0, 0, 0)
         };
+        if (flyout)
+        {
+            close.IsCancel = false;
+            close.Click += (_, _) => Close();
+        }
         var choose = new Button { Style = TryFindResource("Pill") as Style, Content = "Choose threads", TabIndex = 2 };
         choose.Click += (_, _) =>
         {
@@ -181,6 +203,11 @@ internal sealed class PulseDetails : Window
             {
                 filter.Focus();
                 filter.SelectAll();
+            }
+            else if (flyout && filter.IsKeyboardFocused && e.Key == Key.Enter && !e.IsRepeat &&
+                     rows.Children.OfType<Button>().FirstOrDefault()?.Tag is AgentEntry match)
+            {
+                if (CodexLink.Open(match.Id) && IsVisible) Close();
             }
             else if (filter.IsKeyboardFocused && e.Key == Key.Down && Keyboard.Modifiers == ModifierKeys.None)
                 rows.Children.OfType<Button>().FirstOrDefault()?.Focus();
@@ -278,7 +305,7 @@ internal sealed class PulseDetails : Window
         {
             // Ignore delayed clicks from a removed or filtered row. Never launch by name or position.
             if (!button.IsVisible || button.Parent != rows || current == null || !current.Agents.Contains(entry)) return;
-            CodexLink.Open(entry.Id);
+            if (CodexLink.Open(entry.Id) && flyout && IsVisible) Close();
         };
         return button;
     }
