@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Daybreak;
 
@@ -15,10 +16,14 @@ internal sealed record SearchFolders
     private const int MaxBytes = 1024 * 1024;
     private const string Invalid = "Check the saved search folders. The original file is unchanged.";
     private static readonly StringComparer IgnoreCase = StringComparer.OrdinalIgnoreCase;
-    private sealed record Document(int Version, Guid Revision, string[] Roots, string[] Excluded);
+    private sealed record Document(int Version, Guid Revision, string[] Roots, string[] Excluded,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? ContentRoots = null,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string[]? ContentExcluded = null);
 
     public string[] Roots { get; init; } = [];
     public string[] Excluded { get; init; } = [];
+    public string[] ContentRoots { get; init; } = [];
+    public string[] ContentExcluded { get; init; } = [];
     private string? SourceFile { get; init; }
     private string? SourceHash { get; init; }
 
@@ -40,12 +45,69 @@ internal sealed record SearchFolders
 
     internal bool Blocked(string path) => Excluded.Any(parent => Below(path, parent));
 
-    internal bool? State(string path)
+    private static bool Inside(string path, string parent) => IgnoreCase.Equals(path, parent) || Below(path, parent);
+
+    private static bool Selected(string path, string[] roots, string[] excluded) =>
+        roots.Any(root => Inside(path, root)) && !excluded.Any(skip => Inside(path, skip));
+
+    private static bool? Status(string path, string[] roots, string[] excluded)
     {
-        if (Excluded.Any(parent => IgnoreCase.Equals(parent, path) || Below(path, parent))) return false;
-        if (Roots.Any(parent => IgnoreCase.Equals(parent, path) || Below(path, parent)))
-            return Excluded.Any(child => Below(child, path)) ? null : true;
-        return Roots.Any(child => Below(child, path)) ? null : false;
+        if (Selected(path, roots, excluded))
+            return excluded.Any(child => Below(child, path)) ? null : true;
+        return roots.Any(child => Below(child, path)) ? null : false;
+    }
+
+    internal bool? State(string path) => Status(path, Roots, Excluded);
+    internal bool? ContentState(string directory)
+    {
+        if (!Canonical(directory, out var folder)) return false;
+        var names = State(folder);
+        if (names == false) return false;
+        var contents = Status(folder, ContentRoots, ContentExcluded);
+        return contents == true && names == null ? null : contents;
+    }
+
+    internal bool CanSelectContent(string folder) => Selected(folder, Roots, Excluded) &&
+        !ContentExcluded.Any(parent => Below(folder, parent));
+
+    internal bool ContentSelected(string folder) => Selected(folder, ContentRoots, ContentExcluded);
+
+    // The caller still verifies the file's type and identity before opening it.
+    // A file must be strictly below a root in both independent scopes.
+    internal bool AllowsContent(string fullPath)
+    {
+        if (ContentRoots.Length == 0 || !Canonical(fullPath, out var path) ||
+            Path.EndsInDirectorySeparator(fullPath)) return false;
+        return Roots.Any(root => Below(path, root)) && ContentRoots.Any(root => Below(path, root)) &&
+            !Excluded.Any(skip => Inside(path, skip)) && !ContentExcluded.Any(skip => Inside(path, skip));
+    }
+
+    private static (string[] Roots, string[] Excluded) Change(string folder, bool include,
+        string[] roots, string[] excluded)
+    {
+        roots = roots.Where(entry => !Inside(entry, folder)).ToArray();
+        excluded = excluded.Where(entry => !Inside(entry, folder)).ToArray();
+        bool inherited = Selected(folder, roots, excluded);
+        if (include && !inherited) roots = [.. roots, folder];
+        if (!include && inherited) excluded = [.. excluded, folder];
+        if (roots.Length > RootLimit) throw new InvalidDataException("Choose up to 32 folders in each column.");
+        if (excluded.Length > ExclusionLimit) throw new InvalidDataException("Exclude up to 128 subfolders in each column.");
+        return (roots, excluded);
+    }
+
+    // Mirror name exclusions into content exclusions. Restoring names later
+    // must never silently grant permission to search that branch's contents.
+    private SearchFolders ProtectExclusions()
+    {
+        var skipped = ContentExcluded;
+        foreach (var path in Excluded)
+        {
+            if (!Selected(path, ContentRoots, skipped)) continue;
+            skipped = [.. skipped.Where(entry => !Below(entry, path)), path];
+        }
+        if (skipped.Length > ExclusionLimit)
+            throw new InvalidDataException("Turn off contents on the parent before excluding more subfolders.");
+        return this with { ContentExcluded = skipped };
     }
 
     internal SearchFolders Select(string path, bool include)
@@ -53,15 +115,33 @@ internal sealed record SearchFolders
         if (!Canonical(path, out string folder)) throw new InvalidDataException("Choose a folder below a drive root.");
         if (State(folder) == include) return this;
         if (Blocked(folder)) throw new InvalidDataException("Select the excluded parent folder first.");
-        bool Keep(string entry) => !IgnoreCase.Equals(entry, folder) && !Below(entry, folder);
-        string[] roots = Roots.Where(Keep).ToArray();
-        string[] excluded = Excluded.Where(Keep).ToArray();
-        bool inherited = roots.Any(parent => Below(folder, parent));
-        if (include && !inherited) roots = [.. roots, folder];
-        if (!include && inherited) excluded = [.. excluded, folder];
-        if (roots.Length > RootLimit) throw new InvalidDataException("Choose up to 32 folders.");
-        if (excluded.Length > ExclusionLimit) throw new InvalidDataException("Exclude up to 128 subfolders.");
-        return this with { Roots = roots, Excluded = excluded };
+        var (roots, excluded) = Change(folder, include, Roots, Excluded);
+        var next = include ? ProtectExclusions() : SelectContent(folder, false);
+        return next with { Roots = roots, Excluded = excluded };
+    }
+
+    internal SearchFolders SelectContent(string path, bool include)
+    {
+        if (!Canonical(path, out string folder)) throw new InvalidDataException("Choose a folder below a drive root.");
+        if (include && !CanSelectContent(folder))
+            throw new InvalidDataException("Select Names for this folder and include any excluded parent first.");
+        if (ContentState(folder) == include) return this;
+        var (roots, excluded) = Change(folder, include, ContentRoots, ContentExcluded);
+        return (this with { ContentRoots = roots, ContentExcluded = excluded }).ProtectExclusions();
+    }
+
+    internal SearchFolders NamesOnly(params string[] roots)
+    {
+        return this with { Roots = roots, Excluded = [], ContentRoots = [], ContentExcluded = [] };
+    }
+
+    private SearchFolders ValidateContent()
+    {
+        var roots = Normalise(ContentRoots, RootLimit);
+        var excluded = Normalise(ContentExcluded, ExclusionLimit);
+        if (roots.Any(path => !Selected(path, Roots, Excluded)) ||
+            excluded.Any(path => !roots.Any(root => Below(path, root)))) throw new InvalidDataException(Invalid);
+        return (this with { ContentRoots = roots, ContentExcluded = excluded }).ProtectExclusions();
     }
 
     private static string[] Normalise(string[]? entries, int limit)
@@ -83,7 +163,7 @@ internal sealed record SearchFolders
         var roots = Normalise(Roots, RootLimit);
         var excluded = Normalise(Excluded, ExclusionLimit);
         if (excluded.Any(path => !roots.Any(root => Below(path, root)))) throw new InvalidDataException(Invalid);
-        return this with { Roots = roots, Excluded = excluded };
+        return (this with { Roots = roots, Excluded = excluded }).ValidateContent();
     }
 
     private static string Location(string folder)
@@ -131,18 +211,28 @@ internal sealed record SearchFolders
         {
             using var json = JsonDocument.Parse(bytes, new JsonDocumentOptions { MaxDepth = 3 });
             var data = json.RootElement;
-            if (data.ValueKind != JsonValueKind.Object || data.EnumerateObject().Count() != 4 ||
+            if (data.ValueKind != JsonValueKind.Object ||
+                !data.TryGetProperty("Version", out var version) || version.ValueKind != JsonValueKind.Number ||
+                !version.TryGetInt32(out int number) || number is not (1 or 2) ||
+                data.EnumerateObject().Count() != (number == 1 ? 4 : 6) ||
                 !data.TryGetProperty("Roots", out var roots) || roots.ValueKind != JsonValueKind.Array ||
                 roots.GetArrayLength() > RootLimit ||
                 !data.TryGetProperty("Excluded", out var excluded) || excluded.ValueKind != JsonValueKind.Array ||
                 excluded.GetArrayLength() > ExclusionLimit) throw new InvalidDataException(Invalid);
+            if (number == 2 &&
+                (!data.TryGetProperty("ContentRoots", out var content) || content.ValueKind != JsonValueKind.Array ||
+                 content.GetArrayLength() is 0 or > RootLimit ||
+                 !data.TryGetProperty("ContentExcluded", out var skipped) || skipped.ValueKind != JsonValueKind.Array ||
+                 skipped.GetArrayLength() > ExclusionLimit)) throw new InvalidDataException(Invalid);
             var doc = data.Deserialize<Document>();
-            if (doc == null || doc.Version != 1 || doc.Revision == Guid.Empty) throw new InvalidDataException(Invalid);
+            if (doc == null || doc.Revision == Guid.Empty) throw new InvalidDataException(Invalid);
             // Never probe previously selected paths on load. Disconnected folders
             // remain editable, and FileInventory rechecks eligibility before scanning.
             return new SearchFolders
             {
                 Roots = doc.Roots, Excluded = doc.Excluded, SourceFile = path,
+                ContentRoots = number == 2 ? doc.ContentRoots! : [],
+                ContentExcluded = number == 2 ? doc.ContentExcluded! : [],
                 SourceHash = Convert.ToHexString(SHA256.HashData(bytes))
             }.Validate();
         }
@@ -158,8 +248,13 @@ internal sealed record SearchFolders
         if (previous.SourceHash != SourceHash) throw new IOException("Search folders changed. Reopen the folder picker.");
         foreach (string root in next.Roots.Except(previous.Roots, IgnoreCase))
             if (!FileInventory.SafeRoot(root)) throw new InvalidDataException("A new search folder is unavailable.");
+        foreach (string root in next.ContentRoots.Except(previous.ContentRoots, IgnoreCase))
+            if (!FileInventory.SafeRoot(root)) throw new InvalidDataException("A new content folder is unavailable.");
 
-        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new Document(1, Guid.NewGuid(), next.Roots, next.Excluded));
+        var document = next.ContentRoots.Length == 0
+            ? new Document(1, Guid.NewGuid(), next.Roots, next.Excluded)
+            : new Document(2, Guid.NewGuid(), next.Roots, next.Excluded, next.ContentRoots, next.ContentExcluded);
+        byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(document);
         if (bytes.Length > MaxBytes) throw new InvalidDataException(Invalid);
         string directory = Path.GetDirectoryName(path)!;
         Directory.CreateDirectory(directory);

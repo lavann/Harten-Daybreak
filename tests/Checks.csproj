@@ -38,6 +38,8 @@
     <Compile Include="../Services/StartIndex.cs" Link="StartIndex.cs" />
     <Compile Include="../Services/FileInventory.cs" Link="FileInventory.cs" />
     <Compile Include="../Services/FileMatcher.cs" Link="FileMatcher.cs" />
+    <Compile Include="../Services/ContentSearch.cs" Link="ContentSearch.cs" />
+    <Compile Include="../Services/FileText.cs" Link="FileText.cs" />
     <Compile Include="../Services/FileResults.cs" Link="FileResults.cs" />
     <Compile Include="../Services/FileSearchCache.cs" Link="FileSearchCache.cs" />
     <Compile Include="../Services/SearchFolders.cs" Link="SearchFolders.cs" />

@@ -20,6 +20,9 @@ internal partial class Launcher : Window
 {
     private sealed record Row(StartEntry Entry, bool Pinned)
     {
+        public string? Excerpt => Entry.File?.Preview;
+        public Visibility ExcerptVisibility => Excerpt == null ? Visibility.Collapsed : Visibility.Visible;
+        public double RowHeight => Excerpt == null ? 59 : 76;
         public string PinIcon => Entry.File != null ? "\uE838" : Pinned ? "\uE735" : "\uE734";
         public Brush PinInk => Pinned || Entry.File != null ? Theme.Accent : Theme.Muted;
         public string PinLabel => Entry.File != null ? "Show in folder · " + Entry.Name : (Pinned ? "Unpin " : "Pin ") + Entry.Name;
@@ -116,7 +119,14 @@ internal partial class Launcher : Window
             if (!_overBar()) Close();
             else CloseAfterBarClick();
         }, DispatcherPriority.Background);
-        Closed += (_, _) => { _closed = true; StopFileSearch(); _stop.Cancel(); _stop.Dispose(); };
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            StopFileSearch();
+            Results.ItemsSource = null;
+            _stop.Cancel();
+            _stop.Dispose();
+        };
     }
 
     private async void CloseAfterBarClick()
@@ -217,7 +227,7 @@ internal partial class Launcher : Window
         ClearText.Visibility = Query.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         PrivateState.Content = _profile.PulsePrivate ? "Private display" : "Agent Pulse";
         Prompt.Text = _scope == "All" ? "Search apps, files, workspaces and agents" : _scope == "Files" ?
-            "Search filenames or paths…" : "Search " + _scope.ToLowerInvariant();
+            FilePrompt : "Search " + _scope.ToLowerInvariant();
         UpdateWorkspaceStatus();
         ClearRecent.Visibility = _scope == "Recent" && _library.Recent.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Feedback.Foreground = _error != null ? Theme.Warning : Theme.Muted;
@@ -303,7 +313,8 @@ internal partial class Launcher : Window
         }
         else if (Results.Items.Count > 0 && e.Key is Key.Down or Key.Up or Key.PageDown or Key.PageUp)
         {
-            int step = e.Key is Key.PageDown or Key.PageUp ? Math.Max(1, (int)(Results.ActualHeight / 61)) : 1;
+            int height = Results.SelectedItem is Row { Excerpt: not null } ? 78 : 61;
+            int step = e.Key is Key.PageDown or Key.PageUp ? Math.Max(1, (int)(Results.ActualHeight / height)) : 1;
             if (e.Key is Key.Up or Key.PageUp) step = -step;
             Query.Focus();
             _navigated = true;

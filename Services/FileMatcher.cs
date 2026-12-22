@@ -6,7 +6,11 @@ using System.Threading;
 
 namespace Daybreak;
 
-internal sealed record FileHit(SearchFile File, string Reason, int Score);
+internal sealed record FileHit(SearchFile File, string Reason, int Score)
+{
+    internal string? Preview { get; init; }
+    internal bool InContents { get; init; }
+}
 internal sealed record FileMatches(IReadOnlyList<FileHit> Hits, int Total, string? Error);
 
 // Immutable name index. All per-query state, including the bounded result heap,
@@ -18,8 +22,8 @@ internal sealed class FileMatcher
     private readonly record struct Word(int Start, int Length);
     private readonly record struct Name(string Text, int Stem, Word[] Words, ulong Letters);
     private readonly record struct Match(int Score, string Reason);
-    private enum Field { Any, Extension, Folder }
-    private readonly record struct Term(string Text, Field Field, bool Negative, bool Literal, ulong Letters, int Edits);
+    internal enum Field { Any, Extension, Folder }
+    internal readonly record struct Term(string Text, Field Field, bool Negative, bool Literal, ulong Letters, int Edits);
     private readonly record struct Rank(int Index, int Score, SearchFile File) : IComparable<Rank>
     {
         // The worst retained result sits at the root of the min-heap.
@@ -129,7 +133,7 @@ internal sealed class FileMatcher
         return new(text, stem, words[..count].ToArray(), Letters(text));
     }
 
-    private static string? Parse(string query, out Term[] terms)
+    internal static string? Parse(string query, out Term[] terms, bool content = false)
     {
         terms = [];
         if (query.Length > 512) return "Use at most 512 characters.";
@@ -148,7 +152,8 @@ internal sealed class FileMatcher
             if (quoted) i++;
             int start = i;
             while (i < query.Length && query[i] != '"' && (quoted || !char.IsWhiteSpace(query[i]))) i++;
-            string text = query[start..i].Replace('/', '\\').ToUpperInvariant();
+            string text = query[start..i];
+            if (!content || field != Field.Any) text = text.Replace('/', '\\').ToUpperInvariant();
             if (quoted && i == query.Length) return "Close the quotation mark to search for a phrase.";
             if (quoted) i++;
             if (i < query.Length && !char.IsWhiteSpace(query[i])) return "Separate quoted phrases with spaces.";

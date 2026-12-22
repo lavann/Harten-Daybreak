@@ -177,7 +177,7 @@ Workspace links are saved as IDs in `workspaces.json`. Activity text stays out o
 
 Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key still opens Windows Start.
 
-- **Files** searches the local folders you choose. See [file search](#file-search).
+- **Files** searches the local folders you choose by name and, optionally, [inside files](#search-inside-files).
 - **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Press **F5** to refresh. Type part of a name, initials or an approximate spelling, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
 - **Agents** searches the agents selected in Pulse. Search for **Active** to find running agents. A name like “Reviewer 12” also matches “R12”. A Codex result opens its conversation. A local feed result shows a read-only status report. Private display hides agents and linked projects, even under Pinned or Recent.
 - **Projects and folders** are opt-in. Choose **Add place**, browse to a folder on a local drive and give it a display name. A project can also link to one selected Codex conversation. Opening a linked project opens the folder in Explorer and the conversation in Codex. Use the **…** menu to edit or remove a place. This leaves the folder and its contents intact.
@@ -204,6 +204,20 @@ Search from **All** with two or more characters, or use **Ctrl+Shift+F** while S
 Press **Enter** to open common documents, images or media. Other file types, including programs and scripts, are revealed in Explorer. **Ctrl+Enter** or the folder icon always shows the file in its folder. Use **…** to copy the path. **F5** rebuilds the index.
 
 Daybreak searches filenames and paths locally. It saves your folder choices in `search.json` and keeps the index in memory. Private display pauses file searches. Hidden items, links, online-only files, common build folders and network drives are skipped. The index covers up to 100,000 files. Search folders are independent of Project Centre. See [matching research, limits and benchmark instructions](docs/file-search.md).
+
+#### Search inside files
+
+1. Open **Daybreak Start → Files → Choose folders**. Tick **Names** for the folders you want to include. **Contents** starts off for every folder.
+2. Tick **Contents** only where you want Daybreak to read text. For example, tick a project’s Notes folder and leave Downloads on Names. Untick a child under Contents to exclude its text. Select **Save**.
+3. In **Files**, select **Both** to see filenames first and text matches as they arrive. Use **Contents** for text alone or **Names** to avoid reading documents. **All** never searches inside files.
+
+![Example of a filename and content search with fictional document excerpts](docs/content-search.png)
+
+Enter a word of at least three characters. Text matching ignores case and uses literal words. Try `"launch plan" ext:docx`, `budget in:Finance -draft` or `GetCustomer ext:cs`. A **Name + text** badge means one file matched twice. A short excerpt may be shown, so only enable folders you’re comfortable displaying.
+
+Daybreak searches common text, Markdown, source, CSV, JSON and supported DOCX, PPTX, XLSX, ODT, ODP and ODS text. PDF, images, scanned pages, legacy Office and macro-enabled documents remain searchable by filename. Some documents with external links or unsupported formatting are skipped.
+
+Content search waits about 450 ms after typing and checks recent eligible files first. It skips files above 2 MiB. A query stops after 1,000 candidates, 32 MiB of input, a decoded-text limit or a 1.5-second time budget. If you see **Partial results**, use a narrower folder or extension filter. Use **F5** to check again. No document text or excerpts are saved in the index. [Detailed limits and benchmark instructions](docs/file-search.md#content-search).
 
 ## Themes
 

@@ -23,7 +23,23 @@ internal static class FileResults
     internal static string Hint(FileHit hit)
     {
         string action = CanOpen(hit.File) ? "Enter to open · Ctrl+Enter to show in folder" : "Enter to show in folder";
-        return $"{hit.File.FullPath}\n{hit.File.Modified.ToLocalTime():g} · {hit.File.Size:N0} bytes · {hit.Reason}\n{action}";
+        string snippet = hit.Preview == null ? "" : hit.Preview + "\n";
+        return $"{hit.File.FullPath}\n{snippet}{hit.File.Modified.ToLocalTime():g} · {hit.File.Size:N0} bytes · {hit.Reason}\n{action}";
+    }
+
+    // A filename stays in its original position while the second stage runs.
+    // A file matching both searches gets one row and one activation identity.
+    internal static FileMatches Combine(FileMatches names, ContentMatches content)
+    {
+        var found = content.Hits.ToDictionary(h => h.File.FullPath, StringComparer.OrdinalIgnoreCase);
+        var rows = new List<FileHit>(names.Hits.Count + found.Count);
+        foreach (var hit in names.Hits)
+            rows.Add(found.Remove(hit.File.FullPath, out var other)
+                ? hit with { Reason = "Name + text", InContents = true, Preview = other.Preview }
+                : hit);
+        foreach (var hit in content.Hits)
+            if (found.ContainsKey(hit.File.FullPath)) rows.Add(hit with { InContents = true, Reason = "Contents" });
+        return new FileMatches(rows, rows.Count, names.Error);
     }
 
     private static StartEntry Row(FileHit hit)

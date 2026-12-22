@@ -231,7 +231,15 @@ internal static class FileInventory
         }
     }
 
-    internal static bool IsCurrent(SearchFile file, IReadOnlyList<string> roots, IReadOnlyList<string>? excluded = null)
+    internal static bool IsCurrent(SearchFile file, IReadOnlyList<string> roots, IReadOnlyList<string>? excluded = null) =>
+        Check(file, roots, excluded, null, default, default);
+
+    internal static bool ReadContent(SearchFile file, SearchFolders scope, Span<byte> destination, CancellationToken token) =>
+        destination.Length == file.Size && scope.AllowsContent(file.FullPath) &&
+        Check(file, scope.Roots, scope.Excluded, scope, destination, token);
+
+    private static bool Check(SearchFile file, IReadOnlyList<string> roots, IReadOnlyList<string>? excluded,
+        SearchFolders? content, Span<byte> destination, CancellationToken token)
     {
         try
         {
@@ -252,11 +260,34 @@ internal static class FileInventory
                     ExcludedDirectory(Path.GetFileName(directory))) return false;
             }
             if (file.Name.StartsWith('.') || ExcludedAttributes(File.GetAttributes(path))) return false;
+            var buffer = new char[path.Length + 5];
+            bool Matches(SafeFileHandle source) =>
+                Identify(source, path, buffer, out var identity, out var basic) &&
+                identity.Volume == file.Volume && identity.Id == file.FileId && !basic.Attributes.HasFlag(FileAttributes.Directory) &&
+                basic.Modified == file.Modified.ToFileTime() &&
+                ReadStandard(source, 1, out var info, Marshal.SizeOf<StandardInfo>()) && info.Size == file.Size &&
+                info.DeletePending == 0 && (content == null || info.Links == 1);
             using var handle = Open(path, directory: false);
-            return Identify(handle, path, new char[32772], out var identity, out var basic) &&
-                identity.Volume == file.Volume && identity.Id == file.FileId &&
-                !basic.Attributes.HasFlag(FileAttributes.Directory) &&
-                basic.Modified == file.Modified.ToFileTime() && RandomAccess.GetLength(handle) == file.Size;
+            if (!Matches(handle)) return false;
+            if (content == null) return true;
+
+            // Upgrade the verified object, never reopen a name that can be replaced between checks.
+            token.ThrowIfCancellationRequested();
+            if (!content.AllowsContent(path)) return false;
+            // OPEN_NO_RECALL is used on the initial metadata open. Windows rejects it on ReOpenFile.
+            // Reopen only the already-checked local object and reject any attribute change before reading.
+            const uint read = 0x80000000, openReparsePoint = 0x00200000;
+            using var reader = ReOpenFile(handle, read, FileShare.Read, openReparsePoint);
+            if (!Matches(reader)) return false;
+            for (int offset = 0; offset < destination.Length;)
+            {
+                token.ThrowIfCancellationRequested();
+                int length = Math.Min(32768, destination.Length - offset);
+                int received = RandomAccess.Read(reader, destination.Slice(offset, length), offset);
+                if (received == 0) return false;
+                offset += received;
+            }
+            return Matches(reader) && content.AllowsContent(path);
         }
         catch (Exception e) when (Unavailable(e)) { return false; }
     }
@@ -304,6 +335,18 @@ internal static class FileInventory
         [FieldOffset(32)] public FileAttributes Attributes;
     }
 
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
+    private struct StandardInfo
+    {
+        [FieldOffset(8)] public long Size;
+        [FieldOffset(16)] public uint Links;
+        [FieldOffset(20)] public byte DeletePending;
+    }
+
+    [DllImport("kernel32.dll")]
+    private static extern SafeFileHandle ReOpenFile(SafeFileHandle source, uint access, FileShare share, uint flags);
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
+    private static extern bool ReadStandard(SafeFileHandle handle, int kind, out StandardInfo value, int size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
         uint disposition, uint flags, nint template);

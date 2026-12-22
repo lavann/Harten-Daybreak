@@ -68,6 +68,7 @@
    </Border>
    <WrapPanel x:Name="Scopes" Margin="0,10,0,9"/>
    <Border x:Name="FileInfoBar" Visibility="Collapsed" Background="{DynamicResource DbSoft}" CornerRadius="9" Margin="0,0,0,6" Padding="10,6">
+    <StackPanel>
     <DockPanel>
      <Button x:Name="FolderSettings" Style="{StaticResource Tiny}" DockPanel.Dock="Right" Click="FolderSettingsClick"
              Foreground="{DynamicResource DbAccent}" Padding="9,0" Content="Choose folders…" AutomationProperties.Name="Choose file search folders"/>
@@ -76,6 +77,21 @@
       <TextBlock x:Name="FileHelp" Margin="0,3,0,0" Foreground="{DynamicResource DbMuted}" FontSize="12" TextWrapping="Wrap"/>
      </StackPanel>
     </DockPanel>
+    <DockPanel x:Name="FileModes" Margin="0,5,0,0">
+     <Border DockPanel.Dock="Left" Background="{DynamicResource DbCard}" CornerRadius="8" Padding="2">
+      <StackPanel Orientation="Horizontal">
+       <Button x:Name="NamesMode" Style="{StaticResource Tiny}" Padding="10,0" Height="28" Click="ModeClick"
+               ToolTip="Match filenames and paths only" Content="Names"/>
+       <Button x:Name="BothMode" Style="{StaticResource Tiny}" Padding="10,0" Height="28" Click="ModeClick"
+               ToolTipService.ShowOnDisabled="True" Content="Both"/>
+       <Button x:Name="ContentsMode" Style="{StaticResource Tiny}" Padding="10,0" Height="28" Click="ModeClick"
+               ToolTipService.ShowOnDisabled="True" Content="Contents"/>
+      </StackPanel>
+     </Border>
+     <TextBlock x:Name="ContentStatus" Foreground="{DynamicResource DbMuted}" VerticalAlignment="Center" Margin="9,0,0,0"
+                FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </DockPanel>
+    </StackPanel>
    </Border>
    <Border x:Name="WorkspaceInfo" Visibility="Collapsed" Background="{DynamicResource DbSoft}" CornerRadius="8" Margin="0,1,0,7" Padding="10,7">
     <DockPanel>
@@ -110,7 +126,7 @@
      VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" Focusable="False" AutomationProperties.Name="Search results">
     <ListBox.ItemTemplate>
      <DataTemplate>
-      <DockPanel Height="59">
+      <DockPanel Height="{Binding RowHeight}">
        <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Margin="0,0,4,0" Foreground="{Binding PinInk}" Content="{Binding PinIcon}" ToolTip="{Binding PinLabel}" AutomationProperties.Name="{Binding PinLabel}" Click="PinClick"/>
        <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Content="&#xE712;" Visibility="{Binding Options}" Click="OptionsClick" ToolTip="{Binding OptionsText}" AutomationProperties.Name="{Binding OptionsText}"/>
        <Button Style="{StaticResource Flat}" Click="EntryClick" ToolTip="{Binding Hint}" AutomationProperties.Name="{Binding Hint}" Padding="6,0,4,0" FontSize="14" VerticalContentAlignment="Center">
@@ -121,6 +137,7 @@
          <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" Foreground="{Binding StatusInk}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
          <StackPanel VerticalAlignment="Center">
           <TextBlock Text="{Binding Entry.Name}" Foreground="{DynamicResource DbInk}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+          <TextBlock Text="{Binding Excerpt}" Visibility="{Binding ExcerptVisibility}" Foreground="{DynamicResource DbInk}" TextTrimming="CharacterEllipsis" FontSize="12.5" Margin="0,2,0,0"/>
           <TextBlock Text="{Binding Entry.Detail}" Foreground="{DynamicResource DbMuted}" TextTrimming="CharacterEllipsis" FontSize="12" Margin="0,2,0,0"/>
          </StackPanel>
         </DockPanel>

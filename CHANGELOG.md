@@ -4,6 +4,20 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.8.0 - 2026-12-22
+
+### Added
+
+- Choose **Daybreak Start → Files → Choose folders** and tick **Contents** beside the folders you want to search inside. Existing folders stay names-only. Untick a subfolder’s Contents box to leave its names searchable.
+- Switch between **Names**, **Both** and **Contents**. Filename matches appear first. Content results can show a short excerpt. Search supported local text, source code, Word, Excel, PowerPoint and OpenDocument files using literal words and quoted phrases.
+- Content search runs on demand in Files after you pause typing. It starts with recent files, reports partial scans and keeps document text out of the index. **All** continues to search filenames only.
+
+### Changed
+
+- Saving content choices uses version 2 of `search.json`. Turn off all Contents boxes and save to return to the previous format before downgrading.
+
+[Content search guide](https://github.com/lavann/Harten-Daybreak/blob/v1.8.0/README.md#search-inside-files) · [Performance limits](https://github.com/lavann/Harten-Daybreak/blob/v1.8.0/docs/file-search.md#content-search) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.8.0)
+
 ## 1.7.0 - 2026-12-22
 
 ### Added

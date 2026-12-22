@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 
 namespace Daybreak;
 
@@ -35,6 +36,12 @@ internal static class SearchFoldersChecks
             var first = SearchFolders.Load(root, () => docs);
             expect(first.Roots.SequenceEqual([docs]) && first.Excluded.Length == 0 && !File.Exists(file),
                 "first use selects available Documents without writing settings");
+            string sourceFile = Path.Combine(code, "readme.txt");
+            string nestedFile = Path.Combine(child, "draft.txt");
+            string siblingFile = Path.Combine(codecs, "sample.txt");
+            expect(first.ContentRoots.Length == 0 && first.ContentExcluded.Length == 0 &&
+                   first.ContentState(docs) == false && !first.AllowsContent(sourceFile),
+                "Documents defaults to name search only");
             expect(SearchFolders.Load(root, () => null).Roots.Length == 0 &&
                    SearchFolders.Load(root, () => Path.Combine(root, "Missing")).Roots.Length == 0 &&
                    SearchFolders.Load(root, () => @"\\server\share").Roots.Length == 0,
@@ -54,6 +61,40 @@ internal static class SearchFoldersChecks
             var siblings = cleared.Select(code, true).Select(codecs, true);
             expect(siblings.Roots.Length == 2 && siblings.State(docs) == null &&
                    siblings.Select(docs, true).Roots.SequenceEqual([docs]), "selecting a parent folds included children into it");
+            expect(!siblings.CanSelectContent(docs) && Rejected(() => siblings.SelectContent(docs, true)) &&
+                   Rejected(() => siblings.SelectContent(more, true)) && Rejected(() => except.SelectContent(code, true)),
+                "a mixed ancestor and excluded or unrelated folders cannot opt into contents");
+            var one = siblings.SelectContent(code, true);
+            expect(one.ContentState(code) == true && one.ContentState(docs) == null &&
+                   one.ContentState(child) == true && one.ContentState(codecs) == false &&
+                   one.AllowsContent(sourceFile) && one.AllowsContent(nestedFile) && !one.AllowsContent(siblingFile),
+                "one selected content branch stays distinct from siblings and marks its ancestor mixed");
+            expect(one.AllowsContent(nestedFile.ToUpperInvariant().Replace('\\','/')) &&
+                   !one.AllowsContent(code) && !one.AllowsContent(sourceFile + "\\") &&
+                   !one.AllowsContent(Path.Combine(code, "..", "not-allowed.txt")) &&
+                   !one.AllowsContent(sourceFile + ":stream") && !one.AllowsContent(@"\\server\share\readme.txt"),
+                "content permission requires a valid file path strictly below a selected root");
+            var wider = one.Select(docs, true);
+            expect(wider.Roots.SequenceEqual([docs]) && wider.ContentRoots.SequenceEqual([code]) &&
+                   !wider.AllowsContent(siblingFile) && !wider.AllowsContent(Path.Combine(docs, "new.txt")),
+                "adding a parent for names never widens content access");
+            var content = first.SelectContent(docs, true);
+            var skipText = content.SelectContent(code, false);
+            expect(skipText.State(code) == true && skipText.ContentState(docs) == null &&
+                   skipText.ContentState(code) == false && !skipText.AllowsContent(nestedFile) &&
+                   skipText.AllowsContent(siblingFile) && Rejected(() => skipText.SelectContent(child, true)),
+                "content exclusion leaves file names on without leaking through to nested files");
+            var skipNames = content.Select(code, false);
+            var namesBack = skipNames.Select(code, true);
+            expect(!skipNames.AllowsContent(sourceFile) && !skipNames.AllowsContent(nestedFile) &&
+                   namesBack.State(code) == true && !namesBack.AllowsContent(sourceFile) &&
+                   namesBack.SelectContent(code, true).AllowsContent(nestedFile),
+                "restoring a name exclusion requires separate consent to resume reading contents");
+            expect(!one.Select(code, false).Select(code, true).AllowsContent(sourceFile) &&
+                   !one.Select(docs, false).Select(docs, true).AllowsContent(sourceFile) &&
+                   !content.NamesOnly(docs).AllowsContent(sourceFile) &&
+                   content.NamesOnly().ContentRoots.Length == 0 && skipText.NamesOnly().ContentExcluded.Length == 0,
+                "removing an included root, clearing or restoring Documents removes obsolete grants");
             cleared.Save(root);
             expect(Reload().Roots.Length == 0, "explicitly saved empty list remains empty across restarts");
             expect(Rejected(() => first.Save(root)), "stale first-run selection cannot overwrite explicit empty preferences");
@@ -64,6 +105,47 @@ internal static class SearchFoldersChecks
             var saved = Reload();
             expect(saved.Roots.SequenceEqual([docs, more]) && saved.Excluded.SequenceEqual([code]),
                 "drive, separators and trailing slash normalised on save");
+            string v1 = File.ReadAllText(file);
+            expect(v1.Contains("\"Version\":1") && !v1.Contains("Content") && !saved.AllowsContent(siblingFile),
+                "legacy v1 preferences never grant content access");
+            saved.SelectContent(docs, true).Save(root);
+            var withText = Reload();
+            string v2 = File.ReadAllText(file);
+            expect(v2.Contains("\"Version\":2") && withText.ContentRoots.SequenceEqual([docs]) &&
+                   withText.ContentExcluded.SequenceEqual([code]) && withText.AllowsContent(siblingFile) &&
+                   !withText.AllowsContent(nestedFile) && !withText.Select(code, true).AllowsContent(nestedFile),
+                "content opt-in persists as v2 and protects pre-existing name exclusions");
+            expect(Rejected(() => saved.Save(root)) && File.ReadAllText(file) == v2,
+                "v1 editor cannot erase content choices made after opening");
+            foreach (var invalid in new[]
+            {
+                withText with { ContentRoots = null! }, withText with { ContentExcluded = null! },
+                withText with { ContentRoots = [code] }, withText with { ContentRoots = [docs, codecs] },
+                withText with { ContentRoots = [docs, variants] }, withText with { ContentRoots = [root] },
+                withText with { ContentExcluded = [docs] }, withText with { ContentExcluded = [more] },
+                withText with { ContentExcluded = [code, child] }, withText with { ContentRoots = [] }
+            })
+                expect(Rejected(() => invalid.Save(root)) && File.ReadAllText(file) == v2,
+                    "invalid content scope cannot replace a valid selection");
+            foreach (string bad in new[]
+            {
+                v2.Replace("\"Version\":2", "\"Version\":1"),
+                v1.Replace("\"Version\":1", "\"Version\":2"),
+                v2.Replace("\"Version\":2", "\"Version\":3"),
+                v2.Replace("\"ContentExcluded\"", "\"ContentRoots\""),
+                JsonSerializer.Serialize(new { Version = 2, Revision = Guid.NewGuid(), Roots = new[] { docs },
+                    Excluded = new[] { code }, ContentRoots = new[] { code }, ContentExcluded = Array.Empty<string>() })
+            })
+            {
+                File.WriteAllText(file, bad);
+                expect(Rejected(() => Reload()) && Rejected(() => withText.Save(root)) && File.ReadAllText(file) == bad,
+                    "malformed, ambiguous and incompatible content preferences fail closed");
+            }
+            File.WriteAllText(file, v2);
+            withText.SelectContent(docs, false).Save(root);
+            saved = Reload();
+            expect(!File.ReadAllText(file).Contains("Content") && !saved.AllowsContent(siblingFile) &&
+                   Rejected(() => withText.Save(root)), "dropping the last content root restores v1 without stale re-enablement");
             expect(Rejected(() => draft.Save(root)), "a newer revision blocks stale writes");
             byte[] original = File.ReadAllBytes(file);
             foreach (var bad in new[]
@@ -90,6 +172,10 @@ internal static class SearchFoldersChecks
             (Reload() with { Roots = roots, Excluded = exclusions }).Save(root);
             var full = Reload();
             expect(full.Roots.Length == 32 && full.Excluded.Length == 128, "root and exclusion limits are inclusive");
+            var maxContent = full with { ContentRoots = roots, ContentExcluded = exclusions };
+            expect(Rejected(() => (maxContent with { ContentRoots = [.. roots, docs] }).Save(root)) &&
+                   Rejected(() => (maxContent with { ContentExcluded = [.. exclusions, Path.Combine(roots[0], "Extra")] }).Save(root)),
+                "content roots and exclusions have independent limits");
             expect(Rejected(() => full.Select(docs, true)) && Rejected(() => full.Select(Path.Combine(roots[0], "Extra"), false)),
                 "tree enforces root and exclusion limits");
             expect(Rejected(() => (full with { Roots = [.. roots, docs] }).Save(root)) &&

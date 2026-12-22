@@ -7,14 +7,19 @@ using System.Threading.Tasks;
 
 namespace Daybreak;
 
-internal sealed record FilePage(FileMatches Matches, int Count, int Skipped, int Excluded, bool Truncated);
+internal sealed record FilePage(FileMatches Matches, int Count, int Skipped, int Excluded, bool Truncated)
+{
+    internal Guid GenerationId { get; init; }
+}
 
 // One immutable index for the selected folders. Watchers only mark it dirty.
 // Scans run on demand, outside the dispatcher, and never write index data to disk.
 internal sealed class FileSearchCache : IDisposable
 {
-    private sealed record Index(FileMatcher Matcher, int Count, int Skipped, int Excluded, bool Truncated);
+    private sealed record Index(FileMatcher Matcher, int Count, int Skipped, int Excluded, bool Truncated,
+        IReadOnlyList<SearchFile> Candidates);
     private readonly object _gate = new();
+    private readonly SemaphoreSlim _contentReader = new(1, 1);
     private Generation? _current;
     private long _lastUse;
     private bool _disposed;
@@ -26,10 +31,12 @@ internal sealed class FileSearchCache : IDisposable
 
     internal static bool Same(SearchFolders a, SearchFolders b) =>
         a.Roots.SequenceEqual(b.Roots, StringComparer.OrdinalIgnoreCase) &&
-        a.Excluded.SequenceEqual(b.Excluded, StringComparer.OrdinalIgnoreCase);
+        a.Excluded.SequenceEqual(b.Excluded, StringComparer.OrdinalIgnoreCase) &&
+        a.ContentRoots.SequenceEqual(b.ContentRoots, StringComparer.OrdinalIgnoreCase) &&
+        a.ContentExcluded.SequenceEqual(b.ContentExcluded, StringComparer.OrdinalIgnoreCase);
 
     internal async Task<FilePage> FindAsync(SearchFolders folders, string query, int limit,
-        bool refresh, CancellationToken token)
+        bool refresh, CancellationToken token, bool includeNames = true)
     {
         token.ThrowIfCancellationRequested();
         Generation generation;
@@ -48,9 +55,41 @@ internal sealed class FileSearchCache : IDisposable
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token, generation.Token);
         var cancel = request.Token;
         var index = await generation.Ready.WaitAsync(cancel).ConfigureAwait(false);
-        var hits = await Task.Run(() => index.Matcher.Find(query, limit, cancel), cancel).ConfigureAwait(false);
+        var hits = includeNames
+            ? await Task.Run(() => index.Matcher.Find(query, limit, cancel), cancel).ConfigureAwait(false)
+            : new FileMatches([], 0, FileMatcher.Parse(query, out _, content: true));
         cancel.ThrowIfCancellationRequested();
-        return new(hits, index.Count, index.Skipped, index.Excluded, index.Truncated);
+        return new(hits, index.Count, index.Skipped, index.Excluded, index.Truncated) { GenerationId = generation.Id };
+    }
+
+    // An explicit second stage. The cache retains metadata only. A cancelled
+    // read must finish before a newer query starts touching file contents.
+    internal async Task<ContentMatches> FindContentsAsync(FilePage page, SearchFolders folders,
+        string query, int limit, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        Generation generation;
+        lock (_gate)
+        {
+            if (_disposed || _current == null || _current.Id != page.GenerationId ||
+                !Same(_current.Scope, folders)) throw new OperationCanceledException();
+            generation = _current;
+            _lastUse = Environment.TickCount64;
+        }
+        if (generation.Scope.ContentRoots.Length == 0 || !ContentSearch.CanSearch(query))
+            return new([], 0, 0, 0, false, null);
+        using var request = CancellationTokenSource.CreateLinkedTokenSource(token, generation.Token);
+        var cancel = request.Token;
+        var index = await generation.Ready.WaitAsync(cancel).ConfigureAwait(false);
+        await _contentReader.WaitAsync(cancel).ConfigureAwait(false);
+        try
+        {
+            var hits = await Task.Run(() => ContentSearch.Find(index.Candidates, generation.Scope, query, limit, cancel),
+                cancel).ConfigureAwait(false);
+            cancel.ThrowIfCancellationRequested();
+            return hits;
+        }
+        finally { _contentReader.Release(); }
     }
 
     // Called only with Start closed. No timer or dedicated thread for cache maintenance.
@@ -85,12 +124,17 @@ internal sealed class FileSearchCache : IDisposable
         private long _dirty, _completed;
         private bool _watchFailed;
         internal SearchFolders Scope { get; }
+        internal Guid Id { get; } = Guid.NewGuid();
         internal CancellationToken Token { get; }
         internal Task<Index> Ready { get; }
 
         internal Generation(SearchFolders scope)
         {
-            Scope = scope with { Roots = scope.Roots.ToArray(), Excluded = scope.Excluded.ToArray() };
+            Scope = scope with
+            {
+                Roots = scope.Roots.ToArray(), Excluded = scope.Excluded.ToArray(),
+                ContentRoots = scope.ContentRoots.ToArray(), ContentExcluded = scope.ContentExcluded.ToArray()
+            };
             Token = _stop.Token;
             Ready = Task.Run(Build, Token);
         }
@@ -123,8 +167,15 @@ internal sealed class FileSearchCache : IDisposable
                 var scan = FileInventory.Scan(Scope.Roots, Token, Scope.Excluded);
                 Token.ThrowIfCancellationRequested();
                 var matcher = new FileMatcher(scan.Files, Token);
+                var candidates = new List<SearchFile>();
+                if (Scope.ContentRoots.Length != 0)
+                    foreach (var file in scan.Files)
+                    {
+                        Token.ThrowIfCancellationRequested();
+                        if (Scope.ContentSelected(file.FullPath) && FileText.Supported(file)) candidates.Add(file);
+                    }
                 _completed = Environment.TickCount64;
-                return new(matcher, scan.Files.Count, scan.Skipped, scan.Excluded, scan.Truncated);
+                return new(matcher, scan.Files.Count, scan.Skipped, scan.Excluded, scan.Truncated, candidates);
             }
             catch
             {
