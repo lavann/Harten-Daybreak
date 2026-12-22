@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -42,6 +43,7 @@ internal static class ShellWorker
             var view = new ShellHome(trial: true);
             app.MainWindow = view;
             bool done = false, tested = false;
+            int exitCode = 0;
             var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(250) };
             var starting = Stopwatch.StartNew();
             nint handle = 0;
@@ -66,7 +68,7 @@ internal static class ShellWorker
             view.Closed += (_, _) =>
             {
                 timer.Stop();
-                app.Shutdown(0);
+                app.Shutdown(exitCode);
             };
 
             timer.Tick += (_, _) =>
@@ -87,11 +89,15 @@ internal static class ShellWorker
                 signals.Beat.Set();
                 if (scenario == "trial" || tested) return;
                 tested = true;
-                view.Dispatcher.InvokeAsync(() =>
+                view.Dispatcher.InvokeAsync(async () =>
                 {
                     if (done || signals.Home.WaitOne(0)) return;
-                    try { Exercise(view, signals, name, scenario); }
-                    catch (Exception) { signals.Return.Set(); }
+                    try { await Exercise(view, signals, name, scenario, n => exitCode = n); }
+                    catch (Exception)
+                    {
+                        if (exitCode == 0) exitCode = 100;
+                        signals.Return.Set();
+                    }
                 }, DispatcherPriority.ContextIdle);
             };
 
@@ -150,29 +156,52 @@ internal static class ShellWorker
 
     // Only in a disposable hosted runner. Drive the real WPF commands on
     // this worker's own windows, with no simulated global input.
-    private static void Exercise(ShellHome view, TrialSignals signals, string name, string scenario)
+    private static async Task Exercise(ShellHome view, TrialSignals signals, string name, string scenario, Action<int> stage)
     {
         static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if (!ShellTrial.Hosted || !TrialDesktop.Presented(name, new WindowInteropHelper(view).Handle))
+        async Task Visible(Window surface, int step)
+        {
+            nint hwnd = new WindowInteropHelper(surface).Handle;
+            for (int pass = 0; pass < 40; pass++)
+            {
+                await Task.Delay(75);
+                int status = TrialDesktop.SurfaceStatus(name, hwnd);
+                if (status == 0) return;
+                stage(step + status);
+            }
             throw new InvalidOperationException();
+        }
+        if (!ShellTrial.Hosted) throw new InvalidOperationException();
+        await Visible(view, 100);
+        stage(110);
         Press(view.StartButton);
+        await Task.Delay(100);
         if (view.StartPanel.Visibility != Visibility.Visible) throw new InvalidOperationException();
+        stage(111);
         Press(view.StartCalc);
+        await Task.Delay(110);
+        stage(112);
         Press(view.MonitorButton);
+        await Task.Delay(110);
         var calc = view.Tool("calc");
         if (calc is not { IsVisible: true } || view.Tool("monitor")?.IsVisible != true)
             throw new InvalidOperationException();
+        stage(113);
         Press(view.HomeButton);
+        await Task.Delay(100);
         if (calc.IsVisible || view.Tool("monitor")?.IsVisible != false) throw new InvalidOperationException();
+        stage(114);
         Press(view.CalcButton);
-        if (!ReferenceEquals(calc, view.Tool("calc")) || !calc.IsVisible ||
-            !TrialDesktop.Presented(name, new WindowInteropHelper(calc).Handle))
-            throw new InvalidOperationException();
+        if (!ReferenceEquals(calc, view.Tool("calc")) || !calc.IsVisible) throw new InvalidOperationException();
+        await Visible(calc, 120);
+        stage(0);
         switch (scenario)
         {
             case "return":
+                stage(130);
                 Press(view.ReturnButton);
                 if (!view.ReturnRequested) throw new InvalidOperationException();
+                stage(0);
                 signals.Exercised.Set();
                 break;
             case "exit":

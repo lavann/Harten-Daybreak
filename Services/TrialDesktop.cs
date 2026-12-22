@@ -67,11 +67,21 @@ internal static class TrialDesktop
         GetWindowThreadProcessId(hwnd, out int pid) == GetCurrentThreadId() && pid == Environment.ProcessId &&
         FindWindowW("Shell_TrayWnd", null) == 0;
 
-    internal static bool Presented(string name, nint hwnd) =>
-        Active(name) && OwnSurface(name, hwnd) && !IsIconic(hwnd) &&
-        GetWindowRect(hwnd, out var area) && area.Right > Math.Max(0, area.Left) &&
-        area.Bottom > Math.Max(0, area.Top) && area.Left < GetSystemMetrics(0) && area.Top < GetSystemMetrics(1) &&
-        DwmGetWindowAttribute(hwnd, 14, out int cloaked, sizeof(int)) == 0 && cloaked == 0;
+    // The hosted VM can take several dispatcher turns to finish a desktop
+    // transition. Require the intended surface to own an actual input point.
+    internal static int SurfaceStatus(string name, nint hwnd)
+    {
+        if (!Active(name)) return 1;
+        if (!OwnSurface(name, hwnd)) return 2;
+        if (IsIconic(hwnd)) return 3;
+        if (!GetWindowRect(hwnd, out var area)) return 4;
+        int left = Math.Max(0, area.Left), top = Math.Max(0, area.Top);
+        int right = Math.Min(GetSystemMetrics(0), area.Right), bottom = Math.Min(GetSystemMetrics(1), area.Bottom);
+        if (right - left < 64 || bottom - top < 64) return 5;
+        if (DwmGetWindowAttribute(hwnd, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0) return 6;
+        var point = new Point { X = left + (right - left) / 2, Y = top + (bottom - top) / 2 };
+        return GetAncestor(WindowFromPoint(point), 2) == hwnd ? 0 : 7;
+    }
 
     internal static Desktop OpenHome()
     {
@@ -181,6 +191,10 @@ internal static class TrialDesktop
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
     [StructLayout(LayoutKind.Sequential)]
     private struct Bounds { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Point { public int X, Y; }
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(Point point);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint window, uint flags);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Bounds area);
     [DllImport("user32.dll")] private static extern int GetSystemMetrics(int index);

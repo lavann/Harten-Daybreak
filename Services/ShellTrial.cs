@@ -179,8 +179,24 @@ internal static class ShellTrial
                 _ => false
             };
             if (!expected || !signals.Exercised.WaitOne(0))
-                throw new InvalidOperationException($"Unexpected exercise result for {scenario} ({reason}, exit {worker.ExitCode}).");
+                throw new InvalidOperationException($"Unexpected exercise result for {scenario} ({reason}, exit {worker.ExitCode}, {Failure(worker.ExitCode)}).");
             log.Add($"PASS {scenario} · shell tools exercised, original Explorer desktop and window verified");
         }
+    }
+
+    private static string Failure(int code)
+    {
+        string step = code is >= 121 and <= 127 ? "calculator" : "desktop";
+        return code switch
+        {
+            110 => "Start menu", 111 => "calculator launch", 112 => "monitor launch",
+            113 => "minimise all", 114 => "calculator restore", 130 => "return button",
+            >= 101 and <= 107 or >= 121 and <= 127 => step + " " + ((code % 10) switch
+            {
+                1 => "input desktop", 2 => "owner", 3 => "minimised", 4 => "bounds",
+                5 => "visibility", 6 => "cloaking", _ => "hit test"
+            }),
+            _ => "worker lifecycle"
+        };
     }
 }
