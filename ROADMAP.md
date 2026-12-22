@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 1.4.0
+## Shipped through 1.5.0
 
 | Version | What changed |
 | --- | --- |
@@ -36,6 +36,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 1.2.0 | Manage individual desktop apps with confirmation, view GPU usage and compare local Codex resource use with selected Agent Pulse counts. |
 | 1.3.0 | [Startup and Background](README.md#startup-and-background-controls) add reversible sign-in choices and controls for individual background apps. |
 | 1.4.0 | [Work profiles](README.md#work-profiles) link Daybreak refresh intervals, weather and temporary background priorities to workspace restores. |
+| 1.5.0 | The [sidebar work switcher](README.md#sidebar-work-switcher) shows and switches workspaces and work profiles directly from Command Centre. |
 
 ## Where we’re heading
 
@@ -47,7 +48,7 @@ These are directions for exploration. Version numbers indicate the intended orde
 | Upcoming | Explore reversible Task Manager integration with a reliable way back to the Windows tool |
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
 | Upcoming | Expand provider support and investigate Claude Code and VS Code integrations |
-| 1.5 | Explore natural-language commands and automation with review before consequential actions |
+| Upcoming | Explore natural-language commands and automation with review before consequential actions |
 | 2.0 | Prototype an independent shell in a virtual machine, starting with a tested way back to Explorer |
 
 Linux and operating-system research are longer-term questions. [Contributions](CONTRIBUTING.md) can start with a small improvement to the Windows app.

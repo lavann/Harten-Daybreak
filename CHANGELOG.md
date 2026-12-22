@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.5.0 - 2026-12-22
+
+### Added
+
+- The Command Centre sidebar shows the current workspace and active work profile below **Start**. Hover for full names or click to switch either one. **Private display** hides both names.
+- Restore saved workspaces, review project launches, undo a layout or apply a profile from the same panel. Switching only the profile leaves windows and saved links alone. **Default** resets the profile and **Manage** opens Workspaces in Daybreak Start.
+- The workspace indicator follows successful restores in this session, even without linked agents. It starts empty after a restart.
+
+[Work switcher guide](https://github.com/lavann/Harten-Daybreak/blob/v1.5.0/README.md#sidebar-work-switcher) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.5.0)
+
 ## 1.4.0 - 2026-12-22
 
 ### Added

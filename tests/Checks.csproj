@@ -20,6 +20,7 @@
     <Compile Include="../Services/CodexQueue.cs" Link="CodexQueue.cs" />
     <Compile Include="../Services/CodexProcess.cs" Link="CodexProcess.cs" />
     <Compile Include="../Services/WorkspaceFocus.cs" Link="WorkspaceFocus.cs" />
+    <Compile Include="../Services/WorkspaceActivity.cs" Link="WorkspaceActivity.cs" />
     <Compile Include="../Services/WorkProfile.cs" Link="WorkProfile.cs" />
     <Compile Include="../Services/WorkSession.cs" Link="WorkSession.cs" />
     <Compile Include="../Services/WorkPriorities.cs" Link="WorkPriorities.cs" />

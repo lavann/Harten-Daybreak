@@ -73,6 +73,9 @@ public partial class App
         previous?.Release();
     }
 
+    private void UpdateWorkIndicator() =>
+        _bar?.UpdateWork(_activity.Name, _work.Active?.Name, _profile.PulsePrivate);
+
     private void SyncBar()
     {
         if (!_profile.CommandCentre)
@@ -83,6 +86,7 @@ public partial class App
         if (_bar != null && _bar.AutoHide == _profile.BarAutoHide && _bar.Right == _profile.BarRight)
         {
             _bar.Update(_profile, _snapshot, _readings, DateTime.Now);
+            UpdateWorkIndicator();
             return;
         }
         ReleaseBar();
@@ -90,6 +94,7 @@ public partial class App
         {
             var bar = new CommandBar(_profile, _snapshot, Dispatch);
             _bar = bar;
+            UpdateWorkIndicator();
             bar.ReadTaskbar = () => _taskbarSession.Status;
             bar.ShowAllAgents = ShowAllAgents;
             bar.UpdateAttention(_attention);

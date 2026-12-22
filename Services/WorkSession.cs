@@ -76,6 +76,18 @@ internal sealed class WorkSession
         if (string.Equals(_before?.Id, id, StringComparison.OrdinalIgnoreCase)) ForgetUndo();
     }
 
+    // Rename the label without applying an edited profile's new settings or rules.
+    internal void ReconcileNames(WorkspaceStore store)
+    {
+        if (_before != null && store.FindProfile(_before.Id) is { } old)
+            _before = _before with { Name = old.Name };
+        if (Active != null && store.FindProfile(Active.Id) is { } current && current.Name != Active.Name)
+        {
+            Active = Active with { Name = current.Name };
+            Changed?.Invoke();
+        }
+    }
+
     private async Task<string> SwitchAsync(WorkProfile? profile)
     {
         Busy = true;

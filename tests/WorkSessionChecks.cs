@@ -68,6 +68,17 @@ internal static class WorkSessionChecks
         await session.SetAsync(null);
         expect(session.Active == null && !session.PauseWeather && session.MeterSeconds == 2 && notifications == calls.Count,
             "reset clears the active work settings");
+        await session.SetAsync(coding);
+        int changes = calls.Count;
+        var renamed = new WorkspaceStore().PutProfile(coding with { Name = "Development", MeterSeconds = 10 });
+        session.ReconcileNames(renamed);
+        expect(session.Active?.Name == "Development" && session.MeterSeconds == 2 && calls.Count == changes,
+            "a profile rename updates the current label without applying new settings");
+        await Restore(deep);
+        session.ReconcileNames(renamed.PutProfile(coding with { Name = "Projects" }));
+        await Undo();
+        expect(session.Active?.Name == "Projects" && session.MeterSeconds == 2, "undo restores settings with current profile name");
+        await session.SetAsync(null);
         session.Shutdown();
         await Restore(gaming);
         expect(session.Active == null, "shutdown prevents a late apply");

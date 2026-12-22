@@ -151,17 +151,19 @@ internal partial class WorkProfilesWindow : Window
         finally { IsEnabled = true; }
     }
 
+    internal static bool ConfirmPriorities(Window owner, WorkProfile profile, bool link)
+    {
+        if (profile.BackgroundApps.Length == 0) return true;
+        string when = link ? "on successful workspace restores" : "now";
+        string prompt = $"Lower eligible running background apps to Below normal {when}?\n\n" +
+            string.Join(", ", profile.BackgroundApps.Select(a => a.Name)) + "\n\nNo app will be closed or launched.";
+        return MessageBox.Show(owner, prompt, "Work profile priorities", MessageBoxButton.YesNo,
+            MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    }
+
     private async void ApplyClick(object sender, RoutedEventArgs e)
     {
-        if (SelectedProfile is not { } profile) return;
-        if (profile.BackgroundApps.Length != 0)
-        {
-            string when = Target == null ? "now" : "on successful workspace restores";
-            string prompt = $"Lower eligible running background apps to Below normal {when}?\n\n" +
-                string.Join(", ", profile.BackgroundApps.Select(a => a.Name)) + "\n\nNo app will be closed or launched.";
-            if (MessageBox.Show(this, prompt, "Work profile priorities", MessageBoxButton.YesNo,
-                MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-        }
+        if (SelectedProfile is not { } profile || !ConfirmPriorities(this, profile, Target != null)) return;
         if (Target != null) Link(profile);
         else
         {

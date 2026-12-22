@@ -40,6 +40,8 @@ internal sealed partial class CommandBar : Window
     private bool _startOpen;
 
     internal void SetStartShortcut(string text) => _strip.StartShortcut = text;
+    internal void UpdateWork(string? workspace, string? workProfile, bool privacy) =>
+        _strip.UpdateWork(workspace, workProfile, privacy);
 
     internal void StartVisibility(bool open)
     {
@@ -163,6 +165,7 @@ internal sealed partial class CommandBar : Window
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
         Add("Switch windows", "switch-windows");
+        Add("Switch workspace or work profile", "switch-work");
         Add("Daybreak Task Manager", "tasks");
         Add("My Attention", "attention");
         Add("Save current workspace…", "save-workspace");

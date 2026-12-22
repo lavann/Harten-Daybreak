@@ -83,7 +83,7 @@ internal partial class Launcher : Window
         PreviewKeyDown += HandleKeys;
         Loaded += async (_, _) =>
         {
-            Query.Focus();
+            if (!SwitchingWork) Query.Focus();
             try { _library = StartLibrary.Load(Profile.Folder); }
             catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or JsonException or InvalidDataException)
             {
@@ -92,7 +92,13 @@ internal partial class Launcher : Window
                 _error = "Could not read start.json. Saved places are unchanged.";
             }
             ReadWorkspaces();
-            Choose(InitialSave ? "Workspaces" : "All");
+            if (SwitchingWork)
+            {
+                RefreshWorkSwitcher();
+                _workSwitcher?.FocusFirst();
+                return;
+            }
+            Choose(InitialSave || InitialWorkspaces ? "Workspaces" : "All");
             if (InitialSave) _ = Dispatcher.InvokeAsync(() => EditWorkspace(null, true));
             await LoadApps(false);
         };
@@ -118,8 +124,8 @@ internal partial class Launcher : Window
         var area = SystemParameters.WorkArea;
         var margin = bar == null ? 18 : 8;
         double extra = bar?.AutoHide == true ? 54 : 0;
-        Width = Math.Min(608, Math.Max(1, area.Width - 2 * margin - extra));
-        Height = Math.Min(716, Math.Max(1, area.Height - 2 * margin));
+        Width = Math.Min(SwitchingWork ? 412 : 608, Math.Max(1, area.Width - 2 * margin - extra));
+        Height = Math.Min(SwitchingWork ? 520 : 716, Math.Max(1, area.Height - 2 * margin));
         Left = bar == null ? area.X + (area.Width - Width) / 2
             : bar.Right ? area.Right - margin - extra - Width : area.Left + margin + extra;
         Top = bar == null ? area.Y + (area.Height - Height) / 2 : area.Y + margin;
@@ -130,7 +136,7 @@ internal partial class Launcher : Window
         if (_closed || _busy || _profile.PulsePrivate || _snapshot == data) return;
         bool changed = _snapshot.Error != data.Error || !_snapshot.Agents.SequenceEqual(data.Agents);
         _snapshot = data;
-        if (changed && _scope is "All" or "Agents" or "Pinned" or "Recent") Refresh(true, true);
+        if (!SwitchingWork && changed && _scope is ("All" or "Agents" or "Pinned" or "Recent")) Refresh(true, true);
     }
 
     private async Task LoadApps(bool force)
@@ -248,6 +254,11 @@ internal partial class Launcher : Window
     private void HandleKeys(object sender, KeyEventArgs e)
     {
         if (_busy) { e.Handled = true; return; }
+        if (SwitchingWork)
+        {
+            if (e.Key == Key.Escape) { Close(); e.Handled = true; }
+            return;
+        }
         if (e.Key == Key.S && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         {
             e.Handled = true;
@@ -405,7 +416,12 @@ internal partial class Launcher : Window
         { Notice("Cannot save Start items. Check access to local app data."); return false; }
     }
 
-    private void Notice(string text) { _error = Feedback.Text = text; Feedback.Foreground = Theme.Warning; }
+    private void Notice(string text)
+    {
+        _error = Feedback.Text = text;
+        Feedback.Foreground = Theme.Warning;
+        _workSwitcher?.Notice(text, warning: true);
+    }
     private void Dispatch(string key) { Close(); Dispatcher.InvokeAsync(() => _dispatch(key)); }
     private void Dismiss(object sender, RoutedEventArgs e) => Close();
     private void PulseClick(object sender, RoutedEventArgs e) => Dispatch("pulse");

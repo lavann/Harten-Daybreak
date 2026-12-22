@@ -22,6 +22,7 @@ public partial class App : Application
     private AgentProviders _reader = new();
     private readonly WorkspaceFocus _focus = new();
     private readonly WorkSession _work = new();
+    private readonly WorkspaceActivity _activity = new();
     private DateTimeOffset _nextMeter = DateTimeOffset.MinValue;
     private PulseSnapshot _allAgents = new([], DateTimeOffset.MinValue, null);
     private PulseDetails? _details;
@@ -84,6 +85,7 @@ public partial class App : Application
 
         CreateBoard();
         _work.Changed = WorkChanged;
+        _activity.Changed = UpdateWorkIndicator;
         _board.ShowProfile(_profile, false);
         RefreshAttention(force: true);
         _board.ShowWeather(null, _profile.Weather);
@@ -235,7 +237,7 @@ public partial class App : Application
     private async void Dispatch(string key)
     {
         if (_terminating || _dialogOpen || _move != null || _resize != null || _start?.Busy == true) return;
-        if (key != "search") _start?.Close();
+        if (key is not ("search" or "switch-work")) _start?.Close();
         _bar?.ClosePanel();
         _dialogOpen = true;
         try
@@ -340,6 +342,8 @@ public partial class App : Application
                     }
                     break;
                 case "search": ToggleStart(); break;
+                case "switch-work": ToggleStart(switchWork: true); break;
+                case "open-workspaces": ToggleStart(workspaces: true); break;
                 case "save-workspace": ToggleStart(true); break;
                 case "note":
                     var draft = _profile.Note;
@@ -466,6 +470,7 @@ public partial class App : Application
 
     private void WorkChanged()
     {
+        UpdateWorkIndicator();
         // Keep the existing two-second cadence when no profile is active. A
         // one-second clock allows odd sample intervals without rounding them up.
         _pulse.Interval = TimeSpan.FromSeconds(_work.Active != null &&

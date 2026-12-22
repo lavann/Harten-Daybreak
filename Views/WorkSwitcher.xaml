@@ -1,0 +1,122 @@
+<UserControl x:Class="Daybreak.WorkSwitcher" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
+ Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}"
+ KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
+ <UserControl.Resources>
+  <Style x:Key="Heading" TargetType="TextBlock">
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="FontSize" Value="14"/>
+  </Style>
+  <Style x:Key="Count" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="Margin" Value="7,1,0,0"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource DbCard}"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource DbLine}"/>
+   <Setter Property="CornerRadius" Value="10"/>
+   <Setter Property="Padding" Value="3"/>
+  </Style>
+  <Style x:Key="List" TargetType="ScrollViewer">
+   <Setter Property="Focusable" Value="False"/>
+   <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+   <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+   <Setter Property="PanningMode" Value="VerticalOnly"/>
+  </Style>
+  <Style x:Key="Hint" TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="TextAlignment" Value="Center"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="Margin" Value="7,0"/>
+  </Style>
+  <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource Pill}">
+   <Setter Property="Height" Value="32"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Padding" Value="12,0"/>
+  </Style>
+ </UserControl.Resources>
+ <Grid Margin="13,9,13,11">
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="*"/>
+   <RowDefinition Height="Auto"/>
+   <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel Margin="2,0,0,0">
+   <Button x:Name="DismissButton" DockPanel.Dock="Right" Style="{StaticResource Flat}" Click="DismissClick"
+           Width="30" Height="30" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13"
+           HorizontalContentAlignment="Center" VerticalContentAlignment="Center" TabIndex="6"
+           ToolTip="Close (Esc)" AutomationProperties.Name="Close work switcher" Content="&#xE711;"/>
+   <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="19" Text="&#xE7F4;"
+              VerticalAlignment="Center" Foreground="{DynamicResource DbAccent}" Margin="0,0,9,0"/>
+   <TextBlock Text="Work switcher" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold"/>
+  </DockPanel>
+  <Grid Grid.Row="1" x:Name="Lists">
+   <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/>
+   </Grid.RowDefinitions>
+   <DockPanel Height="28" Margin="2,3,0,3">
+    <Button x:Name="UndoButton" DockPanel.Dock="Right" TabIndex="1" Content="Undo restore"
+            ToolTip="Undo the last workspace restore" AutomationProperties.Name="Undo workspace restore"
+            Click="UndoClick" Style="{StaticResource Action}" Background="Transparent"
+            Foreground="{DynamicResource DbAccent}" Height="28" Padding="9,0"/>
+    <TextBlock Text="Workspaces" Style="{StaticResource Heading}"/>
+    <TextBlock x:Name="WorkspaceCount" Style="{StaticResource Count}"/>
+   </DockPanel>
+   <Border Grid.Row="1" Style="{StaticResource Card}">
+    <Grid>
+     <ScrollViewer Name="WorkspaceScroll" Style="{StaticResource List}" AutomationProperties.Name="Saved workspaces">
+      <StackPanel Name="WorkspaceRows"/>
+     </ScrollViewer>
+     <TextBlock x:Name="NoWorkspaces" Style="{StaticResource Hint}" IsHitTestVisible="False"/>
+    </Grid>
+   </Border>
+   <StackPanel Grid.Row="2" Orientation="Horizontal" Height="29" Margin="2,4,0,2">
+    <TextBlock Text="Work profiles" Style="{StaticResource Heading}"/>
+    <TextBlock x:Name="ProfileCount" Style="{StaticResource Count}"/>
+   </StackPanel>
+   <Border Grid.Row="3" Style="{StaticResource Card}">
+    <Grid>
+     <ScrollViewer Name="ProfileScroll" Style="{StaticResource List}" AutomationProperties.Name="Available work profiles">
+      <StackPanel Name="ProfileRows"/>
+     </ScrollViewer>
+     <TextBlock x:Name="NoProfiles" Style="{StaticResource Hint}" IsHitTestVisible="False"/>
+    </Grid>
+   </Border>
+  </Grid>
+  <StackPanel Grid.Row="1" Name="PrivatePanel" VerticalAlignment="Center" Visibility="Collapsed">
+   <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE72E;" FontSize="23"
+              Foreground="{DynamicResource DbAccent}" HorizontalAlignment="Center"/>
+   <TextBlock Text="Private display" FontSize="16" FontWeight="SemiBold" Margin="0,10,0,6" TextAlignment="Center"/>
+   <TextBlock Style="{StaticResource Hint}" Text="Switching is hidden. You can still return to default settings."/>
+  </StackPanel>
+  <TextBlock Grid.Row="2" x:Name="Feedback" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"
+             TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36" LineHeight="17"
+             Margin="3,6,3,0" FontSize="12.5" Foreground="{DynamicResource DbMuted}"/>
+  <DockPanel Grid.Row="3" LastChildFill="False" Margin="0,10,0,0">
+   <Button Name="ResetButton" Style="{StaticResource Action}" Click="ResetClick" TabIndex="3"
+           ToolTip="Return to default updates and release work profile priority changes"
+           AutomationProperties.Name="Reset work profile to default" Content="Default"/>
+   <Button Name="ManageButton" DockPanel.Dock="Right" Style="{StaticResource Action}" TabIndex="4"
+           Foreground="{DynamicResource DbAccentInk}" Background="{DynamicResource DbAccent}"
+           ToolTip="Manage workspaces and profiles in Daybreak Start" AutomationProperties.Name="Manage workspaces and profiles in Daybreak Start"
+           Click="ManageClick">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock Text="Manage"/>
+     <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="12" Margin="7,2,0,0" Text="&#xE8A7;"/>
+    </StackPanel>
+   </Button>
+  </DockPanel>
+ </Grid>
+</UserControl>

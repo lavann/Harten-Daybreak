@@ -17,6 +17,8 @@ internal partial class Launcher
     private string? _workspaceError;
     private string? _workspaceMessage;
     internal bool InitialSave { get; set; }
+    internal bool InitialWorkspaces { get; set; }
+    internal WorkspaceActivity Activity { get; set; } = new();
     internal Action<string>? Restored { get; set; }
     internal WorkspaceFocus AgentFocus { get; set; } = new();
     internal WorkSession Work { get; set; } = new();
@@ -24,7 +26,12 @@ internal partial class Launcher
 
     private void ReadWorkspaces()
     {
-        try { _workspaces = WorkspaceStore.Load(Profile.Folder); }
+        try
+        {
+            _workspaces = WorkspaceStore.Load(Profile.Folder);
+            Activity.Reconcile(_workspaces);
+            Work.ReconcileNames(_workspaces);
+        }
         catch (Exception e) when (e is JsonException or InvalidDataException or IOException or UnauthorizedAccessException)
         {
             _workspaceError = "Check workspaces.json in Daybreak’s local settings folder. The original is untouched.";
@@ -98,6 +105,7 @@ internal partial class Launcher
             var next = _workspaces.Put(workspace);
             next.Save(Profile.Folder);
             _workspaces = next;
+            Activity.Reconcile(next);
             AgentFocus.Updated(workspace.Id, workspace);
             FocusChanged?.Invoke();
             _workspaceMessage = $"Saved “{workspace.Name}”. Select it to open, or use … to make changes.";
@@ -160,6 +168,7 @@ internal partial class Launcher
                 {
                     next.Save(Profile.Folder);
                     _workspaces = next;
+                    Work.ReconcileNames(next);
                 });
                 view.ShowDialog();
                 _workspaceMessage = view.Message;
@@ -182,6 +191,7 @@ internal partial class Launcher
             var next = _workspaces.Remove(workspace.Id);
             next.Save(Profile.Folder);
             _workspaces = next;
+            Activity.Reconcile(next);
             AgentFocus.Updated(workspace.Id, null);
             FocusChanged?.Invoke();
             if (!_readOnly) Store(_library.Forget(workspace.Key));
@@ -209,8 +219,9 @@ internal partial class Launcher
 
     private async void OpenWorkspace(Workspace? workspace, bool layoutOnly)
     {
-        if (_closed || _busy) return;
+        if (_closed || _busy || Work.Busy) return;
         _busy = true;
+        _workSwitcher?.SetBusy(true);
         try
         {
             var project = ProjectLaunch.Empty;
@@ -252,6 +263,7 @@ internal partial class Launcher
             else if (layoutOnly && workspace != null) workspace = workspace.LayoutOnly();
             IsHitTestVisible = false;
             Feedback.Text = workspace == null ? "Undoing restore…" : "Restoring workspace…";
+            _workSwitcher?.Notice(Feedback.Text);
             bool itemsOnly = workspace is { Windows.Length: 0 };
             var result = workspace == null
                 ? await WorkspaceRestore.Undo(_stop.Token)
@@ -261,6 +273,7 @@ internal partial class Launcher
             if (workspace != null && (result.Restored != 0 || project.Sent.Length > 0) && !_readOnly)
                 Store(_library.Used(workspace.Key));
             bool complete = result.Restored == result.Total && project.Complete;
+            Activity.OnRestore(workspace, complete, result.LayoutApplied, project.Sent.Length > 0);
             var workResult = await Work.OnRestoreAsync(linked, workspace == null, complete, result.LayoutApplied,
                 project.Sent.Length > 0, layoutOnly || hidden || _profile.PulsePrivate);
             if (_closed) return;
@@ -283,7 +296,8 @@ internal partial class Launcher
             }
             if (!complete)
             {
-                Choose("Workspaces");
+                if (SwitchingWork) RefreshWorkSwitcher();
+                else Choose("Workspaces");
                 Activate();
                 Notice(!project.Complete ? "Check the selected folders and browser profiles. No automatic retry." :
                     result.Missing == 0 ? result.Summary :
@@ -310,6 +324,7 @@ internal partial class Launcher
         {
             _busy = false;
             IsHitTestVisible = true;
+            if (!_closed) _workSwitcher?.SetBusy(false);
         }
     }
 }

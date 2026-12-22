@@ -69,6 +69,18 @@ Save an arrangement of app windows under a name and bring it back later. [Projec
 
 ![Daybreak Start showing a project workspace and an ordinary window layout in Harten colours](docs/workspaces.png)
 
+### Sidebar work switcher
+
+In Command Centre, click the two rows just below **Start** or right-click the sidebar and choose **Switch workspace or work profile**. The upper row abbreviates the current workspace. The lower row shows the active work profile. Hover for full names. A dash means no workspace or the default settings. Very short sidebars use a single workspace icon.
+
+![Work switcher beside the Harten sidebar with fictional workspaces and profiles](docs/work-switcher.png)
+
+- Choose a **workspace** to restore its layout and apply its linked profile after success. Projects still open the review screen. **Undo restore** follows the same one-step undo as Start.
+- Choose a **work profile** to change the current session while keeping your windows and workspace in place. **Default** resets profile changes. Neither choice edits the workspace link. The next successful restore uses the saved link again.
+- **Manage** opens Daybreak Start at Workspaces. **Esc** dismisses the panel. Private display hides the names and switching lists. You can still reset the profile.
+
+The current workspace is the last successful restore or project launch in this Daybreak session, including workspaces without linked agents. Saving a layout or focusing Agent Pulse alone does not activate it. Daybreak does not infer a workspace from open windows or restore one when it starts.
+
 ### Work profiles
 
 Use **Daybreak Start → Workspaces → Work profiles** to create, edit or apply a profile. To automate it, choose **… → Work profile** beside an existing workspace, select a profile and click **Link profile**. You can also choose a profile when saving a new workspace. A link takes effect on the next successful restore. **Remove link** keeps both the workspace and the profile.

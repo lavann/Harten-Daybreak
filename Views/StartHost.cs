@@ -62,14 +62,22 @@ public partial class App
         _startSource = null;
     }
 
-    private void ToggleStart(bool saveWorkspace = false)
+    private void ToggleStart(bool saveWorkspace = false, bool switchWork = false, bool workspaces = false)
     {
-        if (_start != null) { _start.Close(); return; }
+        if (_start is { } previous)
+        {
+            bool same = previous.SwitchingWork == switchWork;
+            previous.Close();
+            if (same) return;
+        }
         var bar = _bar;
         bar?.ClosePanel();
         var window = new Launcher(_profile, _allAgents, Dispatch, _registeredShortcut, () => bar?.IsMouseOver == true);
         window.AgentFocus = _focus;
         window.Work = _work;
+        window.Activity = _activity;
+        window.InitialWorkspaces = workspaces;
+        if (switchWork) window.EnableWorkSwitcher();
         window.UpdateAttention(_attention);
         window.FocusChanged = PresentAgents;
         window.InitialSave = saveWorkspace;

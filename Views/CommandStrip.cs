@@ -20,8 +20,14 @@ internal sealed class CommandStrip : Grid
     internal RunningApps Apps { get; } = new();
     private readonly List<Button> _icons = [];
     private readonly List<Grid> _dividers = [];
-    private readonly Button _start, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock, _tray;
+    private readonly Button _start, _work, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock, _tray;
     private readonly TextBlock _startLabel = Text("Start", 11, Theme.BarInk);
+    private readonly TextBlock _workspace = Text("", 12, Theme.BarInk);
+    private readonly TextBlock _profile = Text("", 12, Theme.BarInk);
+    private readonly Border _workCard = new();
+    private readonly Path _workGlyph = Icon("M3,5 H21 V19 H3 Z M10,5 V19 M10,12 H21", Theme.BarAccent);
+    private readonly Path _taskGlyph = Icon("M3,3 H21 V21 H3 Z M5,13 H9 L11,8 14,16 16,12 H19", Theme.BarCool, 21);
+    private readonly Viewbox _meters;
     private readonly TextBlock _total = Text("–", 14, Theme.BarInk);
     private readonly TextBlock _active = Text("–", 14, Theme.BarAccent);
     private readonly TextBlock _attention = Text("–", 14, Theme.BarWarm);
@@ -68,6 +74,23 @@ internal sealed class CommandStrip : Grid
         };
         RenderOptions.SetBitmapScalingMode(brand, BitmapScalingMode.HighQuality);
         _start = Add(_top, "search", "Daybreak Start", new StackPanel { Children = { brand, _startLabel } });
+        var workRows = new StackPanel();
+        workRows.Children.Add(WorkRow("M2,4 H22 V20 H2 Z M10,4 V20 M10,12 H22", Theme.BarAccent, _workspace));
+        workRows.Children.Add(new Border { Background = Tint(Theme.BarMuted, .23), Height = 1 });
+        workRows.Children.Add(WorkRow("M2,7 H6 M12,7 H22 M2,17 H12 M18,17 H22 " +
+            "M6,4 H12 V10 H6 Z M12,14 H18 V20 H12 Z", Theme.BarCool, _profile));
+        _workCard.Child = workRows;
+        _workCard.Width = 46;
+        _workCard.Background = Theme.BarAlt;
+        _workCard.BorderBrush = Tint(Theme.BarMuted, .22);
+        _workCard.BorderThickness = new Thickness(1);
+        _workCard.CornerRadius = new CornerRadius(9);
+        _workCard.Padding = new Thickness(2, 1, 2, 1);
+        _workGlyph.Visibility = Visibility.Collapsed;
+        _work = Add(_top, "switch-work", "Switch workspace or work profile",
+            new Grid { Children = { _workCard, _workGlyph } });
+        UpdateWork(null, null, false);
+
         var counters = new StackPanel();
         counters.Children.Add(Count(Text("All", 11, Theme.BarMuted), _total));
         counters.Children.Add(Count(Icon("M1,12 H5 L8,4 13,20 16,9 19,12 H23", Theme.BarAccent, 17), _active));
@@ -112,7 +135,8 @@ internal sealed class CommandStrip : Grid
         AddIcon(_top, "explorer", "Open File Explorer",
             Icon("M4,4 H10 L13,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,10 H22", Theme.BarWarm));
 
-        _usage = Add(_bottom, "tasks", "Open Daybreak Task Manager", Fit(new StackPanel { Children = { _cpu, _ram } }));
+        _meters = Fit(new StackPanel { Children = { _cpu, _ram } });
+        _usage = Add(_bottom, "tasks", "Open Daybreak Task Manager", new Grid { Children = { _meters, _taskGlyph } });
         Divide(_bottom);
         _tray = AddIcon(_bottom, "system-tray", "Focus Windows system tray · Win+B",
             Icon("M5,15 L12,8 19,15", Theme.BarInk, 20));
@@ -128,6 +152,39 @@ internal sealed class CommandStrip : Grid
         _pin = AddIcon(_bottom, "pin", "Pin the command bar", _pinMark);
         Divide(_bottom);
         _clock = Add(_bottom, "date", "Date and time settings", new StackPanel { Children = { _time, _date } });
+    }
+
+    private static DockPanel WorkRow(string geometry, Brush color, TextBlock label)
+    {
+        var glyph = Icon(geometry, color, 13);
+        glyph.StrokeThickness = 2.5;
+        glyph.Margin = new Thickness(0, 0, 1, 0);
+        return new DockPanel { Height = 20, Children = { glyph, Fit(label) } };
+    }
+
+    internal void UpdateWork(string? workspace, string? profile, bool privateDisplay)
+    {
+        string Set(TextBlock label, string? name, string category, string fallback)
+        {
+            bool active = !string.IsNullOrWhiteSpace(name);
+            label.Text = !active ? "—" : privateDisplay ? "On" : WorkspaceActivity.Compact(name!);
+            // Four wide initials can shrink below a legible size in this column.
+            if (StringInfo.ParseCombiningCharacters(label.Text) is [_, _, _, var fourth])
+            {
+                label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                if (label.DesiredSize.Width > 34) label.Text = label.Text[..fourth];
+            }
+            label.Foreground = active ? Theme.BarInk : Theme.BarMuted;
+            string description = category + " · " + (!active ? fallback : privateDisplay ? "Active" : name);
+            AutomationProperties.SetName(label, description);
+            return description;
+        }
+
+        string layout = Set(_workspace, workspace, "Workspace", "None");
+        string settings = Set(_profile, profile, "Work profile", "Default");
+        _workGlyph.Stroke = string.IsNullOrWhiteSpace(workspace) && string.IsNullOrWhiteSpace(profile)
+            ? Theme.BarMuted : Theme.BarAccent;
+        Describe(_work, $"Switch workspace or work profile\n{layout}\n{settings}");
     }
 
     internal void UpdateAttention(AttentionSnapshot data)
@@ -164,7 +221,7 @@ internal sealed class CommandStrip : Grid
             ? $"Agent Pulse · {_total.Text} total, {active} active"
             : failed ? "Agent Pulse · Local activity unavailable" : profile.PulseThreads.Length == 0
                 ? "Agent Pulse · Choose agents" : "Agent Pulse · Checking activity";
-        if (snapshot.Scope != null) summary += " · " + snapshot.Scope;
+        if (snapshot.Scope != null) summary += " · " + (profile.PulsePrivate ? "Workspace" : snapshot.Scope);
         Describe(_start, string.IsNullOrWhiteSpace(StartShortcut) ? "Daybreak Start" : $"Daybreak Start  ·  {StartShortcut}");
         AutomationProperties.SetAcceleratorKey(_start, StartShortcut);
         AutomationProperties.SetAcceleratorKey(_pulse, ShortcutAvailable ? "Ctrl+Alt+P" : "");
@@ -200,29 +257,36 @@ internal sealed class CommandStrip : Grid
         if (_measuredHeight == height) return base.MeasureOverride(availableSize);
         _measuredHeight = height;
         double scale = Math.Clamp((height - 480) / 240, 0, 1);
-        _startLabel.Visibility = height >= 560 ? Visibility.Visible : Visibility.Collapsed;
-        _start.Height = height >= 560 ? 54 : 38;
-        _pulse.Height = 48 + Math.Round(10 * scale);
-        _inbox.Height = 32 + Math.Round(8 * scale);
-        _usage.Height = 70 + Math.Round(20 * scale);
-        _clock.Height = 36 + Math.Round(10 * scale);
         bool apps = Apps.Visibility == Visibility.Visible;
-        double gap = apps ? 4 + Math.Round(4 * scale) : 6 + Math.Round(8 * scale);
+        bool compact = height < 400;
+        bool meters = height >= (apps ? 640 : 540);
+        _startLabel.Visibility = height >= 580 ? Visibility.Visible : Visibility.Collapsed;
+        _start.Height = height >= 580 ? 54 : 38;
+        _work.Height = compact ? 28 : 48 + Math.Round(4 * scale);
+        _workGlyph.Visibility = compact ? Visibility.Visible : Visibility.Collapsed;
+        _workCard.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        _pulse.Height = 42 + Math.Round(16 * scale);
+        _inbox.Height = 30 + Math.Round(10 * scale);
+        _meters.Visibility = meters ? Visibility.Visible : Visibility.Collapsed;
+        _taskGlyph.Visibility = meters ? Visibility.Collapsed : Visibility.Visible;
+        _usage.Height = meters ? Math.Clamp(height - 568, 70, 90) : 26;
+        _clock.Height = 36 + Math.Round(10 * scale);
+        double gap = height < 450 ? 2 : apps ? 3 + Math.Round(5 * scale) : 5 + Math.Round(9 * scale);
         _top.Margin = new Thickness(0, gap / 2, 0, 0);
         _bottom.Margin = new Thickness(0, 0, 0, gap / 2);
         foreach (var line in _dividers) line.Height = gap;
-        _codex.Visibility = height >= (apps ? 560 : 480) ? Visibility.Visible : Visibility.Collapsed;
-        _usage.Visibility = apps && height < 640 ? Visibility.Collapsed : Visibility.Visible;
-        _clock.Visibility = apps && height < 420 ? Visibility.Collapsed : Visibility.Visible;
-        _tray.Visibility = height < 430 ? Visibility.Collapsed : Visibility.Visible;
-        double space = height - _start.Height - _pulse.Height - _inbox.Height -
+        _codex.Visibility = height >= (apps ? 580 : 480) ? Visibility.Visible : Visibility.Collapsed;
+        _usage.Visibility = apps && compact ? Visibility.Collapsed : Visibility.Visible;
+        _clock.Visibility = height < (apps ? 516 : 420) ? Visibility.Collapsed : Visibility.Visible;
+        _tray.Visibility = height < 450 ? Visibility.Collapsed : Visibility.Visible;
+        double space = height - _start.Height - _work.Height - _pulse.Height - _inbox.Height -
             (_usage.Visibility == Visibility.Visible ? _usage.Height : 0) -
             (_clock.Visibility == Visibility.Visible ? _clock.Height : 0) - gap * (_dividers.Count + 1) - 4;
         // Keep the switcher button visible on short displays. Spare space goes
         // to the scrollable list of app icons between the two tool sections.
-        if (apps) space -= 40 + 41 * Math.Clamp(Math.Floor((height - 360) / 100), 1, 6);
+        if (apps) space -= 40 + 41 * Math.Clamp(Math.Floor((height - 360) / 100), 0, 6);
         int visible = _icons.Count(b => b.Visibility == Visibility.Visible);
-        foreach (var icon in _icons) icon.Height = Math.Clamp(Math.Floor(space / visible), 26, apps ? 39 : 48);
+        foreach (var icon in _icons) icon.Height = Math.Clamp(Math.Floor(space / visible), 24, apps ? 39 : 48);
         _top.InvalidateMeasure();
         _bottom.InvalidateMeasure();
         return base.MeasureOverride(availableSize);
@@ -230,7 +294,7 @@ internal sealed class CommandStrip : Grid
 
     private Button AddIcon(Panel panel, string command, string hint, UIElement art)
     {
-        var button = Add(panel, command, hint, art);
+        var button = Add(panel, command, hint, Fit(art));
         _icons.Add(button);
         return button;
     }
