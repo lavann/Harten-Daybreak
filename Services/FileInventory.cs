@@ -1,0 +1,318 @@
+using Microsoft.Win32.SafeHandles;
+using System;
+using System.Buffers;
+using System.Collections.Generic;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Security;
+using System.Threading;
+
+namespace Daybreak;
+
+internal sealed record SearchFile(string Root, string FullPath, DateTimeOffset Modified, long Size)
+{
+    public string Name => Path.GetFileName(FullPath);
+    // In-memory metadata only. Same path, date and length do not prove this is still the same file.
+    internal ulong Volume { get; init; }
+    internal Guid FileId { get; init; }
+}
+
+internal sealed record FileInventoryResult(IReadOnlyList<SearchFile> Files, int Skipped, bool Truncated)
+{
+    public int Excluded { get; init; }
+}
+
+internal static class FileInventory
+{
+    internal const int MaxFiles = 100_000, MaxDepth = 24;
+    private const int MaxRoots = 32, MaxExclusions = 128, MaxEntries = 300_000, MaxDirectories = 50_000;
+    private const int MaxPathChars = 32 * 1024 * 1024;
+    private const FileAttributes Remote = FileAttributes.ReparsePoint | FileAttributes.Offline |
+        (FileAttributes)0x40000 | (FileAttributes)0x400000 | (FileAttributes)0x100000; // recall on open/data, unpinned
+    private static readonly HashSet<string> Ignored = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "bin", "obj", "build", "dist", "out", "artifacts", "target", "packages", "vendor",
+        "node_modules", "coverage", "venv", "__pycache__", "bower_components", "generated", "TestResults", "CMakeFiles"
+    };
+    private static readonly SearchValues<char> InvalidChars = SearchValues.Create(Path.GetInvalidFileNameChars());
+
+    internal static bool ExcludedDirectory(string name) => name.StartsWith('.') || Ignored.Contains(name);
+
+    internal static bool ExcludedAttributes(FileAttributes attributes) =>
+        (attributes & (Remote | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Device)) != 0;
+
+    private static string? Normalise(string path) =>
+        WorkspaceTarget.TryCreate(WorkspaceTarget.Folder, path, null, out var target, out _) && target!.Value.Length > 3
+            ? target.Value : null;
+
+    private static bool Inside(string path, string root) => path.Length > root.Length && path[root.Length] == '\\' &&
+        path.StartsWith(root, StringComparison.OrdinalIgnoreCase);
+
+    private static bool Unavailable(Exception e) => e is IOException or UnauthorizedAccessException or
+        ArgumentException or NotSupportedException or SecurityException;
+
+    internal static bool SafeRoot(string path)
+    {
+        try
+        {
+            if (Normalise(path) is not { } root || new DriveInfo(root[..3]).DriveType != DriveType.Fixed ||
+                ExcludedDirectory(Path.GetFileName(root))) return false;
+            // Check each component before touching its child, including ancestors above the selected root.
+            for (int end = 3; end < root.Length;)
+            {
+                var attr = File.GetAttributes(root[..end]);
+                if ((attr & (Remote | FileAttributes.Directory)) != FileAttributes.Directory) return false;
+                end = root.IndexOf('\\', end + 1);
+                if (end < 0) break;
+            }
+            var attributes = File.GetAttributes(root);
+            return attributes.HasFlag(FileAttributes.Directory) && !ExcludedAttributes(attributes);
+        }
+        catch (Exception e) when (Unavailable(e)) { return false; }
+    }
+
+    private static HashSet<string>? Exclusions(IReadOnlyList<string>? excluded)
+    {
+        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (excluded == null) return result;
+        if (excluded.Count > MaxExclusions) return null;
+        foreach (var path in excluded)
+        {
+            if (Normalise(path) is not { } value) return null;
+            result.Add(value);
+        }
+        return result;
+    }
+
+    private static bool Blocked(string path, HashSet<string> exclusions)
+    {
+        foreach (string item in exclusions)
+            if (path.Equals(item, StringComparison.OrdinalIgnoreCase) || Inside(path, item)) return true;
+        return false;
+    }
+
+    internal static FileInventoryResult Scan(IReadOnlyList<string> roots, CancellationToken token,
+        IReadOnlyList<string>? excluded = null) => ScanBounded(roots, token, excluded, MaxFiles);
+
+    internal static FileInventoryResult ScanBounded(IReadOnlyList<string> roots, CancellationToken token,
+        IReadOnlyList<string>? excluded, int fileLimit)
+    {
+        token.ThrowIfCancellationRequested();
+        if (Exclusions(excluded) is not { } exclusions) return new([], 1, false);
+        var scan = new Survey(token, exclusions, Math.Clamp(fileLimit, 1, MaxFiles));
+        return scan.Run(roots);
+    }
+
+    private sealed class Survey(CancellationToken token, HashSet<string> exclusions, int limit)
+    {
+        private readonly record struct Folder(string Path, int Depth, Guid Id);
+        private readonly List<SearchFile> _files = [];
+        private readonly HashSet<string> _seen = new(StringComparer.OrdinalIgnoreCase);
+        private readonly byte[] _page = new byte[16 * 1024];
+        private readonly char[] _finalName = new char[32772];
+        private int _skipped, _excluded, _entries, _chars;
+        private bool _truncated, _stop;
+
+        internal FileInventoryResult Run(IReadOnlyList<string> roots)
+        {
+            // Reserve every explicit root before visiting children. A nested root gets its own turn.
+            var cursors = new List<IEnumerator<bool>>();
+            _truncated = roots.Count > MaxRoots;
+            try
+            {
+                for (int i = 0; i < Math.Min(roots.Count, MaxRoots); i++)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (Normalise(roots[i]) is not { } root) { _skipped++; continue; }
+                    if (Blocked(root, exclusions)) { _excluded++; continue; }
+                    if (!SafeRoot(root)) { _skipped++; continue; }
+                    if (_seen.Add(root)) cursors.Add(Walk(root).GetEnumerator());
+                }
+                // One native metadata page per root per turn, even in a very large flat directory.
+                while (cursors.Count > 0 && !_stop)
+                {
+                    for (int i = 0; i < cursors.Count && !_stop;)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        if (cursors[i].MoveNext()) { i++; continue; }
+                        cursors[i].Dispose();
+                        cursors.RemoveAt(i);
+                    }
+                }
+            }
+            finally { foreach (var cursor in cursors) cursor.Dispose(); }
+            token.ThrowIfCancellationRequested();
+            return new(_files, _skipped, _truncated) { Excluded = _excluded };
+        }
+
+        private IEnumerable<bool> Walk(string root)
+        {
+            var pending = new Queue<Folder>();
+            pending.Enqueue(new(root, 0, Guid.Empty));
+            ulong? volume = null;
+            while (pending.TryDequeue(out var folder))
+            {
+                token.ThrowIfCancellationRequested();
+                using var handle = Open(folder.Path, directory: true);
+                if (!Identify(handle, folder.Path, _finalName, out var identity, out var basic) ||
+                    !basic.Attributes.HasFlag(FileAttributes.Directory) ||
+                    (volume.HasValue && (volume != identity.Volume || folder.Id != identity.Id)))
+                {
+                    _skipped++;
+                    yield return true;
+                    continue;
+                }
+                volume = identity.Volume;
+                while (true)
+                {
+                    if (!ReadDirectory(handle, 19, _page, _page.Length)) // FileIdExtdDirectoryInfo
+                    {
+                        if (Marshal.GetLastPInvokeError() != 18) _skipped++; // ERROR_NO_MORE_FILES
+                        break;
+                    }
+                    if (!Consume(root, folder, pending, identity.Volume)) break;
+                    yield return true;
+                    token.ThrowIfCancellationRequested();
+                }
+                if (_stop) yield break;
+                yield return true;
+            }
+        }
+
+        private bool Consume(string root, Folder folder, Queue<Folder> pending, ulong volume)
+        {
+            // FILE_ID_EXTD_DIR_INFO provides the ID, size and timestamps in one enumeration.
+            // File contents and individual file handles are never needed while indexing.
+            var remaining = _page.AsSpan();
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                if (++_entries > MaxEntries || _chars >= MaxPathChars) { _stop = _truncated = true; return false; }
+                if (!MemoryMarshal.TryRead(remaining, out DirectoryEntry entry) ||
+                    entry.NameBytes is <= 0 or > 510 || (entry.NameBytes & 1) != 0 ||
+                    entry.NameBytes > remaining.Length - DirectoryEntry.Header ||
+                    (entry.Next != 0 && (entry.Next < DirectoryEntry.Header + entry.NameBytes || entry.Next > remaining.Length)))
+                { _skipped++; return false; }
+                var name = MemoryMarshal.Cast<byte, char>(remaining.Slice(DirectoryEntry.Header, entry.NameBytes));
+                if (name is not ("." or ".."))
+                {
+                    if (ExcludedAttributes(entry.Attributes) || name[0] == '.') _excluded++;
+                    else if (name.ContainsAny(InvalidChars) || name[^1] is ' ' or '.' || entry.Id == Guid.Empty ||
+                        folder.Path.Length + 1 + name.Length > 32767) _skipped++;
+                    else
+                    {
+                        string leaf = name.ToString();
+                        string path = Path.Join(folder.Path, leaf);
+                        if (exclusions.Contains(path)) _excluded++;
+                        else if (entry.Attributes.HasFlag(FileAttributes.Directory))
+                        {
+                            if (ExcludedDirectory(leaf)) _excluded++;
+                            else if (folder.Depth >= MaxDepth || _seen.Count >= MaxDirectories) _truncated = true;
+                            else if (_seen.Add(path))
+                            {
+                                _chars += path.Length;
+                                pending.Enqueue(new(path, folder.Depth + 1, entry.Id));
+                            }
+                        }
+                        else if (entry.Length < 0 || entry.Modified < 0 || entry.Modified > DateTime.MaxValue.ToFileTimeUtc())
+                            _skipped++;
+                        else if (_files.Count == limit) { _stop = _truncated = true; return false; }
+                        else
+                        {
+                            _chars += path.Length;
+                            _files.Add(new SearchFile(root, path, DateTime.FromFileTimeUtc(entry.Modified),
+                                entry.Length) { Volume = volume, FileId = entry.Id });
+                        }
+                    }
+                }
+                if (entry.Next == 0) return true;
+                remaining = remaining[entry.Next..];
+            }
+        }
+    }
+
+    internal static bool IsCurrent(SearchFile file, IReadOnlyList<string> roots, IReadOnlyList<string>? excluded = null)
+    {
+        try
+        {
+            if (file == null || file.FileId == Guid.Empty || file.Size < 0 ||
+                Normalise(file.Root) is not { } root || root != file.Root ||
+                Normalise(file.FullPath) is not { } path || path != file.FullPath || !Inside(path, root) ||
+                Exclusions(excluded) is not { } exclusions || Blocked(path, exclusions)) return false;
+            bool included = false;
+            for (int i = 0; i < Math.Min(roots.Count, MaxRoots); i++)
+                if (string.Equals(Normalise(roots[i]), root, StringComparison.OrdinalIgnoreCase)) { included = true; break; }
+            if (!included || !SafeRoot(root)) return false;
+            int depth = 0;
+            for (int slash = path.IndexOf('\\', root.Length + 1); slash >= 0; slash = path.IndexOf('\\', slash + 1))
+            {
+                string directory = path[..slash];
+                var attr = File.GetAttributes(directory);
+                if (++depth > MaxDepth || !attr.HasFlag(FileAttributes.Directory) || ExcludedAttributes(attr) ||
+                    ExcludedDirectory(Path.GetFileName(directory))) return false;
+            }
+            if (file.Name.StartsWith('.') || ExcludedAttributes(File.GetAttributes(path))) return false;
+            using var handle = Open(path, directory: false);
+            return Identify(handle, path, new char[32772], out var identity, out var basic) &&
+                identity.Volume == file.Volume && identity.Id == file.FileId &&
+                !basic.Attributes.HasFlag(FileAttributes.Directory) &&
+                basic.Modified == file.Modified.ToFileTime() && RandomAccess.GetLength(handle) == file.Size;
+        }
+        catch (Exception e) when (Unavailable(e)) { return false; }
+    }
+
+    private static SafeFileHandle Open(string path, bool directory)
+    {
+        const uint attributes = 0x80, listDirectory = 1, backupSemantics = 0x02000000;
+        const uint openReparsePoint = 0x00200000, noRecall = 0x00100000, openExisting = 3;
+        return CreateFileW(@"\\?\" + path, attributes | (directory ? listDirectory : 0), FileShare.ReadWrite | FileShare.Delete,
+            0, openExisting, backupSemantics | openReparsePoint | noRecall, 0);
+    }
+
+    private static bool Identify(SafeFileHandle handle, string expected, char[] buffer, out FileIdentity identity, out BasicInfo info)
+    {
+        identity = default;
+        info = default;
+        if (handle.IsInvalid || !ReadIdentity(handle, 18, out identity, Marshal.SizeOf<FileIdentity>()) ||
+            identity.Id == Guid.Empty || !ReadBasic(handle, 0, out info, Marshal.SizeOf<BasicInfo>()) ||
+            ExcludedAttributes(info.Attributes)) return false;
+        // Detect substituted ancestors and short-name aliases before enumerating or returning a file.
+        uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
+        return length > 4 && length < buffer.Length && buffer.AsSpan(0, 4).SequenceEqual(@"\\?\") &&
+            MemoryExtensions.Equals(buffer.AsSpan(4, (int)length - 4), expected, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [StructLayout(LayoutKind.Explicit, Size = Header)]
+    private struct DirectoryEntry
+    {
+        internal const int Header = 88;
+        [FieldOffset(0)] public int Next;
+        [FieldOffset(24)] public long Modified;
+        [FieldOffset(40)] public long Length;
+        [FieldOffset(56)] public FileAttributes Attributes;
+        [FieldOffset(60)] public int NameBytes;
+        [FieldOffset(72)] public Guid Id;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileIdentity { public ulong Volume; public Guid Id; }
+
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    private struct BasicInfo
+    {
+        [FieldOffset(16)] public long Modified;
+        [FieldOffset(32)] public FileAttributes Attributes;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern SafeFileHandle CreateFileW(string path, uint access, FileShare share, nint security,
+        uint disposition, uint flags, nint template);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, [Out] char[] buffer, uint length, uint flags);
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
+    private static extern bool ReadDirectory(SafeFileHandle handle, int kind, [Out] byte[] data, int size);
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
+    private static extern bool ReadIdentity(SafeFileHandle handle, int kind, out FileIdentity value, int size);
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
+    private static extern bool ReadBasic(SafeFileHandle handle, int kind, out BasicInfo value, int size);
+}

@@ -177,11 +177,33 @@ Workspace links are saved as IDs in `workspaces.json`. Activity text stays out o
 
 Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key still opens Windows Start.
 
-- **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Press **F5** to refresh. Type part of a name, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
+- **Files** searches the local folders you choose. See [file search](#file-search).
+- **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Press **F5** to refresh. Type part of a name, initials or an approximate spelling, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
 - **Agents** searches the agents selected in Pulse. Search for **Active** to find running agents. A name like “Reviewer 12” also matches “R12”. A Codex result opens its conversation. A local feed result shows a read-only status report. Private display hides agents and linked projects, even under Pinned or Recent.
 - **Projects and folders** are opt-in. Choose **Add place**, browse to a folder on a local drive and give it a display name. A project can also link to one selected Codex conversation. Opening a linked project opens the folder in Explorer and the conversation in Codex. Use the **…** menu to edit or remove a place. This leaves the folder and its contents intact.
-- **Pinned** holds starred results. Use the star or **Ctrl+D**. New places start pinned. **Recent** remembers the last 20 distinct items opened from Start. Select **Clear history** there to remove these entries.
+- **Pinned** holds starred results. Use the star or **Ctrl+D**. New places start pinned. **Recent** remembers the last 20 distinct items opened from Start. File hits are excluded from pins and history. Select **Clear history** there to remove these entries.
 - **Tools** provides quick access to My Attention, Agent Pulse, notes, reminders, Daybreak settings, Daybreak Task Manager, Windows Task Manager, sound and network settings.
+
+### File search
+
+Open **Start → Files → Choose folders**. Documents is selected by default when it’s available on a local fixed drive. Expand the tree and tick folders to include them or untick subfolders to exclude them. A dash means the folder is partially included. Use the arrow keys and **Space** or click the checkboxes. Select **Save** to apply your choices. **Clear all → Save** turns the file index off.
+
+| Choose folders | Search by approximate spelling |
+| --- | --- |
+| ![Folder tree with fictional included and excluded paths](docs/search-folders.png) | ![A search for budegt returning Budget files](docs/file-search.png) |
+
+Search from **All** with two or more characters, or use **Ctrl+Shift+F** while Start is open to keep your query and see the **Files** tab. You can also right-click the sidebar or tray icon and choose **Search files**. A blank search in Files shows recently modified files.
+
+| Try | Finds |
+| --- | --- |
+| `budegt` or `bdgt` | Budget, using spelling or ordered letters |
+| `apr` | Annual Progress Report, using initials |
+| `invoice ext:pdf -draft` | PDF invoices excluding drafts |
+| `in:"Project notes" "release plan"` | A literal phrase in a particular folder |
+
+Press **Enter** to open common documents, images or media. Other file types, including programs and scripts, are revealed in Explorer. **Ctrl+Enter** or the folder icon always shows the file in its folder. Use **…** to copy the path. **F5** rebuilds the index.
+
+Daybreak searches filenames and paths locally. It saves your folder choices in `search.json` and keeps the index in memory. Private display pauses file searches. Hidden items, links, online-only files, common build folders and network drives are skipped. The index covers up to 100,000 files. Search folders are independent of Project Centre. See [matching research, limits and benchmark instructions](docs/file-search.md).
 
 ## Themes
 

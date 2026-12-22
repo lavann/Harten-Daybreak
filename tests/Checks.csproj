@@ -36,6 +36,11 @@
     <Compile Include="../Services/CodexActivity.cs" Link="CodexActivity.cs" />
     <Compile Include="../Services/ProcessList.cs" Link="ProcessList.cs" />
     <Compile Include="../Services/StartIndex.cs" Link="StartIndex.cs" />
+    <Compile Include="../Services/FileInventory.cs" Link="FileInventory.cs" />
+    <Compile Include="../Services/FileMatcher.cs" Link="FileMatcher.cs" />
+    <Compile Include="../Services/FileResults.cs" Link="FileResults.cs" />
+    <Compile Include="../Services/FileSearchCache.cs" Link="FileSearchCache.cs" />
+    <Compile Include="../Services/SearchFolders.cs" Link="SearchFolders.cs" />
     <Compile Include="../Services/Wallpaper.cs" Link="Wallpaper.cs" />
     <Compile Include="../Services/Workspace.cs" Link="Workspace.cs" />
     <Compile Include="../Services/WorkspaceWindows.cs" Link="WorkspaceWindows.cs" />

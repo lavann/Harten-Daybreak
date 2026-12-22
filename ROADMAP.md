@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 1.6.0
+## Shipped through 1.7.0
 
 | Version | What changed |
 | --- | --- |
@@ -38,6 +38,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 1.4.0 | [Work profiles](README.md#work-profiles) link Daybreak refresh intervals, weather and temporary background priorities to workspace restores. |
 | 1.5.0 | The [sidebar work switcher](README.md#sidebar-work-switcher) shows and switches workspaces and work profiles directly from Command Centre. |
 | 1.6.0 | [Project Centre](README.md#project-centre) gathers workspaces, profiles, agent status, windows, resource use, local Git activity, files, notes and reminders. |
+| 1.7.0 | [File search](README.md#file-search) adds a folder selection tree, local filename indexing, typo correction, initials and search filters in Daybreak Start. |
 
 ## Where we’re heading
 

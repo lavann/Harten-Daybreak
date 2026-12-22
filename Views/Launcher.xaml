@@ -67,6 +67,16 @@
     </DockPanel>
    </Border>
    <WrapPanel x:Name="Scopes" Margin="0,10,0,9"/>
+   <Border x:Name="FileInfoBar" Visibility="Collapsed" Background="{DynamicResource DbSoft}" CornerRadius="9" Margin="0,0,0,6" Padding="10,6">
+    <DockPanel>
+     <Button x:Name="FolderSettings" Style="{StaticResource Tiny}" DockPanel.Dock="Right" Click="FolderSettingsClick"
+             Foreground="{DynamicResource DbAccent}" Padding="9,0" Content="Choose folders…" AutomationProperties.Name="Choose file search folders"/>
+     <StackPanel VerticalAlignment="Center" Margin="1,1,6,2">
+      <TextBlock x:Name="FileStatus" Foreground="{DynamicResource DbInk}" FontWeight="SemiBold" TextWrapping="Wrap" FontSize="13" AutomationProperties.LiveSetting="Polite"/>
+      <TextBlock x:Name="FileHelp" Margin="0,3,0,0" Foreground="{DynamicResource DbMuted}" FontSize="12" TextWrapping="Wrap"/>
+     </StackPanel>
+    </DockPanel>
+   </Border>
    <Border x:Name="WorkspaceInfo" Visibility="Collapsed" Background="{DynamicResource DbSoft}" CornerRadius="8" Margin="0,1,0,7" Padding="10,7">
     <DockPanel>
      <Button x:Name="WorkButton" DockPanel.Dock="Right" Style="{StaticResource Tiny}" Content="Work profiles"
@@ -83,7 +93,7 @@
   </StackPanel>
   <Border DockPanel.Dock="Bottom" Background="{DynamicResource DbCard}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DbLine}" Padding="18,10">
    <DockPanel>
-    <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Click="RefreshClick" Content="&#xE72C;" AutomationProperties.Name="Refresh apps" ToolTip="Refresh apps (F5)"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Click="RefreshClick" Content="&#xE72C;" AutomationProperties.Name="Refresh results" ToolTip="Refresh results (F5)"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource Tiny}" x:Name="PrivateState" Click="PulseClick" ToolTip="Agent Pulse" Foreground="{DynamicResource DbAccent}"/>
     <Button DockPanel.Dock="Right" Style="{StaticResource Tiny}" x:Name="AttentionButton" Click="AttentionClick" Content="My Attention" ToolTip="View decisions, errors and reports from all selected agents" Foreground="{DynamicResource DbAccent}"/>
     <TextBlock x:Name="Feedback" VerticalAlignment="Center" FontSize="12" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap"/>

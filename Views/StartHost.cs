@@ -63,7 +63,7 @@ public partial class App
     }
 
     private void ToggleStart(bool saveWorkspace = false, bool switchWork = false, bool workspaces = false,
-        Workspace? restore = null)
+        Workspace? restore = null, bool files = false)
     {
         if (_start is { } previous)
         {
@@ -79,6 +79,8 @@ public partial class App
         window.Activity = _activity;
         window.InitialWorkspaces = workspaces;
         window.InitialRestore = restore;
+        window.FileCache = _fileSearch;
+        window.InitialFiles = files;
         if (switchWork) window.EnableWorkSwitcher();
         window.UpdateAttention(_attention);
         window.FocusChanged = PresentAgents;

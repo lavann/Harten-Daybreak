@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.7.0 - 2026-12-22
+
+### Added
+
+- Open **Daybreak Start → Files → Choose folders** to select folders in an Explorer-style checkbox tree. Local Documents is the default. Untick a subfolder to exclude it or use **Clear all → Save** to turn off file search.
+- Find files by partial names, initials, spelling mistakes, unordered words, quoted phrases, extensions and folders. The **All** tab includes up to eight file results. The **Files** tab shows up to 100 and explains each match.
+- Search stays local and uses filenames and paths. Daybreak saves folder choices only. Private display releases the index. Press **Ctrl+Enter** to show a result in Explorer or **F5** to rebuild.
+- Start also recognises misspellings and initials in app names.
+
+[File search guide](https://github.com/lavann/Harten-Daybreak/blob/v1.7.0/README.md#file-search) · [Ranking research and benchmarks](https://github.com/lavann/Harten-Daybreak/blob/v1.7.0/docs/file-search.md) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.7.0)
+
 ## 1.6.0 - 2026-12-22
 
 ### Added

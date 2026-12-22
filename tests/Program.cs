@@ -50,7 +50,12 @@ try
     CodexQueueChecks.Run(folder, Expect);
     FocusChecks.Run(folder, Expect);
     StartChecks.Run(folder, Expect);
+    FileInventoryChecks.Run(folder, Expect);
+    SearchFoldersChecks.Run(folder, Expect);
+    FileMatcherChecks.Run(Expect);
+    FileSearchChecks.Run(folder, Expect).GetAwaiter().GetResult();
     if (args is ["--benchmark"]) PulseBenchmark.Run(folder);
+    if (args is ["--benchmark-search"]) FileSearchBenchmark.Run();
 }
 finally
 {

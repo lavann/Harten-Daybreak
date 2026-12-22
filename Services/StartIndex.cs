@@ -80,6 +80,7 @@ internal sealed record StartLibrary
 internal sealed record StartEntry(string Key, string Name, string Detail, string Kind, string Icon,
     string Status = "", DateTimeOffset? Updated = null)
 {
+    internal FileHit? File { get; init; }
     internal bool Attention => Status is "Waiting" or "Error";
     internal string Alias { get; } = Kind == "Agents" ? Abbreviations(Name) : "";
 
@@ -108,6 +109,8 @@ internal static class StartIndex
             yield return new(place.Key, place.Name, prefix + place.Folder, place.Project ? "Projects" : "Folders",
                 place.Project ? "\uE943" : "\uE8B7");
         }
+        if (!profile.PulsePrivate)
+            yield return new("cmd:files", "Search files", "Search folders and choose where to look", "Tools", "\uE721");
         yield return new("cmd:project-centre", "Project Centre", "Workspaces, agents, Git, files and project notes", "Tools", "\uE821");
         yield return new("cmd:attention", "My Attention", "Decisions, errors and reports to review", "Tools", "\uEA8F");
         yield return new("cmd:pulse", "Agent Pulse", "View selected agents", "Tools", "\uE9D9");
@@ -139,7 +142,13 @@ internal static class StartIndex
             if (e.Name.StartsWith(query, compare)) return 1;
             string search = $"{e.Name} {e.Alias} {e.Status} {e.Kind}";
             if (e.Kind is "Folders" or "Projects" or "Tools") search += " " + e.Detail;
-            return words.All(w => search.Contains(w, compare)) ? 2 : 3;
+            if (words.All(w => search.Contains(w, compare))) return 2;
+            if (query.Length is >= 3 and <= 64 && query.IndexOfAny([':', '"', '\\', '/']) < 0)
+            {
+                int score = FileMatcher.NameScore(e.Name, query);
+                if (score > 0) return int.MaxValue - Math.Min(score, int.MaxValue - 3);
+            }
+            return int.MaxValue;
         }
         int Priority(StartEntry e)
         {
@@ -155,7 +164,7 @@ internal static class StartIndex
             if (e.Kind == "Tools") return 10103;
             return 10104;
         }
-        return source.Where(Filter).Select(entry => (entry, rank: Rank(entry))).Where(x => x.rank < 3)
+        return source.Where(Filter).Select(entry => (entry, rank: Rank(entry))).Where(x => x.rank < int.MaxValue)
             .OrderBy(x => x.rank).ThenBy(x => Priority(x.entry)).ThenByDescending(x => x.entry.Updated)
             .ThenBy(x => x.entry.Name, StringComparer.CurrentCultureIgnoreCase).Select(x => x.entry).ToArray();
     }

@@ -20,13 +20,14 @@ internal partial class Launcher : Window
 {
     private sealed record Row(StartEntry Entry, bool Pinned)
     {
-        public string PinIcon => Pinned ? "\uE735" : "\uE734";
-        public Brush PinInk => Pinned ? Theme.Accent : Theme.Muted;
-        public string PinLabel => (Pinned ? "Unpin " : "Pin ") + Entry.Name;
-        public string Hint => (Entry.Kind == "Workspaces" ? (Entry.Status == "Open…" ? "Review and open " : "Restore ") : "") +
+        public string PinIcon => Entry.File != null ? "\uE838" : Pinned ? "\uE735" : "\uE734";
+        public Brush PinInk => Pinned || Entry.File != null ? Theme.Accent : Theme.Muted;
+        public string PinLabel => Entry.File != null ? "Show in folder · " + Entry.Name : (Pinned ? "Unpin " : "Pin ") + Entry.Name;
+        public string Hint => Entry.File is { } hit ? FileResults.Hint(hit) : (Entry.Kind == "Workspaces" ? (Entry.Status == "Open…" ? "Review and open " : "Restore ") : "") +
             Entry.Name + Environment.NewLine + Entry.Detail;
-        public string OptionsText => Entry.Kind == "Workspaces" ? "Manage workspace " + Entry.Name : "Edit or remove place";
-        public Visibility Options => Entry.Kind == "Workspaces" || Entry.Key.StartsWith("place:") ? Visibility.Visible : Visibility.Collapsed;
+        public string OptionsText => Entry.File != null ? "File actions · " + Entry.Name :
+            Entry.Kind == "Workspaces" ? "Manage workspace " + Entry.Name : "Edit or remove place";
+        public Visibility Options => Entry.File != null || Entry.Kind == "Workspaces" || Entry.Key.StartsWith("place:") ? Visibility.Visible : Visibility.Collapsed;
         public string Badge => Entry.Status != "" ? Entry.Status : Entry.Kind switch
         {
             "Workspaces" => "Restore", "Projects" => "Project", "Folders" => "Folder", "Tools" => "Tool", _ => "App"
@@ -34,7 +35,7 @@ internal partial class Launcher : Window
         public Brush StatusInk => Entry.Status switch
         {
             "Active" => Theme.Positive, "Waiting" or "Stale" => Theme.Warning, "Error" => Theme.Danger,
-            _ => Entry.Kind is "Projects" or "Folders" or "Workspaces" ? Theme.Accent : Theme.Muted
+            _ => Entry.Kind is "Projects" or "Folders" or "Workspaces" or "Files" ? Theme.Accent : Theme.Muted
         };
     }
 
@@ -61,17 +62,17 @@ internal partial class Launcher : Window
         _snapshot = snapshot;
         _shortcut = shortcut;
         _overBar = overBar;
-        foreach (var name in new[] { "All", "Workspaces", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools" })
+        foreach (var name in new[] { "All", "Files", "Workspaces", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools" })
         {
             var tab = new Button
             {
                 Content = name, Style = (Style)FindResource("Tiny"), FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, 1, 2, 1), Padding = new Thickness(8, 0, 8, 0)
+                Margin = new Thickness(0, 1, 1, 1), Padding = new Thickness(6, 0, 6, 0)
             };
             tab.Click += (_, _) => Choose(name);
             Scopes.Children.Add(tab);
         }
-        Query.TextChanged += (_, _) => { _navigated = false; Refresh(false); };
+        Query.TextChanged += (_, _) => { _navigated = false; SearchFiles(); Refresh(false); };
         Results.LostMouseCapture += (_, _) =>
         {
             if (!_deferred) return;
@@ -98,7 +99,7 @@ internal partial class Launcher : Window
                 _workSwitcher?.FocusFirst();
                 return;
             }
-            Choose(InitialSave || InitialWorkspaces ? "Workspaces" : "All");
+            Choose(InitialFiles ? "Files" : InitialSave || InitialWorkspaces ? "Workspaces" : "All");
             if (InitialRestore is { } expected)
             {
                 InitialRestore = null;
@@ -115,7 +116,7 @@ internal partial class Launcher : Window
             if (!_overBar()) Close();
             else CloseAfterBarClick();
         }, DispatcherPriority.Background);
-        Closed += (_, _) => { _closed = true; _stop.Cancel(); _stop.Dispose(); };
+        Closed += (_, _) => { _closed = true; StopFileSearch(); _stop.Cancel(); _stop.Dispose(); };
     }
 
     private async void CloseAfterBarClick()
@@ -166,6 +167,7 @@ internal partial class Launcher : Window
 
     private void Choose(string scope)
     {
+        bool keepQuery = scope == "Files" || (scope == "All" && _scope == "Files");
         _scope = scope;
         _navigated = false;
         foreach (Button tab in Scopes.Children)
@@ -175,7 +177,8 @@ internal partial class Launcher : Window
             tab.Foreground = selected ? Theme.AccentInk : Theme.Ink;
             AutomationProperties.SetItemStatus(tab, selected ? "Selected" : "");
         }
-        Query.Clear();
+        if (!keepQuery && Query.Text.Length != 0) Query.Clear();
+        else SearchFiles();
         Refresh(false);
         Query.Focus();
     }
@@ -202,7 +205,8 @@ internal partial class Launcher : Window
         var scroller = keepScroll ? Scroller(Results) : null;
         double offset = scroller?.VerticalOffset ?? 0;
         var previous = retain ? (Results.SelectedItem as Row)?.Entry.Key : null;
-        var matches = StartIndex.Find(Items(), _library, Query.Text, _scope);
+        var matches = FileResults.Merge(_scope == "Files" ? [] : StartIndex.Find(Items(), _library, Query.Text, _scope),
+            _filePage?.Matches, Query.Text, _scope);
         var rows = matches.Select(t => new Row(t, _library.Pins.Contains(t.Key))).ToArray();
         Results.ItemsSource = rows;
         int found = Array.FindIndex(rows, r => r.Entry.Key == previous);
@@ -212,7 +216,8 @@ internal partial class Launcher : Window
         Prompt.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearText.Visibility = Query.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         PrivateState.Content = _profile.PulsePrivate ? "Private display" : "Agent Pulse";
-        Prompt.Text = _scope == "All" ? "Search apps, workspaces, agents and places" : "Search " + _scope.ToLowerInvariant();
+        Prompt.Text = _scope == "All" ? "Search apps, files, workspaces and agents" : _scope == "Files" ?
+            "Search filenames or paths…" : "Search " + _scope.ToLowerInvariant();
         UpdateWorkspaceStatus();
         ClearRecent.Visibility = _scope == "Recent" && _library.Recent.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Feedback.Foreground = _error != null ? Theme.Warning : Theme.Muted;
@@ -225,7 +230,9 @@ internal partial class Launcher : Window
                 $"{_scope}    ·    {rows.Length}";
         Results.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowFileStatus(rows.Length);
         if (rows.Length > 0) return;
+        if (ShowFileEmpty()) return;
         var empty = Query.Text.Trim() != "" ? ("No matching items", "Try another name or a shorter search.", "Clear search") :
             _scope switch
             {
@@ -244,9 +251,15 @@ internal partial class Launcher : Window
 
     private void EmptyClick(object sender, RoutedEventArgs args)
     {
+        if (_scope == "Files" && _profile.PulsePrivate) { Dispatch("settings"); return; }
+        if (_scope == "Files" && !_profile.PulsePrivate && _fileFolders?.Roots.Length == 0) { EditSearchFolders(); return; }
         if (Query.Text.Trim() != "") { ClearClick(sender, args); return; }
         switch (_scope)
         {
+            case "Files":
+                if (_fileError != null) SearchFiles(true);
+                else EditSearchFolders();
+                break;
             case "Workspaces":
                 if (_workspaceError == null) EditWorkspace(null, true);
                 else Choose("All");
@@ -273,15 +286,20 @@ internal partial class Launcher : Window
             return;
         }
         if (e.Key == Key.Escape) Close();
+        else if (e.Key == Key.F && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        { if (!e.IsRepeat) Choose("Files"); }
+        else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control && Results.SelectedItem is Row { Entry.File: { } hit })
+        { if (!e.IsRepeat) FileAction(hit, FileIntent.Reveal); }
         else if (e.Key == Key.F5) RefreshClick(sender,e);
-        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D && Results.SelectedItem is Row pin)
+        else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D && Results.SelectedItem is Row { Entry.File: null } pin)
             Pin(pin);
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
         { Query.Focus(); Query.SelectAll(); }
         else if (Keyboard.Modifiers != ModifierKeys.None) return;
         else if (e.Key == Key.Enter && Query.IsKeyboardFocused && Results.SelectedItem is Row current)
         {
-            if (!e.IsRepeat && (!_loading || _navigated)) Open(current);
+            if (!e.IsRepeat && (_scope == "Files" || !_loading || _navigated) &&
+                (!_findingFiles || _navigated || FileResults.Exact(current.Entry, Query.Text))) Open(current);
         }
         else if (Results.Items.Count > 0 && e.Key is Key.Down or Key.Up or Key.PageDown or Key.PageUp)
         {
@@ -304,6 +322,8 @@ internal partial class Launcher : Window
     private void Open(Row row)
     {
         if (_busy || _closed || !Results.Items.Contains(row)) return;
+        if (row.Entry.File is { } hit) { FileAction(hit, FileIntent.Open); return; }
+        if (row.Entry.Key == "cmd:files") { Query.Clear(); Choose("Files"); return; }
         if (row.Entry.Key.StartsWith("status:", StringComparison.Ordinal))
         {
             var agentId = row.Entry.Key[7..];
@@ -368,6 +388,7 @@ internal partial class Launcher : Window
     }
     private void Pin(Row row)
     {
+        if (row.Entry.File is { } hit) { FileAction(hit, FileIntent.Reveal); return; }
         Results.SelectedItem = row;
         if (Store(_library.Toggle(row.Entry.Key))) Refresh(true, true);
         Query.Focus();
@@ -391,6 +412,8 @@ internal partial class Launcher : Window
 
     private void OptionsClick(object sender, RoutedEventArgs e)
     {
+        if (sender is Button { DataContext: Row { Entry.File: { } hit } } fileButton)
+        { FileMenu(fileButton, hit); return; }
         if (sender is Button { DataContext: Row workspaceRow } source && workspaceRow.Entry.Kind == "Workspaces")
         {
             if (_workspaces.Items.FirstOrDefault(w => w.Key == workspaceRow.Entry.Key) is { } named)
@@ -439,5 +462,14 @@ internal partial class Launcher : Window
     }
     private void SettingsClick(object sender, RoutedEventArgs e) => Dispatch("settings");
     private void ClearClick(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }
-    private async void RefreshClick(object sender, RoutedEventArgs e) => await LoadApps(true);
+    private async void RefreshClick(object sender, RoutedEventArgs e)
+    {
+        if (WantsFiles)
+        {
+            _error = null;
+            SearchFiles(force: true);
+            Refresh(false);
+        }
+        if (_scope != "Files") await LoadApps(true);
+    }
 }

@@ -22,6 +22,7 @@ public partial class App : Application
     private AgentProviders _reader = new();
     private readonly WorkspaceFocus _focus = new();
     private readonly WorkSession _work = new();
+    private readonly FileSearchCache _fileSearch = new();
     private readonly WorkspaceActivity _activity = new();
     private DateTimeOffset _nextMeter = DateTimeOffset.MinValue;
     private PulseSnapshot _allAgents = new([], DateTimeOffset.MinValue, null);
@@ -219,6 +220,7 @@ public partial class App : Application
         Add("Daybreak Task Manager", "tasks");
         _tasksMenuItem = (Forms.ToolStripMenuItem)menu.Items[1]!;
         Add("Project Centre", "project-centre");
+        Add("Search files", "files");
         Add("Save current workspace…", "save-workspace");
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
@@ -349,6 +351,7 @@ public partial class App : Application
                     }
                     break;
                 case "search": ToggleStart(); break;
+                case "files": ToggleStart(files: true); break;
                 case "switch-work": ToggleStart(switchWork: true); break;
                 case "open-workspaces": ToggleStart(workspaces: true); break;
                 case "save-workspace": ToggleStart(true); break;
@@ -414,6 +417,7 @@ public partial class App : Application
         bool shortcutChanged = next.StartShortcut != _profile.StartShortcut ||
             next.TaskManagerShortcut != _profile.TaskManagerShortcut;
         _profile = next;
+        if (next.PulsePrivate) _fileSearch.Clear();
         if (shortcutChanged) ConfigureStartShortcut();
         if (repaint)
         {
@@ -496,6 +500,7 @@ public partial class App : Application
 
     private async void Pulse(object? sender, EventArgs e)
     {
+        if (_start == null) _fileSearch.TrimIdle(Environment.TickCount64);
         _board.Tick(DateTime.Now);
         if (!_terminating && !_dialogOpen && _start?.Busy != true) CheckWindowsTaskbar();
         if (Desktop && !_dialogOpen && _start?.Busy != true && _resize == null && _move == null &&
@@ -571,6 +576,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _terminating = true;
+        _fileSearch.Dispose();
         _work.Shutdown();
         UnregisterStartShortcut();
         ReleaseBar();

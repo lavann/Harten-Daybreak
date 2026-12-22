@@ -166,6 +166,7 @@ internal sealed partial class CommandBar : Window
         Add("Daybreak Start", "search");
         Add("Switch windows", "switch-windows");
         Add("Switch workspace or work profile", "switch-work");
+        Add("Search files", "files");
         Add("Project Centre", "project-centre");
         Add("Daybreak Task Manager", "tasks");
         Add("My Attention", "attention");
