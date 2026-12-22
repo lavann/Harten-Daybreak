@@ -16,6 +16,7 @@ internal partial class Settings : Window
         if (owner != null) { Owner = owner; WindowStartupLocation = WindowStartupLocation.CenterOwner; }
         MaxHeight = SystemParameters.WorkArea.Height;
         Result = state;
+        ResetLayout.IsEnabled = state.Positions?.Count > 0;
         SizeSlider.Value = state.Scale * 100;
         PulseWidth.Value = state.PulseWidthFactor * 100;
         PulseHeight.Value = state.PulseHeightFactor * 100;
@@ -27,6 +28,13 @@ internal partial class Settings : Window
         Lon.Text = state.Longitude.ToString(CultureInfo.InvariantCulture);
         UpdatePulseLabel();
         RefreshButtons();
+    }
+
+    private void ResetPositions(object sender, RoutedEventArgs args)
+    {
+        Result = Result with { Positions = null };
+        ResetLayout.Content = "Positions will reset on save";
+        ResetLayout.IsEnabled = false;
     }
 
     private void UpdatePulseLabel() => PulseLabel.Text = Result.PulseThreads.Length == 0

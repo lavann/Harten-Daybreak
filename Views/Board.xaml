@@ -2,19 +2,16 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="clr-namespace:Daybreak"
  ClipToBounds="True">
- <d:DayHeading x:Name="Heading" Width="720" Height="62" Ink="#07111E" IsHitTestVisible="False"/>
+ <d:DayHeading x:Name="Heading" Width="720" Height="62" Ink="#07111E" Cursor="SizeAll" ToolTip="Drag to move the weekday"/>
  <d:PulseTile x:Name="AgentTile" Visibility="Hidden"/>
- <Grid x:Name="LeftGroup" Width="316" Height="316">
-  <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="12"/><RowDefinition/></Grid.RowDefinitions>
-  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-  <Button Style="{StaticResource Tile}" Tag="date" ToolTip="Date and time settings" Padding="12,9,12,10"
+  <Button Width="152" Height="152" Style="{StaticResource Tile}" Tag="date" ToolTip="Date and time settings" Padding="12,9,12,10"
           x:Name="CalendarTile">
    <DockPanel>
     <TextBlock DockPanel.Dock="Top" x:Name="Month" FontSize="12" FontWeight="Bold" Foreground="#BE273E" Margin="1,0,0,3"/>
     <UniformGrid Rows="7" Columns="7" x:Name="MonthGrid"/>
    </DockPanel>
   </Button>
-  <Grid Grid.Column="2">
+  <Grid x:Name="WeatherPanel" Width="152" Height="152">
    <Button Style="{StaticResource Tile}" Tag="settings" ToolTip="Weather settings" Padding="14,11" x:Name="WeatherTile">
     <Grid>
      <TextBlock x:Name="Location" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -32,14 +29,11 @@
     <TextBlock FontSize="11" TextDecorations="Underline">Open-Meteo</TextBlock>
    </Button>
   </Grid>
-   <Button x:Name="MeterTile" Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource Tile}" Tag="taskmgr"
+  <Button x:Name="MeterTile" Width="316" Height="152" Style="{StaticResource Tile}" Tag="taskmgr"
           AutomationProperties.Name="System usage. Open Task Manager" ToolTip="Open Task Manager" Padding="8,0">
    <UniformGrid x:Name="Gauges" Columns="4" VerticalAlignment="Center"/>
   </Button>
- </Grid>
- <Grid x:Name="RightGroup" Width="316" Height="152">
-  <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
-  <Button x:Name="ReminderTile" Style="{StaticResource Tile}" Tag="reminders" ToolTip="Edit reminders" Padding="13,12" AutomationProperties.Name="Edit reminders">
+  <Button x:Name="ReminderTile" Width="152" Height="152" Style="{StaticResource Tile}" Tag="reminders" ToolTip="Edit reminders" Padding="13,12" AutomationProperties.Name="Edit reminders">
    <DockPanel>
     <Grid DockPanel.Dock="Top" Height="36">
      <Border HorizontalAlignment="Left" Width="35" CornerRadius="18">
@@ -56,7 +50,7 @@
     </StackPanel>
    </DockPanel>
   </Button>
-  <Button x:Name="NoteTile" Grid.Column="2" Style="{StaticResource Tile}" Padding="0" Tag="note" AutomationProperties.Name="Edit note" ToolTip="Edit note">
+  <Button x:Name="NoteTile" Width="152" Height="152" Style="{StaticResource Tile}" Padding="0" Tag="note" AutomationProperties.Name="Edit note" ToolTip="Edit note">
    <DockPanel>
     <Border DockPanel.Dock="Top" Background="#FFDC81" CornerRadius="9,9,0,0" Height="37">
      <Grid Margin="12,0">
@@ -68,7 +62,6 @@
     <TextBlock x:Name="NoteText" Margin="12,9,10,2" FontSize="14" LineHeight="17" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
   </Button>
- </Grid>
  <StackPanel x:Name="Dock" Width="790" Height="52" Orientation="Horizontal" HorizontalAlignment="Center">
   <Border Style="{StaticResource Island}" Width="166">
    <Button Style="{StaticResource Key}" Width="152" Tag="switch" x:Name="ModeButton">

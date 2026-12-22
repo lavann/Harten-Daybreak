@@ -25,7 +25,7 @@ internal partial class Board : Canvas
     internal Board()
     {
         InitializeComponent();
-        Groups = [Heading, LeftGroup, RightGroup, Dock, AgentTile];
+        Groups = [Heading, CalendarTile, WeatherPanel, MeterTile, AgentTile, ReminderTile, NoteTile, Dock];
         foreach (var group in Groups)
             group.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, e) =>
             {
@@ -57,6 +57,8 @@ internal partial class Board : Canvas
         Dock.Visibility = desktop && profile.HideDock ? Visibility.Hidden : Visibility.Visible;
         AgentTile.Visibility = profile.PulseThreads.Length == 0 ? Visibility.Hidden : Visibility.Visible;
         Keys.Visibility = desktop ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var widget in Groups)
+            SetZIndex(widget, profile.Position(widget.Name)?.Layer ?? 0);
         if (desktop)
             foreach (var tile in new[] { CalendarTile, WeatherTile, MeterTile, NoteTile, ReminderTile, AgentTile })
                 tile.ClearValue(Control.BackgroundProperty);
@@ -178,22 +180,21 @@ internal partial class Board : Canvas
         return image;
     }
 
-    private void Frost(Button tile, Rect group, double x, double y, double width, double height = 152)
+    private void Frost(Button tile, Rect group)
     {
-        double s = group.Width / (tile == AgentTile ? width : 316);
         double ratio = Math.Max(ActualWidth / _frost.PixelWidth, ActualHeight / _frost.PixelHeight);
         double w = _frost.PixelWidth * ratio, h = _frost.PixelHeight * ratio;
         var backing = new ImageBrush(_frost)
         {
-            Viewbox = new Rect(((w - ActualWidth) / 2 + group.X + x * s) / w,
-                               ((h - ActualHeight) / 2 + group.Y + y * s) / h, width * s / w, height * s / h),
+            Viewbox = new Rect(((w - ActualWidth) / 2 + group.X) / w,
+                               ((h - ActualHeight) / 2 + group.Y) / h, group.Width / w, group.Height / h),
             Stretch = Stretch.Fill
         };
         var tint = new LinearGradientBrush(Color.FromArgb(188, 250, 251, 254), Color.FromArgb(166, 220, 235, 243), 76);
         var panel = new DrawingGroup();
         using (var dc = panel.Open())
         {
-            var bounds = new Rect(0, 0, width, height);
+            var bounds = new Rect(0, 0, group.Width, group.Height);
             dc.DrawRectangle(backing, null, bounds);
             dc.DrawRectangle(tint, null, bounds);
         }
@@ -220,15 +221,27 @@ internal partial class Board : Canvas
         return new Rect(basis.Right - width, basis.Bottom - height, width, height);
     }
 
-    internal Rect[] Placement(double width, double height, PulseSize? pulseSize = null)
+    internal PulseLimits PulseRoom(Rect[] layout, Size available)
+    {
+        if (_profile.Position(AgentTile.Name) == null) return Limits(layout);
+        var basis = layout[PulseIndex];
+        return new PulseLimits(available.Width / basis.Width, available.Height / basis.Height,
+            double.PositiveInfinity, double.PositiveInfinity);
+    }
+
+    internal Rect[] Placement(double width, double height, PulseSize? pulseSize = null, Size? pulseArea = null)
     {
         var rects = Layout(width, height, _profile.Scale);
+        double zoom = rects[PulseIndex].Width / 316;
         if (AgentTile.Visibility == Visibility.Visible)
         {
             // Reflow the tile in design units. Only the common desktop zoom
             // scales its text, so a taller window has room for more agent rows.
-            double zoom = rects[PulseIndex].Width / 316;
-            Rect rect = PulseBounds(rects, pulseSize ?? _profile.TileSize);
+            var basis = rects[PulseIndex];
+            var limits = PulseRoom(rects, pulseArea ?? new Size(width, height));
+            var size = limits.Fit(pulseSize ?? _profile.TileSize);
+            var rect = new Rect(0, 0, basis.Width * size.Width, basis.Height * size.Height);
+            rect.Location = new Point(basis.Right - rect.Width, basis.Bottom - rect.Height);
             AgentTile.Width = _desktop ? double.NaN : rect.Width / zoom;
             AgentTile.Height = _desktop ? double.NaN : rect.Height / zoom;
             if (_desktop && (AgentTile.LayoutTransform is not ScaleTransform transform ||
@@ -238,28 +251,33 @@ internal partial class Board : Canvas
         }
         else
             rects[2].Offset(0, -88 * rects[2].Width / 316);
-        return rects;
+        // Preserve the original design on first use. Each child can then be
+        // moved independently, including the weather tile and its credit link.
+        Rect Tile(int side, int x, int y) =>
+            new(rects[side].X + x * zoom, rects[side].Y + y * zoom, 152 * zoom, 152 * zoom);
+        return [
+            rects[0], Tile(1, 0, 0), Tile(1, 164, 0),
+            new Rect(rects[1].X, rects[1].Y + 164 * zoom, 316 * zoom, 152 * zoom),
+            rects[PulseIndex], Tile(2, 0, 0), Tile(2, 164, 0), rects[3]
+        ];
     }
 
-    internal void ArrangePreview(PulseSize? pulseSize = null)
+    internal void ArrangePreview(PulseSize? pulseSize = null, Point? anchor = null)
     {
         if (_desktop || ActualWidth <= 0 || ActualHeight <= 0) return;
         var rects = Placement(ActualWidth, ActualHeight, pulseSize);
-        if (AgentTile.Visibility == Visibility.Visible)
-            Frost(AgentTile, rects[PulseIndex], 0, 0, AgentTile.Width, AgentTile.Height);
-        if (!pulseSize.HasValue)
-        {
-            Frost(CalendarTile, rects[1], 0, 0, 152);
-            Frost(WeatherTile, rects[1], 164, 0, 152);
-            Frost(MeterTile, rects[1], 0, 164, 316);
-            Frost(ReminderTile, rects[2], 0, 0, 152);
-            Frost(NoteTile, rects[2], 164, 0, 152);
-        }
+        var area = new Rect(0, 0, ActualWidth, ActualHeight);
         for (var i = 0; i < Groups.Length; i++)
         {
             if (pulseSize.HasValue && i != PulseIndex) continue;
             var group = Groups[i];
-            var r = rects[i];
+            var r = WidgetArea.Restore(area, rects[i], _profile.Position(group.Name),
+                i == PulseIndex ? anchor : null);
+            if (group.Visibility == Visibility.Visible)
+            {
+                if (group is Button tile) Frost(tile, r);
+                else if (group == WeatherPanel) Frost(WeatherTile, r);
+            }
             SetLeft(group, r.X);
             SetTop(group, r.Y);
             group.LayoutTransform = new ScaleTransform(r.Width / group.Width, r.Height / group.Height);

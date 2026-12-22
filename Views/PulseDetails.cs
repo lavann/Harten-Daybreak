@@ -43,6 +43,8 @@ internal sealed class PulseDetails : Window
     };
     private PulseSnapshot? current;
     private Size? closingSize;
+    private Point? initialLocation;
+    internal Rect? MovedFrame { get; private set; }
 
     internal void ApplySize(double width, double height)
     {
@@ -76,7 +78,16 @@ internal sealed class PulseDetails : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ResizeMode = privacy ? ResizeMode.NoResize : ResizeMode.CanResizeWithGrip;
         // RestoreBounds is available before Windows destroys the window handle.
-        Closing += (_, _) => closingSize = SavedSize;
+        ContentRendered += (_, _) => initialLocation ??= new Point(Left, Top);
+        Closing += (_, _) =>
+        {
+            closingSize = SavedSize;
+            if (privacy || initialLocation is not Point initial) return;
+            var bounds = WindowState == WindowState.Normal
+                ? new Rect(new Point(Left, Top), closingSize.Value) : RestoreBounds;
+            if (!bounds.IsEmpty && (bounds.Location - initial).Length > 1)
+                MovedFrame = bounds;
+        };
         Width = Math.Min(privacy ? 552 : 670, SystemParameters.WorkArea.Width);
         Height = Math.Min(privacy ? 240 : 700, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(460, Width);

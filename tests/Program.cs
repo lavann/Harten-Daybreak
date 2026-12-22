@@ -12,6 +12,7 @@ string folder = Directory.CreateTempSubdirectory("DaybreakChecks-").FullName;
 try
 {
     CheckProfile();
+    CheckWidgetPositions();
     CheckIndependentSizing();
     CheckWeather();
     CheckWallpaper();
@@ -87,6 +88,32 @@ void CheckProfile()
         catch (Exception error) when (error is InvalidDataException or JsonException) { rejected = true; }
         Expect(rejected && File.ReadAllText(path) == invalid, $"invalid settings are preserved ({invalid})");
     }
+}
+
+void CheckWidgetPositions()
+{
+    var profile = new Profile { PulseWidthFactor = 1.35, PulseHeightFactor = 3.3, Note = "keep" };
+    string[] widgets = ["Heading", "CalendarTile", "WeatherPanel", "MeterTile", "AgentTile",
+        "ReminderTile", "NoteTile", "Dock", "PulseDetails"];
+    var moved = profile;
+    for (int i = 0; i < widgets.Length; i++)
+        moved = moved.WithPosition(widgets[i], new WidgetPosition(i / 8d, 1 - i / 8d, i == 0 ? "Second" : null));
+    moved.Save(folder);
+    var restored = Profile.Load(folder);
+    Expect(profile.Positions == null && restored.Positions?.Count == 9, "saving positions keeps original profile unchanged");
+    foreach (string key in widgets)
+        Expect(moved.Position(key) == restored.Position(key), $"restore {key} independently");
+    Expect(restored.Position("Heading")?.Display == "Second", "secondary display retained");
+    var relocated = restored.WithPosition("CalendarTile", new WidgetPosition(0.4, 0.6));
+    Expect(relocated.Position("CalendarTile")?.Layer == 9, "last moved widget is in front");
+    Expect(relocated.Position("WeatherPanel") is { X: .25, Y: .75 }, "weather doesn't follow calendar");
+    Expect(WidgetPosition.Fraction(-20, 500) == 0 && WidgetPosition.Fraction(700, 500) == 1 &&
+        WidgetPosition.Fraction(5, 0) == 0 && WidgetPosition.Fraction(100, 500) == .2, "position limits");
+    (relocated with { Positions = null }).Save(folder);
+    Expect(Profile.Load(folder) is { Positions: null, Note: "keep", PulseWidthFactor: 1.35, PulseHeightFactor: 3.3 },
+        "reset only changes layout");
+    (restored with { Positions = new() { ["bad"] = new WidgetPosition(-2, 5) } }).Save(folder);
+    Expect(Profile.Load(folder) is { Positions: null, Note: "keep" }, "invalid coordinates leave data accessible");
 }
 
 void CheckIndependentSizing()

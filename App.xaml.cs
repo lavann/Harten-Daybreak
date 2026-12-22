@@ -65,6 +65,7 @@ public partial class App : Application
 
         _board = NewBoard();
         _board.Command = Dispatch;
+        WireMoves();
         _board.AgentTile.ResizeStarted += StartPulseResize;
         _board.AgentTile.ResizeMoved += DragPulse;
         _board.AgentTile.ResizeEnded += EndPulseResize;
@@ -150,6 +151,7 @@ public partial class App : Application
         Add("Show desktop widgets", "desktop");
         Add("Agent Pulse", "pulse");
         Add("Choose Codex threads", "choose");
+        Add("Reset widget positions", "reset-positions");
         Add("Settings", "settings");
         menu.Items.Add(new Forms.ToolStripSeparator());
         Add("Quit Harten Daybreak", "exit");
@@ -159,7 +161,7 @@ public partial class App : Application
 
     private async void Dispatch(string key)
     {
-        if (_dialogOpen) return;
+        if (_dialogOpen || _move != null || _resize != null) return;
         _dialogOpen = true;
         try
         {
@@ -168,16 +170,37 @@ public partial class App : Application
                 case "pulse" when _profile.PulseThreads.Length > 0:
                     _details = new PulseDetails(DialogOwner, _profile.PulsePrivate, () => Dispatch("choose"));
                     if (!_profile.PulsePrivate)
+                    {
                         _details.ApplySize(_profile.PulseWindowWidth, _profile.PulseWindowHeight);
+                        if (_profile.Position("PulseDetails") is { } saved)
+                        {
+                            var areas = WidgetArea.Displays(_preview);
+                            var screen = areas.FirstOrDefault(s => s.Device == saved.Display) ?? areas[0];
+                            var frame = WidgetArea.Restore(screen.Bounds,
+                                new Rect(0, 0, _details.Width, _details.Height), saved);
+                            _details.WindowStartupLocation = WindowStartupLocation.Manual;
+                            _details.Left = frame.Left;
+                            _details.Top = frame.Top;
+                            _details.Width = frame.Width;
+                            _details.Height = frame.Height;
+                        }
+                    }
                     _details.Update(_snapshot);
                     try
                     {
                         var initial = new Size(_details.Width, _details.Height);
                         _details.ShowDialog();
                         var size = _details.SavedSize;
+                        var updated = _profile;
                         if (!_profile.PulsePrivate && !size.IsEmpty && size.Width > 0 && size.Height > 0 &&
                             (Math.Abs(size.Width - initial.Width) > 1 || Math.Abs(size.Height - initial.Height) > 1))
-                            Commit(_profile with { PulseWindowWidth = size.Width, PulseWindowHeight = size.Height });
+                            updated = updated with { PulseWindowWidth = size.Width, PulseWindowHeight = size.Height };
+                        if (_details.MovedFrame is Rect moved)
+                        {
+                            var screen = WidgetArea.Best(WidgetArea.Displays(_preview), moved);
+                            updated = updated.WithPosition("PulseDetails", screen.Remember(moved));
+                        }
+                        if (updated != _profile) Commit(updated);
                     }
                     finally { _details = null; }
                     break;
@@ -192,6 +215,10 @@ public partial class App : Application
                 case "switch": if (Desktop) ShowPreview(); else ShowDesktop(); break;
                 case "preview": ShowPreview(); break;
                 case "desktop": ShowDesktop(); break;
+                case "reset-positions":
+                    if (_profile.Positions != null && Commit(_profile with { Positions = null }) && Desktop)
+                        ShowDesktop();
+                    break;
                 case "settings":
                     var settings = new Settings(_profile, DialogOwner);
                     if (settings.ShowDialog() == true && Commit(settings.Result))
@@ -252,24 +279,25 @@ public partial class App : Application
         ReleaseDesktop();
         _preview.Hide();
         _board.ShowProfile(_profile, true);
-        _area = SystemParameters.WorkArea;
-        var rects = _board.Placement(_area.Width, _area.Height);
+        _displays = WidgetArea.Displays(_preview);
+        _area = _displays[0].Bounds;
+        var rects = DesktopRects();
         for (int i = 0; i < _board.Groups.Length; i++)
         {
             var group = _board.Groups[i];
             _board.Children.Remove(group);
-            rects[i].Offset(_area.X, _area.Y);
             var host = new DesktopHost(group, rects[i]);
             _hosts.Add(host);
             if (group.Visibility != Visibility.Visible) continue;
             host.Show();
-            host.SendBack();
         }
+        OrderWidgets();
     }
 
     private void ReleaseDesktop()
     {
         _resize = null;
+        _move = null;
         foreach (var host in _hosts) host.Release();
         _hosts.Clear();
     }
@@ -290,7 +318,8 @@ public partial class App : Application
     private async void Pulse(object? sender, EventArgs e)
     {
         _board.Tick(DateTime.Now);
-        if (Desktop && !_dialogOpen && _resize == null && _area != SystemParameters.WorkArea) ShowDesktop();
+        if (Desktop && !_dialogOpen && _resize == null && _move == null &&
+            !_displays.SequenceEqual(WidgetArea.Displays(_preview))) ShowDesktop();
         RefreshAgents();
         if (_profile.Weather && DateTimeOffset.UtcNow >= _nextForecast) RefreshWeather();
         if (_sampling || (!Desktop && _preview.WindowState == WindowState.Minimized)) return;

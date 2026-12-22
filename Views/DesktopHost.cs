@@ -62,9 +62,8 @@ internal sealed class DesktopHost : Window
     {
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
-        const int exStyle = -20, tool = 0x80, noActivate = 0x08000000, transparent = 0x20;
+        const int exStyle = -20, tool = 0x80, noActivate = 0x08000000;
         var flags = GetWindowLong(hwnd, exStyle) | tool | noActivate;
-        if (_group is DayHeading) flags |= transparent;
         SetWindowLong(hwnd, exStyle, flags);
     }
 

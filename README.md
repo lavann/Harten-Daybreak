@@ -6,9 +6,38 @@ A sunrise wallpaper, desktop widgets and an optional [Agent Pulse](#agent-pulse-
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Getting started
+
+To build from source, use Windows 11, PowerShell, [Git for Windows](https://git-scm.com/download/win) and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). The runtime alone cannot build the project. Codex is optional.
+
+[Set up with Codex](#set-up-with-codex) or [run it yourself](#try-it).
+
+## Set up with Codex
+
+Open a local Codex chat on your Windows PC and paste this prompt.
+
+```text
+Help me try Harten Daybreak on Windows 11. Check for Git and a compatible
+.NET SDK first (prefer .NET 10, or use an existing .NET 9 SDK).
+If a prerequisite is missing, tell me before installing anything.
+
+Clone https://github.com/lavann/Harten-Daybreak.git into a new folder in
+this workspace. Build Daybreak.csproj in Release and run the offline checks
+with dotnet run --project tests/Checks.csproj -c Release.
+
+After the checks pass, check whether %LOCALAPPDATA%\Harten\Daybreak\state.json
+exists without opening it. If you can confirm this is a new profile, launch
+Daybreak in Preview. If the file exists or you can't tell, run the built EXE
+with --render and a new PNG filename and show me the sample image.
+Leave my settings and wallpaper alone. Don't read Codex sessions or enable
+Agent Pulse or weather. Tell me where the build is and whether checks passed.
+```
+
+Preview normally loads existing settings. The prompt uses a sample image if `%LOCALAPPDATA%\Harten\Daybreak\state.json` already exists, so saved notes and selected threads stay private.
+
 ## Try it
 
-Use Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Run the following in PowerShell.
+Run these commands in PowerShell from the folder where you want to keep the project.
 
 ```powershell
 git clone https://github.com/lavann/Harten-Daybreak.git
@@ -18,16 +47,26 @@ dotnet run --project Daybreak.csproj -c Release
 
 1. Start in **Preview**. Select a note or reminder to edit it. Use **Ctrl+Enter** to save and **Esc** to cancel.
 2. Open the gear for **Settings**. Choose widget size, light or dark desktop lettering and dock visibility. Save the settings.
-3. Select **Desktop mode** to place widgets on your primary display. Your existing wallpaper stays in place. Double-click the sunrise icon in the system tray to get back. Right-click it to open settings, show the widgets again or quit.
+3. Select **Desktop mode** to show the widgets in their saved positions. They start on the primary display. Your existing wallpaper stays in place. Double-click the sunrise icon in the system tray to get back. Right-click it to open settings, show the widgets again or quit.
 4. For the matching background, choose a static **Picture** in Windows Background settings, then select **Apply sunrise** in Daybreak. That button changes the wallpaper immediately. **Restore previous** uses the original file on disk. Keep that file in place.
 
 The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Daybreak.png) is also available separately. Use Windows Background settings for slideshows, Spotlight, spanning displays or a manual reset. Daybreak cannot reliably identify every Spotlight configuration or restore a slideshow. It checks the display and image path before restoring a previous picture.
+
+## Arrange your desktop
+
+Drag the weekday, calendar, weather, system meters, Agent Pulse, reminders, note or dock with the left mouse button. The meters move as a set, as do the dock controls. In Pulse, drag the heading to move the panel and use the edge grips to resize. A click without dragging still opens the usual action.
+
+Positions save locally as you drop each widget in Preview or desktop mode. The preview shows a single canvas. In desktop mode you can drop a widget on another display. Daybreak remembers the display and the relative position within its work area. It falls back to the primary display if a saved screen is missing. To reposition the expanded Pulse list, drag its title bar and close it.
+
+To recover a hidden or overlapping widget, right-click the sunrise tray icon and select **Reset widget positions**. You can also choose **Settings → Reset widget positions → Save settings**. This leaves sizes, the thread selection, notes and wallpaper intact.
 
 ## Agent Pulse for Codex
 
 Follow up to 100 local Codex threads from the desktop. The tile shows totals above a scrollable list with priority updates first. Click the **Agent Pulse** heading or **Open** for longer updates, timestamps and a search field. The list refreshes while open.
 
-1. Press **Ctrl+P** in Preview or right-click the sunrise tray icon and select **Choose Codex threads**. You can also open **Settings → Agent Pulse → Choose threads**.
+Agent Pulse needs at least one Codex conversation saved locally under your Windows account. No API key, hooks or plugins are required. If the picker is empty, start a local Codex conversation and reopen the picker. If you use a custom `CODEX_HOME`, start Daybreak with the same local directory configured.
+
+1. Press **Ctrl+P** in Preview to choose threads the first time. Once configured, **Ctrl+P** opens the activity list. Select **Choose threads** there to edit the selection. The sunrise tray menu also has **Choose Codex threads**, and Settings has **Agent Pulse → Choose threads**.
 2. Search for a name and select threads individually or in bulk. Each selection uses a unique thread ID, so renaming a thread keeps it selected. Threads without a local title use a short ID.
 3. Select **Private display** for counts only, particularly when sharing your screen. The picker itself shows titles so you can choose threads.
 4. Choose **Save**. If you opened the picker from Settings, also choose **Save settings**. Use **Clear** and save to disable the widget.
@@ -76,7 +115,7 @@ Daybreak saves the selection, privacy preference and widget dimensions in the ex
 
 Daybreak places ordinary tool windows low in the [Windows stacking order](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). It does not inject code into Explorer, replace the taskbar, install a service or add itself to startup. The dock is a launcher. Windows still handles switching tasks and system notifications. For a cleaner desktop, the **Taskbar settings** link opens Windows' own auto-hide controls.
 
-[Show Desktop](https://devblogs.microsoft.com/oldnewthing/20040527-00/?p=39153) can temporarily cover the widgets. Use **Show desktop widgets** from the tray to bring them back. Widget positions are fixed relative to the work area. The preview simulates frosted glass using the bundled picture. Desktop mode uses translucent panels without taking screenshots.
+[Show Desktop](https://devblogs.microsoft.com/oldnewthing/20040527-00/?p=39153) can temporarily cover the widgets. Use **Show desktop widgets** from the tray to bring them back. The preview simulates frosted glass using the bundled picture. Desktop mode uses translucent panels without taking screenshots.
 
 ## Data and privacy
 

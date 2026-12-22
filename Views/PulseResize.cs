@@ -6,7 +6,7 @@ namespace Daybreak;
 
 public partial class App
 {
-    private sealed record ResizeSession(Size BasePixels, PulseSize Initial, PulseLimits Limits);
+    private sealed record ResizeSession(Size BasePixels, PulseSize Initial, PulseLimits Limits, Point? Anchor);
     private ResizeSession? _resize;
     private PulseSize? _dragSize;
 
@@ -18,8 +18,10 @@ public partial class App
         var basis = rects[Board.PulseIndex];
         var dpi = VisualTreeHelper.GetDpi(_board.AgentTile);
         var pixels = new Size(basis.Width * dpi.DpiScaleX, basis.Height * dpi.DpiScaleY);
-        var limits = Board.Limits(rects);
-        _resize = new ResizeSession(pixels, limits.Fit(_profile.TileSize), limits);
+        var key = _board.AgentTile.Name;
+        var limits = _board.PulseRoom(rects, Desktop ? DisplayFor(key).Bounds.Size : area);
+        Point? anchor = _profile.Position(key) != null ? Frame(Board.PulseIndex).BottomRight : null;
+        _resize = new ResizeSession(pixels, limits.Fit(_profile.TileSize), limits, anchor);
         _dragSize = null;
     }
 
@@ -50,7 +52,21 @@ public partial class App
     private void SavePulseSize(PulseSize size)
     {
         if (_profile.TileSize != size)
-            Commit(_profile with { PulseWidthFactor = size.Width, PulseHeightFactor = size.Height });
+        {
+            var next = _profile with { PulseWidthFactor = size.Width, PulseHeightFactor = size.Height };
+            var key = _board.AgentTile.Name;
+            if (_profile.Position(key) is { } position)
+            {
+                var area = Desktop ? DisplayFor(key) : new WidgetArea(position.Display, new Rect(_board.RenderSize));
+                var frame = Frame(Board.PulseIndex);
+                var basis = Board.Layout(Desktop ? _area.Width : _board.ActualWidth,
+                    Desktop ? _area.Height : _board.ActualHeight, _profile.Scale)[Board.PulseIndex];
+                var requested = new Rect(frame.Right - basis.Width * size.Width,
+                    frame.Bottom - basis.Height * size.Height, basis.Width * size.Width, basis.Height * size.Height);
+                next = next.WithPosition(key, area.Remember(WidgetArea.Clamp(area.Bounds, requested)));
+            }
+            Commit(next);
+        }
         PlacePulse(_profile.TileSize);
     }
 
@@ -58,11 +74,10 @@ public partial class App
     {
         if (!Desktop)
         {
-            _board.ArrangePreview(size);
+            _board.ArrangePreview(size, _resize?.Anchor);
             return;
         }
-        var target = _board.Placement(_area.Width, _area.Height, size)[Board.PulseIndex];
-        target.Offset(_area.X, _area.Y);
+        var target = DesktopRects(size, _resize?.Anchor)[Board.PulseIndex];
         _hosts[Board.PulseIndex].Place(target);
     }
 }

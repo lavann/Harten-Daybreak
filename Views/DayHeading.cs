@@ -58,6 +58,8 @@ internal sealed class DayHeading : FrameworkElement
         dc.PushTransform(new MatrixTransform(s, 0, 0, s,
             (ActualWidth - bounds.Width * s) / 2 - bounds.X * s,
             (ActualHeight - bounds.Height * s) / 2 - bounds.Y * s));
+        // Keep the space between letters draggable in a layered desktop window.
+        dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(1, 0, 0, 0)), null, bounds);
         dc.DrawGeometry(Ink, null, _word);
         dc.Pop();
     }
