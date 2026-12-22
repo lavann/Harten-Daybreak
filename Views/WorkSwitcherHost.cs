@@ -18,6 +18,7 @@ internal partial class Launcher
         {
             Dismiss = () => { if (!_busy) Close(); },
             Manage = () => { if (!_busy) Dispatch("open-workspaces"); },
+            Projects = () => { if (!_busy) Dispatch("project-centre"); },
             Restore = id =>
             {
                 if (_busy || _closed || _profile.PulsePrivate || _workspaceError != null) return;

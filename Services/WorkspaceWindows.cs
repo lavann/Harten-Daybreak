@@ -274,7 +274,7 @@ internal static class WorkspaceWindows
         if (GetWindowThreadProcessId(hwnd, out uint actual) != thread || actual != pid) return null;
         var info = new WorkspaceWindow(appKey, Friendly(name, model), session, title.Length == 0 ? "" : Digest(title),
             display.Device, display.Work.Bounds, bounds, state);
-        return new LiveWindow(hwnd, pid, title, info, path, model);
+        return new LiveWindow(hwnd, pid, title, info, path, model) { ProcessStarted = created > 0 ? created : null };
     }
 
     private static string Friendly(string name, string? model) => name.ToUpperInvariant() switch

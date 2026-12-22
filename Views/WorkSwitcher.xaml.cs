@@ -15,6 +15,7 @@ internal sealed partial class WorkSwitcher : UserControl
     internal Action? Undo { get; set; }
     internal Action? Reset { get; set; }
     internal Action? Manage { get; set; }
+    internal Action? Projects { get; set; }
     internal Action? Dismiss { get; set; }
 
     private bool _private, _unavailable = true, _canUndo, _busy;
@@ -40,7 +41,7 @@ internal sealed partial class WorkSwitcher : UserControl
         ClearRows(ProfileRows);
         WorkspaceScroll.ScrollToTop();
         ProfileScroll.ScrollToTop();
-        Lists.Visibility = UndoButton.Visibility = ManageButton.Visibility =
+        Lists.Visibility = UndoButton.Visibility = ProjectsButton.Visibility = ManageButton.Visibility =
             _private ? Visibility.Collapsed : Visibility.Visible;
         PrivatePanel.Visibility = _private ? Visibility.Visible : Visibility.Collapsed;
         WorkspaceCount.Text = ProfileCount.Text = "";
@@ -97,7 +98,7 @@ internal sealed partial class WorkSwitcher : UserControl
     internal void SetBusy(bool busy)
     {
         _busy = busy;
-        WorkspaceRows.IsEnabled = ProfileRows.IsEnabled = ManageButton.IsEnabled = CanSwitch;
+        WorkspaceRows.IsEnabled = ProfileRows.IsEnabled = ManageButton.IsEnabled = ProjectsButton.IsEnabled = CanSwitch;
         UndoButton.IsEnabled = CanSwitch && _canUndo;
         ResetButton.IsEnabled = DismissButton.IsEnabled = !busy;
     }
@@ -194,5 +195,6 @@ internal sealed partial class WorkSwitcher : UserControl
     private void UndoClick(object sender, RoutedEventArgs e) { if (CanSwitch && _canUndo) Undo?.Invoke(); }
     private void ResetClick(object sender, RoutedEventArgs e) { if (!_busy) Reset?.Invoke(); }
     private void ManageClick(object sender, RoutedEventArgs e) { if (CanSwitch) Manage?.Invoke(); }
+    private void ProjectsClick(object sender, RoutedEventArgs e) { if (CanSwitch) Projects?.Invoke(); }
     private void DismissClick(object sender, RoutedEventArgs e) { if (!_busy) Dismiss?.Invoke(); }
 }

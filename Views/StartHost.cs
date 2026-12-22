@@ -62,7 +62,8 @@ public partial class App
         _startSource = null;
     }
 
-    private void ToggleStart(bool saveWorkspace = false, bool switchWork = false, bool workspaces = false)
+    private void ToggleStart(bool saveWorkspace = false, bool switchWork = false, bool workspaces = false,
+        Workspace? restore = null)
     {
         if (_start is { } previous)
         {
@@ -77,6 +78,7 @@ public partial class App
         window.Work = _work;
         window.Activity = _activity;
         window.InitialWorkspaces = workspaces;
+        window.InitialRestore = restore;
         if (switchWork) window.EnableWorkSwitcher();
         window.UpdateAttention(_attention);
         window.FocusChanged = PresentAgents;
@@ -87,6 +89,7 @@ public partial class App
         {
             if (_start == window) _start = null;
             if (_bar == bar) bar?.StartVisibility(false);
+            if (!_terminating) _projects?.LibraryChanged();
         };
         bar?.StartVisibility(true);
         window.Position(bar);

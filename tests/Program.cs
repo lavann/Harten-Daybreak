@@ -25,6 +25,10 @@ try
     CheckWorkspaces();
     WorkspaceTargetChecks.Run(folder, Expect);
     ProjectLaunchChecks.Run(folder, Expect);
+    ProjectActivityChecks.Run(Expect);
+    ProjectJournalChecks.Run(folder, Expect);
+    ProjectFoldersChecks.Run(Expect);
+    ProjectSourceChecks.Run(Expect);
     CheckIndependentSizing();
     CheckWeather();
     ProcessMonitorChecks.Run(Expect);

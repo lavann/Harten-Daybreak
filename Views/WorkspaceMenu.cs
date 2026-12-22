@@ -18,6 +18,7 @@ internal partial class Launcher
     private string? _workspaceMessage;
     internal bool InitialSave { get; set; }
     internal bool InitialWorkspaces { get; set; }
+    internal Workspace? InitialRestore { get; set; }
     internal WorkspaceActivity Activity { get; set; } = new();
     internal Action<string>? Restored { get; set; }
     internal WorkspaceFocus AgentFocus { get; set; } = new();
@@ -131,6 +132,7 @@ internal partial class Launcher
         }
         Add(workspace.ProjectItems.Length > 0 && !_profile.PulsePrivate ? "Review and open…" : "Restore workspace",
             () => RestoreWorkspace(workspace));
+        if (!_profile.PulsePrivate) Add("View in Project Centre", () => Dispatch("project-centre:" + workspace.Id));
         if (!_profile.PulsePrivate) Add("Work profile…", () => ManageProfiles(workspace));
         if ((workspace.ProjectItems.Length > 0 || workspace.WorkProfileId != null) && workspace.Windows.Length > 0 && !_profile.PulsePrivate)
             Add("Restore layout only", () => OpenWorkspace(workspace, layoutOnly: true));

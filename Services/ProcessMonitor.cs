@@ -15,13 +15,13 @@ internal sealed record ProcessSnapshot(IReadOnlyList<ProcessRow> Processes, doub
 internal sealed record ProcessRow(int Id, string Name, double? Cpu, long? WorkingSet, int? Threads, long? Started = null,
     double? Gpu = null, bool IsBackground = false, uint? Priority = null);
 
-internal sealed class ProcessMonitor(bool background = false) : IDisposable
+internal sealed class ProcessMonitor(bool background = false, bool includeGpu = true) : IDisposable
 {
     internal readonly record struct Reading(int Id, string Name, long? Started, long? CpuTicks, long? WorkingSet,
         int? Threads, uint? BackgroundPriority = null);
 
     private readonly MachineMeter _machine = new();
-    private readonly GpuMonitor _gpu = new();
+    private readonly GpuMonitor? _gpu = includeGpu ? new() : null;
     private readonly object _gate = new();
     private bool _sampling, _disposed;
     private Dictionary<int, (long Started, long CpuTicks)> _previous = new();
@@ -39,7 +39,7 @@ internal sealed class ProcessMonitor(bool background = false) : IDisposable
         }
         try
         {
-            var gpu = _gpu.Sample();
+            var gpu = _gpu?.Sample();
             var (cpu, memory) = _machine.SampleCpuMemory();
             var timestamp = Stopwatch.GetTimestamp();
             int processors = (int)GetActiveProcessorCount(ushort.MaxValue); // ALL_PROCESSOR_GROUPS
@@ -50,7 +50,7 @@ internal sealed class ProcessMonitor(bool background = false) : IDisposable
         {
             bool release;
             lock (_gate) { _sampling = false; release = _disposed; }
-            if (release) _gpu.Dispose();
+            if (release) _gpu?.Dispose();
         }
     }
 
@@ -63,7 +63,7 @@ internal sealed class ProcessMonitor(bool background = false) : IDisposable
             _disposed = true;
             if (_sampling) return;
         }
-        _gpu.Dispose();
+        _gpu?.Dispose();
     }
 
     // A single busy thread on four logical processors uses 25% of the machine.

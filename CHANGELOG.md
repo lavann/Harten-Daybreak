@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.6.0 - 2026-12-22
+
+### Added
+
+- Open **Project Centre** from the sidebar briefcase, the work switcher’s **Projects** button or Daybreak Start. Choose a saved workspace or Start project folder to see its details without opening windows. Restore remains a separate action.
+- Filter linked agents by status or attention, open a Codex conversation, and compare the linked and active work profiles. Application rows show matched windows and their local host CPU and memory readings. Shared hosts count once.
+- Keep separate notes, checklist reminders and folder links for each project. Inspect recent files, the Git branch, outstanding change count and three recent local commits where available.
+- Project journals are plain text in Daybreak’s local settings folder. Linking a folder in Project Centre does not add a launch action. Private display hides Project Centre.
+
+[Project Centre guide](https://github.com/lavann/Harten-Daybreak/blob/v1.6.0/README.md#project-centre) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.6.0)
+
 ## 1.5.0 - 2026-12-22
 
 ### Added

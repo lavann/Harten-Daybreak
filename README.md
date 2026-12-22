@@ -58,6 +58,22 @@ dotnet run --project Daybreak.csproj -c Release
 
 The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Daybreak.png) is also available separately. Use Windows Background settings for slideshows, Spotlight, spanning displays or a manual reset. Daybreak cannot reliably identify every Spotlight configuration or restore a slideshow. It checks the display and image path before restoring a previous picture.
 
+## Project Centre
+
+Click the **briefcase** below the sidebar work switcher, or open the switcher and choose **Projects**. On short displays the briefcase may be hidden. Project Centre is also available from the sidebar’s right-click menu, the tray and **Daybreak Start → Tools**. Use **… → View in Project Centre** beside a saved workspace to inspect it directly.
+
+![Project Centre showing fictional agents, local repositories, shared application usage, project notes and recent files](docs/project-centre.png)
+
+Select the project name or press **Ctrl+P** to switch between workspaces and project folders saved in Start. Viewing a project leaves your windows, profile and Agent Pulse focus alone. **Restore workspace** uses the usual restore, undo and linked profile rules. A project with launch items still asks you to review them.
+
+- **Agents.** Choose **Link agents** on a workspace to select from your existing Pulse threads. The links also control Agent Pulse focus on restore. Choose a counter to filter the list. **Needs attention** counts each linked agent once and can overlap with **Active**. Select a Codex row to open its conversation. **My Attention** opens the inbox across all selected agents.
+- **Applications.** Match saved windows on this virtual desktop and see CPU and working set for their owning processes. The first CPU reading needs two samples. Shared browser hosts count once and can include unrelated work. A dash means a measurement is unavailable or already counted. Project Centre checks for updates every five seconds and stops sampling when minimised or closed.
+- **Notes and reminders.** Choose **Edit project** to save a note, manage a checklist or link up to eight local folders without launching them. Project notes are separate from desktop notes. Journals are plain text under `%LOCALAPPDATA%\Harten\Daybreak\journals` for workspaces or `start-projects\journals` for Start projects. They follow the project ID through renames. Removing a project leaves its journal on disk. Clear and save it before removal if you want to discard the contents.
+- **Files.** Linked folders, saved workspace folder and terminal locations, and Start project folders supply the roots. Choose a folder to open it in Explorer. Select a recent file to reveal it in Explorer. Daybreak lists up to 12 modification times and skips hidden, linked, offline and common build folders. The scan is limited to six levels and 4,096 entries per root.
+- **Repositories.** Link the root of each local checkout. **Refresh** or **F5** reads the branch, change count including untracked files, and up to three local commits. Git for Windows 2.45+ in Program Files is needed for status and history. Daybreak does not fetch or change the index. Global and system Git settings are ignored, so counts may differ from your terminal. Submodules, unsupported configurations, large or linked trees and timed-out checks can leave results unavailable.
+
+**Private display** hides this view. Data stays local. Browsing uses existing Pulse information, Windows counters and bounded local reads without AI calls.
+
 ## Workspaces
 
 Save an arrangement of app windows under a name and bring it back later. [Project Workspaces](#project-workspaces) can also open specific pages, folders and terminals.

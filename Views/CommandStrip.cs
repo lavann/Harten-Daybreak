@@ -22,6 +22,7 @@ internal sealed class CommandStrip : Grid
     private readonly List<Grid> _dividers = [];
     private readonly Button _start, _work, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock, _tray;
     private readonly TextBlock _startLabel = Text("Start", 11, Theme.BarInk);
+    private readonly Button _projects;
     private readonly TextBlock _workspace = Text("", 12, Theme.BarInk);
     private readonly TextBlock _profile = Text("", 12, Theme.BarInk);
     private readonly Border _workCard = new();
@@ -90,6 +91,9 @@ internal sealed class CommandStrip : Grid
         _work = Add(_top, "switch-work", "Switch workspace or work profile",
             new Grid { Children = { _workCard, _workGlyph } });
         UpdateWork(null, null, false);
+        _projects = AddIcon(_top, "project-centre", "Project Centre",
+            Icon("M3,7 H21 Q22,7 22,9 V19 Q22,21 20,21 H4 Q2,21 2,19 V9 Q2,7 3,7 Z " +
+                "M8,7 V4 Q8,3 9,3 H15 Q16,3 16,4 V7 M2,12 Q12,16 22,12 M12,12 V16", Theme.BarAccent, 21));
 
         var counters = new StackPanel();
         counters.Children.Add(Count(Text("All", 11, Theme.BarMuted), _total));
@@ -259,6 +263,7 @@ internal sealed class CommandStrip : Grid
         double scale = Math.Clamp((height - 480) / 240, 0, 1);
         bool apps = Apps.Visibility == Visibility.Visible;
         bool compact = height < 400;
+        _projects.Visibility = height >= (apps ? 690 : 540) ? Visibility.Visible : Visibility.Collapsed;
         bool meters = height >= (apps ? 640 : 540);
         _startLabel.Visibility = height >= 580 ? Visibility.Visible : Visibility.Collapsed;
         _start.Height = height >= 580 ? 54 : 38;

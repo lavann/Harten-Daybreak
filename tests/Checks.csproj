@@ -42,6 +42,10 @@
     <Compile Include="../Services/SwitchList.cs" Link="SwitchList.cs" />
     <Compile Include="../Services/WorkspaceTarget.cs" Link="WorkspaceTarget.cs" />
     <Compile Include="../Services/ProjectLaunch.cs" Link="ProjectLaunch.cs" />
+    <Compile Include="../Services/ProjectActivity.cs" Link="ProjectActivity.cs" />
+    <Compile Include="../Services/ProjectJournal.cs" Link="ProjectJournal.cs" />
+    <Compile Include="../Services/ProjectFolders.cs" Link="ProjectFolders.cs" />
+    <Compile Include="../Services/ProjectSource.cs" Link="ProjectSource.cs" />
     <Compile Include="../Services/WorkspaceLayout.cs" Link="WorkspaceLayout.cs" />
     <Compile Include="../Services/ChromeProfiles.cs" Link="ChromeProfiles.cs" />
   </ItemGroup>

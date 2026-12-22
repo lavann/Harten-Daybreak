@@ -33,7 +33,11 @@ internal sealed record WorkspaceWindow(string AppKey, string App, string Session
 }
 
 internal sealed record LiveWindow(nint Handle, uint ProcessId, string Title, WorkspaceWindow Info,
-    string? ImagePath = null, string? AppUserModelId = null);
+    string? ImagePath = null, string? AppUserModelId = null)
+{
+    // Native creation FILETIME is transient. Never persist PIDs or process times in a layout.
+    internal long? ProcessStarted { get; init; }
+}
 
 internal sealed record Workspace(string Id, string Name, DateTimeOffset Saved, WorkspaceWindow[] Windows, bool Reopen = false)
 {

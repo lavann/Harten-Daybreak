@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 1.5.0
+## Shipped through 1.6.0
 
 | Version | What changed |
 | --- | --- |
@@ -37,6 +37,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 1.3.0 | [Startup and Background](README.md#startup-and-background-controls) add reversible sign-in choices and controls for individual background apps. |
 | 1.4.0 | [Work profiles](README.md#work-profiles) link Daybreak refresh intervals, weather and temporary background priorities to workspace restores. |
 | 1.5.0 | The [sidebar work switcher](README.md#sidebar-work-switcher) shows and switches workspaces and work profiles directly from Command Centre. |
+| 1.6.0 | [Project Centre](README.md#project-centre) gathers workspaces, profiles, agent status, windows, resource use, local Git activity, files, notes and reminders. |
 
 ## Where we’re heading
 
@@ -44,7 +45,7 @@ These are directions for exploration. Version numbers indicate the intended orde
 
 | Target | Direction |
 | --- | --- |
-| Upcoming | Connect project folders, File Explorer and Git activity |
+| Upcoming | Explore file navigation, favourites and split views for project folders |
 | Upcoming | Explore reversible Task Manager integration with a reliable way back to the Windows tool |
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
 | Upcoming | Expand provider support and investigate Claude Code and VS Code integrations |

@@ -218,6 +218,7 @@ public partial class App : Application
         _startMenuItem = (Forms.ToolStripMenuItem)menu.Items[0]!;
         Add("Daybreak Task Manager", "tasks");
         _tasksMenuItem = (Forms.ToolStripMenuItem)menu.Items[1]!;
+        Add("Project Centre", "project-centre");
         Add("Save current workspace…", "save-workspace");
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
@@ -236,7 +237,8 @@ public partial class App : Application
 
     private async void Dispatch(string key)
     {
-        if (_terminating || _dialogOpen || _move != null || _resize != null || _start?.Busy == true) return;
+        if (_terminating || _dialogOpen || _move != null || _resize != null || _start?.Busy == true ||
+            _projects?.Editing == true) return;
         if (key is not ("search" or "switch-work")) _start?.Close();
         _bar?.ClosePanel();
         _dialogOpen = true;
@@ -244,6 +246,11 @@ public partial class App : Application
         {
             switch (key)
             {
+                case "project-centre": ShowProjectCentre(null); break;
+                case string project when project.StartsWith("project-centre:", StringComparison.Ordinal) &&
+                    Guid.TryParseExact(project["project-centre:".Length..], "D", out _):
+                    ShowProjectCentre(project["project-centre:".Length..]);
+                    break;
                 case "tasks":
                     if (_tasks == null)
                     {
@@ -391,7 +398,11 @@ public partial class App : Application
         }
         bool resetAgents = next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads);
         bool repaint = next.ThemeName != _profile.ThemeName;
-        if (resetAgents || repaint) _attentionDetails?.Close();
+        if (resetAgents || repaint)
+        {
+            _attentionDetails?.Close();
+            _projects?.Close();
+        }
         if (resetAgents) _lastSend = null;
         if (resetAgents)
         {

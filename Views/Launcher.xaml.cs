@@ -99,6 +99,13 @@ internal partial class Launcher : Window
                 return;
             }
             Choose(InitialSave || InitialWorkspaces ? "Workspaces" : "All");
+            if (InitialRestore is { } expected)
+            {
+                InitialRestore = null;
+                if (!_profile.PulsePrivate && ProjectSource.Current(_workspaces, expected) is { } match)
+                    _ = Dispatcher.InvokeAsync(() => RestoreWorkspace(match));
+                else Notice("The workspace changed. Review it again before restoring.");
+            }
             if (InitialSave) _ = Dispatcher.InvokeAsync(() => EditWorkspace(null, true));
             await LoadApps(false);
         };

@@ -108,7 +108,9 @@
    <Button Name="ResetButton" Style="{StaticResource Action}" Click="ResetClick" TabIndex="3"
            ToolTip="Return to default updates and release work profile priority changes"
            AutomationProperties.Name="Reset work profile to default" Content="Default"/>
-   <Button Name="ManageButton" DockPanel.Dock="Right" Style="{StaticResource Action}" TabIndex="4"
+   <Button Name="ProjectsButton" Style="{StaticResource Action}" Click="ProjectsClick" TabIndex="4"
+           DockPanel.Dock="Left" ToolTip="Open Project Centre" Margin="6,0,0,0" Content="Projects"/>
+   <Button Name="ManageButton" DockPanel.Dock="Right" Style="{StaticResource Action}" TabIndex="5"
            Foreground="{DynamicResource DbAccentInk}" Background="{DynamicResource DbAccent}"
            ToolTip="Manage workspaces and profiles in Daybreak Start" AutomationProperties.Name="Manage workspaces and profiles in Daybreak Start"
            Click="ManageClick">

@@ -108,6 +108,7 @@ internal static class StartIndex
             yield return new(place.Key, place.Name, prefix + place.Folder, place.Project ? "Projects" : "Folders",
                 place.Project ? "\uE943" : "\uE8B7");
         }
+        yield return new("cmd:project-centre", "Project Centre", "Workspaces, agents, Git, files and project notes", "Tools", "\uE821");
         yield return new("cmd:attention", "My Attention", "Decisions, errors and reports to review", "Tools", "\uEA8F");
         yield return new("cmd:pulse", "Agent Pulse", "View selected agents", "Tools", "\uE9D9");
         yield return new("cmd:note", "Quick note", "Read or edit your desktop note", "Tools", "\uE70B");
