@@ -20,6 +20,9 @@ internal sealed record Profile
     public double Scale { get; init; } = 1;
     public string[] PulseThreads { get; init; } = [];
     public bool PulsePrivate { get; init; }
+    public double PulseScale { get; init; } = 1;
+    public double PulseWindowWidth { get; init; }
+    public double PulseWindowHeight { get; init; }
     internal const int NoteLimit = 4000, ItemLimit = 100, ItemLength = 180;
 
     internal static string Folder => Path.Combine(
@@ -33,6 +36,8 @@ internal sealed record Profile
         if (state == null || state.Note == null || state.Note.Length > NoteLimit ||
             state.Tasks == null || state.Tasks.Count > ItemLimit || state.Tasks.Any(t => t == null || t.Length > ItemLength) ||
             state.PulseThreads == null || state.PulseThreads.Length > 100 ||
+            state.PulseScale is < 0.75 or > 2 || state.PulseWindowWidth is < 0 or > 65535 ||
+            state.PulseWindowHeight is < 0 or > 65535 ||
             state.PulseThreads.Any(id => !Guid.TryParseExact(id, "D", out _)) ||
             state.City == null || state.Scale is < .75 or > 1.25 || Math.Abs(state.Latitude) > 90 ||
             Math.Abs(state.Longitude) > 180) throw new InvalidDataException("Check the Daybreak settings file.");

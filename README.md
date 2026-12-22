@@ -25,7 +25,7 @@ The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Day
 
 ## Agent Pulse for Codex
 
-Follow up to 100 local Codex threads from the desktop. The tile shows totals and two priority updates. Click it to see the full list, timestamps and a search field. The list refreshes while open.
+Follow up to 100 local Codex threads from the desktop. The tile shows totals and two priority updates. Click the **Agent Pulse** heading or **Open** to see the full list, timestamps and a search field. The list refreshes while open.
 
 1. Press **Ctrl+P** in Preview or right-click the sunrise tray icon and select **Choose Codex threads**. You can also open **Settings → Agent Pulse → Choose threads**.
 2. Search for a name and select threads individually or in bulk. Each selection uses a unique thread ID, so renaming a thread keeps it selected. Threads without a local title use a short ID.
@@ -33,6 +33,17 @@ Follow up to 100 local Codex threads from the desktop. The tile shows totals and
 4. Choose **Save**. If you opened the picker from Settings, also choose **Save settings**. Use **Clear** and save to disable the widget.
 
 Pulse checks files roughly every six seconds and refreshes the list of local names about once a minute. You can start the application directly in desktop mode with `Harten.Daybreak.exe --desktop`.
+
+### Open a conversation
+
+Click an agent row on the tile or in the expanded list to open that exact conversation in Codex. In the list, you can also filter by name, press **Tab** to focus a row, then press **Enter**. Private display hides the rows and their links.
+
+Daybreak uses the [desktop app’s local chat link](https://learn.chatgpt.com/docs/app/commands#deep-links) with the thread ID. It sends no prompt or message. If Windows cannot launch the link, check the default app for the `codex` protocol. Daybreak offers to copy the link if the launch fails. The conversation must be available to the installed desktop app.
+
+### Resize Agent Pulse
+
+- Drag the two diagonal marks in the **top-left corner** of the tile up and left to enlarge it, or down and right to shrink it. Double-click the grip to reset. **Settings → Agent Pulse → Pulse size** also lets you select 75–200% of the usual widget size. Daybreak limits the tile to the space available above Notes and alongside the other widgets.
+- Drag any edge or the **bottom-right corner** of the expanded list to change its width and height. Close the list to save the size. The counts-only privacy window stays compact.
 
 | State | What the local record indicates |
 | --- | --- |
@@ -49,7 +60,7 @@ Updates are short excerpts of visible assistant messages. If the most recent tur
 
 Pulse uses the local `sessions` directory and optional `session_index.jsonl` under `CODEX_HOME`, defaulting to `%USERPROFILE%\.codex`. It discovers local rollout files by ID. For the selected threads it reads up to the last 1 MiB of each changed file and caches a small result in memory. The layout and event formats are implementation details that may change across Codex versions. Archived, cloud-only and unsaved sessions without local rollouts are outside its scope.
 
-Daybreak saves the selection and privacy preference in the existing settings file. It sends no session data to a network service, makes no model requests and does not modify Codex files or control agents. The reader excludes prompts, reasoning and tool output from display. Filters reduce common sensitive text in excerpts, but titles and assistant messages can still contain confidential information. Use **Private display** to hide them.
+Daybreak saves the selection, privacy preference and widget dimensions in the existing settings file. It sends no session data to a network service, makes no model requests and does not modify Codex files or control agents. The reader excludes prompts, reasoning and tool output from display. Filters reduce common sensitive text in excerpts, but titles and assistant messages can still contain confidential information. Use **Private display** to hide them.
 
 ## What works
 

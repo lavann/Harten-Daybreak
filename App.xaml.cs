@@ -65,6 +65,10 @@ public partial class App : Application
 
         _board = NewBoard();
         _board.Command = Dispatch;
+        _board.AgentTile.ResizeStarted += StartPulseResize;
+        _board.AgentTile.ResizeMoved += DragPulse;
+        _board.AgentTile.ResizeEnded += EndPulseResize;
+        _board.AgentTile.ResetSize += () => SavePulseScale(1);
         _board.ShowProfile(_profile, false);
         _board.ShowWeather(null, _profile.Weather);
         var area = SystemParameters.WorkArea;
@@ -163,8 +167,18 @@ public partial class App : Application
             {
                 case "pulse" when _profile.PulseThreads.Length > 0:
                     _details = new PulseDetails(DialogOwner, _profile.PulsePrivate, () => Dispatch("choose"));
+                    if (!_profile.PulsePrivate)
+                        _details.ApplySize(_profile.PulseWindowWidth, _profile.PulseWindowHeight);
                     _details.Update(_snapshot);
-                    try { _details.ShowDialog(); }
+                    try
+                    {
+                        var initial = new Size(_details.Width, _details.Height);
+                        _details.ShowDialog();
+                        var size = _details.SavedSize;
+                        if (!_profile.PulsePrivate && !size.IsEmpty && size.Width > 0 && size.Height > 0 &&
+                            (Math.Abs(size.Width - initial.Width) > 1 || Math.Abs(size.Height - initial.Height) > 1))
+                            Commit(_profile with { PulseWindowWidth = size.Width, PulseWindowHeight = size.Height });
+                    }
                     finally { _details = null; }
                     break;
                 case "pulse":
@@ -239,8 +253,7 @@ public partial class App : Application
         _preview.Hide();
         _board.ShowProfile(_profile, true);
         _area = SystemParameters.WorkArea;
-        var rects = Board.Layout(_area.Width, _area.Height, _profile.Scale);
-        _board.PositionWhenDisabled(rects);
+        var rects = _board.Placement(_area.Width, _area.Height);
         for (int i = 0; i < _board.Groups.Length; i++)
         {
             var group = _board.Groups[i];
@@ -256,6 +269,7 @@ public partial class App : Application
 
     private void ReleaseDesktop()
     {
+        _resize = null;
         foreach (var host in _hosts) host.Release();
         _hosts.Clear();
     }
@@ -276,7 +290,7 @@ public partial class App : Application
     private async void Pulse(object? sender, EventArgs e)
     {
         _board.Tick(DateTime.Now);
-        if (Desktop && !_dialogOpen && _area != SystemParameters.WorkArea) ShowDesktop();
+        if (Desktop && !_dialogOpen && _resize == null && _area != SystemParameters.WorkArea) ShowDesktop();
         RefreshAgents();
         if (_profile.Weather && DateTimeOffset.UtcNow >= _nextForecast) RefreshWeather();
         if (_sampling || (!Desktop && _preview.WindowState == WindowState.Minimized)) return;

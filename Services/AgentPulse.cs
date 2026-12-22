@@ -9,7 +9,15 @@ using System.Text.RegularExpressions;
 namespace Daybreak;
 
 internal sealed record ThreadChoice(string Id, string Name, DateTimeOffset? Updated);
-internal sealed record AgentEntry(string Id, string Name, string Status, string Summary, DateTimeOffset? Updated);
+internal sealed record AgentEntry(string Id, string Name, string Status, string Summary, DateTimeOffset? Updated)
+{
+    // Construct a local conversation URL from a canonical ID. Never use text from
+    // an agent, a file path or a display name as a shell target.
+    internal static string? ConversationUrl(string? id) =>
+        Guid.TryParseExact(id, "D", out var value) && value != Guid.Empty &&
+        string.Equals(id, value.ToString("D"), StringComparison.OrdinalIgnoreCase)
+            ? $"codex://threads/{value:D}" : null;
+}
 internal sealed record PulseSnapshot(IReadOnlyList<AgentEntry> Agents, DateTimeOffset Checked, string? Error);
 
 // This reader observes local Codex rollouts only. It never opens the state database,

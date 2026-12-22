@@ -15,6 +15,7 @@ internal partial class Board : Canvas
 {
     internal Action<string>? Command;
     internal FrameworkElement[] Groups { get; }
+    internal const int PulseIndex = 4;
     private readonly List<MeterFace> _meters = [];
     private DateTime _last;
     private bool _desktop;
@@ -200,19 +201,45 @@ internal partial class Board : Canvas
         tile.Background = new DrawingBrush(panel);
     }
 
-    private void ArrangePreview()
+    // Keep the corner next to Notes fixed. Reserve a gutter beside the left
+    // widgets and below the weekday, even on a portrait display.
+    internal static Rect PulseBounds(Rect[] layout, double scale)
+    {
+        var basis = layout[PulseIndex];
+        var gutter = 12 * basis.Width / 316;
+        double horizontal = (basis.Right - layout[1].Right - gutter) / basis.Width;
+        double vertical = (basis.Bottom - layout[0].Bottom - gutter) / basis.Height;
+        double factor = Math.Min(Math.Clamp(scale, .75, 2), Math.Min(horizontal, vertical));
+        double width = basis.Width * factor, height = basis.Height * factor;
+        return new Rect(basis.Right - width, basis.Bottom - height, width, height);
+    }
+
+    internal Rect[] Placement(double width, double height, double? pulseScale = null)
+    {
+        var rects = Layout(width, height, _profile.Scale);
+        if (AgentTile.Visibility == Visibility.Visible)
+            rects[PulseIndex] = PulseBounds(rects, pulseScale ?? _profile.PulseScale);
+        else
+            rects[2].Offset(0, -88 * rects[2].Width / 316);
+        return rects;
+    }
+
+    internal void ArrangePreview(double? pulseScale = null)
     {
         if (_desktop || ActualWidth <= 0 || ActualHeight <= 0) return;
-        var rects = Layout(ActualWidth, ActualHeight, _profile.Scale);
-        PositionWhenDisabled(rects);
-        if (AgentTile.Visibility == Visibility.Visible) Frost(AgentTile, rects[4], 0, 0, 316, 182);
-        Frost(CalendarTile, rects[1], 0, 0, 152);
-        Frost(WeatherTile, rects[1], 164, 0, 152);
-        Frost(MeterTile, rects[1], 0, 164, 316);
-        Frost(ReminderTile, rects[2], 0, 0, 152);
-        Frost(NoteTile, rects[2], 164, 0, 152);
+        var rects = Placement(ActualWidth, ActualHeight, pulseScale);
+        if (AgentTile.Visibility == Visibility.Visible) Frost(AgentTile, rects[PulseIndex], 0, 0, 316, 182);
+        if (!pulseScale.HasValue)
+        {
+            Frost(CalendarTile, rects[1], 0, 0, 152);
+            Frost(WeatherTile, rects[1], 164, 0, 152);
+            Frost(MeterTile, rects[1], 0, 164, 316);
+            Frost(ReminderTile, rects[2], 0, 0, 152);
+            Frost(NoteTile, rects[2], 164, 0, 152);
+        }
         for (var i = 0; i < Groups.Length; i++)
         {
+            if (pulseScale.HasValue && i != PulseIndex) continue;
             var group = Groups[i];
             var r = rects[i];
             SetLeft(group, r.X);
@@ -221,11 +248,6 @@ internal partial class Board : Canvas
         }
     }
 
-    internal void PositionWhenDisabled(Rect[] rects)
-    {
-        if (AgentTile.Visibility != Visibility.Visible)
-            rects[2].Offset(0, -88 * rects[2].Width / 316);
-    }
 }
 
 internal sealed class MeterFace : StackPanel

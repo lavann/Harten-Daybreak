@@ -17,6 +17,7 @@ internal partial class Settings : Window
         MaxHeight = SystemParameters.WorkArea.Height;
         Result = state;
         SizeSlider.Value = state.Scale * 100;
+        PulseSize.Value = state.PulseScale * 100;
         WhiteHeading.IsChecked = state.LightHeading;
         NoDock.IsChecked = state.HideDock;
         Online.IsChecked = state.Weather;
@@ -122,6 +123,7 @@ internal partial class Settings : Window
             Result = Result with { Latitude = latitude, Longitude = longitude, City = Place.Text.Trim() };
         }
         Result = Result with { Weather = Online.IsChecked == true, Scale = SizeSlider.Value / 100,
+            PulseScale = Math.Round(PulseSize.Value) / 100,
             LightHeading = WhiteHeading.IsChecked == true, HideDock = NoDock.IsChecked == true };
         DialogResult = true;
     }

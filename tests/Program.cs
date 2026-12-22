@@ -36,6 +36,9 @@ void CheckProfile()
     Profile defaults = Profile.Load(folder);
     Expect(!defaults.Weather && defaults.Tasks.Count == 0 && defaults.PulseThreads.Length == 0 && !File.Exists(path),
         "clean start with weather off and no selected agents");
+    File.WriteAllText(path, """{"PulseThreads":["aaaaaaaa-0000-4000-8000-000000000001"]}""");
+    Expect(Profile.Load(folder) is { PulseThreads.Length: 1, PulseScale: 1, PulseWindowWidth: 0, PulseWindowHeight: 0 },
+        "an older selection gets the default pulse sizes");
 
     var sample = defaults with
     {
@@ -44,7 +47,8 @@ void CheckProfile()
         Tasks = ["One", "Two", "Three"],
         LightHeading = true, HideDock = true, Weather = true,
         City = "São Paulo", Latitude = -23.55, Longitude = -46.63, Scale = 1.25,
-        PulseThreads = ["aaaaaaaa-0000-4000-8000-000000000001"], PulsePrivate = true
+        PulseThreads = ["aaaaaaaa-0000-4000-8000-000000000001"], PulsePrivate = true,
+        PulseScale = 1.36, PulseWindowWidth = 892, PulseWindowHeight = 547
     };
     sample.Save(folder);
     Profile loaded = Profile.Load(folder);
@@ -60,6 +64,7 @@ void CheckProfile()
         "{", "null", """{"Note":null}""", """{"Tasks":[null]}""",
         """{"Scale":1.26}""", """{"Scale":0.74}""", """{"Latitude":-91}""", """{"Longitude":181}""",
         """{"PulseThreads":null}""", """{"PulseThreads":["not-an-id"]}""", """{"PulseThreads":[null]}""",
+        """{"PulseScale":0.74}""", """{"PulseScale":2.01}""", """{"PulseWindowWidth":-2}""", """{"PulseWindowHeight":999999}""",
         JsonSerializer.Serialize(new { PulseThreads = Enumerable.Repeat(sample.PulseThreads[0], 101).ToArray() }),
         JsonSerializer.Serialize(new { Tasks = Enumerable.Repeat("task", 101).ToArray() }),
         JsonSerializer.Serialize(new { Tasks = new[] { new string('a', 181) } }),

@@ -29,9 +29,19 @@ internal static class PulseChecks
     internal static void Run(string folder, Action<bool, string> expect)
     {
         CheckRecords(expect);
+        CheckLinks(expect);
         CheckTime(expect);
         CheckRedaction(expect);
         CheckDirectory(folder, expect);
+    }
+
+    private static void CheckLinks(Action<bool, string> expect)
+    {
+        expect(AgentEntry.ConversationUrl(First) == $"codex://threads/{First}", "link uses the exact local ID");
+        expect(AgentEntry.ConversationUrl(Second.ToUpperInvariant()) == $"codex://threads/{Second}", "link uses canonical form");
+        foreach (string? id in new[] { null, "", "new", Guid.Empty.ToString(), First + "?view=review", First + "/extra",
+                     $"codex://threads/{First}", First + " ", First + "#fragment", "{" + First + "}", First.Replace("-", "") })
+            expect(AgentEntry.ConversationUrl(id) == null, "invalid row cannot supply a shell target");
     }
 
     private static void CheckRecords(Action<bool, string> expect)

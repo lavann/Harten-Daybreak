@@ -33,13 +33,39 @@ internal sealed class PulseDetails : Window
     private readonly TextBlock checkedAt = Label("", 13, Muted);
     private readonly TextBox filter = new() { MaxLength = 180, Padding = new Thickness(10, 7, 10, 7), BorderBrush = Line };
     private readonly StackPanel rows = new();
+    private readonly Style rowStyle;
     private readonly ScrollViewer scroll = new()
     {
+        Focusable = false,
         HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
         PanningMode = PanningMode.VerticalOnly
     };
     private PulseSnapshot? current;
+    private Size? closingSize;
+
+    internal void ApplySize(double width, double height)
+    {
+        if (privacy) return;
+        var area = SystemParameters.WorkArea;
+        if (double.IsFinite(width) && width > 0 && area.Width >= MinWidth)
+            Width = Math.Clamp(width, MinWidth, area.Width);
+        if (double.IsFinite(height) && height > 0 && area.Height >= MinHeight)
+            Height = Math.Clamp(height, MinHeight, area.Height);
+    }
+
+    internal Size SavedSize
+    {
+        get
+        {
+            if (privacy) return Size.Empty;
+            if (!IsVisible && closingSize is { } saved) return saved;
+            var bounds = RestoreBounds;
+            if (WindowState != WindowState.Normal && !bounds.IsEmpty && bounds.Width > 0 && bounds.Height > 0)
+                return bounds.Size;
+            return new Size(ActualWidth > 0 ? ActualWidth : Width, ActualHeight > 0 ? ActualHeight : Height);
+        }
+    }
 
     internal PulseDetails(Window? owner, bool privacy, Action configure)
     {
@@ -48,6 +74,9 @@ internal sealed class PulseDetails : Window
         if (owner?.IsVisible == true) Owner = owner;
         ShowInTaskbar = Owner is null;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        ResizeMode = privacy ? ResizeMode.NoResize : ResizeMode.CanResizeWithGrip;
+        // RestoreBounds is available before Windows destroys the window handle.
+        Closing += (_, _) => closingSize = SavedSize;
         Width = Math.Min(privacy ? 552 : 670, SystemParameters.WorkArea.Width);
         Height = Math.Min(privacy ? 240 : 700, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(460, Width);
@@ -58,15 +87,23 @@ internal sealed class PulseDetails : Window
         FontSize = 14;
         UseLayoutRounding = true;
 
+        rowStyle = new Style(typeof(Button), TryFindResource("Flat") as Style);
+        foreach (var property in new[] { IsMouseOverProperty, IsKeyboardFocusedProperty })
+        {
+            var trigger = new Trigger { Property = property, Value = true };
+            trigger.Setters.Add(new Setter(BackgroundProperty, Paint(0xE1F3F5)));
+            rowStyle.Triggers.Add(trigger);
+        }
+
         var root = new DockPanel();
         Content = root;
         var footer = new DockPanel();
         var close = new Button
         {
             Style = TryFindResource("Pill") as Style, Content = "Close", Background = Accent,
-            Foreground = Brushes.White, IsCancel = true, Margin = new Thickness(8, 0, 0, 0)
+            Foreground = Brushes.White, IsCancel = true, TabIndex = 3, Margin = new Thickness(8, 0, 0, 0)
         };
-        var choose = new Button { Style = TryFindResource("Pill") as Style, Content = "Choose threads" };
+        var choose = new Button { Style = TryFindResource("Pill") as Style, Content = "Choose threads", TabIndex = 2 };
         choose.Click += (_, _) =>
         {
             Close();
@@ -107,11 +144,12 @@ internal sealed class PulseDetails : Window
         var prompt = Label("Filter by thread name", 14, Muted);
         prompt.Margin = new Thickness(13, 0, 0, 0);
         prompt.IsHitTestVisible = false;
+        filter.TabIndex = 0;
         AutomationProperties.SetName(filter, "Filter by thread name");
         filter.TextChanged += (_, _) =>
         {
             prompt.Visibility = filter.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            RenderRows();
+            RenderRows(preservePosition: false);
             scroll.ScrollToTop();
         };
         Place(root, new Grid { Margin = new Thickness(22, 0, 22, 14), Children = { filter, prompt } }, Dock.Top);
@@ -123,11 +161,18 @@ internal sealed class PulseDetails : Window
         Loaded += (_, _) => filter.Focus();
         PreviewKeyDown += (_, e) =>
         {
+            if (e.IsRepeat && rows.IsKeyboardFocusWithin && e.Key is Key.Enter or Key.Space)
+            {
+                e.Handled = true;
+                return;
+            }
             if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.F)
             {
                 filter.Focus();
                 filter.SelectAll();
             }
+            else if (filter.IsKeyboardFocused && e.Key == Key.Down && Keyboard.Modifiers == ModifierKeys.None)
+                rows.Children.OfType<Button>().FirstOrDefault()?.Focus();
             else if (e.Key == Key.PageDown) scroll.PageDown();
             else if (e.Key == Key.PageUp) scroll.PageUp();
             else return;
@@ -153,7 +198,7 @@ internal sealed class PulseDetails : Window
         RenderRows();
     }
 
-    private void RenderRows()
+    private void RenderRows(bool preservePosition = true)
     {
         if (current == null) return;
         string query = filter.Text.Trim();
@@ -162,18 +207,80 @@ internal sealed class PulseDetails : Window
             .OrderBy(a => a.Status is "Active" or "Waiting" ? 0 : 1)
             .ToArray();
         total.Text = query.Length == 0 ? CountLabel(visible.Length) : $"{visible.Length:N0} of {CountLabel(current.Agents.Count)}";
-        rows.Children.Clear();
+        // A live refresh can reorder the list. Keep the same target under keyboard focus
+        // and the same row at the viewport edge.
+        var previous = rows.Children.OfType<Button>().ToDictionary(b => ((AgentEntry)b.Tag).Id);
+        var focused = previous.Values.FirstOrDefault(b => b.IsKeyboardFocused);
+        double focusY = focused?.TranslatePoint(default, scroll).Y ?? 0;
+        bool focusVisible = focused != null && focusY + focused.ActualHeight > 0 && focusY < scroll.ViewportHeight;
+        var anchor = preservePosition && scroll.VerticalOffset > 0
+            ? previous.Values.FirstOrDefault(b => b.TranslatePoint(default, rows).Y + b.ActualHeight > scroll.VerticalOffset)
+            : null;
+        double offset = anchor == null ? 0 : anchor.TranslatePoint(default, rows).Y - scroll.VerticalOffset;
+        var next = new List<UIElement>();
         if (!string.IsNullOrWhiteSpace(current.Error))
-            rows.Children.Add(Message(current.Error, Alert));
+            next.Add(Message(current.Error, Alert));
         else if (visible.Length == 0)
-            rows.Children.Add(Message(query.Length == 0 ? "Choose threads to see their latest activity." : "No thread names match your search.", Muted));
-        foreach (var entry in visible) rows.Children.Add(ThreadRow(entry));
+            next.Add(Message(query.Length == 0 ? "Choose threads to see their latest activity." : "No thread names match your search.", Muted));
+        foreach (var entry in visible)
+        {
+            if (!previous.TryGetValue(entry.Id, out var button) || (AgentEntry)button.Tag != entry)
+                button = ThreadButton(entry);
+            next.Add(button);
+        }
+        for (int i = 0; i < next.Count; i++)
+        {
+            if (i < rows.Children.Count && rows.Children[i] == next[i]) continue;
+            if (rows.Children.Contains(next[i])) rows.Children.Remove(next[i]);
+            rows.Children.Insert(i, next[i]);
+        }
+        if (rows.Children.Count > next.Count) rows.Children.RemoveRange(next.Count, rows.Children.Count - next.Count);
+        Button? Replacement(Button old) =>
+            next.OfType<Button>().FirstOrDefault(b => ((AgentEntry)b.Tag).Id == ((AgentEntry)old.Tag).Id);
+        if (anchor != null && Replacement(anchor) is { } successor)
+        {
+            scroll.UpdateLayout();
+            scroll.ScrollToVerticalOffset(successor.TranslatePoint(default, rows).Y - offset);
+        }
+        if (focused != null && IsActive)
+        {
+            if (Replacement(focused) is { } target)
+            {
+                if (!target.IsKeyboardFocused) target.Focus();
+                if (focusVisible) target.BringIntoView();
+            }
+            else filter.Focus();
+        }
+    }
+
+    private Button ThreadButton(AgentEntry entry)
+    {
+        var button = new Button
+        {
+            Style = rowStyle, Tag = entry, Content = ThreadRow(entry), TabIndex = 1, Cursor = Cursors.Hand,
+            HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            ToolTip = $"Open {entry.Name} in Codex", ClickMode = ClickMode.Release
+        };
+        AutomationProperties.SetName(button, $"Open {entry.Name} in Codex, {entry.Status}");
+        AutomationProperties.SetHelpText(button, entry.Summary);
+        button.Click += (_, _) =>
+        {
+            // Ignore delayed clicks from a removed or filtered row. Never launch by name or position.
+            if (!button.IsVisible || button.Parent != rows || current == null || !current.Agents.Contains(entry)) return;
+            CodexLink.Open(entry.Id);
+        };
+        return button;
     }
 
     private static Border ThreadRow(AgentEntry entry)
     {
         var info = States.GetValueOrDefault(entry.Status, States["Unknown"]);
         var header = new DockPanel();
+        var arrow = Label("↗", 16, Accent, true);
+        arrow.FontFamily = new FontFamily("Segoe UI Symbol");
+        arrow.Margin = new Thickness(10, 0, 0, 0);
+        arrow.VerticalAlignment = VerticalAlignment.Top;
+        Place(header, arrow, Dock.Right);
         var timestamp = Label(entry.Updated?.ToLocalTime().ToString("g") ?? "No timestamp", 12, Muted);
         timestamp.Margin = new Thickness(12, 2, 0, 0);
         timestamp.VerticalAlignment = VerticalAlignment.Top;

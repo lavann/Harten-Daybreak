@@ -9,6 +9,37 @@ using System.Windows.Media.Imaging;
 
 namespace Daybreak;
 
+internal static class CodexLink
+{
+    internal static bool Open(string id)
+    {
+        string? url = AgentEntry.ConversationUrl(id);
+        if (url == null)
+        {
+            MessageBox.Show("This entry has no valid local Codex conversation ID.", "Agent Pulse");
+            return false;
+        }
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception e) when (e is Win32Exception or IOException or InvalidOperationException or UnauthorizedAccessException)
+        {
+            if (MessageBox.Show("Windows couldn’t open Codex. Check that the desktop app is installed and handles codex links.\n\nCopy the conversation link instead?",
+                "Agent Pulse", MessageBoxButton.YesNo, MessageBoxImage.Information) == MessageBoxResult.Yes)
+            {
+                try { Clipboard.SetText(url); }
+                catch (System.Runtime.InteropServices.ExternalException)
+                {
+                    MessageBox.Show("The clipboard is busy. Please try again.", "Agent Pulse");
+                }
+            }
+            return false;
+        }
+    }
+}
+
 internal static class SystemLinks
 {
     private static string Target(string key) => key switch

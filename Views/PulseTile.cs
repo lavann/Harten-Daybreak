@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
@@ -33,15 +34,21 @@ internal sealed class PulseTile : Button
     private readonly AgentRow[] _agents = [new(), new()];
     private bool _hasActivity, _breathing;
 
+    internal event Action? ResizeStarted;
+    internal event Action<double, double>? ResizeMoved;
+    internal event Action? ResizeEnded;
+    internal event Action? ResetSize;
+
     public PulseTile()
     {
         Width = 316;
         Height = 182;
-        Padding = new Thickness(14, 10, 14, 10);
+        Padding = new Thickness(0);
         Tag = "pulse";
         SetResourceReference(StyleProperty, "Tile");
-        var root = new StackPanel();
-        Content = root;
+        KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Continue);
+        var root = new StackPanel { Margin = new Thickness(14, 10, 14, 10) };
+        Content = new Grid { Children = { root, CreateGrip() } };
 
         var header = new DockPanel { Height = 34 };
         header.Children.Add(new Border
@@ -79,7 +86,6 @@ internal sealed class PulseTile : Button
         });
         root.Children.Add(new Border { Height = 1, Background = Line });
         _body.Height = 95;
-        foreach (var agent in _agents) _rows.Children.Add(agent);
         _body.Children.Add(_rows);
         _hint.Margin = new Thickness(0, 4, 0, 0);
         _body.Children.Add(new StackPanel
@@ -111,9 +117,11 @@ internal sealed class PulseTile : Button
         Animate();
 
         // Clear previous content as well as hiding it, including for assistive technologies.
+        int visible = details ? Math.Min(_agents.Length, agents.Count) : 0;
         for (int i = 0; i < _agents.Length; i++)
-            _agents[i].Show(details && i < agents.Count ? agents[i] : null);
-        _rows.Visibility = details ? Visibility.Visible : Visibility.Collapsed;
+            _agents[i].Show(i < visible ? agents[i] : null);
+        while (_rows.Children.Count > visible) _rows.Children.RemoveAt(_rows.Children.Count - 1);
+        while (_rows.Children.Count < visible) _rows.Children.Add(_agents[_rows.Children.Count]);
         _notice.Text = _hint.Text = "";
         if (failed)
         {
@@ -147,32 +155,114 @@ internal sealed class PulseTile : Button
         } : null);
     }
 
-    private sealed class AgentRow : DockPanel
+    private Thumb CreateGrip()
+    {
+        var grip = new ResizeGrip();
+        Point origin = default;
+        grip.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (e.ClickCount != 2) return;
+            e.Handled = true;
+            ResetSize?.Invoke();
+        };
+        grip.DragStarted += (_, e) =>
+        {
+            e.Handled = true;
+            origin = grip.PointToScreen(Mouse.GetPosition(grip));
+            ResizeStarted?.Invoke();
+        };
+        grip.DragDelta += (_, e) =>
+        {
+            e.Handled = true;
+            // The tile's position and scale change during the drag. Compare both
+            // pointer positions in screen pixels rather than accumulating local DIPs.
+            var delta = grip.PointToScreen(Mouse.GetPosition(grip)) - origin;
+            ResizeMoved?.Invoke(delta.X, delta.Y);
+        };
+        grip.DragCompleted += (_, e) =>
+        {
+            e.Handled = true;
+            ResizeEnded?.Invoke();
+        };
+        return grip;
+    }
+
+    private sealed class ResizeGrip : Thumb
+    {
+        internal ResizeGrip()
+        {
+            Width = Height = 19;
+            HorizontalAlignment = HorizontalAlignment.Left;
+            VerticalAlignment = VerticalAlignment.Top;
+            Cursor = Cursors.SizeNWSE;
+            ToolTip = "Drag to resize. Double-click to reset.";
+            AutomationProperties.SetName(this, "Resize Agent Pulse");
+            Template = null;
+            MouseEnter += (_, _) => InvalidateVisual();
+            MouseLeave += (_, _) => InvalidateVisual();
+        }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+            var pen = new Pen(IsMouseOver ? Teal : Muted, IsMouseOver ? 2.2 : 1.6)
+            {
+                StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round
+            };
+            dc.DrawLine(pen, new Point(5, 10), new Point(10, 5));
+            dc.DrawLine(pen, new Point(5, 15), new Point(15, 5));
+        }
+    }
+
+    private sealed class AgentRow : Button
     {
         private readonly TextBlock _name = Label("", 14, Ink, true);
         private readonly TextBlock _status = Label("", 12, Muted, true);
         private readonly TextBlock _summary = Label("", 12.5, Muted);
+        private string? _destination;
 
         internal AgentRow()
         {
             Height = 47;
+            Cursor = Cursors.Hand;
+            SetResourceReference(StyleProperty, "Flat");
+            Margin = new Thickness(-6, 0, -6, 0);
+            Padding = new Thickness(6, 0, 6, 0);
+            var panel = new DockPanel();
+            Content = panel;
             var title = new DockPanel { Margin = new Thickness(0, 5, 0, 0) };
+            var launch = Stroke("M2,11 L11,2 M4,2 H11 V9", 13, 13, Teal);
+            launch.Margin = new Thickness(7, 1, 0, 0);
+            DockPanel.SetDock(launch, Dock.Right);
+            title.Children.Add(launch);
             _status.Margin = new Thickness(8, 0, 0, 0);
-            SetDock(_status, Dock.Right);
+            DockPanel.SetDock(_status, Dock.Right);
             title.Children.Add(_status);
             title.Children.Add(_name);
-            SetDock(title, Dock.Top);
-            Children.Add(title);
+            DockPanel.SetDock(title, Dock.Top);
+            panel.Children.Add(title);
             _summary.VerticalAlignment = VerticalAlignment.Top;
-            Children.Add(_summary);
+            panel.Children.Add(_summary);
+            Click += (_, e) =>
+            {
+                e.Handled = true;
+                if (_destination is string id) CodexLink.Open(id);
+            };
         }
 
         internal void Show(AgentEntry? entry)
         {
+            // A refresh may reorder the top two agents between press and release.
+            // Keep the visible target stable until release, except when hiding it.
+            if (entry != null && IsPressed && entry.Id != _destination) return;
+            _destination = entry?.Id;
+            ToolTip = entry == null ? null : $"Open {entry.Name} in Codex";
+            IsEnabled = entry != null;
             Visibility = entry == null ? Visibility.Collapsed : Visibility.Visible;
             _name.Text = SingleLine(entry?.Name);
             _summary.Text = SingleLine(entry?.Summary);
             _status.Text = entry?.Status ?? "";
+            AutomationProperties.SetName(this, entry == null ? "" : $"Open {_name.Text} in Codex. {_status.Text}. {_summary.Text}");
             _status.Foreground = entry?.Status switch
             {
                 "Active" => Green, "Waiting" or "Stale" => Ochre, "Error" => Red, _ => Muted
