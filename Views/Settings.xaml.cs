@@ -16,7 +16,7 @@ internal partial class Settings : Window
     private readonly double _initialWidth, _initialHeight;
     private string _theme;
 
-    internal Settings(Profile state, Window? owner)
+    internal Settings(Profile state, Window? owner, TaskbarStatus? taskbar = null)
     {
         InitializeComponent();
         if (owner != null) { Owner = owner; WindowStartupLocation = WindowStartupLocation.CenterOwner; }
@@ -37,6 +37,12 @@ internal partial class Settings : Window
         (state.CommandCentre ? CentreMode : ClassicMode).IsChecked = true;
         (state.BarAutoHide ? BarAutoHide : BarFixed).IsChecked = true;
         HideWindowsTaskbar.IsChecked = state.AutoHideWindowsTaskbar;
+        var status = taskbar ?? new TaskbarStatus(false, TaskbarEdge.Unknown);
+        HideWindowsTaskbar.IsEnabled = status.CanChange(state.AutoHideWindowsTaskbar);
+        WindowsTaskbarHint.Text = status.Description(state.AutoHideWindowsTaskbar);
+        if (status.SideOrTop && status.AutoHide == false) WindowsTaskbarHint.Foreground = Theme.Warning;
+        else if (status.AutoHide == true && !state.AutoHideWindowsTaskbar) WindowsTaskbarHint.Foreground = Theme.Positive;
+        AutomationProperties.SetHelpText(HideWindowsTaskbar, WindowsTaskbarHint.Text);
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
         RunningApps.IsChecked = state.ShowRunningApps;
         WindowKey.IsChecked = state.WindowShortcut;

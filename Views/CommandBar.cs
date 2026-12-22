@@ -33,6 +33,7 @@ internal sealed partial class CommandBar : Window
     internal bool AutoHide { get; }
     internal bool ShortcutAvailable { get; private set; }
     internal bool IsReserved => _shell.IsRegistered;
+    internal Func<TaskbarStatus>? ReadTaskbar { get; set; }
     internal event Action? Failed;
     internal Func<bool>? AllowPanelOpening { get; set; }
     internal Action? ShowAllAgents { get; set; }
@@ -167,14 +168,17 @@ internal sealed partial class CommandBar : Window
         Add("Show all selected agents", "all-agents");
         Add("Choose agents", "choose");
         menu.Items.Add(new Separator());
-        Add("Fixed sidebar", "fixed", !AutoHide);
-        Add("Auto-hide sidebar", "autohide", AutoHide);
+        Add("Keep Daybreak sidebar fixed", "fixed", !AutoHide);
+        Add("Auto-hide Daybreak sidebar", "autohide", AutoHide);
         Add(Right ? "Move to left edge" : "Move to right edge", Right ? "left" : "right");
         menu.Items.Add(new Separator());
         Add("Daybreak settings", "settings");
-        var taskbar = new MenuItem { Header = "Auto-hide Windows taskbar",
-            ToolTip = "Use Windows auto-hide while Command Centre is active. Move the pointer to the taskbar edge to reveal it." };
-        taskbar.Click += (_, _) => Queue("taskbar-auto");
+        var taskbar = new MenuItem { Header = "Auto-hide Windows taskbar" };
+        ToolTipService.SetShowOnDisabled(taskbar, true);
+        taskbar.Click += (_, _) =>
+        {
+            if (taskbar.IsEnabled) Queue(taskbar.IsChecked ? "windows-taskbar-off" : "windows-taskbar-on");
+        };
         menu.Items.Add(taskbar);
         Add("Windows taskbar settings", "taskbar");
         Add("Switch to Classic", "classic");
@@ -182,6 +186,10 @@ internal sealed partial class CommandBar : Window
         menu.Opened += (_, _) =>
         {
             taskbar.IsChecked = _profile.AutoHideWindowsTaskbar;
+            var status = ReadTaskbar?.Invoke() ?? new TaskbarStatus(null, TaskbarEdge.Unknown);
+            taskbar.Header = status.MenuText(taskbar.IsChecked);
+            taskbar.IsEnabled = status.CanChange(taskbar.IsChecked);
+            taskbar.ToolTip = status.Description(taskbar.IsChecked);
             ((MenuItem)menu.Items[0]).InputGestureText = ShortcutAvailable ? "Ctrl+Alt+P" : "";
             ((MenuItem)menu.Items[1]).InputGestureText = _strip.StartShortcut;
             var windows = (MenuItem)menu.Items[2];
@@ -210,7 +218,7 @@ internal sealed partial class CommandBar : Window
 
     internal void RefreshPlacement()
     {
-        if (!_closing) _shell.Refresh();
+        if (!_closing) _shell.RequestRefresh();
     }
 
     private void DelayHide()

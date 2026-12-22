@@ -202,7 +202,7 @@
         <TextBlock TextWrapping="Wrap">Auto-hide the Windows taskbar in Command Centre</TextBlock>
        </CheckBox>
        <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Move the pointer to its edge to reveal it. Use the sidebar chevron or Win+B to reach the system tray.</TextBlock>
-       <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,0">This changes the Windows setting across displays. Daybreak restores its change in Classic, Preview or on normal exit.</TextBlock>
+       <TextBlock x:Name="WindowsTaskbarHint" Style="{StaticResource Hint}" Margin="0,5,0,0" />
       </StackPanel>
      </Border>
      <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Application switching</TextBlock>

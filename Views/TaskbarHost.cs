@@ -29,6 +29,42 @@ public partial class App
         if (!Commit(next)) _profile = next;
     }
 
+    // Changing Windows must not pass through SelectProfile/ShowDesktop. Those
+    // tear down widget windows and can also recreate the Daybreak appbar.
+    private void SetWindowsTaskbar(bool enabled)
+    {
+        if (_bar?.IsVisible != true || !_profile.CommandCentre || enabled == _profile.AutoHideWindowsTaskbar) return;
+        if (enabled)
+        {
+            var status = _taskbarSession.Status;
+            if (!status.CanChange(false))
+            {
+                ExplainTaskbar(status.Description(false));
+                return;
+            }
+            if (_taskbarSession.Enable() is { } error)
+            {
+                ExplainTaskbar(error);
+                return;
+            }
+        }
+        // Save the preference only after Windows accepted the request.
+        if (!Commit(_profile with { AutoHideWindowsTaskbar = enabled }))
+        {
+            if (enabled) ReleaseWindowsTaskbar();
+            return;
+        }
+        if (!enabled) ReleaseWindowsTaskbar();
+        _bar?.RefreshPlacement();
+    }
+
+    private void ExplainTaskbar(string message)
+    {
+        if (_bar is { IsVisible: true } bar && !_terminating)
+            MessageBox.Show(bar, message, "Windows taskbar", MessageBoxButton.OK, MessageBoxImage.Information);
+        else TaskbarWarning(message);
+    }
+
     private void SyncWindowsTaskbar()
     {
         bool requested = _profile.CommandCentre && _profile.AutoHideWindowsTaskbar && _bar?.IsVisible == true;
@@ -44,7 +80,8 @@ public partial class App
         if (error != null)
         {
             TurnOffTaskbarOption();
-            TaskbarWarning(error);
+            ExplainTaskbar(error);
+            return;
         }
         _bar?.RefreshPlacement();
     }

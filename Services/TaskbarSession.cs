@@ -8,6 +8,36 @@ internal interface ITaskbarState
 {
     bool? ReadAutoHide();
     bool SetAutoHide(bool enabled);
+    TaskbarEdge Edge => TaskbarEdge.Unknown;
+}
+
+internal enum TaskbarEdge { Unknown = -1, Left, Top, Right, Bottom }
+
+internal readonly record struct TaskbarStatus(bool? AutoHide, TaskbarEdge Edge)
+{
+    internal bool SideOrTop => Edge is TaskbarEdge.Left or TaskbarEdge.Right or TaskbarEdge.Top;
+    internal bool CanChange(bool managed) => managed || AutoHide == false;
+    internal string MenuText(bool managed) => managed ? "Auto-hide Windows taskbar" : AutoHide switch
+    {
+        true => "Taskbar auto-hide is on in Windows",
+        null => "Windows taskbar unavailable",
+        _ => "Auto-hide Windows taskbar"
+    };
+
+    internal string Description(bool managed)
+    {
+        if (AutoHide == null) return "Windows couldn’t report its taskbar setting. Check Windows taskbar settings.";
+        if (AutoHide == true && !managed)
+            return "Windows already auto-hides the taskbar. Daybreak will leave it that way when you quit.";
+        if (AutoHide == false && SideOrTop)
+            return $"Your Windows taskbar is at the {Edge.ToString().ToLowerInvariant()}. Some Windows builds only support auto-hide at the bottom. Daybreak won’t move it.";
+        return "This changes the Windows setting across displays. Daybreak restores its change in Classic, Preview or on normal exit.";
+    }
+
+    internal string Rejected => SideOrTop && AutoHide == false
+        ? $"Windows kept the taskbar visible at the {Edge.ToString().ToLowerInvariant()}. This can happen when auto-hide is only available at the bottom.\n\n" +
+          "You can keep your current layout, or choose Bottom in Windows taskbar settings and try again. The Daybreak sidebar setting is unchanged."
+        : "Windows didn’t enable taskbar auto-hide. Check Windows taskbar settings. The Daybreak sidebar setting is unchanged.";
 }
 
 // The Windows setting belongs to the user and survives process exit. Only
@@ -23,6 +53,7 @@ internal sealed class TaskbarSession(ITaskbarState windows, string folder)
     private bool _ownsChange;
     internal bool Active { get; private set; }
     internal bool RecoveryPending => !_ownsChange && File.Exists(_file);
+    internal TaskbarStatus Status => new(windows.ReadAutoHide(), windows.Edge);
 
     internal string? Enable()
     {
@@ -49,7 +80,7 @@ internal sealed class TaskbarSession(ITaskbarState windows, string folder)
             if (!windows.SetAutoHide(true))
             {
                 // Even an unconfirmed request might have taken effect.
-                return Release() ?? Unavailable;
+                return Release() ?? Status.Rejected;
             }
         }
         Active = true;

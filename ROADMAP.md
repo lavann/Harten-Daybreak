@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 1.0.1
+## Shipped through 1.0.2
 
 | Version | What changed |
 | --- | --- |
@@ -31,6 +31,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 0.9.4 | [Project Workspaces](README.md#project-workspaces) combine websites, Chrome profiles, folders and PowerShell starting directories with optional window layouts and agents. |
 | 1.0.0 | [Application switching](README.md#application-switching) adds running app icons, grouped windows and a searchable picker to the Command Centre sidebar. |
 | 1.0.1 | [Windows taskbar and system tray](README.md#windows-taskbar-and-system-tray) adds opt-in taskbar auto-hide, restoration and a shortcut to the Windows tray. |
+| 1.0.2 | Changing Windows taskbar auto-hide preserves the Daybreak sidebar and explains unsupported positions and existing Windows preferences. |
 
 ## Where we’re heading
 

@@ -83,6 +83,13 @@ internal sealed class ShellBar : IDisposable
         Refresh();
     }
 
+    // Explorer can still be updating the work area during a taskbar
+    // preference change. Reconcile once its appbar notifications settle.
+    internal void RequestRefresh()
+    {
+        if (!_disposed) _refresh.Start();
+    }
+
     internal void Refresh()
     {
         _refresh.Stop();
@@ -197,18 +204,26 @@ internal sealed class ShellBar : IDisposable
         return 0;
     }
 
-    // Unregistered overlays receive no ABN_FULLSCREENAPP. Respect the shell's
-    // full-screen and presentation hints without inspecting other applications.
+    // Overlays receive no ABN_FULLSCREENAPP. Fixed bars also check while
+    // lowered so a lost end-of-fullscreen message cannot strand them behind apps.
     private void CheckFullScreen()
     {
         if (!_disposed && SHQueryUserNotificationState(out int state) == 0)
-            Lower(state is 2 or 3 or 4);
+        {
+            if (_autoHide) Lower(state is 2 or 3 or 4);
+            else if (_lowered && state == 5) Lower(false); // QUNS_ACCEPTS_NOTIFICATIONS
+        }
     }
 
     private void Lower(bool lower)
     {
         if (_lowered == lower) return;
         _lowered = lower;
+        if (!_autoHide)
+        {
+            if (lower) _fullScreen.Start();
+            else _fullScreen.Stop();
+        }
         // HWND_BOTTOM during full-screen activity, HWND_TOPMOST on return.
         if (!SetWindowPos(_handle, lower ? 1 : -1, 0, 0, 0, 0, NoMove | NoSize | NoActivate))
             _window.Dispatcher.InvokeAsync(Fail);

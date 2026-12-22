@@ -13,6 +13,7 @@ internal static class TaskbarSessionChecks
     private sealed class FakeTaskbar : ITaskbarState
     {
         internal bool Hidden;
+        public TaskbarEdge Edge { get; set; } = TaskbarEdge.Bottom;
         internal bool Readable = true;
         internal int Reads;
         internal readonly List<bool> Requests = [];
@@ -63,6 +64,9 @@ internal static class TaskbarSessionChecks
 
             windows = new FakeTaskbar { Hidden = true };
             session = new TaskbarSession(windows, root);
+            expect(!session.Status.CanChange(false) && session.Status.CanChange(true) &&
+                session.Status.Description(false).Contains("already") && session.Status.MenuText(false).Contains("on in Windows"),
+                "Windows-owned auto-hide is identified and cannot be accidentally toggled off");
             expect(session.Enable() == null && session.Active && session.Release() == null &&
                 session.Enable() == null && session.Release() == null && windows.Hidden &&
                 windows.Requests.Count == 0 && !File.Exists(marker), "pre-existing auto-hide remains user-owned on re-entry");
@@ -80,12 +84,24 @@ internal static class TaskbarSessionChecks
                 File.ReadAllText(blocked) == "fixture", "failed recovery storage prevents changing Windows");
             windows.Readable = false;
             session = new TaskbarSession(windows, root);
+            expect(!session.Status.CanChange(false) && session.Status.CanChange(true),
+                "unknown Windows setting allows opting out only");
             expect(session.Enable() != null && !session.Active && windows.Requests.Count == 0 && !File.Exists(marker),
                 "an unknown original preference cannot be changed");
             windows.Readable = true;
             windows.Next = Outcome.Rejected;
-            expect(session.Enable() != null && !session.Active && !windows.Hidden && windows.Requests is [true] &&
+            windows.Edge = TaskbarEdge.Left;
+            expect(session.Status.Description(false).Contains("left") && session.Status.CanChange(false),
+                "sidebar position guidance is advisory for Windows builds that support the feature");
+            string? rejected = session.Enable();
+            expect(rejected != null && rejected.Contains("left") && rejected.Contains("bottom") &&
+                rejected.Contains("unchanged") && !session.Active && !windows.Hidden && windows.Requests is [true] &&
                 !File.Exists(marker), "rejected enable needs no compensating write");
+            foreach (var edge in new[] { TaskbarEdge.Right, TaskbarEdge.Top })
+                expect(new TaskbarStatus(false, edge).Rejected.Contains(edge.ToString().ToLowerInvariant()),
+                    "failed toggle names the actual Windows edge");
+            expect(!new TaskbarStatus(false, TaskbarEdge.Bottom).Rejected.Contains("bottom"),
+                "no incorrect move-to-bottom warning for an already bottom-positioned taskbar");
 
             windows = new FakeTaskbar { Next = Outcome.Unconfirmed };
             session = new TaskbarSession(windows, root);

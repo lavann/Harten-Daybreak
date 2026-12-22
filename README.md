@@ -163,7 +163,11 @@ Command Centre resumes when you next launch Daybreak. **Open preview** temporari
 
 To keep the Daybreak sidebar visible while the Windows taskbar slides away, select **Settings → Command Centre → Fixed**. Tick **Auto-hide the Windows taskbar in Command Centre** and save. The option starts off. You can also right-click the sidebar and toggle **Auto-hide Windows taskbar** directly.
 
-![Command Centre settings in Harten colours showing separate sidebar and Windows taskbar controls](docs/taskbar-settings.png)
+![Command Centre settings in Harten colours with a fixed right sidebar and Windows already managing taskbar auto-hide](docs/taskbar-settings.png)
+
+If you see **Taskbar auto-hide is on in Windows**, the Windows preference is already active. Leave Daybreak’s checkbox unticked. The sidebar can remain fixed on the right while the Windows taskbar hides at the bottom.
+
+Some Windows builds only allow auto-hide at the bottom. If Windows refuses a request, Daybreak explains the problem and leaves your sidebar mode and Windows taskbar position alone. To change the position yourself, open **Windows taskbar settings**. **Auto-hide Daybreak sidebar** affects only Daybreak.
 
 - **Reveal the taskbar** by moving the pointer to its usual edge. Daybreak uses [Windows auto-hide](https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows) across displays. The sidebar’s own Fixed and Auto-hide modes remain independent.
 - **Reach the system tray** with the chevron above the network button or press [Win+B](https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows) yourself. The button requests keyboard focus in the Windows notification area. Use the arrow keys and Enter to reach icons and the overflow menu. The chevron is omitted on very short displays. Windows continues to host third-party icons and notifications.

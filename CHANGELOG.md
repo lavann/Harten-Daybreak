@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 1.0.2 - 2026-12-22
+
+### Fixed
+
+- Changing **Auto-hide Windows taskbar** no longer rebuilds Daybreak’s desktop or changes the sidebar mode. A rejected Windows request leaves the setting off and shows a message explaining what happened.
+- Settings now flags taskbar positions where Windows may require the bottom edge for auto-hide. If Windows already manages auto-hide, Daybreak shows that status and leaves the Windows preference alone.
+- A fixed sidebar can recover after a full-screen app exits even if Windows misses the end notification.
+
+[Windows taskbar guide](https://github.com/lavann/Harten-Daybreak/blob/v1.0.2/README.md#windows-taskbar-and-system-tray) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v1.0.2)
+
 ## 1.0.1 - 2026-12-22
 
 ### Added

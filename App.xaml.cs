@@ -227,7 +227,10 @@ public partial class App : Application
         {
             switch (key)
             {
-                case "classic": case "fixed": case "autohide": case "pin": case "left": case "right": case "taskbar-auto":
+                case "windows-taskbar-on": case "windows-taskbar-off":
+                    SetWindowsTaskbar(key == "windows-taskbar-on");
+                    break;
+                case "classic": case "fixed": case "autohide": case "pin": case "left": case "right":
                     SelectProfile(key);
                     break;
                 case "system-tray":
@@ -294,8 +297,15 @@ public partial class App : Application
                 case "settings":
                     bool wasCentre = _profile.CommandCentre;
                     string previousTheme = _profile.ThemeName;
-                    var settings = new Settings(_profile, DialogOwner);
-                    if (settings.ShowDialog() == true && Commit(settings.Result))
+                    var settings = new Settings(_profile, DialogOwner, _taskbarSession.Status);
+                    if (settings.ShowDialog() != true) break;
+                    if (Desktop && _profile.CommandCentre &&
+                        settings.Result == (_profile with { AutoHideWindowsTaskbar = settings.Result.AutoHideWindowsTaskbar }))
+                    {
+                        SetWindowsTaskbar(settings.Result.AutoHideWindowsTaskbar);
+                        break;
+                    }
+                    if (Commit(settings.Result))
                     {
                         _weather?.Cancel();
                         _nextForecast = DateTimeOffset.MinValue;

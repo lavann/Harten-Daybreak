@@ -8,6 +8,9 @@ internal sealed class WindowsTaskbar : ITaskbarState
     private const uint GetState = 0x04, GetTaskbarPos = 0x05, SetState = 0x0A;
     private const nuint AutoHide = 0x01;
 
+    public TaskbarEdge Edge => TryRead(out var data, out _) && data.Edge <= 3
+        ? (TaskbarEdge)data.Edge : TaskbarEdge.Unknown;
+
     public bool? ReadAutoHide() =>
         TryRead(out _, out var state) ? (state & AutoHide) != 0 : null;
 
