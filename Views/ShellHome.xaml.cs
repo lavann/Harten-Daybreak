@@ -4,11 +4,13 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -222,9 +224,17 @@ internal sealed partial class ShellHome : Window
         }
         if (window.WindowState == WindowState.Minimized) window.WindowState = _restore[key];
         if (!window.IsVisible) window.Show();
+        // A tool hidden while iconic can retain its native minimised state
+        // even when WPF reports Normal and IsVisible. Restore only our own
+        // tool on its dispatcher and only after an explicit dock selection.
+        nint handle = new WindowInteropHelper(window).Handle;
+        if (handle != 0 && IsIconic(handle)) ShowWindow(handle, 9); // SW_RESTORE
         window.Activate();
         PaintDock();
     }
+
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(nint window, int command);
 
     private void PlaceTrialTool(Window window, string key)
     {

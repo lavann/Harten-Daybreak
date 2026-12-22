@@ -189,7 +189,8 @@ internal static class ShellWorker
         stage(113);
         Press(view.HomeButton);
         await Task.Delay(100);
-        if (calc.IsVisible || view.Tool("monitor")?.IsVisible != false) throw new InvalidOperationException();
+        if (calc.IsVisible || view.Tool("monitor")?.IsVisible != false ||
+            !TrialDesktop.Active(name)) throw new InvalidOperationException();
         stage(114);
         Press(view.CalcButton);
         if (!ReferenceEquals(calc, view.Tool("calc")) || !calc.IsVisible) throw new InvalidOperationException();
