@@ -25,13 +25,33 @@ internal sealed class DesktopHost : Window
         ShowInTaskbar = false;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        group.LayoutTransform = Transform.Identity;
-        Content = new Viewbox { Child = group, Stretch = Stretch.Uniform };
+        if (group is PulseTile)
+        {
+            // Give the scroll viewer the actual client area. A Viewbox would
+            // change the text scale as the window's aspect ratio changes.
+            Content = group;
+        }
+        else
+        {
+            group.LayoutTransform = Transform.Identity;
+            Content = new Viewbox { Child = group, Stretch = Stretch.Uniform };
+        }
         Place(rect);
     }
 
     internal void Place(Rect rect)
     {
+        if (_group is PulseTile)
+        {
+            // Anchor and size in whole device pixels so a DPI conversion on
+            // window creation can't introduce a one-pixel jump after a drag.
+            var dpi = VisualTreeHelper.GetDpi(this);
+            var w = Math.Round(rect.Width * dpi.DpiScaleX);
+            var h = Math.Round(rect.Height * dpi.DpiScaleY);
+            rect = new Rect((Math.Round(rect.Right * dpi.DpiScaleX) - w) / dpi.DpiScaleX,
+                            (Math.Round(rect.Bottom * dpi.DpiScaleY) - h) / dpi.DpiScaleY,
+                            w / dpi.DpiScaleX, h / dpi.DpiScaleY);
+        }
         Left = rect.Left;
         Top = rect.Top;
         Width = rect.Width;
@@ -57,7 +77,8 @@ internal sealed class DesktopHost : Window
     internal void Release()
     {
         _closing = true;
-        ((Viewbox)Content).Child = null;
+        if (Content is Viewbox container) container.Child = null;
+        else Content = null;
         Close();
     }
 

@@ -25,7 +25,7 @@ The optional wallpaper stays after closing Daybreak. Its [source PNG](Assets/Day
 
 ## Agent Pulse for Codex
 
-Follow up to 100 local Codex threads from the desktop. The tile shows totals and two priority updates. Click the **Agent Pulse** heading or **Open** to see the full list, timestamps and a search field. The list refreshes while open.
+Follow up to 100 local Codex threads from the desktop. The tile shows totals above a scrollable list with priority updates first. Click the **Agent Pulse** heading or **Open** for longer updates, timestamps and a search field. The list refreshes while open.
 
 1. Press **Ctrl+P** in Preview or right-click the sunrise tray icon and select **Choose Codex threads**. You can also open **Settings → Agent Pulse → Choose threads**.
 2. Search for a name and select threads individually or in bulk. Each selection uses a unique thread ID, so renaming a thread keeps it selected. Threads without a local title use a short ID.
@@ -42,7 +42,9 @@ Daybreak uses the [desktop app’s local chat link](https://learn.chatgpt.com/do
 
 ### Resize Agent Pulse
 
-- Drag the two diagonal marks in the **top-left corner** of the tile up and left to enlarge it, or down and right to shrink it. Double-click the grip to reset. **Settings → Agent Pulse → Pulse size** also lets you select 75–200% of the usual widget size. Daybreak limits the tile to the space available above Notes and alongside the other widgets.
+- Drag the **horizontal line at the top centre** up to show more agents at the same width. Drag it down to shorten the list. Scroll the rows to reach the rest. The heading stays in place while scrolling.
+- Drag the **vertical line on the left** to change just the width. Use the **top-left corner** to adjust both dimensions freely. Double-click that corner to reset the tile.
+- **Settings → Agent Pulse** also has independent sliders for width (75–250%) and height (75–600%). The tile grows into the available space without covering other widgets. Its text size follows the general desktop widget zoom. Existing v0.3 sizes carry over as the starting width and height.
 - Drag any edge or the **bottom-right corner** of the expanded list to change its width and height. Close the list to save the size. The counts-only privacy window stays compact.
 
 | State | What the local record indicates |

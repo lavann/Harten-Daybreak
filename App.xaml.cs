@@ -68,7 +68,7 @@ public partial class App : Application
         _board.AgentTile.ResizeStarted += StartPulseResize;
         _board.AgentTile.ResizeMoved += DragPulse;
         _board.AgentTile.ResizeEnded += EndPulseResize;
-        _board.AgentTile.ResetSize += () => SavePulseScale(1);
+        _board.AgentTile.ResetSize += () => SavePulseSize(new PulseSize(1, 1));
         _board.ShowProfile(_profile, false);
         _board.ShowWeather(null, _profile.Weather);
         var area = SystemParameters.WorkArea;
@@ -115,7 +115,7 @@ public partial class App : Application
         board.ShowProfile(new Profile
         {
             Weather = true, Tasks = ["Morning walk", "Water plants", "Buy coffee"],
-            PulseThreads = ["sample"],
+            PulseThreads = ["sample"], PulseHeightFactor = 1.54,
             Note = "Take the long way home by the lake.",
             Edited = new DateTimeOffset(new DateTime(2025, 10, 14, 8, 16, 0, DateTimeKind.Local))
         }, false);

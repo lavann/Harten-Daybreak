@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
@@ -27,11 +28,17 @@ internal sealed class PulseTile : Button
     private readonly TextBlock _idle = Label("", 13, Ink, true);
     private readonly TextBlock _other = Label("", 13, Muted, true);
     private readonly Ellipse _dot = new() { Width = 8, Height = 8, Margin = new Thickness(0, 0, 6, 0) };
-    private readonly Grid _body = new();
+    private readonly ScrollViewer _scroll = new()
+    {
+        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        PanningMode = PanningMode.VerticalOnly, Focusable = false,
+        Margin = new Thickness(-6, 0, -6, 0)
+    };
     private readonly StackPanel _rows = new();
+    private readonly StackPanel _message = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _notice = Label("", 15, Ink, true);
     private readonly TextBlock _hint = Label("", 13, Muted);
-    private readonly AgentRow[] _agents = [new(), new()];
     private bool _hasActivity, _breathing;
 
     internal event Action? ResizeStarted;
@@ -47,9 +54,15 @@ internal sealed class PulseTile : Button
         Tag = "pulse";
         SetResourceReference(StyleProperty, "Tile");
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Continue);
-        var root = new StackPanel { Margin = new Thickness(14, 10, 14, 10) };
-        Content = new Grid { Children = { root, CreateGrip() } };
+        var root = new DockPanel { Margin = new Thickness(14, 10, 14, 10) };
+        Content = new Grid
+        {
+            Children = { root, CreateGrip(Edge.Left), CreateGrip(Edge.Top), CreateGrip(Edge.Corner) }
+        };
 
+        var fixedHeader = new StackPanel();
+        DockPanel.SetDock(fixedHeader, Dock.Top);
+        root.Children.Add(fixedHeader);
         var header = new DockPanel { Height = 34 };
         header.Children.Add(new Border
         {
@@ -66,12 +79,14 @@ internal sealed class PulseTile : Button
         });
         var arrow = Stroke("M2,2 L7,7 2,12", 9, 14, Teal);
         arrow.Margin = new Thickness(6, 0, 1, 0);
+        var open = Label("Open", 13, Teal, true);
+        SizeChanged += (_, e) => open.Visibility = e.NewSize.Width < 270 ? Visibility.Collapsed : Visibility.Visible;
         header.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { Label("Open", 13, Teal, true), arrow }
+            Children = { open, arrow }
         });
-        root.Children.Add(header);
+        fixedHeader.Children.Add(header);
 
         var counts = new StackPanel { Orientation = Orientation.Horizontal, Children = { _dot, _active } };
         foreach (var count in new[] { _waiting, _idle, _other })
@@ -79,20 +94,17 @@ internal sealed class PulseTile : Button
             count.Margin = new Thickness(17, 0, 0, 0);
             counts.Children.Add(count);
         }
-        root.Children.Add(new Viewbox
+        fixedHeader.Children.Add(new Viewbox
         {
             Height = 32, StretchDirection = StretchDirection.DownOnly,
             HorizontalAlignment = HorizontalAlignment.Left, Child = counts
         });
-        root.Children.Add(new Border { Height = 1, Background = Line });
-        _body.Height = 95;
-        _body.Children.Add(_rows);
+        fixedHeader.Children.Add(new Border { Height = 1, Background = Line });
+        _scroll.Content = _rows;
         _hint.Margin = new Thickness(0, 4, 0, 0);
-        _body.Children.Add(new StackPanel
-        {
-            VerticalAlignment = VerticalAlignment.Center, Children = { _notice, _hint }
-        });
-        root.Children.Add(_body);
+        _message.Children.Add(_notice);
+        _message.Children.Add(_hint);
+        root.Children.Add(new Grid { Children = { _scroll, _message } });
         IsVisibleChanged += (_, _) => Animate();
         Update(new PulseSnapshot([], DateTimeOffset.MinValue, null), true);
     }
@@ -116,12 +128,7 @@ internal sealed class PulseTile : Button
         _dot.Fill = failed ? Red : _hasActivity ? Green : Muted;
         Animate();
 
-        // Clear previous content as well as hiding it, including for assistive technologies.
-        int visible = details ? Math.Min(_agents.Length, agents.Count) : 0;
-        for (int i = 0; i < _agents.Length; i++)
-            _agents[i].Show(i < visible ? agents[i] : null);
-        while (_rows.Children.Count > visible) _rows.Children.RemoveAt(_rows.Children.Count - 1);
-        while (_rows.Children.Count < visible) _rows.Children.Add(_agents[_rows.Children.Count]);
+        ShowRows(details ? agents : Array.Empty<AgentEntry>());
         _notice.Text = _hint.Text = "";
         if (failed)
         {
@@ -143,6 +150,29 @@ internal sealed class PulseTile : Button
         AutomationProperties.SetName(this, $"Open Agent Pulse. {_total.Text} total. {_active.Text} {_waiting.Text} {_idle.Text} {_other.Text}. {_notice.Text} {_hint.Text}");
     }
 
+    private void ShowRows(IReadOnlyList<AgentEntry> entries)
+    {
+        _scroll.Visibility = entries.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _message.Visibility = entries.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var rows = _rows.Children;
+        // Never retarget a button while a click may be in progress. A removed
+        // button loses its launch destination and all accessible text immediately.
+        for (int i = rows.Count - 1; i >= 0; i--)
+        {
+            var row = (AgentRow)rows[i];
+            if (i < entries.Count && row.Destination == entries[i].Id) continue;
+            row.Show(null);
+            rows.RemoveAt(i);
+        }
+        for (int i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            if (i == rows.Count || ((AgentRow)rows[i]).Destination != entry.Id)
+                rows.Insert(i, new AgentRow());
+            ((AgentRow)rows[i]).Show(entry);
+        }
+    }
+
     private void Animate()
     {
         bool run = _hasActivity && IsVisible && SystemParameters.ClientAreaAnimation;
@@ -155,13 +185,15 @@ internal sealed class PulseTile : Button
         } : null);
     }
 
-    private Thumb CreateGrip()
+    private enum Edge { Top, Left, Corner }
+
+    private Thumb CreateGrip(Edge edge)
     {
-        var grip = new ResizeGrip();
+        var grip = new ResizeGrip(edge);
         Point origin = default;
         grip.PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (e.ClickCount != 2) return;
+            if (edge != Edge.Corner || e.ClickCount != 2) return;
             e.Handled = true;
             ResetSize?.Invoke();
         };
@@ -177,7 +209,7 @@ internal sealed class PulseTile : Button
             // The tile's position and scale change during the drag. Compare both
             // pointer positions in screen pixels rather than accumulating local DIPs.
             var delta = grip.PointToScreen(Mouse.GetPosition(grip)) - origin;
-            ResizeMoved?.Invoke(delta.X, delta.Y);
+            ResizeMoved?.Invoke(edge == Edge.Top ? 0 : delta.X, edge == Edge.Left ? 0 : delta.Y);
         };
         grip.DragCompleted += (_, e) =>
         {
@@ -189,14 +221,20 @@ internal sealed class PulseTile : Button
 
     private sealed class ResizeGrip : Thumb
     {
-        internal ResizeGrip()
+        private readonly Edge _edge;
+
+        internal ResizeGrip(Edge edge)
         {
-            Width = Height = 19;
-            HorizontalAlignment = HorizontalAlignment.Left;
-            VerticalAlignment = VerticalAlignment.Top;
-            Cursor = Cursors.SizeNWSE;
-            ToolTip = "Drag to resize. Double-click to reset.";
-            AutomationProperties.SetName(this, "Resize Agent Pulse");
+            _edge = edge;
+            HorizontalAlignment = edge == Edge.Top ? HorizontalAlignment.Center : HorizontalAlignment.Left;
+            VerticalAlignment = edge == Edge.Left ? VerticalAlignment.Center : VerticalAlignment.Top;
+            (Width, Height, Cursor, ToolTip) = edge switch
+            {
+                Edge.Top => (72, 15, Cursors.SizeNS, "Drag to change height."),
+                Edge.Left => (14, 64, Cursors.SizeWE, "Drag to change width."),
+                _ => (19, 19, Cursors.SizeNWSE, "Drag to resize. Double-click to reset.")
+            };
+            AutomationProperties.SetName(this, $"Resize Agent Pulse. {ToolTip}");
             Template = null;
             MouseEnter += (_, _) => InvalidateVisual();
             MouseLeave += (_, _) => InvalidateVisual();
@@ -209,8 +247,15 @@ internal sealed class PulseTile : Button
             {
                 StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round
             };
-            dc.DrawLine(pen, new Point(5, 10), new Point(10, 5));
-            dc.DrawLine(pen, new Point(5, 15), new Point(15, 5));
+            if (_edge == Edge.Top)
+                dc.DrawLine(pen, new Point(22, 5), new Point(50, 5));
+            else if (_edge == Edge.Left)
+                dc.DrawLine(pen, new Point(5, 18), new Point(5, 46));
+            else
+            {
+                dc.DrawLine(pen, new Point(5, 10), new Point(10, 5));
+                dc.DrawLine(pen, new Point(5, 15), new Point(15, 5));
+            }
         }
     }
 
@@ -219,14 +264,13 @@ internal sealed class PulseTile : Button
         private readonly TextBlock _name = Label("", 14, Ink, true);
         private readonly TextBlock _status = Label("", 12, Muted, true);
         private readonly TextBlock _summary = Label("", 12.5, Muted);
-        private string? _destination;
+        internal string? Destination { get; private set; }
 
         internal AgentRow()
         {
             Height = 47;
             Cursor = Cursors.Hand;
             SetResourceReference(StyleProperty, "Flat");
-            Margin = new Thickness(-6, 0, -6, 0);
             Padding = new Thickness(6, 0, 6, 0);
             var panel = new DockPanel();
             Content = panel;
@@ -246,16 +290,13 @@ internal sealed class PulseTile : Button
             Click += (_, e) =>
             {
                 e.Handled = true;
-                if (_destination is string id) CodexLink.Open(id);
+                if (Destination is string id) CodexLink.Open(id);
             };
         }
 
         internal void Show(AgentEntry? entry)
         {
-            // A refresh may reorder the top two agents between press and release.
-            // Keep the visible target stable until release, except when hiding it.
-            if (entry != null && IsPressed && entry.Id != _destination) return;
-            _destination = entry?.Id;
+            Destination = entry?.Id;
             ToolTip = entry == null ? null : $"Open {entry.Name} in Codex";
             IsEnabled = entry != null;
             Visibility = entry == null ? Visibility.Collapsed : Visibility.Visible;

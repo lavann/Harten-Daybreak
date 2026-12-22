@@ -12,6 +12,7 @@ string folder = Directory.CreateTempSubdirectory("DaybreakChecks-").FullName;
 try
 {
     CheckProfile();
+    CheckIndependentSizing();
     CheckWeather();
     CheckWallpaper();
     PulseChecks.Run(folder, Expect);
@@ -37,8 +38,15 @@ void CheckProfile()
     Expect(!defaults.Weather && defaults.Tasks.Count == 0 && defaults.PulseThreads.Length == 0 && !File.Exists(path),
         "clean start with weather off and no selected agents");
     File.WriteAllText(path, """{"PulseThreads":["aaaaaaaa-0000-4000-8000-000000000001"]}""");
-    Expect(Profile.Load(folder) is { PulseThreads.Length: 1, PulseScale: 1, PulseWindowWidth: 0, PulseWindowHeight: 0 },
+    Expect(Profile.Load(folder) is { PulseThreads.Length: 1, PulseWidthFactor: 1, PulseHeightFactor: 1, PulseWindowWidth: 0, PulseWindowHeight: 0 },
         "an older selection gets the default pulse sizes");
+    File.WriteAllText(path, """{"PulseScale":1.17,"PulseWindowWidth":760,"PulseWindowHeight":600}""");
+    var migrated = Profile.Load(folder);
+    Expect(migrated is { PulseWidthFactor: 1.17, PulseHeightFactor: 1.17, PulseWindowWidth: 760, PulseWindowHeight: 600 },
+        "migration preserves legacy tile and list dimensions");
+    (migrated with { PulseHeightFactor = 3 }).Save(folder);
+    Expect(Profile.Load(folder).TileSize == new PulseSize(1.17, 3) && !File.ReadAllText(path).Contains("PulseScale"),
+        "changing height persists independently after upgrade");
 
     var sample = defaults with
     {
@@ -48,7 +56,7 @@ void CheckProfile()
         LightHeading = true, HideDock = true, Weather = true,
         City = "São Paulo", Latitude = -23.55, Longitude = -46.63, Scale = 1.25,
         PulseThreads = ["aaaaaaaa-0000-4000-8000-000000000001"], PulsePrivate = true,
-        PulseScale = 1.36, PulseWindowWidth = 892, PulseWindowHeight = 547
+        PulseWidthFactor = 1.36, PulseHeightFactor = 2.18, PulseWindowWidth = 892, PulseWindowHeight = 547
     };
     sample.Save(folder);
     Profile loaded = Profile.Load(folder);
@@ -65,6 +73,8 @@ void CheckProfile()
         """{"Scale":1.26}""", """{"Scale":0.74}""", """{"Latitude":-91}""", """{"Longitude":181}""",
         """{"PulseThreads":null}""", """{"PulseThreads":["not-an-id"]}""", """{"PulseThreads":[null]}""",
         """{"PulseScale":0.74}""", """{"PulseScale":2.01}""", """{"PulseWindowWidth":-2}""", """{"PulseWindowHeight":999999}""",
+        """{"PulseWidthFactor":0.74}""", """{"PulseHeightFactor":0.74}""",
+        """{"PulseWidthFactor":2.51}""", """{"PulseHeightFactor":6.01}""",
         JsonSerializer.Serialize(new { PulseThreads = Enumerable.Repeat(sample.PulseThreads[0], 101).ToArray() }),
         JsonSerializer.Serialize(new { Tasks = Enumerable.Repeat("task", 101).ToArray() }),
         JsonSerializer.Serialize(new { Tasks = new[] { new string('a', 181) } }),
@@ -77,6 +87,21 @@ void CheckProfile()
         catch (Exception error) when (error is InvalidDataException or JsonException) { rejected = true; }
         Expect(rejected && File.ReadAllText(path) == invalid, $"invalid settings are preserved ({invalid})");
     }
+}
+
+void CheckIndependentSizing()
+{
+    var limits = new PulseLimits(3, 4, 1.45, 2.4);
+    var start = new PulseSize(1, 1);
+    Expect(limits.Drag(start, 0, -2) == new PulseSize(1, 3), "vertical drag keeps width");
+    Expect(limits.Drag(start, -.5, 0) == new PulseSize(1.5, 1), "horizontal drag keeps height");
+    Expect(limits.Drag(start, -.2, -1) == new PulseSize(1.2, 2), "corner drag has no fixed aspect ratio");
+    Expect(limits.Drag(start, 0, -8) == new PulseSize(1, 4), "narrow column can grow past heading");
+    Expect(limits.Drag(new PulseSize(1, 3), -1, 0) == new PulseSize(1.45, 3), "wide drag stops at heading and keeps height");
+    Expect(limits.Drag(new PulseSize(2, 1), 0, -3) == new PulseSize(2, 2.4), "tall drag stops below heading and keeps width");
+    Expect(limits.Drag(start, 1, 0) == new PulseSize(.75, 1), "minimum width cannot shrink height");
+    Expect(limits.Drag(start, 0, 1) == new PulseSize(1, .75), "minimum height cannot shrink width");
+    Expect(limits.Drag(start, -4, 0) == new PulseSize(2.5, 1), "maximum width cannot grow height");
 }
 
 void CheckWeather()

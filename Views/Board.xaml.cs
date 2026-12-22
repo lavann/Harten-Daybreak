@@ -180,7 +180,7 @@ internal partial class Board : Canvas
 
     private void Frost(Button tile, Rect group, double x, double y, double width, double height = 152)
     {
-        double s = group.Width / 316;
+        double s = group.Width / (tile == AgentTile ? width : 316);
         double ratio = Math.Max(ActualWidth / _frost.PixelWidth, ActualHeight / _frost.PixelHeight);
         double w = _frost.PixelWidth * ratio, h = _frost.PixelHeight * ratio;
         var backing = new ImageBrush(_frost)
@@ -201,35 +201,53 @@ internal partial class Board : Canvas
         tile.Background = new DrawingBrush(panel);
     }
 
-    // Keep the corner next to Notes fixed. Reserve a gutter beside the left
-    // widgets and below the weekday, even on a portrait display.
-    internal static Rect PulseBounds(Rect[] layout, double scale)
+    internal static PulseLimits Limits(Rect[] layout)
     {
         var basis = layout[PulseIndex];
         var gutter = 12 * basis.Width / 316;
-        double horizontal = (basis.Right - layout[1].Right - gutter) / basis.Width;
-        double vertical = (basis.Bottom - layout[0].Bottom - gutter) / basis.Height;
-        double factor = Math.Min(Math.Clamp(scale, .75, 2), Math.Min(horizontal, vertical));
-        double width = basis.Width * factor, height = basis.Height * factor;
+        return new PulseLimits(
+            (basis.Right - layout[1].Right - gutter) / basis.Width,
+            (basis.Bottom - gutter) / basis.Height,
+            (basis.Right - layout[0].Right - gutter) / basis.Width,
+            (basis.Bottom - layout[0].Bottom - gutter) / basis.Height);
+    }
+
+    internal static Rect PulseBounds(Rect[] layout, PulseSize request)
+    {
+        var basis = layout[PulseIndex];
+        var size = Limits(layout).Fit(request);
+        double width = basis.Width * size.Width, height = basis.Height * size.Height;
         return new Rect(basis.Right - width, basis.Bottom - height, width, height);
     }
 
-    internal Rect[] Placement(double width, double height, double? pulseScale = null)
+    internal Rect[] Placement(double width, double height, PulseSize? pulseSize = null)
     {
         var rects = Layout(width, height, _profile.Scale);
         if (AgentTile.Visibility == Visibility.Visible)
-            rects[PulseIndex] = PulseBounds(rects, pulseScale ?? _profile.PulseScale);
+        {
+            // Reflow the tile in design units. Only the common desktop zoom
+            // scales its text, so a taller window has room for more agent rows.
+            double zoom = rects[PulseIndex].Width / 316;
+            Rect rect = PulseBounds(rects, pulseSize ?? _profile.TileSize);
+            AgentTile.Width = _desktop ? double.NaN : rect.Width / zoom;
+            AgentTile.Height = _desktop ? double.NaN : rect.Height / zoom;
+            if (_desktop && (AgentTile.LayoutTransform is not ScaleTransform transform ||
+                             transform.ScaleX != zoom || transform.ScaleY != zoom))
+                AgentTile.LayoutTransform = new ScaleTransform(zoom, zoom);
+            rects[PulseIndex] = rect;
+        }
         else
             rects[2].Offset(0, -88 * rects[2].Width / 316);
         return rects;
     }
 
-    internal void ArrangePreview(double? pulseScale = null)
+    internal void ArrangePreview(PulseSize? pulseSize = null)
     {
         if (_desktop || ActualWidth <= 0 || ActualHeight <= 0) return;
-        var rects = Placement(ActualWidth, ActualHeight, pulseScale);
-        if (AgentTile.Visibility == Visibility.Visible) Frost(AgentTile, rects[PulseIndex], 0, 0, 316, 182);
-        if (!pulseScale.HasValue)
+        var rects = Placement(ActualWidth, ActualHeight, pulseSize);
+        if (AgentTile.Visibility == Visibility.Visible)
+            Frost(AgentTile, rects[PulseIndex], 0, 0, AgentTile.Width, AgentTile.Height);
+        if (!pulseSize.HasValue)
         {
             Frost(CalendarTile, rects[1], 0, 0, 152);
             Frost(WeatherTile, rects[1], 164, 0, 152);
@@ -239,7 +257,7 @@ internal partial class Board : Canvas
         }
         for (var i = 0; i < Groups.Length; i++)
         {
-            if (pulseScale.HasValue && i != PulseIndex) continue;
+            if (pulseSize.HasValue && i != PulseIndex) continue;
             var group = Groups[i];
             var r = rects[i];
             SetLeft(group, r.X);
