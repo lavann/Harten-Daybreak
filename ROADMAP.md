@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.4.2
+## Shipped through 2.4.3
 
 | Version | What changed |
 | --- | --- |
@@ -50,6 +50,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.4.0 | [Arrange windows](README.md#arrange-windows) adds snapping, per-window undo, display selection and additional taskbars in both modes. |
 | 2.4.1 | The fixed sidebar and bottom taskbar meet at the corner as the Windows taskbar appears and hides. |
 | 2.4.2 | Daybreak Start follows the clicked taskbar button on its own display. |
+| 2.4.3 | Agent Pulse sorts conversations by recent activity and separates subagents and Guardian reviews. |
 
 ## Where we’re heading
 

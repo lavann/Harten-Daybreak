@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.4.3 - 2026-12-26
+
+### Fixed
+
+- Agent Pulse opens **Choose agents** with conversations and local feeds first. **Recent first** uses the latest recorded activity when available. You can also sort by oldest activity or name.
+- Codex subagents and automatic Guardian reviews have separate tabs. **Selected** shows your choices across tabs. Sorting, filtering and clearing the visible results preserve selections outside the filter. Your existing selection carries over.
+
+[Agent Pulse guide](https://github.com/lavann/Harten-Daybreak/blob/v2.4.3/README.md#agent-pulse-for-codex) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.4.3)
+
 ## 2.4.2 - 2026-12-26
 
 ### Fixed

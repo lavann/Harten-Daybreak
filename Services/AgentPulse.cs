@@ -10,9 +10,12 @@ namespace Daybreak;
 
 internal sealed record ThreadChoice(string Id, string Name, DateTimeOffset? Updated)
 {
-    // The same title can refer to different conversations. Put a short, distinct
-    // identifier first so a clipped label still distinguishes the targets.
-    internal static ThreadChoice[] ForPicker(IEnumerable<ThreadChoice> source)
+    internal ThreadKind Kind { get; init; }
+    internal DateTimeOffset? Written { get; init; } = Updated;
+
+    // Keep a visible prefix in narrow lists. The full picker puts the name
+    // first so large groups of duplicates don't look like a numbered queue.
+    internal static ThreadChoice[] ForPicker(IEnumerable<ThreadChoice> source, bool suffix = false)
     {
         var choices = source.DistinctBy(a => a.Id).Select(a => a with
         {
@@ -23,8 +26,13 @@ internal sealed record ThreadChoice(string Id, string Name, DateTimeOffset? Upda
         {
             if (group.Count() == 1) continue;
             int number = 0;
+            var endings = group.ToLookup(a => a.Id[^Math.Min(6, a.Id.Length)..]);
             foreach (var item in group.OrderBy(a => a.Id, StringComparer.Ordinal))
-                labels[item.Id] = $"{++number} · {item.Id[^Math.Min(6, item.Id.Length)..]} · {item.Name}";
+            {
+                var end = item.Id[^Math.Min(6, item.Id.Length)..];
+                labels[item.Id] = suffix ? $"{item.Name} · {(endings[end].Count() == 1 ? end : item.Id)}" :
+                    $"{++number} · {end} · {item.Name}";
+            }
         }
         for (int i = 0; i < choices.Length; i++)
             if (labels.TryGetValue(choices[i].Id, out var label)) choices[i] = choices[i] with { Name = label };
@@ -75,13 +83,14 @@ internal sealed class AgentPulse
     }
 
     internal IReadOnlyList<ThreadChoice> Choices() =>
-        Discover(true).Values.Select(x => x.Choice).OrderByDescending(x => x.Updated).ToArray();
+        Discover(true, picker: true).Values.Select(x => x.Choice)
+            .OrderByDescending(x => x.Updated).ThenByDescending(x => x.Written).ToArray();
 
     private static bool LocalFolder(string path) =>
         Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal) &&
         Directory.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
 
-    private Dictionary<string, Source> Discover(bool names)
+    private Dictionary<string, Source> Discover(bool names, bool picker = false)
     {
         var result = new Dictionary<string, Source>();
         string root = Path.Combine(_home, "sessions");
@@ -118,15 +127,30 @@ internal sealed class AgentPulse
             RecurseSubdirectories = true, MaxRecursionDepth = 5, IgnoreInaccessible = true,
             AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System
         };
+        var buffer = picker ? new byte[SessionMetadata.Limit] : null;
         foreach (var file in new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", options))
         {
             var stem = Path.GetFileNameWithoutExtension(file.Name);
             if (stem.Length < 44 || !Guid.TryParseExact(stem[^36..], "D", out var uuid)) continue;
             var id = uuid.ToString();
             var name = titles.GetValueOrDefault(id, "Thread " + id[..8]);
-            var updated = new DateTimeOffset(file.LastWriteTimeUtc);
-            if (!result.TryGetValue(id, out var previous) || previous.Choice.Updated < updated)
-                result[id] = new Source(file.FullName, new ThreadChoice(id, name, updated));
+            var choice = new ThreadChoice(id, name, new DateTimeOffset(file.LastWriteTimeUtc));
+            if (buffer != null)
+            {
+                try
+                {
+                    if ((File.GetAttributes(file.FullName) & FileAttributes.ReparsePoint) != 0) continue;
+                    using var stream = OpenShared(file.FullName);
+                    choice = SessionMetadata.Describe(stream, choice, buffer);
+                    if (choice.Kind == ThreadKind.Guardian && !titles.ContainsKey(id))
+                        choice = choice with { Name = "Guardian review" };
+                }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+                { /* Keep the indexed name and modification time if the writer is busy. */ }
+            }
+            if (!result.TryGetValue(id, out var previous) || previous.Choice.Updated < choice.Updated ||
+                (previous.Choice.Updated == choice.Updated && previous.Choice.Written < choice.Written))
+                result[id] = new Source(file.FullName, choice);
         }
         return result;
     }

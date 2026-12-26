@@ -535,9 +535,13 @@ Follow up to 100 agents across Codex and local feeds. The tile shows totals abov
 **Codex** needs at least one conversation saved locally under your Windows account. No API key, hooks or plugins are required. If the picker is empty, start a local Codex conversation and reopen the picker. If you use a custom `CODEX_HOME`, start Daybreak with the same local directory configured.
 
 1. Press **Ctrl+P** in Preview to choose agents the first time. Once configured, **Ctrl+P** opens the activity list. Select **Choose agents** there to edit the selection. The sunrise tray menu also has **Choose agents**, and Settings has **Agent Pulse → Choose agents**.
-2. Search for a name and select threads individually or in bulk. Each selection uses a unique thread ID, so renaming a thread keeps it selected. Threads without a local title use a short ID.
+2. **Threads** opens with conversations and local feeds sorted by **Recent first**. Use the menu beside search for **Oldest first** or **Name A–Z**. Search by name and select rows individually or in the order shown. Each selection uses a unique ID, so renaming a thread keeps it selected.
 3. Select **Private display** for counts only, particularly when sharing your screen. The picker itself shows titles so you can choose threads.
-4. Choose **Save**. If you opened the picker from Settings, also choose **Save settings**. Use **Clear** and save to disable the widget.
+4. Choose **Save**. If you opened the picker from Settings, also choose **Save settings**. **Clear shown** affects only visible matches. To disable Pulse, clear the search field, choose **Selected → Clear all** and save.
+
+**Selected** shows your choices across tabs. **Subagents** lists helpers started by other conversations. **Reviews** lists automatic [Codex Guardian checks](https://github.com/openai/codex/blob/main/codex-rs/core/src/guardian/review.rs) of proposed actions for risk and authorisation. The count represents review sessions. It doesn't indicate how many approvals need your attention. **All** searches across all categories.
+
+![Agent Pulse thread picker with example conversations sorted by recent activity](docs/thread-picker.png)
 
 Pulse checks files roughly every six seconds and refreshes the list of local names about once a minute. You can start the application directly in desktop mode with `Harten.Daybreak.exe --desktop`.
 
@@ -567,7 +571,9 @@ Updates are short excerpts of visible assistant messages. If the most recent tur
 
 ### Local data and compatibility
 
-Pulse uses the local `sessions` directory and optional `session_index.jsonl` under `CODEX_HOME`, defaulting to `%USERPROFILE%\.codex`. It discovers local rollout files by ID. For current status it reads up to the last 1 MiB of each selected changed file and caches a small result in memory. [Question tracking](#how-daybreak-tracks-replies) separately follows new records. The layout and event formats are implementation details that may change across Codex versions. Archived, cloud-only and unsaved sessions without local rollouts are outside its scope.
+Pulse uses the local `sessions` directory and optional `session_index.jsonl` under `CODEX_HOME`, defaulting to `%USERPROFILE%\.codex`. When you open **Choose agents**, Daybreak reads up to 64 KiB at each end of each local session file to identify the session type and latest complete event timestamp. Unknown types stay visible in **Threads**. If no timestamp is available, Daybreak uses the file’s modification time.
+
+For current status Pulse reads up to the last 1 MiB of each selected changed file and caches a small result in memory. [Question tracking](#how-daybreak-tracks-replies) separately follows new records. The layout and event formats are implementation details that may change across Codex versions. Archived, cloud-only and unsaved sessions without local rollouts are outside its scope.
 
 Daybreak saves the selection, privacy preference and widget dimensions in the existing settings file. Monitoring reads local files and does not make model requests. The [answer dialog](#answer-from-my-attention) uses Codex’s local app server for deliberate sends and queue checks. Daybreak does not edit Codex session files. The reader excludes prompts, reasoning and tool output from display. Filters reduce common sensitive text in excerpts, but titles and assistant messages can still contain confidential information. The answer dialog shows the original question and suggested choices. Use **Private display** to hide individual activity.
 

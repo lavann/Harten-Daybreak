@@ -4,6 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -29,8 +30,8 @@ internal sealed class PulseSetup : Window
         if (owner?.IsVisible == true) Owner = owner;
         ShowInTaskbar = Owner is null;
         WindowStartupLocation = Owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
-        Width = Math.Min(590, SystemParameters.WorkArea.Width);
-        Height = Math.Min(665, SystemParameters.WorkArea.Height);
+        Width = Math.Min(650, SystemParameters.WorkArea.Width);
+        Height = Math.Min(700, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(450, Width);
         MinHeight = Math.Min(505, Height);
         UseLayoutRounding = true;
@@ -39,7 +40,7 @@ internal sealed class PulseSetup : Window
         Foreground = Ink;
         Background = Theme.Surface;
 
-        var root = new DockPanel();
+        var root = new DockPanel { Background = Background };
         Content = root;
         Place(root, new Border { Height = 5, Background = Accent }, Dock.Top);
         var body = new DockPanel { Margin = new Thickness(22, 15, 22, 18) };
@@ -48,7 +49,11 @@ internal sealed class PulseSetup : Window
         var header = new StackPanel();
         Place(body, header, Dock.Top);
         header.Children.Add(new TextBlock { Text = "Agent Pulse", FontWeight = FontWeights.SemiBold, FontSize = 23 });
-        header.Children.Add(Hint("Choose local Codex threads and status feeds. Daybreak reads the selected activity and saves only IDs and your display preference. Local feed entries are read-only."));
+        var description = Hint("");
+        description.MinHeight = 36;
+        header.Children.Add(description);
+        var tabs = new WrapPanel { Margin = new Thickness(0, 10, 0, 0) };
+        header.Children.Add(tabs);
 
         var search = new TextBox
         {
@@ -62,14 +67,19 @@ internal sealed class PulseSetup : Window
         prompt.VerticalAlignment = VerticalAlignment.Center;
         prompt.IsHitTestVisible = false;
         var searchFrame = Frame(new Grid { Children = { search, prompt } });
-        searchFrame.Margin = new Thickness(0, 14, 0, 2);
+        var searchRow = new DockPanel { Margin = new Thickness(0, 10, 0, 2) };
+        var sortButton = Action("Recent first  ▾");
+        sortButton.ToolTip = "Sort the current list";
+        sortButton.MinWidth = 128;
+        AutomationProperties.SetName(sortButton, "Sort threads");
+        Place(searchRow, sortButton, Dock.Right);
         search.IsKeyboardFocusedChanged += (_, _) => searchFrame.BorderBrush = search.IsKeyboardFocused ? Accent : Line;
-        header.Children.Add(searchFrame);
+        searchRow.Children.Add(searchFrame);
+        header.Children.Add(searchRow);
 
         var tools = new DockPanel { Margin = new Thickness(0, 2, 0, 5) };
         var all = Action("Select all matching", compact: true);
-        var clear = Action("Clear", compact: true);
-        clear.ToolTip = "Clear every selection, including agents outside this search";
+        var clear = Action("Clear shown", compact: true);
         var count = Hint("");
         count.VerticalAlignment = VerticalAlignment.Center;
         count.Margin = new Thickness(0);
@@ -90,7 +100,9 @@ internal sealed class PulseSetup : Window
         _privacy.FontWeight = FontWeights.SemiBold;
         _privacy.VerticalContentAlignment = VerticalAlignment.Center;
         footer.Children.Add(_privacy);
-        footer.Children.Add(Hint("Show only counts in Pulse. Hide agent names, links and messages."));
+        var privacyHint = Hint("Show only counts in Pulse. Hide agent names, links and messages.");
+        _privacy.ToolTip = privacyHint.Text;
+        footer.Children.Add(privacyHint);
 
         var actions = new DockPanel { Margin = new Thickness(0, 15, 0, 0) };
         var cancel = Action("Cancel");
@@ -101,7 +113,7 @@ internal sealed class PulseSetup : Window
         save.IsDefault = true;
         Place(actions, save, Dock.Right);
         Place(actions, cancel, Dock.Right);
-        var off = Hint("Save with no agents selected to turn off Agent Pulse.");
+        var off = Hint("Save an empty selection to turn off Pulse.");
         off.Margin = new Thickness(0, 0, 10, 0);
         off.VerticalAlignment = VerticalAlignment.Center;
         actions.Children.Add(off);
@@ -118,40 +130,96 @@ internal sealed class PulseSetup : Window
 
         // Preserve selections outside the current filter, even if a thread is temporarily unavailable.
         var ids = selected.ToHashSet(StringComparer.Ordinal);
-        var available = ThreadChoice.ForPicker(choices).ToList();
+        var available = ThreadChoice.ForPicker(choices, suffix: true).ToList();
         var missing = ids.Except(available.Select(choice => choice.Id)).ToArray();
+        var view = ThreadView.Threads;
+        var order = ThreadSort.Recent;
+        var filters = new Dictionary<ThreadView, Button>();
+        var totals = available.GroupBy(c => c.Kind).ToDictionary(g => g.Key, g => g.Count());
         bool filtering = false;
+        foreach (var category in Enum.GetValues<ThreadView>())
+        {
+            var tab = Action(category.ToString(), compact: true);
+            tab.Margin = new Thickness(0, 2, 4, 2);
+            tab.Padding = new Thickness(9, 8, 9, 8);
+            AutomationProperties.SetName(tab, category.ToString());
+            tab.Click += (_, _) => { view = category; Filter(); };
+            filters.Add(category, tab);
+            tabs.Children.Add(tab);
+        }
+        var sortMenu = new ContextMenu { Background = Theme.Card, Foreground = Ink, PlacementTarget = sortButton,
+            Placement = PlacementMode.Bottom };
+        foreach (var (key, text) in new[] { (ThreadSort.Recent, "Recent first"), (ThreadSort.Oldest, "Oldest first"), (ThreadSort.Name, "Name A–Z") })
+        {
+            var item = new MenuItem { Header = text, Tag = key, MinHeight = 34 };
+            item.Click += (_, _) => { order = key; sortButton.Content = text + "  ▾"; Filter(); };
+            sortMenu.Items.Add(item);
+        }
+        sortButton.ContextMenu = sortMenu;
+        sortMenu.Opened += (_, _) =>
+        {
+            foreach (MenuItem option in sortMenu.Items) option.IsChecked = (ThreadSort)option.Tag == order;
+        };
+        sortButton.Click += (_, _) => sortMenu.IsOpen = true;
+        bool ClearAll() => view == ThreadView.Selected && string.IsNullOrWhiteSpace(search.Text);
 
         void RefreshCount()
         {
             int unavailable = missing.Count(ids.Contains);
+            foreach (var (key, tab) in filters)
+            {
+                int total = key switch
+                {
+                    ThreadView.Selected => ids.Count,
+                    ThreadView.Reviews => totals.GetValueOrDefault(ThreadKind.Guardian),
+                    ThreadView.Subagents => totals.GetValueOrDefault(ThreadKind.Subagent),
+                    ThreadView.All => available.Count,
+                    _ => totals.GetValueOrDefault(ThreadKind.Conversation)
+                };
+                tab.Content = body.ActualWidth < 510 ? key.ToString() : $"{key}  {total:N0}";
+                tab.ToolTip = $"{key}  {total:N0}";
+                tab.Background = key == view ? Theme.Accent : Theme.Soft;
+                tab.Foreground = key == view ? Theme.AccentInk : Ink;
+                AutomationProperties.SetItemStatus(tab, key == view ? "Selected" : "");
+            }
             count.Text = unavailable == 0
                 ? $"{ids.Count:N0} selected · {threads.Items.Count:N0} shown"
                 : $"{ids.Count:N0} selected · {unavailable:N0} unavailable";
             int capacity = Math.Max(0, Limit - ids.Count);
             int unselected = threads.Items.Count - threads.SelectedItems.Count;
             all.IsEnabled = capacity > 0 && unselected > 0;
-            all.Content = unselected > capacity && capacity > 0 ? $"Select first {capacity}" : "Select all matching";
+            all.Content = unselected > capacity && capacity > 0 ? $"Select first {capacity}" : "Select all shown";
+            all.Visibility = view == ThreadView.Selected ? Visibility.Collapsed : Visibility.Visible;
             limit.Text = capacity == 0
                 ? "100 agents selected. Deselect one to add another."
-                : "Select up to 100 agents, with the newest matches first.";
+                : "Choose up to 100 agents across all tabs.";
             limit.Visibility = threads.Items.Count > Limit || unselected > capacity || capacity == 0
                 ? Visibility.Visible : Visibility.Collapsed;
             save.IsEnabled = ids.Count <= Limit;
-            clear.IsEnabled = ids.Count > 0;
+            clear.Content = ClearAll() ? "Clear all" : "Clear shown";
+            clear.IsEnabled = ClearAll() ? ids.Count > 0 : threads.SelectedItems.Count > 0;
         }
 
-        void Filter()
+        void Filter(bool reset = true)
         {
             string query = search.Text.Trim();
             prompt.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            var matches = available.Where(item => item.Name.Contains(query, StringComparison.OrdinalIgnoreCase)).ToList();
+            description.Text = view switch
+            {
+                ThreadView.Reviews => "Codex uses Guardian to check proposed actions for risk and permission. These reviews run automatically.",
+                ThreadView.Subagents => "Subagents are helpers started by another Codex conversation. Each has its own activity.",
+                ThreadView.Selected => "Your choices across all tabs. Deselect a row to stop following it.",
+                ThreadView.All => "All conversations, local feeds, subagents and Guardian reviews.",
+                _ => "Choose Codex conversations and local feeds. Recent first uses the latest recorded activity."
+            };
+            var matches = ThreadPicker.Visible(available, ids, view, order, query);
             filtering = true;
-            threads.Replace(matches, ids);
+            threads.Replace(matches, ids, reset);
             filtering = false;
             empty.Text = available.Count == 0
                 ? "Start a local Codex conversation or add agents.json in Daybreak’s settings folder."
-                : "No agents match this search.";
+                : query.Length > 0 ? "No matches in this tab. Try All." :
+                    view == ThreadView.Selected ? "No selected agents available." : "No entries in this tab.";
             empty.Visibility = matches.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             RefreshCount();
         }
@@ -171,6 +239,8 @@ internal sealed class PulseSetup : Window
                 }
             }
             RefreshCount();
+            if (view == ThreadView.Selected && e.RemovedItems.Count > 0)
+                Dispatcher.InvokeAsync(() => { if (view == ThreadView.Selected) Filter(reset: false); });
         };
         all.Click += (_, _) =>
         {
@@ -181,12 +251,26 @@ internal sealed class PulseSetup : Window
             }
             Filter();
         };
-        clear.Click += (_, _) => { ids.Clear(); threads.UnselectAll(); RefreshCount(); };
+        clear.Click += (_, _) =>
+        {
+            if (ClearAll()) ids.Clear();
+            else foreach (ThreadChoice choice in threads.Items) ids.Remove(choice.Id);
+            Filter();
+        };
         search.TextChanged += (_, _) => Filter();
         save.Click += (_, _) =>
         {
-            Selected.AddRange(available.Select(choice => choice.Id).Concat(missing).Where(ids.Contains));
+            Selected.AddRange(ThreadPicker.SaveOrder(selected, available, ids));
             DialogResult = true;
+        };
+        body.SizeChanged += (_, e) =>
+        {
+            bool compact = e.NewSize.Height < 540;
+            privacyHint.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            _privacy.Content = compact ? "Private display · counts only" : "Private display";
+            footer.Margin = new Thickness(0, compact ? 6 : 13, 0, 0);
+            actions.Margin = new Thickness(0, compact ? 6 : 15, 0, 0);
+            if (e.WidthChanged) RefreshCount();
         };
         Filter();
         Loaded += (_, _) => search.Focus();
@@ -211,11 +295,15 @@ internal sealed class PulseSetup : Window
             AutomationProperties.SetName(this, "Available agents");
         }
 
-        internal void Replace(List<ThreadChoice> matches, HashSet<string> ids)
+        internal void Replace(List<ThreadChoice> matches, HashSet<string> ids, bool reset)
         {
             ItemsSource = matches;
             SetSelectedItems(matches.Where(item => ids.Contains(item.Id)));
-            if (matches.Count > 0) ScrollIntoView(matches[0]);
+            if (reset && matches.Count > 0)
+                Dispatcher.InvokeAsync(() =>
+                {
+                    if (ReferenceEquals(ItemsSource, matches)) ScrollIntoView(matches[0]);
+                }, System.Windows.Threading.DispatcherPriority.Loaded);
         }
 
         protected override void PrepareContainerForItemOverride(DependencyObject element, object item)
@@ -233,7 +321,14 @@ internal sealed class PulseSetup : Window
                 RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(ScrollContentPresenter), 1)
             });
             string name = thread.Name.ReplaceLineEndings(" ");
-            row.ToolTip = $"{name}\n{thread.Id}";
+            string source = thread.Kind switch
+            {
+                ThreadKind.Guardian => "Guardian review · automatic action check",
+                ThreadKind.Subagent => "Codex subagent",
+                _ => thread.Id.Contains(':') ? "Local status feed" : "Codex conversation"
+            };
+            row.ToolTip = $"{name}\n{source}\n{thread.Id}";
+            AutomationProperties.SetHelpText(row, source);
             AutomationProperties.SetName(row, name);
             var check = new CheckBox
             {

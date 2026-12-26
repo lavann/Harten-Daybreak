@@ -51,6 +51,7 @@ try
     ProcessListChecks.Run(Expect);
     CheckWallpaper();
     PulseChecks.Run(folder, Expect);
+    ThreadPickerChecks.Run(folder, Expect);
     AgentProviderChecks.Run(folder, Expect);
     AttentionSourceChecks.Run(folder, Expect);
     AttentionChecks.Run(folder, Expect);
