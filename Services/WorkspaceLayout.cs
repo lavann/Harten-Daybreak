@@ -27,7 +27,7 @@ internal static class WorkspaceLayout
         return new WorkspaceBounds(x.Start, y.Start, x.Size, y.Size);
     }
 
-    private static (int Start, int Size) MapAxis(int start, int size, int oldOrigin, int oldSize,
+    internal static (int Start, int Size) MapAxis(int start, int size, int oldOrigin, int oldSize,
         int newOrigin, int newSize)
     {
         // Move an overhanging window back inside before scaling. Only shrink a

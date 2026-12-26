@@ -7,6 +7,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
@@ -32,7 +33,8 @@ internal sealed class DesktopTaskbar : Window
     private readonly TextBlock _time = Label("", 14), _date = Label("", 11, Theme.BarMuted);
     private readonly TextBlock _number = Label("", 10, Theme.Bar);
     private readonly Border _badge;
-    private readonly Button _picker, _back, _forward, _tray, _bell, _clock;
+    private readonly Button _picker, _back, _forward, _tray, _bell, _clock, _keyboard;
+    private bool _showKeyboard;
     private readonly StackPanel _sensors = Row();
     private string? _active;
     private bool _released;
@@ -42,9 +44,15 @@ internal sealed class DesktopTaskbar : Window
     internal event Action? Failed;
     internal event Action? PlacementChanged;
     internal bool Reserved => _shell.IsRegistered;
+    internal int NativeLiftPixels => _shell.NativeLiftPixels;
+    internal event Action? VisualPositionChanged;
+    internal string? Device { get; }
 
-    internal DesktopTaskbar()
+    internal DesktopTaskbar() : this(null) { }
+
+    internal DesktopTaskbar(string? device)
     {
+        Device = device;
         Title = "Taskbar · Harten Daybreak";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
@@ -78,6 +86,8 @@ internal sealed class DesktopTaskbar : Window
         _brand.Margin = _files.Margin = new Thickness(8, 0, 1, 0);
         left.Children.Add(ActionButton(Row(logo, _brand), "Daybreak Start", "search"));
         left.Children.Add(ActionButton(Row(Glyph("\uE8B7", Theme.BarWarm), _files), "Daybreak Files", "daybreak-files"));
+        var arrange = ActionButton(Glyph("\uE89F", Theme.BarCool), "Arrange windows", "arrange");
+        left.Children.Add(arrange);
         _count.Margin = new Thickness(6, 0, 0, 0);
         _picker = ActionButton(Row(Glyph("\uE7C4", Theme.BarAccent), _count), "Open windows");
         _picker.Click += (_, _) => Selected?.Invoke(null);
@@ -108,6 +118,9 @@ internal sealed class DesktopTaskbar : Window
         _lane.Children.Add(_forward);
         _lane.SizeChanged += (_, _) => ArrangeLane();
 
+        _keyboard = ActionButton(Glyph("\uE765", Theme.BarInk, 19), "Show Windows On-Screen Keyboard", "osk");
+        _keyboard.Visibility = Visibility.Collapsed;
+        right.Children.Add(_keyboard);
         _sensors.Children.Add(Glyph("\uE774", Theme.BarInk, 17));
         _sensors.Children.Add(Glyph("\uE767", Theme.BarInk, 17));
         _tray = ActionButton(Row(Glyph("\uE70E", Theme.BarInk, 14), _sensors), "Daybreak tray", "daybreak-tray");
@@ -128,24 +141,45 @@ internal sealed class DesktopTaskbar : Window
         right.Children.Add(_clock);
         SetUnread(0);
         SetClock(DateTime.Now);
-        var hide = new MenuItem { Header = "Hide Daybreak taskbar" };
-        hide.Click += (_, _) => Command?.Invoke("toggle-taskbar", null);
-        ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { hide } };
+        var arrangeItem = new MenuItem { Header = "Arrange windows" };
+        arrangeItem.Click += (_, _) => Command?.Invoke("arrange", arrange);
+        var hide = new MenuItem { Header = device == null ? "Hide Daybreak taskbar" : "Hide secondary taskbars" };
+        hide.Click += (_, _) => HideRequested();
+        ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { arrangeItem, hide } };
         root.SizeChanged += (_, e) =>
         {
             _brand.Visibility = _files.Visibility = e.NewSize.Width >= 630 ? Visibility.Visible : Visibility.Collapsed;
+            arrange.Visibility = e.NewSize.Width >= 480 ? Visibility.Visible : Visibility.Collapsed;
             _sensors.Visibility = e.NewSize.Width >= 530 ? Visibility.Visible : Visibility.Collapsed;
+            _keyboard.Visibility = _showKeyboard && e.NewSize.Width >= 560 ? Visibility.Visible : Visibility.Collapsed;
             _date.Visibility = e.NewSize.Width >= 400 ? Visibility.Visible : Visibility.Collapsed;
         };
-        _shell = new ShellBar(this, false, false, HeightDip, bottom: true);
+        _shell = new ShellBar(this, false, false, HeightDip, bottom: true, device: device);
         _shell.Failed += () => Failed?.Invoke();
         _shell.PlacementChanged += () => PlacementChanged?.Invoke();
+        _shell.VisualPositionChanged += () => VisualPositionChanged?.Invoke();
+        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(KeyboardMouseActivate);
         Closed += (_, _) => _shell.Dispose();
+    }
+
+    internal void KeyboardStatus(bool enabled, bool visible)
+    {
+        _showKeyboard = enabled;
+        _keyboard.Visibility = enabled && ActualWidth >= 574 ? Visibility.Visible : Visibility.Collapsed;
+        _keyboard.Background = visible ? Theme.BarAlt : Brushes.Transparent;
+        Describe(_keyboard, visible ? "Windows On-Screen Keyboard is visible" : "Show Windows On-Screen Keyboard");
+    }
+
+    private nint KeyboardMouseActivate(nint hwnd, int message, nint w, nint l, ref bool handled)
+    {
+        if (message != 0x21 || !_keyboard.IsMouseOver) return 0;
+        handled = true;
+        return 3; // MA_NOACTIVATE keeps keyboard input in the current app.
     }
 
     internal void Start()
     {
-        var area = SystemParameters.WorkArea;
+        var area = Device == null ? SystemParameters.WorkArea : _shell.WorkArea(this);
         Left = area.Left;
         Top = area.Bottom - HeightDip;
         Width = area.Width;
@@ -154,6 +188,7 @@ internal sealed class DesktopTaskbar : Window
     }
 
     internal void RefreshPlacement() => _shell.RequestRefresh();
+    internal Rect TrayArea(Visual reference) => _shell.WorkArea(reference);
 
     internal void Release()
     {
@@ -172,8 +207,11 @@ internal sealed class DesktopTaskbar : Window
         base.OnClosing(e);
         if (_released) return;
         e.Cancel = true;
-        Command?.Invoke("toggle-taskbar", null);
+        HideRequested();
     }
+
+    private void HideRequested() =>
+        Command?.Invoke(Device == null ? "toggle-taskbar" : "toggle-extra-taskbars", null);
 
     internal void SetClock(DateTime now)
     {

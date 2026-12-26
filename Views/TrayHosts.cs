@@ -68,13 +68,17 @@ internal sealed partial class CommandBar
         count => { _strip.SetUnread(count); SetTaskbarUnread(count); },
         () => _profile.PulsePrivate || _profile.PrivateWindows, saveQuiet);
         _deskTray.Closed += DelayHide;
+        _deskTray.Closed += ResetTrayDevice;
         _deskTray.ReadingsChanged += state =>
-            _taskbar?.SetSystemStatus(state.AudioLabel, state.Network, state.Battery);
+            SetTaskbarStatus(state.AudioLabel, state.Network, state.Battery);
     }
 
     private Rect TrayArea()
     {
+        if (SecondaryTrayArea() is Rect extra) return extra;
         var area = SystemParameters.WorkArea;
+        if (_taskbar is { NativeLiftPixels: > 0 } bar)
+            area.Height = Math.Max(1, area.Height - bar.NativeLiftPixels / System.Windows.Media.VisualTreeHelper.GetDpi(bar).DpiScaleY);
         if (AutoHide && _shown && area.Width > BarWidth)
         {
             if (!Right) area.X += BarWidth;
@@ -88,7 +92,7 @@ internal sealed partial class CommandBar
         if (_closing || _deskTray == null) return;
         _switcher?.Close();
         _panel?.Close();
-        if (TaskbarTrayAnchor == null) Reveal(true);
+        if (TaskbarTrayAnchor == null) { ResetTrayDevice(); Reveal(true); }
         _collapse.Stop();
         _deskTray.Toggle(alerts, TaskbarTrayAnchor ?? _strip.TrayAnchor);
     }

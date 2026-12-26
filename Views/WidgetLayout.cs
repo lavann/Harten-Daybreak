@@ -14,7 +14,7 @@ internal sealed record WidgetArea(string? Device, Rect Bounds)
     {
         if (saved == null) return original;
         double x = area.X + saved.X * (area.Width - original.Width);
-        double y = area.Y + saved.Y * (area.Height - original.Height);
+        double y = saved.RestoreTop(original.Top, area.Top, area.Height - original.Height);
         if (anchor is Point bottomRight)
         {
             x = bottomRight.X - original.Width;
@@ -164,9 +164,15 @@ public partial class App
         if (!cancelled && move.Current.Location != move.Start.Location)
         {
             var screen = WidgetArea.Best(move.Screens, move.Current);
-            var key = _board.Groups[move.Index].Name;
+            var widget = _board.Groups[move.Index];
             var frame = WidgetArea.Clamp(screen.Bounds, move.Current);
-            Commit(_profile.WithPosition(key, screen.Remember(frame)));
+            var position = screen.Remember(frame);
+            FrameworkElement? peer = widget == _board.CalendarTile ? _board.WeatherPanel :
+                widget == _board.WeatherPanel ? _board.CalendarTile : null;
+            if (peer != null)
+                position = position.AlignTop(frame.Top, Frame(Array.IndexOf(_board.Groups, peer)).Top,
+                    _profile.Position(peer.Name));
+            Commit(_profile.WithPosition(widget.Name, position));
         }
         if (Desktop)
         {

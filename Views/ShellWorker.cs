@@ -215,6 +215,8 @@ internal static class ShellWorker
             if (apps.Count != 1 || apps.Check("notepad", minimised: true) != 0)
                 throw new InvalidOperationException();
             signals.FilesExercised.Set();
+            await ExerciseArrange(view, apps, name, stage);
+            signals.Arranged.Set();
         }
         stage(0);
         switch (scenario)
@@ -242,6 +244,92 @@ internal static class ShellWorker
                 signals.Disconnected.Set();
                 break;
         }
+    }
+
+    private static async Task ExerciseArrange(ShellHome view, TrialApps apps, string desktop, Action<int> stage)
+    {
+        static void Press(Button button)
+        {
+            if (!button.IsVisible || !button.IsEnabled) throw new InvalidOperationException();
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        async Task Until(Func<bool> predicate)
+        {
+            for (int i = 0; i < 60; i++)
+            {
+                await Task.Delay(60);
+                if (!TrialDesktop.Active(desktop)) throw new InvalidOperationException();
+                if (predicate()) return;
+            }
+            throw new TimeoutException();
+        }
+
+        stage(270);
+        if (!ShellTrial.Hosted || !TrialDesktop.Active(desktop)) throw new InvalidOperationException();
+        view.OpenTool("notepad");
+        await Until(() => apps.Check("notepad") == 0);
+        var editor = apps.Arrangeable().Single(a => a.Key == "notepad");
+        stage(271);
+        view.OpenTool("note");
+        await Until(() => view.Tool("note")?.IsVisible == true);
+        var note = view.Tool("note")!;
+        var second = new WindowInteropHelper(note).Handle;
+        var screen = view.ArrangeScreens().Single(s => s.Primary);
+        stage(272);
+        Press(view.ArrangeButton);
+        await Until(() => view.ArrangePanel?.IsVisible == true);
+        var panel = view.ArrangePanel!;
+        if (TrialDesktop.SurfaceStatus(desktop, new WindowInteropHelper(panel).Handle) != 0)
+            throw new InvalidOperationException();
+        stage(273);
+        panel.Drag.IsChecked = true;
+        panel.Drag.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (panel.Drag.IsChecked != true) throw new InvalidOperationException();
+        panel.Drag.IsChecked = false;
+        panel.Drag.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        async Task<WindowPose> Snap(nint hwnd, SnapZone zone, int step)
+        {
+            stage(step);
+            panel.Refresh(hwnd, screen.Device);
+            var row = panel.Selected ?? throw new InvalidOperationException();
+            if (row.Handle != hwnd) throw new InvalidOperationException();
+            var before = row.Inspect() ?? throw new InvalidOperationException();
+            var wanted = SnapLayout.Target(screen.Area, zone);
+            Press(panel.ZoneButton(zone));
+            stage(step + 1);
+            await Until(() => !panel.Working);
+            if (row.Inspect() is not { } pose || !WindowPlacement.Matches(pose, wanted, "Normal") ||
+                !panel.UndoButton.IsEnabled) throw new InvalidOperationException();
+            return before;
+        }
+        var beforeEditor = await Snap(editor.Handle, SnapZone.Left, 274);
+        var beforeNote = await Snap(second, SnapZone.Right, 276);
+        stage(278);
+        var left = SnapLayout.Target(screen.Area, SnapZone.Left);
+        if (WindowPlacement.Inspect(editor.Handle, () => apps.CanArrange(editor.Key, editor.Handle, editor.Pid))
+            is not { } first || !WindowPlacement.Matches(first, left, "Normal")) throw new InvalidOperationException();
+        // Bounds alone cannot establish that both applications are usable.
+        // Check an input point in each after moving the manager out of the way.
+        await Task.Delay(160);
+        panel.Hide();
+        stage(281);
+        await Until(() => TrialDesktop.SurfaceStatus(desktop, editor.Handle, editor.Pid) == 0);
+        stage(282);
+        await Until(() => TrialDesktop.SurfaceStatus(desktop, second) == 0);
+        panel.Show();
+        async Task Undo(nint hwnd, WindowPose before, int step)
+        {
+            stage(step);
+            panel.Refresh(hwnd);
+            Press(panel.UndoButton);
+            await Until(() => !panel.Working);
+            if (panel.Selected?.Inspect() is not { } pose || !WindowPlacement.Matches(pose, before.Bounds, before.State))
+                throw new InvalidOperationException();
+        }
+        await Undo(second, beforeNote, 279);
+        await Undo(editor.Handle, beforeEditor, 280);
+        panel.Close();
+        note.Close();
     }
 
     private static async Task ExerciseTray(ShellHome view, string desktop, Action<int> stage)

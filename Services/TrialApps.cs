@@ -51,6 +51,26 @@ internal sealed class TrialApps : IDisposable
 
     private bool CanAct(Instance app) => Live(app) && TrialDesktop.Active(_desktop);
 
+    // Only the registered main window of a live job member can appear in
+    // the picker. No desktop-wide enumeration or window title reads.
+    internal IReadOnlyList<(string Key, string Name, nint Handle, int Pid)> Arrangeable()
+    {
+        var result = new List<(string, string, nint, int)>();
+        foreach (var entry in Catalogue)
+        {
+            if (!_running.TryGetValue(entry.Key, out var app)) continue;
+            int pid = app.Process.Id;
+            if (CanArrange(entry.Key, app.Window, pid))
+                result.Add((entry.Key, entry.Name, app.Window, pid));
+        }
+        return result;
+    }
+
+    internal bool CanArrange(string key, nint handle, int pid) =>
+        !_stopped && handle != 0 && pid > 0 && _running.TryGetValue(key, out var app) &&
+        app.Window == handle && app.Process.Id == pid && app.Closing == 0 &&
+        CanAct(app) && IsWindowEnabled(handle) && !IsHungAppWindow(handle);
+
     internal void Open(string key)
     {
         if (_stopped || !TrialDesktop.Active(_desktop)) return;
@@ -197,6 +217,8 @@ internal sealed class TrialApps : IDisposable
     }
 
     [DllImport("user32.dll")] private static extern bool IsZoomed(nint window);
+    [DllImport("user32.dll")] private static extern bool IsWindowEnabled(nint window);
+    [DllImport("user32.dll")] private static extern bool IsHungAppWindow(nint window);
     internal int Check(string key, bool minimised = false)
     {
         if (!_running.TryGetValue(key, out var app) || !CanAct(app)) return 2;

@@ -345,6 +345,12 @@ public partial class App : Application
                 case "toggle-taskbar":
                     Commit(_profile with { ShowTaskbar = !_profile.ShowTaskbar });
                     break;
+                case "toggle-extra-taskbars":
+                    Commit(_profile with { ExtraTaskbars = !_profile.ExtraTaskbars });
+                    break;
+                case "arrange":
+                    _bar?.ShowArrange();
+                    break;
                 case "daybreak-tray": case "notifications":
                     if (_bar == null) OpenClassicTray(key == "notifications");
                     else _bar.ShowTray(key == "notifications");

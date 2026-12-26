@@ -11,6 +11,27 @@ namespace Daybreak;
 // Both screen edges therefore remain reachable when a display is resized.
 internal sealed record WidgetPosition(double X, double Y, string? Display = null, int Layer = 0)
 {
+    // The two square tiles share a design row. Keep a horizontal adjustment
+    // independent of that row's top when the desktop work area changes.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool UseDefaultTop { get; init; }
+
+    internal double RestoreTop(double original, double areaTop, double travel) =>
+        UseDefaultTop && Display == null ? original : areaTop + Y * travel;
+
+    internal WidgetPosition AlignTop(double dropped, double peerTop, WidgetPosition? peer)
+    {
+        // Only an explicit drop opts in. Unrelated custom placements and old
+        // profiles are never inferred to be aligned just because they are close.
+        if (Math.Abs(dropped - peerTop) > 5 ||
+            !string.Equals(Display, peer?.Display, StringComparison.OrdinalIgnoreCase))
+            return this with { UseDefaultTop = false };
+        if (peer == null || (Display == null && peer.UseDefaultTop))
+            return this with { UseDefaultTop = true };
+        // Equal-height tiles on the same display have identical travel.
+        return this with { Y = peer.Y, UseDefaultTop = false };
+    }
+
     internal bool Valid => X is >= 0 and <= 1 && Y is >= 0 and <= 1 &&
         Display is not { Length: > 256 } && Layer is >= 0 and <= 100;
 
@@ -31,6 +52,8 @@ internal sealed record Profile
     public bool BarRight { get; init; }
     public bool ShowRunningApps { get; init; } = true;
     public bool ShowTaskbar { get; init; }
+    public bool ExtraTaskbars { get; init; }
+    public bool ShiftSnap { get; init; }
     public bool QuietNotifications { get; init; }
     public bool WindowShortcut { get; init; } = true;
     public bool HideWindowTitles { get; init; }

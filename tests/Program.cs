@@ -16,6 +16,9 @@ try
     TaskbarSessionChecks.Run(folder, Expect);
     CheckWidgetPositions();
     WorkspaceLayoutChecks.Run(Expect);
+    SnapLayoutChecks.Run(Expect);
+    TaskbarClearanceChecks.Run(Expect);
+    WidgetAlignmentChecks.Run(folder, Expect);
     WorkPrioritiesChecks.Run(Expect);
     WorkProfileChecks.Run(folder, Expect);
     WorkspaceActivityChecks.Run(Expect);
@@ -160,6 +163,10 @@ void CheckProfiles()
     Expect(!classic.CommandCentre && !classic.BarAutoHide && !classic.BarRight, "existing installs keep Classic");
     Expect(!classic.AutoHideWindowsTaskbar, "existing profiles leave the Windows taskbar alone");
     Expect(!classic.ShowTaskbar && !classic.QuietNotifications, "old profiles preserve the existing layout and allow banners");
+    Expect(!classic.ExtraTaskbars && !classic.ShiftSnap, "existing profiles opt in separately to Shift snapping and secondary taskbars");
+    (classic with { CommandCentre = true, ShowTaskbar = true, ExtraTaskbars = true, ShiftSnap = true }).Save(folder);
+    Expect(Profile.Load(folder) is { ExtraTaskbars: true, ShiftSnap: true, ShowTaskbar: true },
+        "snap and secondary taskbar preferences survive a restart");
     (classic with { CommandCentre = true, ShowTaskbar = true, QuietNotifications = true, BarRight = true }).Save(folder);
     Expect(Profile.Load(folder) is { ShowTaskbar: true, QuietNotifications: true, BarRight: true, AutoHideWindowsTaskbar: false },
         "Daybreak taskbar and quiet mode persist independently of the Windows taskbar");

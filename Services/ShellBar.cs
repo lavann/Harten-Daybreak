@@ -2,11 +2,12 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
+using System.Windows.Media;
 using System.Windows.Threading;
 
 namespace Daybreak;
 
-// Each fixed bar owns an independent appbar reservation on the primary monitor.
+// Each fixed bar owns an independent appbar reservation on its monitor.
 // Auto-hide is a sidebar overlay and owns no shell edge.
 internal sealed class ShellBar : IDisposable
 {
@@ -18,10 +19,17 @@ internal sealed class ShellBar : IDisposable
     private const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 16;
 
     private readonly Window _window;
+    private readonly string? _device;
     private readonly bool _right, _autoHide, _bottom;
     private readonly double _thicknessDip;
     private readonly DispatcherTimer _refresh;
     private readonly DispatcherTimer _fullScreen;
+    private DispatcherTimer? _drawer;
+    private Bounds _baseline, _monitor;
+    private nint _nativeTray;
+    private uint _nativeOwner;
+    private long _animationUntil;
+    private bool _followingTray;
     private HwndSource? _source;
     private nint _handle;
     private int _callback, _taskbarCreated;
@@ -29,14 +37,18 @@ internal sealed class ShellBar : IDisposable
     private Bounds? _placed, _requested, _granted;
 
     internal event Action? PlacementChanged;
+    internal event Action? VisualPositionChanged;
+    internal int NativeLiftPixels { get; private set; }
+    internal event Action? DisplaysChanged;
     internal event Action? Failed;
     internal bool IsRegistered { get; private set; }
 
-    internal ShellBar(Window window, bool right, bool autoHide, double widthDip, bool bottom = false)
+    internal ShellBar(Window window, bool right, bool autoHide, double widthDip, bool bottom = false, string? device = null)
     {
         if (!double.IsFinite(widthDip) || widthDip <= 0)
             throw new ArgumentOutOfRangeException(nameof(widthDip));
         _window = window;
+        _device = device;
         _right = right;
         _autoHide = autoHide;
         _bottom = bottom;
@@ -99,9 +111,41 @@ internal sealed class ShellBar : IDisposable
         catch (InvalidOperationException) { Fail(); }
     }
 
+    // Resolve the device afresh. An unplugged display or one that became
+    // primary must never result in a second reservation on the primary.
+    private MonitorInfo Locate()
+    {
+        var result = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
+        if (_device == null)
+        {
+            if (!GetMonitorInfo(MonitorFromPoint(default, 1), ref result))
+                throw new InvalidOperationException("Windows could not locate the primary display.");
+            return result;
+        }
+        bool found = false;
+        EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
+        {
+            if (!GetMonitorInfo(monitor, ref result) || (result.Flags & 1) != 0 ||
+                !string.Equals(result.Device, _device, StringComparison.OrdinalIgnoreCase)) return true;
+            found = true;
+            return false;
+        }, 0);
+        if (!found) throw new InvalidOperationException("The requested secondary display is no longer available.");
+        return result;
+    }
+
+    internal Rect WorkArea(Visual reference)
+    {
+        var area = Locate().Work;
+        var dpi = VisualTreeHelper.GetDpi(reference);
+        return new Rect(area.Left / dpi.DpiScaleX, area.Top / dpi.DpiScaleY,
+            area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY);
+    }
+
     private void Place()
     {
         bool changed;
+        int oldLift = NativeLiftPixels;
         _placing = true;
         try
         {
@@ -114,9 +158,7 @@ internal sealed class ShellBar : IDisposable
                 _placed = null;
             }
 
-            var display = new MonitorInfo { Size = (uint)Marshal.SizeOf<MonitorInfo>() };
-            if (!GetMonitorInfo(MonitorFromPoint(default, 1), ref display))
-                throw new InvalidOperationException("Windows could not locate the primary display.");
+            var display = Locate();
             uint dpi = GetDpiForWindow(_handle);
             if (dpi == 0) throw new InvalidOperationException("The toolbar window is unavailable.");
             int size = Math.Max(1, (int)Math.Round((_autoHide && !_revealed ? 4 : _thicknessDip) * dpi / 96));
@@ -127,14 +169,16 @@ internal sealed class ShellBar : IDisposable
                 // visual trim back into the shell's reserved rectangle.
                 target.Left = Math.Max(target.Left, display.Work.Left);
                 target.Right = Math.Min(target.Right, display.Work.Right);
-                if (target.Bottom == display.Monitor.Bottom)
-                {
-                    var windows = new WindowsTaskbar();
-                    if (windows.Edge == TaskbarEdge.Bottom && windows.ReadAutoHide() == true)
-                        target.Bottom -= 2; // Keep the native reveal edge reachable.
-                }
+                var windows = new WindowsTaskbar();
+                bool automatic = windows.Edge == TaskbarEdge.Bottom && windows.ReadAutoHide() == true;
+                _baseline = target;
+                _monitor = display.Monitor;
+                WatchNativeTray(automatic && _device == null);
+                if (automatic) target = DrawerTarget();
+                NativeLiftPixels = _baseline.Top - target.Top;
             }
-            if (target.Width <= 0 || target.Height <= 0)
+            if (target.Width <= 0 || target.Height <= 0 ||
+                (_device != null && (target.Bottom > display.Monitor.Bottom || target.Top < display.Monitor.Top)))
                 throw new InvalidOperationException("Windows could not allocate space for the toolbar.");
 
             changed = _placed != target;
@@ -148,6 +192,84 @@ internal sealed class ShellBar : IDisposable
         }
         finally { _placing = false; }
         if (changed) PlacementChanged?.Invoke();
+        if (oldLift != NativeLiftPixels) VisualPositionChanged?.Invoke();
+    }
+
+    // ABM_GETTASKBARPOS describes the docked edge. Only the live Explorer
+    // window tells us how far its auto-hidden drawer currently extends.
+    private void WatchNativeTray(bool enabled)
+    {
+        _nativeTray = 0;
+        if (enabled)
+        {
+            nint shell = GetShellWindow(), tray = FindWindowW("Shell_TrayWnd", null);
+            if (shell != 0 && tray != 0 && GetWindowThreadProcessId(shell, out _nativeOwner) != 0 &&
+                GetWindowThreadProcessId(tray, out uint owner) != 0 && _nativeOwner == owner)
+                _nativeTray = tray;
+        }
+        if (_nativeTray == 0)
+        {
+            _drawer?.Stop();
+            return;
+        }
+        if (_drawer == null)
+        {
+            _drawer = new DispatcherTimer(DispatcherPriority.Background, _window.Dispatcher)
+                { Interval = TimeSpan.FromMilliseconds(80) };
+            _drawer.Tick += (_, _) => FollowNativeTray();
+        }
+        if (!_lowered) _drawer.Start();
+    }
+
+    private Bounds DrawerTarget()
+    {
+        WorkspaceBounds? native = null;
+        if (_nativeTray != 0)
+        {
+            if (GetWindowThreadProcessId(_nativeTray, out uint owner) == 0 || owner != _nativeOwner ||
+                !GetWindowRect(_nativeTray, out var rect))
+            {
+                // A recreated shell must be verified again before we follow it.
+                _drawer?.Stop();
+                _nativeTray = 0;
+                RequestRefresh();
+            }
+            else if (rect.Top < Math.Min(_baseline.Bottom, _monitor.Bottom - TaskbarClearance.RevealEdge) &&
+                IsWindowVisible(_nativeTray) && !IsIconic(_nativeTray) &&
+                DwmGetWindowAttribute(_nativeTray, 14, out uint cloaked, sizeof(uint)) == 0 && cloaked == 0)
+                native = rect.Pixels;
+        }
+        var result = TaskbarClearance.Resolve(_baseline.Pixels, _monitor.Pixels, native, true);
+        return new Bounds(result.Left, result.Top, result.Right, result.Bottom);
+    }
+
+    private void FollowNativeTray()
+    {
+        if (_disposed || _placing || _restart || _lowered || _nativeTray == 0 || !IsRegistered) return;
+        var target = DrawerTarget();
+        if (_placed != target)
+        {
+            // This is a visual translation only. Do not re-negotiate the work
+            // area, send a synthetic activation or reorder either toolbar.
+            _followingTray = true;
+            try
+            {
+                if (!SetWindowPos(_handle, 0, target.Left, target.Top, target.Width, target.Height, NoActivate | NoZOrder))
+                {
+                    RequestRefresh();
+                    return;
+                }
+            }
+            finally { _followingTray = false; }
+            _placed = target;
+            NativeLiftPixels = _baseline.Top - target.Top;
+            _animationUntil = Environment.TickCount64 + 400;
+            VisualPositionChanged?.Invoke();
+        }
+        // Track a slide smoothly. At rest the check is just the native owner
+        // and rectangle. No timer runs on a fixed Windows taskbar or sidebar.
+        var interval = TimeSpan.FromMilliseconds(Environment.TickCount64 < _animationUntil ? 16 : 80);
+        if (_drawer != null && _drawer.Interval != interval) _drawer.Interval = interval;
     }
 
     private Bounds Reserve(MonitorInfo display, int size)
@@ -166,6 +288,9 @@ internal sealed class ShellBar : IDisposable
         data.Rect = display.Monitor;
         if (SHAppBarMessage(AbmQueryPos, ref data) == 0)
             throw new InvalidOperationException("Explorer could not determine the available toolbar area.");
+        if (_device != null && (data.Rect.Left < display.Monitor.Left || data.Rect.Right > display.Monitor.Right ||
+            data.Rect.Top < display.Monitor.Top || data.Rect.Bottom > display.Monitor.Bottom))
+            throw new InvalidOperationException("Explorer returned a different taskbar display.");
         // QUERYPOS subtracts the taskbar and neighbouring appbars. Only then set
         // the inner edge, even if an existing left-side taskbar is wider than us.
         data.Rect = Slice(data.Rect, size, _right, _bottom);
@@ -202,16 +327,20 @@ internal sealed class ShellBar : IDisposable
         {
             _restart = true;
             _refresh.Start();
+            DisplaysChanged?.Invoke();
         }
         else if (message is WmDisplayChange or WmDpiChanged ||
             (message == WmSettingChange && !_placing && wParam is 0 or 0x2F)) // SPI_SETWORKAREA
+        {
             _refresh.Start();
+            if (message is WmDisplayChange or WmDpiChanged) DisplaysChanged?.Invoke();
+        }
         else if (IsRegistered && message == _callback)
         {
             if (wParam == AbnFullscreenApp) Lower(lParam != 0);
             else if (!_placing && wParam is AbnStateChange or AbnPosChanged) _refresh.Start();
         }
-        else if (IsRegistered && !_notifying && message is WmActivate or WmWindowPosChanged)
+        else if (IsRegistered && !_notifying && !_followingTray && message is WmActivate or WmWindowPosChanged)
         {
             _notifying = true;
             try
@@ -240,6 +369,8 @@ internal sealed class ShellBar : IDisposable
     {
         if (_lowered == lower) return;
         _lowered = lower;
+        if (lower) _drawer?.Stop();
+        else if (_nativeTray != 0) _drawer?.Start();
         if (!_autoHide)
         {
             if (lower) _fullScreen.Start();
@@ -272,6 +403,7 @@ internal sealed class ShellBar : IDisposable
         _disposed = true;
         _refresh.Stop();
         _fullScreen.Stop();
+        _drawer?.Stop();
         if (_source is { IsDisposed: false }) _source.RemoveHook(WindowMessage);
         _source = null;
         Unregister();
@@ -290,14 +422,16 @@ internal sealed class ShellBar : IDisposable
     {
         internal readonly int Width => Right - Left;
         internal readonly int Height => Bottom - Top;
+        internal readonly WorkspaceBounds Pixels => new(Left, Top, Width, Height);
     }
 
-    [StructLayout(LayoutKind.Sequential)]
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct MonitorInfo
     {
         public uint Size;
         public Bounds Monitor, Work;
         public uint Flags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -314,8 +448,17 @@ internal sealed class ShellBar : IDisposable
     [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int RegisterWindowMessage(string name);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+    private delegate bool MonitorCallback(nint monitor, nint dc, nint clip, nint arg);
+    [DllImport("user32.dll")] private static extern bool EnumDisplayMonitors(nint dc, nint clip, MonitorCallback callback, nint arg);
     [DllImport("user32.dll")] private static extern nint MonitorFromPoint(NativePoint point, uint fallback);
     [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint window);
+    [DllImport("user32.dll")] private static extern nint GetShellWindow();
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint FindWindowW(string kind, string? title);
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
+    [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out uint value, int size);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Bounds rect);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 }

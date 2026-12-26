@@ -4,6 +4,22 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.4.0 - 2026-12-26
+
+### Added
+
+- Open **Arrange windows** from the Command Centre taskbar, Start or sidebar menu, or from the independent shell. Select a window and display, then snap to one of 15 zones, centre, minimise, maximise, restore or move between monitors. **Undo** restores the last placement for that window.
+- Enable **Shift-drag to snap** to preview halves, corners or the full usable display when dragging a title bar. It starts off. Normal Windows shortcuts stay available.
+- Command Centre can add a taskbar to each additional display in Settings. The independent VM desktop adds a background and controls to each connected screen. Primary recovery controls stay available.
+- When the bottom taskbar is visible, the right sidebar focuses on Codex. Open Agent Pulse, My Attention or a selected thread directly. The On-Screen Keyboard moves to the taskbar. Hiding the taskbar brings back the full sidebar.
+
+### Fixed
+
+- The Daybreak bottom taskbar moves above the primary Windows auto-hide taskbar while it is visible, then returns without resizing your work area.
+- Drop the calendar or weather tile within five logical pixels of the other’s top edge to align them. The aligned row survives layout changes. Drag farther away to place the tile independently.
+
+[Window management guide](https://github.com/lavann/Harten-Daybreak/blob/v2.4.0/README.md#arrange-windows) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.4.0)
+
 ## 2.3.0 - 2026-12-26
 
 ### Added

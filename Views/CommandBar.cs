@@ -18,6 +18,9 @@ internal sealed partial class CommandBar : Window
     private const double BarWidth = 54;
     private const int Shortcut = 0x4442;
     private readonly CommandStrip _strip = new();
+    private CodexRail? _codexRail;
+    private AttentionSnapshot _railAttention = AttentionSnapshot.Empty;
+    private bool CodexMode => _codexRail != null && Content == _codexRail;
     private readonly Action<string> _dispatch;
     private readonly ShellBar _shell;
     private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(550) };
@@ -35,6 +38,43 @@ internal sealed partial class CommandBar : Window
     internal bool ShortcutAvailable { get; private set; }
     internal bool IsReserved => _shell.IsRegistered;
     internal bool PointerOverBars => IsMouseOver || TaskbarHovered;
+
+    private void SyncRail()
+    {
+        if (_closing) return;
+        bool compact = Right && HasTaskbar && _taskbar?.IsVisible == true;
+        if (compact == CodexMode) return;
+        if (_more != null) _more.IsOpen = false;
+        _deskTray?.Close();
+        if (compact)
+        {
+            var rail = new CodexRail();
+            _codexRail = rail;
+            rail.InvokeCommand += Queue;
+            rail.Update(_profile, _snapshot);
+            rail.UpdateAttention(_railAttention);
+            rail.Visibility = _shown ? Visibility.Visible : Visibility.Collapsed;
+            Content = rail;
+            _strip.Apps.Update([], _images.Get, Right, false);
+        }
+        else
+        {
+            _codexRail!.InvokeCommand -= Queue;
+            _codexRail = null;
+            _strip.Visibility = _shown ? Visibility.Visible : Visibility.Collapsed;
+            Content = _strip;
+            PresentRunningApps();
+        }
+        ShowKeyboardState();
+    }
+
+    private void ShowKeyboardState()
+    {
+        if (!_shown && !HasTaskbar) return;
+        bool keyboard = OnScreenKeyboard.IsVisible();
+        _strip.KeyboardStatus(keyboard);
+        _taskbar?.KeyboardStatus(CodexMode, keyboard);
+    }
     internal Func<TaskbarStatus>? ReadTaskbar { get; set; }
     internal event Action? Failed;
     internal Func<bool>? AllowPanelOpening { get; set; }
@@ -89,7 +129,7 @@ internal sealed partial class CommandBar : Window
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
-            if (!IsMouseOver && !_startOpen && _panel == null && _switcher == null && _deskTray?.Visible != true &&
+            if (!IsMouseOver && !_startOpen && _panel == null && _switcher == null && _arrange?.Panel == null && _deskTray?.Visible != true &&
                 ContextMenu?.IsOpen != true && _more?.IsOpen != true && !IsMouseCaptureWithin)
                 Reveal(false);
         };
@@ -125,6 +165,8 @@ internal sealed partial class CommandBar : Window
         Show();
         _shell.Attach();
         ConfigureSwitching();
+        ArrangeRequested = device => OpenArrange(device);
+        ConfigureArrange();
         SyncTaskbar();
         _deskTray?.Start();
     }
@@ -155,6 +197,17 @@ internal sealed partial class CommandBar : Window
         Dispatcher.InvokeAsync(() =>
         {
             if (_closing || !IsEnabled) return;
+            if (command.StartsWith("thread:", StringComparison.Ordinal))
+            {
+                string id = command[7..];
+                if (!CodexMode || !_shown || _profile.PulsePrivate || _snapshot.Error != null ||
+                    !Array.Exists(_profile.PulseThreads, key => key == id) ||
+                    !System.Linq.Enumerable.Any(_snapshot.Agents, item => item.Id == id && item.CanOpen)) return;
+                ClosePanel();
+                if (!CodexLink.Open(id)) TogglePanel();
+                DelayHide();
+                return;
+            }
             if (command is not ("daybreak-tray" or "notifications")) _deskTray?.Close();
             if (command == "more")
             {
@@ -169,6 +222,7 @@ internal sealed partial class CommandBar : Window
             else if (command is "daybreak-tray" or "notifications") ShowTray(command == "notifications");
             else if (command == "osk") _dispatch(command);
             else if (command == "switch-windows") ChooseApp(null);
+            else if (command == "arrange") OpenArrange();
             else if (command == "pulse") TogglePanel();
             else
             {
@@ -191,10 +245,13 @@ internal sealed partial class CommandBar : Window
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
         Add("Switch windows", "switch-windows");
+        Add("Arrange windows", "arrange");
         Add("Daybreak tray", "daybreak-tray");
         Add("Notifications", "notifications");
         Add("Windows system tray", "system-tray");
         Add("Switch workspace or work profile", "switch-work");
+        Add("Note", "note");
+        Add("Reminders", "reminders");
         Add("Search files", "files");
         Add("Daybreak Files", "daybreak-files");
         Add("Windows File Explorer", "windows-explorer");
@@ -244,7 +301,12 @@ internal sealed partial class CommandBar : Window
         return menu;
     }
 
-    internal void UpdateAttention(AttentionSnapshot data) => _strip.UpdateAttention(data);
+    internal void UpdateAttention(AttentionSnapshot data)
+    {
+        _railAttention = data;
+        _strip.UpdateAttention(data);
+        _codexRail?.UpdateAttention(data);
+    }
 
     internal void Update(Profile profile, PulseSnapshot snapshot, double?[] readings, DateTime now)
     {
@@ -253,15 +315,19 @@ internal sealed partial class CommandBar : Window
             !ReferenceEquals(profile.PulseThreads, _profile.PulseThreads)) ClosePanel();
         bool reconfigure = profile.ShowRunningApps != _profile.ShowRunningApps ||
             profile.PrivateWindows != _profile.PrivateWindows || profile.WindowShortcut != _profile.WindowShortcut;
-        bool resize = profile.ShowTaskbar != _profile.ShowTaskbar;
+        bool resize = profile.ShowTaskbar != _profile.ShowTaskbar || profile.ExtraTaskbars != _profile.ExtraTaskbars;
+        bool snap = profile.ShiftSnap != _profile.ShiftSnap;
+        bool refreshRail = !ReferenceEquals(_profile, profile) || !ReferenceEquals(_snapshot, snapshot);
         _profile = profile;
         _snapshot = snapshot;
         _strip.Update(profile, snapshot, readings, now);
-        if (_shown) _strip.KeyboardStatus(OnScreenKeyboard.IsVisible());
+        if (refreshRail) _codexRail?.Update(profile, snapshot);
+        ShowKeyboardState();
         _panel?.Update(snapshot);
-        if (reconfigure) ConfigureSwitching();
+        if (reconfigure) { ConfigureSwitching(); ConfigureArrange(); }
+        else if (snap) _arrange?.EnableEdge(profile.ShiftSnap);
         if (resize) { _deskTray?.Close(); SyncTaskbar(); }
-        _taskbar?.SetClock(now);
+        SetTaskbarClock(now);
     }
 
     internal void RefreshPlacement()
@@ -282,7 +348,8 @@ internal sealed partial class CommandBar : Window
     {
         if (_closing || !AutoHide || _shown == show) return;
         _shown = show;
-        _strip.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        var surface = (FrameworkElement)Content;
+        surface.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         Background = show ? _dark : _edge;
         _shell.SetRevealed(show);
         if (show)
@@ -294,7 +361,7 @@ internal sealed partial class CommandBar : Window
         if (show && SystemParameters.ClientAreaAnimation)
         {
             var slide = new TranslateTransform();
-            _strip.RenderTransform = slide;
+            surface.RenderTransform = slide;
             slide.BeginAnimation(TranslateTransform.XProperty,
                 new DoubleAnimation(Right ? BarWidth : -BarWidth, 0, TimeSpan.FromMilliseconds(130))
                 {
@@ -371,6 +438,7 @@ internal sealed partial class CommandBar : Window
         if (_more != null) _more.IsOpen = false;
         ClosePanel();
         _deskTray?.Dispose();
+        _arrange?.Dispose();
         ReleaseTaskbar();
         StopSwitching();
         if (_source is { IsDisposed: false })

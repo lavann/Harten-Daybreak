@@ -22,6 +22,9 @@ internal static class StartChecks
             .Used(files.Key).Used("thread:" + Agent).Used(project.Key);
         CheckSearch(expect);
         var tools = StartIndex.Core(new Profile(), new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary()).ToArray();
+        var centre = StartIndex.Core(new Profile { CommandCentre = true }, new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary());
+        expect(StartIndex.Find(centre, library, "snap", "Tools").Any(x => x.Key == "cmd:arrange") &&
+            !tools.Any(x => x.Key == "cmd:arrange"), "Arrange windows is searchable in Command Centre");
         expect(StartIndex.Find(tools, library, "system tray", "Tools").First().Key == "cmd:daybreak-tray" &&
             StartIndex.Find(tools, library, "notifications", "Tools").First().Key == "cmd:notifications",
             "searchable tray and notifications");

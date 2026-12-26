@@ -98,6 +98,14 @@ public partial class App
             UpdateWorkIndicator();
             bar.ReadTaskbar = () => _taskbarSession.Status;
             bar.AttachTray(_notices, SaveQuiet);
+            bar.SaveDrag = enabled =>
+            {
+                if (!_terminating && _bar == bar && !Commit(_profile with { ShiftSnap = enabled }))
+                    bar.RestoreSnapSetting();
+            };
+            bar.ReportSnap = message => _notices.Post("arrange", "Arrange windows", message, "arrange");
+            bar.ExtraTaskbarFailed += () => _notices.Post("taskbar-display", "Display unavailable",
+                "Daybreak couldn’t reserve a taskbar on an additional display.", "settings");
             bar.TaskbarFailed += () => Dispatcher.InvokeAsync(() =>
             {
                 if (_terminating || _bar != bar || !_profile.ShowTaskbar) return;

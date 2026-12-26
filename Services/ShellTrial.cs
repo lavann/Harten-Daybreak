@@ -14,7 +14,7 @@ namespace Daybreak;
 internal sealed class TrialSignals : IDisposable
 {
     private readonly List<EventWaitHandle> _events = [];
-    internal readonly EventWaitHandle Ready, Entered, Beat, Return, Home, Exercised, AppsExercised, FilesExercised, TrayExercised, Disconnected, Recovered;
+    internal readonly EventWaitHandle Ready, Entered, Beat, Return, Home, Exercised, AppsExercised, FilesExercised, TrayExercised, Arranged, Disconnected, Recovered;
 
     internal TrialSignals(string id, bool create)
     {
@@ -43,6 +43,7 @@ internal sealed class TrialSignals : IDisposable
             AppsExercised = Signal("app-check");
             FilesExercised = Signal("files-check");
             TrayExercised = Signal("tray-check");
+            Arranged = Signal("arrange-check");
             Disconnected = Signal("disconnect");
             Recovered = Signal("recovered");
         }
@@ -83,6 +84,8 @@ internal static class ShellTrial
             if (check)
             {
                 await CommandBar.ExerciseTaskbar();
+                log.Add("CODEX sidebar · selected conversation, privacy, bottom keyboard and full sidebar fallback verified");
+                log.Add("ARRANGE Command Centre · real test window snapped, moved between two regions on one monitor, minimised, restored, maximised and returned");
                 log.Add("TASKBAR Command Centre · sidebar, taskbar, tray, notification actions and work area restoration verified");
             }
             string[] scenarios = check ? ["return", "exit", "stall", "disconnect", "not-ready"] : ["trial"];
@@ -200,6 +203,8 @@ internal static class ShellTrial
             {
                 log.Add("APP winver.exe · foreground and close verified on trial desktop");
                 if (!signals.TrayExercised.WaitOne(0)) throw new InvalidOperationException("Missing shell tray evidence.");
+                if (!signals.Arranged.WaitOne(0)) throw new InvalidOperationException("Missing window management evidence.");
+                log.Add("ARRANGE shell · Notepad and Scratchpad snapped side by side, bounds verified, both placements undone");
                 log.Add("FILES return · Start, split view, navigation, preview, copy, minimise, restore, close and fixture cleanup verified");
                 log.Add("TRAY return · taskbar above maximised Notepad, system tray, unread count, banner, quiet mode, dismiss and clear verified");
             }
@@ -229,6 +234,7 @@ internal static class ShellTrial
             260 => "maximise Notepad", 261 => "persistent shell taskbar", 262 => "tray surface", 263 => "tray button",
             264 => "shell tray", 265 => "notification page", 266 => "mark all read", 267 => "quiet mode",
             268 => "notification banner", 269 => "dismiss or clear",
+            >= 270 and <= 289 => $"arrange step {code}",
             9100 => "native launch or identity", 9101 => "app exited before showing its window",
             9102 => "app opened no window", >= 10000 => $"app launch Win32 error {code - 10000}",
             >= 150 and < 230 => $"native window step {code / 10} check {code % 10}",

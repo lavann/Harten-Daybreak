@@ -37,30 +37,33 @@ internal sealed partial class ShellHome
         // Keep both tray actions, the clock and every 40 DIP target available
         // at the smallest supported width, even with three native apps.
         bool stacked = width < 580;
+        int count = _appButtons.Count;
+        bool edgeToEdge = width < 530 && count == 3;
         TrayButton.Width = stacked ? 40 : 60;
-        NotificationsButton.Width = stacked ? 54 : 104;
+        NotificationsButton.Width = edgeToEdge ? 40 : stacked ? 54 : 104;
         TrayGlyph.Visibility = TaskbarDate.Visibility = stacked ? Visibility.Collapsed : Visibility.Visible;
         TaskbarTime.FontSize = stacked ? 11.5 : 14;
         Bell.Margin = new Thickness(stacked ? 0 : 9, 0, 0, 0);
         ClockGroup.Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal;
 
         double space = width - TrayButton.Width - NotificationsButton.Width;
-        int count = _appButtons.Count;
-        bool compact = space < 380 + 55 * count;
-        DockFrame.Padding = new Thickness(compact ? 6 : 12, 7, compact ? 6 : 12, 7);
+        bool compact = space < 435 + 55 * count;
+        int margin = edgeToEdge ? 0 : compact ? 6 : 12;
+        DockFrame.Padding = new Thickness(margin, 7, margin, 7);
         foreach (var separator in DockRow.Children.OfType<Border>().Concat(AppDockItems.Children.OfType<Border>()))
             separator.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
         foreach (var button in DockRow.Children.OfType<Button>().Concat(_appButtons.Values.Select(item => item.Dock)))
         {
             int inset = compact ? (button == StartButton ? 5 : 8) : 13;
             button.Padding = new Thickness(inset, 0, inset, 0);
+            button.Width = edgeToEdge ? 40 : double.NaN;
         }
 
-        StartLabel.Visibility = space >= 395 + 55 * count ? Visibility.Visible : Visibility.Collapsed;
+        StartLabel.Visibility = space >= 450 + 55 * count ? Visibility.Visible : Visibility.Collapsed;
         NoteLabel.Visibility = CalcLabel.Visibility = MonitorLabel.Visibility = FilesLabel.Visibility =
-            space >= 700 + 165 * count ? Visibility.Visible : Visibility.Collapsed;
+            space >= 704 + 165 * count ? Visibility.Visible : Visibility.Collapsed;
         foreach (var controls in _appButtons.Values)
-            controls.Label.Visibility = space >= 460 + 165 * count ? Visibility.Visible : Visibility.Collapsed;
+            controls.Label.Visibility = space >= 510 + 165 * count ? Visibility.Visible : Visibility.Collapsed;
         Hint.MaxWidth = Math.Max(1, width - 50);
     }
 
@@ -72,17 +75,25 @@ internal sealed partial class ShellHome
         if (_taskbar != null || _closing) return;
         TaskbarSlot.Child = null;
         DockFrame.PreviewMouseDown += ClickAway;
+        var bar = NewTaskbar(DockFrame);
+        _taskbar = bar;
+        PositionTaskbar();
+        bar.Show();
+    }
+
+    private Window NewTaskbar(FrameworkElement controls, bool backdrop = false)
+    {
         var bar = new Window
         {
-            Owner = this, Title = "Daybreak taskbar", Topmost = true, ShowActivated = false,
+            Owner = backdrop ? null : this, Title = backdrop ? "Daybreak desktop" : "Daybreak taskbar",
+            Topmost = !backdrop, ShowActivated = false,
             Focusable = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None,
             WindowStartupLocation = WindowStartupLocation.Manual, ResizeMode = ResizeMode.NoResize,
             UseLayoutRounding = true, FontFamily = FontFamily, FontSize = FontSize,
-            Background = Theme.Bar, Content = DockFrame
+            Background = Theme.Bar, Content = controls
         };
         TextOptions.SetTextFormattingMode(bar, TextFormattingMode.Display);
-        _taskbar = bar;
-        PositionTaskbar();
+        bar.DpiChanged += (_, _) => QueueDisplays();
         bar.SourceInitialized += (_, _) =>
         {
             var hwnd = new WindowInteropHelper(bar).Handle;
@@ -92,16 +103,16 @@ internal sealed partial class ShellHome
         };
         bar.Closing += (_, args) =>
         {
-            if (_closing) return;
+            if (_closing || _retiringDisplays) return;
             args.Cancel = true;
             Dispatcher.InvokeAsync(ReturnToExplorer);
         };
-        bar.Show();
+        return bar;
     }
 
     private void PositionTaskbar()
     {
-        if (_taskbar == null || _closing) return;
+        if (_taskbar == null || _closing || _displaySource != null) return;
         _taskbar.Width = Math.Max(1, ActualWidth);
         _taskbar.Height = TaskbarSlot.Height;
         _taskbar.Left = Left;

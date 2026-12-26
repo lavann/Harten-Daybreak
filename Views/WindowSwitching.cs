@@ -16,6 +16,8 @@ internal sealed partial class CommandBar
         Interval = TimeSpan.FromMilliseconds(400)
     };
     private WindowSwitcher? _switcher;
+    // null is the global sidebar/hotkey picker, empty is the primary taskbar.
+    private string? _switcherDevice;
     private IReadOnlyList<SwitchGroup> _groups = [];
     private IReadOnlyList<SwitchGroup> _hiddenOrder = [];
     private SwitchIcons _images = new();
@@ -27,8 +29,39 @@ internal sealed partial class CommandBar
 
     private void PresentRunningApps()
     {
-        _strip.Apps.Update(_groups, _images.Get, Right, _switchKeyRegistered, _unavailable);
-        _taskbar?.UpdateApps(_profile.ShowRunningApps, _groups, _images.Get, _switchKeyRegistered, _unavailable);
+        if (!CodexMode) _strip.Apps.Update(_groups, _images.Get, Right, _switchKeyRegistered, _unavailable);
+        _taskbar?.UpdateApps(_profile.ShowRunningApps, GroupsFor(""), _images.Get, _switchKeyRegistered, _unavailable);
+        foreach (var (device, bar) in _extras)
+            bar.UpdateApps(_profile.ShowRunningApps, GroupsFor(device), _images.Get, _switchKeyRegistered, _unavailable);
+        _switcher?.Update(GroupsFor(_switcherDevice), _lastExternal, _unavailable);
+    }
+
+    private IReadOnlyList<SwitchGroup> GroupsFor(string? device) =>
+        TaskbarGroups(_groups, device, _extras.Keys, _lastExternal);
+
+    // Filter the shared scan, retaining duplicate labels, privacy-safe numbers
+    // and window identities. An unmounted display stays on the primary bar.
+    internal static IReadOnlyList<SwitchGroup> TaskbarGroups(IReadOnlyList<SwitchGroup> groups, string? device,
+        IReadOnlyCollection<string> mounted, nint foreground)
+    {
+        if (device == null || (device.Length == 0 && mounted.Count == 0)) return groups;
+        var result = new List<SwitchGroup>();
+        foreach (var group in groups)
+        {
+            var windows = new List<LiveWindow>();
+            var numbers = new List<int>();
+            for (int i = 0; i < group.Windows.Count; i++)
+            {
+                var window = group.Windows[i];
+                if (device.Length == 0 ? mounted.Contains(window.Info.Device, StringComparer.OrdinalIgnoreCase) :
+                    !string.Equals(window.Info.Device, device, StringComparison.OrdinalIgnoreCase)) continue;
+                windows.Add(window);
+                numbers.Add(i < group.WindowNumbers.Count ? group.WindowNumbers[i] : i + 1);
+            }
+            if (windows.Count > 0)
+                result.Add(group with { Windows = windows, WindowNumbers = numbers, Active = windows.Any(w => w.Handle == foreground) });
+        }
+        return result;
     }
 
     private void ConfigureSwitching()
@@ -144,10 +177,12 @@ internal sealed partial class CommandBar
         }
         _lastScan = Environment.TickCount64;
         PresentRunningApps();
-        _switcher?.Update(_groups, foreground, _unavailable);
     }
 
-    private void ChooseApp(SwitchGroup? group)
+    private void ChoosePrimaryApp(SwitchGroup? group) => ChooseApp(group, _extras.Count == 0 ? null : "");
+    private void ChooseApp(SwitchGroup? group) => ChooseApp(group, null);
+
+    private void ChooseApp(SwitchGroup? group, string? device)
     {
         if (_closing || !_profile.ShowRunningApps || !IsEnabled || _activating ||
             AllowPanelOpening?.Invoke() == false) return;
@@ -159,21 +194,28 @@ internal sealed partial class CommandBar
             return;
         }
         string? key = group?.Key;
-        if (_switcher != null && _switcher.GroupKey == key)
+        if (_switcher != null && _switcher.GroupKey == key && _switcherDevice == device)
         {
             _switcher.Close();
             return;
         }
-        ShowSwitcher(key);
+        ShowSwitcher(key, device);
     }
 
-    private void ShowSwitcher(string? key)
+    private void ShowSwitcher(string? key, string? device = null)
     {
         _switcher?.Close();
         Reveal(true);
         _collapse.Stop();
         var panel = new WindowSwitcher(key, _profile.PrivateWindows, w => _images.Get(w));
         _switcher = panel;
+        _switcherDevice = device;
+        panel.ArrangeRequested = window =>
+        {
+            if (_switcher != panel || _closing || _activating) return;
+            panel.Close();
+            OpenArrange(null, window.Handle);
+        };
         panel.SwitchRequested = window =>
         {
             if (_switcher == panel && !_closing && !_activating && AllowPanelOpening?.Invoke() != false)
@@ -181,7 +223,7 @@ internal sealed partial class CommandBar
         };
         panel.Closed += (_, _) =>
         {
-            if (_switcher == panel) _switcher = null;
+            if (_switcher == panel) { _switcher = null; _switcherDevice = null; }
             DelayHide();
         };
         panel.Deactivated += (_, _) => Dispatcher.InvokeAsync(() =>
@@ -190,9 +232,14 @@ internal sealed partial class CommandBar
                 panel.Close();
         }, DispatcherPriority.Background);
         PositionSwitcher(panel);
-        if (_groups.Count > 0) panel.Update(_groups, ExternalWindow());
+        if (_groups.Count > 0)
+        {
+            nint foreground = ExternalWindow();
+            panel.Update(GroupsFor(device), foreground);
+        }
         else panel.Notice("Checking open windows…");
         panel.Show();
+        if (!string.IsNullOrEmpty(_switcherDevice)) PositionSwitcher(panel);
         panel.Activate();
         RefreshRunningApps();
     }
@@ -201,7 +248,17 @@ internal sealed partial class CommandBar
     {
         var area = SystemParameters.WorkArea;
         const double gap = 8;
-        double overlay = AutoHide ? BarWidth : 0;
+        bool secondary = false;
+        if (!string.IsNullOrEmpty(_switcherDevice) && _extras.TryGetValue(_switcherDevice, out var bar))
+        {
+            try
+            {
+                area = bar.TrayArea(panel.IsLoaded ? panel : this);
+                secondary = true;
+            }
+            catch (InvalidOperationException) { }
+        }
+        double overlay = !secondary && AutoHide ? BarWidth : 0;
         panel.Width = Math.Max(1, Math.Min(420, area.Width - overlay - 2 * gap));
         panel.Height = Math.Max(1, Math.Min(490, area.Height - 2 * gap));
         panel.Top = area.Top + Math.Max(0, (area.Height - panel.Height) / 2);
@@ -225,7 +282,8 @@ internal sealed partial class CommandBar
         else
         {
             if (_switcher is { IsActive: false } && !IsMouseOver && !TaskbarHovered) _switcher.Close();
-            if (_switcher == null && (WorkspaceWindows.Foreground == _source?.Handle || _taskbar?.IsActive == true))
+            if (_switcher == null && (WorkspaceWindows.Foreground == _source?.Handle || _taskbar?.IsActive == true ||
+                _extras.Values.Any(bar => bar.IsActive)))
                 ShowSwitcher(null);
             _switcher?.Notice("Windows couldn’t bring this window forward. Try Alt+Tab.");
         }

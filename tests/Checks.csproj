@@ -65,6 +65,8 @@
     <Compile Include="../Services/ProjectFolders.cs" Link="ProjectFolders.cs" />
     <Compile Include="../Services/ProjectSource.cs" Link="ProjectSource.cs" />
     <Compile Include="../Services/WorkspaceLayout.cs" Link="WorkspaceLayout.cs" />
+    <Compile Include="../Services/SnapLayout.cs" Link="SnapLayout.cs" />
+    <Compile Include="../Services/TaskbarClearance.cs" Link="TaskbarClearance.cs" />
     <Compile Include="../Services/ChromeProfiles.cs" Link="ChromeProfiles.cs" />
   </ItemGroup>
 </Project>

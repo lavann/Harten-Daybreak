@@ -75,7 +75,7 @@
    <DockPanel LastChildFill="True">
     <Button DockPanel.Dock="Right" x:Name="ReturnButton" Style="{StaticResource Pill}"
             Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}"
-            Padding="14,7" Click="ReturnClick" TabIndex="9" FontSize="14">
+            Padding="14,7" Click="ReturnClick" TabIndex="10" FontSize="14">
      <StackPanel Orientation="Horizontal">
       <TextBlock Text="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center"/>
       <TextBlock Name="ReturnText" Text="Close preview" VerticalAlignment="Center" Margin="9,0,0,0"/>
@@ -113,7 +113,7 @@
      </StackPanel>
     </Border>
     <Button Grid.Column="1" Style="{StaticResource Tile}" BorderBrush="{DynamicResource DbLine}" Tag="monitor"
-            HorizontalAlignment="Right" Width="205" Height="110" Padding="17,12" TabIndex="8"
+            HorizontalAlignment="Right" Width="205" Height="110" Padding="17,12" TabIndex="9"
             x:Name="MetricsButton" Click="LaunchClick" ToolTip="Open System monitor (Ctrl+3)" AutomationProperties.Name="Open System monitor">
      <StackPanel VerticalAlignment="Center">
       <DockPanel>
@@ -147,7 +147,7 @@
             Padding="12,7" AutomationProperties.Name="Daybreak taskbar">
      <DockPanel>
       <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-       <Button x:Name="TrayButton" Style="{StaticResource DockAction}" Width="60" Padding="0" TabIndex="6"
+       <Button x:Name="TrayButton" Style="{StaticResource DockAction}" Width="60" Padding="0" TabIndex="7"
                Click="TrayClick" ToolTip="System tray" AutomationProperties.Name="System tray">
         <StackPanel Orientation="Horizontal">
          <Path Stroke="{DynamicResource DbBarInk}" Data="M2,10 L8,4 14,10" VerticalAlignment="Center"
@@ -156,7 +156,7 @@
                Data="M5,3 V9 M5,15 V21 M2,12 A3,3 0 1 0 8,12 A3,3 0 1 0 2,12 M18,3 V5 M18,11 V21 M15,8 A3,3 0 1 0 21,8 A3,3 0 1 0 15,8"/>
         </StackPanel>
        </Button>
-       <Button x:Name="NotificationsButton" Style="{StaticResource DockAction}" Width="104" Padding="0" TabIndex="7"
+       <Button x:Name="NotificationsButton" Style="{StaticResource DockAction}" Width="104" Padding="0" TabIndex="8"
                Click="TrayClick" ToolTip="Notifications" AutomationProperties.Name="Notifications">
         <StackPanel Name="ClockGroup" Orientation="Horizontal" VerticalAlignment="Center">
          <StackPanel VerticalAlignment="Center">
@@ -226,7 +226,11 @@
       <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
      </StackPanel>
      <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
-     <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="5"
+     <Button Name="ArrangeButton" Style="{StaticResource DockAction}" Click="ArrangeClick" TabIndex="5"
+             ToolTip="Arrange windows (Ctrl+Shift+A)" AutomationProperties.Name="Arrange windows" AutomationProperties.AcceleratorKey="Ctrl+Shift+A">
+      <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarCool}" Data="M3,4 H21 V20 H3 Z M11,4 V20 M11,12 H21"/>
+     </Button>
+     <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="6"
              ToolTip="Minimise all Daybreak tools" AutomationProperties.Name="Minimise all Daybreak tools">
       <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarInk}" Data="M2,18 V5 Q2,3 4,3 H20 Q22,3 22,5 V18 Z M8,22 H16 M8,9 L12,13 16,9"/>
      </Button>
@@ -242,7 +246,16 @@
           KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel>
-     <TextBlock Margin="5,0,0,8" Text="Start" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource DbInk}"/>
+     <DockPanel Margin="5,0,0,8">
+      <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="ArrangeClick" Padding="12,0" Height="40"
+              AutomationProperties.Name="Arrange windows" AutomationProperties.AcceleratorKey="Ctrl+Shift+A">
+       <StackPanel Orientation="Horizontal">
+        <TextBlock Text="Arrange" VerticalAlignment="Center"/>
+        <TextBlock Text="Ctrl+Shift+A" Style="{StaticResource Muted}" Margin="11,0,0,0"/>
+       </StackPanel>
+      </Button>
+      <TextBlock Text="Start" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource DbInk}"/>
+     </DockPanel>
      <Button Name="StartNote" Tag="note" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Scratchpad" AutomationProperties.AcceleratorKey="Ctrl+1">
       <DockPanel>
        <TextBlock DockPanel.Dock="Right" Text="Ctrl+1" Style="{StaticResource Muted}"/>

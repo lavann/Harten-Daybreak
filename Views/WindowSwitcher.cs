@@ -43,6 +43,8 @@ internal sealed class WindowSwitcher : Window
 
     internal string? GroupKey { get; private set; }
     internal Action<LiveWindow>? SwitchRequested { get; set; }
+    internal Action<LiveWindow>? ArrangeRequested { get; set; }
+    private readonly Button _arrange;
 
     internal WindowSwitcher(string? groupKey, bool privacy, Func<LiveWindow, ImageSource?> icon)
     {
@@ -72,6 +74,12 @@ internal sealed class WindowSwitcher : Window
         var close = IconButton("\uE711", "Close window switcher (Esc)");
         close.Click += (_, _) => Close();
         Place(header, close, Dock.Right);
+        _arrange = IconButton("\uE89F", "Arrange selected window");
+        _arrange.Click += (_, _) =>
+        {
+            if (!_closed && _selection != null) ArrangeRequested?.Invoke(_selection.Window);
+        };
+        Place(header, _arrange, Dock.Right);
         _all.Style = TryFindResource("Pill") as Style;
         _all.Content = "All apps";
         _all.TabIndex = 2;
@@ -317,6 +325,7 @@ internal sealed class WindowSwitcher : Window
         _previous.IsEnabled = _rows.Length > 0 && (_selection == null || index > 0);
         _next.IsEnabled = _rows.Length > 0 && (_selection == null || index < _rows.Length - 1);
         _switch.IsEnabled = _selection != null;
+        _arrange.IsEnabled = _selection != null;
         if (_selection == null) return;
         _selection.Button.Background = Theme.Hover;
         _selection.Mark.Background = Theme.Accent;

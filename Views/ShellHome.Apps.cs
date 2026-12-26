@@ -41,7 +41,8 @@ internal sealed partial class ShellHome
         }
         AppDockItems.Visibility = AppMenuItems.Visibility = _appButtons.Count > 0
             ? Visibility.Visible : Visibility.Collapsed;
-        HomeButton.TabIndex = Keys.Length + _appButtons.Count + 1;
+        ArrangeButton.TabIndex = Keys.Length + _appButtons.Count + 1;
+        HomeButton.TabIndex = ArrangeButton.TabIndex + 1;
         TrayButton.TabIndex = HomeButton.TabIndex + 1;
         NotificationsButton.TabIndex = HomeButton.TabIndex + 2;
         MetricsButton.TabIndex = HomeButton.TabIndex + 3;
@@ -73,6 +74,8 @@ internal sealed partial class ShellHome
         SetWindowPos(new WindowInteropHelper(this).Handle, 1, 0, 0, 0, 0, 0x13); // HWND_BOTTOM, NOSIZE | NOMOVE | NOACTIVATE
         if (TaskbarHandle != 0)
             SetWindowPos(TaskbarHandle, -1, 0, 0, 0, 0, 0x213); // HWND_TOPMOST, also NOOWNERZORDER
+        foreach (var display in _companions.Values)
+            SetWindowPos(new WindowInteropHelper(display.Bar).Handle, -1, 0, 0, 0, 0, 0x213);
     }
 
     [DllImport("user32.dll")]

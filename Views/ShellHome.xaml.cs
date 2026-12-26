@@ -31,7 +31,7 @@ internal sealed partial class ShellHome : Window
     private Popup? _start;
     private string? _front;
     private DateTime _lastDate;
-    private bool _closing, _positioning;
+    private bool _closing;
     internal bool ReturnRequested { get; private set; }
     internal string? FilesFolder { get; set; }
 
@@ -75,7 +75,11 @@ internal sealed partial class ShellHome : Window
         _timer.Tick += (_, _) => Tick();
         Loaded += (_, _) =>
         {
-            if (_trial) ShowTaskbar();
+            if (_trial)
+            {
+                ShowTaskbar();
+                StartDisplays();
+            }
             _elapsed.Start();
             Tick();
             _timer.Start();
@@ -145,7 +149,9 @@ internal sealed partial class ShellHome : Window
         if (_start?.IsOpen == true) CloseStart();
     }
 
-    internal void ShowStart()
+    internal void ShowStart() => ShowStartAt(StartButton);
+
+    private void ShowStartAt(Button anchor)
     {
         if (_closing) return;
         CloseTray();
@@ -162,10 +168,11 @@ internal sealed partial class ShellHome : Window
             };
         }
         StartPanel.Visibility = Visibility.Visible;
-        StartButton.Background = Theme.BarAlt;
+        anchor.Background = Theme.BarAlt;
         if (_start == null) return;
         Activate();
-        StartPanel.MaxHeight = Math.Max(80, Desktop.ActualHeight);
+        _start.PlacementTarget = anchor;
+        StartPanel.MaxHeight = Math.Max(80, StartSpace(anchor));
         _start.IsOpen = true;
         Dispatcher.InvokeAsync(() =>
         {
@@ -175,6 +182,7 @@ internal sealed partial class ShellHome : Window
 
     private void CloseStart()
     {
+        if (_start?.PlacementTarget is Button anchor) anchor.ClearValue(BackgroundProperty);
         if (_start != null) _start.IsOpen = false;
         StartPanel.Visibility = Visibility.Collapsed;
         StartButton.ClearValue(BackgroundProperty);
@@ -182,8 +190,14 @@ internal sealed partial class ShellHome : Window
 
     private void StartClick(object sender, RoutedEventArgs e)
     {
-        if (StartPanel.Visibility == Visibility.Visible) CloseStart();
-        else ShowStart();
+        var anchor = (Button)sender;
+        if (StartPanel.Visibility == Visibility.Visible && (_start == null || _start.PlacementTarget == anchor))
+            CloseStart();
+        else
+        {
+            CloseStart();
+            ShowStartAt(anchor);
+        }
     }
 
     private void ClickAway(object sender, MouseButtonEventArgs e)
@@ -212,7 +226,9 @@ internal sealed partial class ShellHome : Window
             window = ShellTools.Open(key, FilesFolder);
             if (window is FilesWindow browser)
                 browser.OperationFinished += (eventKey, message) => PostShellNotice(eventKey, "Daybreak Files", message, "files");
-            window.Owner = this;
+            // A native owner rises with its activated tool. Keep the trial
+            // backdrop independent so it cannot cover other snapped apps.
+            if (!_trial) window.Owner = this;
             window.ShowInTaskbar = false;
             _tools.Add(key, window);
             _restore[key] = WindowState.Normal;
@@ -243,6 +259,7 @@ internal sealed partial class ShellHome : Window
                 }
             };
             if (_trial) PlaceTrialTool(window, key);
+            else SetToolLimits(window, SystemParameters.WorkArea.Width, SystemParameters.WorkArea.Height);
         }
         if (window.WindowState == WindowState.Minimized) window.WindowState = _restore[key];
         if (!window.IsVisible) window.Show();
@@ -263,7 +280,7 @@ internal sealed partial class ShellHome : Window
     {
         // Leave both the return control and the taskbar exposed on the VM display.
         bool files = key == "files";
-        window.ResizeMode = files ? ResizeMode.CanResize : ResizeMode.CanMinimize;
+        window.ResizeMode = ResizeMode.CanResize;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         double screen = ActualWidth > 0 ? ActualWidth : Width;
         double desktop = Desktop.ActualHeight > 0 ? Desktop.ActualHeight : Height - 160;
@@ -278,12 +295,9 @@ internal sealed partial class ShellHome : Window
             // The return control, emergency shortcut and taskbar remain reachable.
             height += Math.Min(430 - height, Math.Max(0, BottomBand.ActualHeight - DockFrame.ActualHeight));
         }
-        window.MinWidth = Math.Min(width, window.MinWidth);
-        window.MinHeight = Math.Min(height, window.MinHeight);
+        SetToolLimits(window, width, height);
         if (files)
         {
-            window.MaxWidth = width;
-            window.MaxHeight = height;
             window.Width = Math.Min(width, Math.Max(730, width * .88));
             window.Height = Math.Min(height, Math.Max(430, height * .92));
         }
@@ -295,30 +309,17 @@ internal sealed partial class ShellHome : Window
         double across = key switch { "note" => .29, "calc" => .71, _ => .5 };
         window.Left = side + (width - window.Width) * across;
         window.Top = top + (height - window.Height) / 2;
-        void Constrain()
-        {
-            if (_positioning || _closing || window.WindowState != WindowState.Normal) return;
-            _positioning = true;
-            try
-            {
-                window.Left = Math.Clamp(window.Left, side, side + Math.Max(0, width - window.Width));
-                window.Top = Math.Clamp(window.Top, top, top + Math.Max(0, height - window.Height));
-            }
-            finally { _positioning = false; }
-        }
-        window.LocationChanged += (_, _) => Constrain();
-        if (!files) return;
-        window.SizeChanged += (_, _) => Constrain();
-        // Native maximise uses the whole trial desktop. Fit this window to
-        // the space between the shell controls and retain its resize handles.
-        window.StateChanged += (_, _) =>
-        {
-            if (_closing || window.WindowState != WindowState.Maximized) return;
-            window.WindowState = WindowState.Normal;
-            window.Width = width;
-            window.Height = height;
-            Constrain();
-        };
+        TrackTrialTool(window);
+    }
+
+    private void ArrangeClick(object sender, RoutedEventArgs e)
+    {
+        if (_closing) return;
+        string? device = (sender as Button)?.Tag as string;
+        if (device == null && _start?.IsOpen == true) device = (_start.PlacementTarget as Button)?.Tag as string;
+        CloseStart();
+        CloseTray();
+        OpenArrange(device);
     }
 
     private void LaunchClick(object sender, RoutedEventArgs e) => OpenTool((string)((Button)sender).Tag);
@@ -378,6 +379,12 @@ internal sealed partial class ShellHome : Window
     {
         if (_closing || e.Handled) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (key == Key.A && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) ArrangeClick(sender, e);
+            return;
+        }
         // The file browser owns its own tab, search and dismissal keys.
         if (sender is FilesWindow && key != Key.Space) return;
         int shortcut = (int)key - (int)Key.D1;
@@ -436,6 +443,8 @@ internal sealed partial class ShellHome : Window
         _timer.Stop();
         DetachApps();
         CloseStart();
+        DisposeArrange();
+        StopDisplays();
         DisposeTray();
         CloseTaskbar();
         foreach (var window in _tools.Values.ToArray()) window.Close();

@@ -12,15 +12,19 @@ namespace Daybreak;
 
 // Coordinates crossing this boundary are physical virtual-screen pixels.
 // The caller owns matching. Only LiveWindow carries a handle, caption or executable path.
-internal static class WorkspaceWindows
+internal static partial class WorkspaceWindows
 {
-    internal static IReadOnlyList<WorkspaceScreen> Screens()
+    internal static IReadOnlyList<WorkspaceScreen> Screens() => EnumerateDisplays(workArea: true);
+    internal static IReadOnlyList<WorkspaceScreen> Displays() => EnumerateDisplays(workArea: false);
+
+    private static IReadOnlyList<WorkspaceScreen> EnumerateDisplays(bool workArea)
     {
         using var pixels = new PixelScope();
         var screens = new List<WorkspaceScreen>();
         EnumDisplayMonitors(0, 0, (monitor, _, _, _) =>
         {
-            if (Display(monitor, out var info)) screens.Add(info.Screen);
+            if (Display(monitor, out var info))
+                screens.Add(workArea ? info.Screen : info.Screen with { Area = info.Monitor.Bounds });
             return true;
         }, 0);
         return screens;
@@ -146,6 +150,20 @@ internal static class WorkspaceWindows
     private static bool Responsive(LiveWindow window, nint hwnd) =>
         IsWindowVisible(hwnd) && IsWindowEnabled(hwnd) && !IsHungAppWindow(hwnd) &&
         GetWindowThreadProcessId(hwnd, out uint pid) != 0 && pid == window.ProcessId;
+
+    // Re-read the same session, app and process on the current virtual desktop.
+    // A disabled owner awaiting a modal dialog must be left alone.
+    internal static bool CanArrange(LiveWindow row)
+    {
+        try
+        {
+            using var pixels = new PixelScope();
+            return row.Handle != 0 && row.ProcessId != 0 && row.ProcessId != Environment.ProcessId &&
+                row.ProcessStarted > 0 && !string.IsNullOrEmpty(row.ImagePath) &&
+                StillMatches(row, switching: true) && Responsive(row, row.Handle);
+        }
+        catch (Exception ex) when (Unavailable(ex)) { return false; }
+    }
 
     private static bool Unavailable(Exception error) => error is COMException or InvalidComObjectException or
         InvalidCastException or InvalidOperationException or ArgumentException or UnauthorizedAccessException or

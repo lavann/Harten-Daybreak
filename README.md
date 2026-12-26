@@ -8,9 +8,42 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Arrange windows
+
+In **Command Centre**, click the layout icon on the bottom taskbar, right-click the sidebar and choose **Arrange windows**, or search for it in Daybreak Start. You can also highlight a window in **Open windows** and use the layout icon in the header. The running-app setting controls whether external windows are listed.
+
+In **Daybreak Shell**, use the layout icon on the taskbar or choose **Arrange** in Start. Press **Ctrl+Shift+A** while the shell or one of its tools has focus. The windowed preview only arranges its own tools. The VM desktop can also arrange its own launched Windows apps.
+
+![Arrange windows with a landscape primary, a second landscape display and a portrait display](docs/arrange.png)
+
+*The picker above uses simulated displays and fictional windows.*
+
+1. Choose a window. Its current display, state and size appear below the list.
+2. Choose a destination. **Move here** transfers the window with proportional sizing and position. Choose a zone instead to place it directly in a half, corner, third, two-thirds, centred region or the full usable area. The taskbar and other reserved areas stay free.
+3. Use **Minimise**, **Maximise** or **Restore** for state changes. In the independent trial, **Maximise** fills the available area between the shell controls. Windows with fixed dimensions can be moved or centred when they fit. Some apps enforce minimum sizes or refuse placement.
+4. **Undo** restores the last placement for the selected window. Select **Done** to leave the panel. Placements for Undo are held in memory. If a window closes or becomes unavailable, choose a new target.
+
+While the panel has focus, use **Ctrl+Left**, **Ctrl+Right**, **Ctrl+Up** and **Ctrl+Down** to snap, **Ctrl+Z** to undo, **F5** to refresh or **Esc** to close it.
+
+![Windows Notepad left and Daybreak Scratchpad right on the independent desktop](docs/snapped-vm.png)
+
+*Captured during a [disposable VM rehearsal](https://github.com/lavann/Harten-Daybreak/actions/runs/51998382154) on one real display with sample text. The release test checks that both windows are reachable and that Undo restores both placements.*
+
+### Shift-drag snapping
+
+Tick **Shift-drag to snap** in Arrange windows. Hold **Shift** before you start dragging a resizable window by its title bar. Move the pointer to a display edge or corner, wait for the highlight, then release the mouse before releasing Shift. Left and right use half the display, corners use a quarter, the top fills the available area and the bottom uses the lower half. Release Shift before dropping to cancel.
+
+Shift-drag is optional and starts off. Command Centre saves your choice. The preview and VM have separate temporary preferences. Daybreak leaves Windows shortcuts available. If another snap utility already uses Shift, choose the panel buttons instead.
+
+### Additional displays
+
+In **Settings → Command Centre**, enable the bottom taskbar and **Show taskbars on additional displays**. Each extra bar lists windows on its display. The primary bar retains windows from screens without a Daybreak bar. The sidebar menu and **Ctrl+Alt+W** keep the combined list. To remove just the additional bars, untick the option or right-click a secondary bar and select **Hide secondary taskbars**.
+
+The independent VM desktop creates a background and compact controls on each extra display. Its primary display keeps the full taskbar, tray and return control. Keep the emergency shortcut **Ctrl+Shift+F11** available. The windowed preview leaves the existing desktop in place.
+
 ## Taskbar and notifications
 
-**Command Centre** keeps your chosen sidebar. To add a bottom taskbar, right-click the sidebar and choose **Show Daybreak bottom taskbar** or enable it under **Settings → Command Centre → Taskbar and notifications**. It starts off. Start, Files, grouped app buttons, the open windows picker, system tray, notification bell and clock share the primary display. The two bars use the same app list. Turn the bottom bar off from the same menu or right-click it and choose **Hide Daybreak taskbar**. Daybreak releases its space and leaves your Windows taskbar settings alone.
+**Command Centre** keeps your chosen sidebar. To add a bottom taskbar, right-click the sidebar and choose **Show Daybreak bottom taskbar** or enable it under **Settings → Command Centre → Taskbar and notifications**. It starts off. Start, Files, Arrange, grouped app buttons, the open windows picker, system tray, notification bell and clock share the primary display. All bars use the same window scan. Turn the bottom bar off from the same menu or right-click it and choose **Hide Daybreak taskbar**. Daybreak releases its space and leaves your Windows taskbar settings alone.
 
 **Daybreak Shell** includes its own bottom taskbar in the windowed preview and the [temporary desktop](#disposable-vm-trial). In the VM it stays above maximised apps. Use the tray’s **Explorer** button to end the trial or press **Ctrl+Shift+F11**. Unsaved work is discarded on return.
 
@@ -20,9 +53,17 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *Illustrative readings and activity in the Harten theme.*
 
+### Codex sidebar
+
+With the **right sidebar and bottom taskbar** both visible, the sidebar becomes a list of your agents. Select **Codex** for Agent Pulse or the bell for My Attention. Waiting and error items come first, followed by active agents. Scroll to see the rest. Hover over a shortcut to see the thread name and status. Click to open its Codex conversation. Status-only entries open Pulse. Private display hides the individual shortcuts.
+
+**Choose** changes your selection and the briefcase opens Project Centre. Right-click the sidebar for workspaces, notes, reminders, settings and other commands. The keyboard button moves down to the taskbar. Hide the bottom taskbar and the full sidebar returns automatically. A left sidebar keeps the original layout.
+
+When the Windows auto-hide taskbar appears along the bottom of the primary display, Daybreak moves above it. When Windows hides again, Daybreak returns to its normal position. The available space for applications stays the same during this movement.
+
 ### System tray
 
-Open the **chevron** on either bar. In Command Centre you can also search for **Daybreak tray** in Start. Check network and battery status, adjust volume, mute the default sound device or change supported built-in display brightness. Device changes apply to Windows and stay in effect after Daybreak closes. Unavailable controls are hidden or disabled. Use **F5** to refresh or **Esc** to close.
+Open the **chevron** on the taskbar or full sidebar. In Command Centre you can also search for **Daybreak tray** in Start. Check network and battery status, adjust volume, mute the default sound device or change supported built-in display brightness. Device changes apply to Windows and stay in effect after Daybreak closes. Unavailable controls are hidden or disabled. Use **F5** to refresh or **Esc** to close.
 
 The tray offers shortcuts to Daybreak services in Command Centre, and to shell tools and running trial apps on the independent desktop. On an Explorer desktop, **Show Windows icons** requests the accessible icons in the Windows notification area. Availability depends on the Windows version and taskbar visibility. This list is disabled when titles are private. Use **Windows tray** or **Win+B** to reach Explorer’s own icons and overflow menu. Windows retains third-party icon registrations. The independent desktop has no Explorer icon bridge.
 
@@ -60,7 +101,7 @@ Files lists up to 50,000 items per directory on local drives with file ID suppor
 
 ## Daybreak Shell
 
-**Daybreak 2.3** includes the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with four built-in tools.
+**Daybreak 2.4** includes [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with four built-in tools.
 
 ![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
 
@@ -71,7 +112,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v2.3.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v2.4.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -90,7 +131,7 @@ Daybreak supplies its own home, launcher, switching and meters on a separate des
 
 The [Windows workflow](.github/workflows/windows.yml) tests the packaged EXE in a disposable hosted Windows VM. It opens classic Notepad and Character Map, verifies their process and window identities, checks actual foreground and minimised states, closes one app and deliberately leaves the other running. The normal return test also opens and closes About Windows. The workflow checks that the trial job has no remaining processes and the original Explorer window is back after a normal return, a worker exit, a stalled UI and a simulated supervisor disconnect. A fifth check withholds startup readiness and requires zero app launches and no desktop switch.
 
-The trial uses a fixed set of installed Windows utilities. It cannot run arbitrary commands or guarantee compatibility with packaged apps, apps that reuse an existing process, or multiple monitors. It does not replace the sign-in shell.
+The trial uses a fixed set of installed Windows utilities. It cannot run arbitrary commands or guarantee compatibility with packaged apps or apps that reuse an existing process. The hosted VM exercises real windows on one screen. Additional display layouts and mixed scales are tested with simulated monitors. Physical hot-plug testing is still needed. The trial leaves the sign-in shell unchanged.
 
 ## Getting started
 
@@ -321,10 +362,12 @@ In **Settings → Desktop profile**, select **Command Centre**, choose the left 
 
 ![Command Centre with a running app list, My Attention and a separate bell under the Pulse counters. All activity is fictional.](docs/command-centre.png)
 
+These controls apply to the full sidebar. If you choose both the right sidebar and the bottom taskbar, see [Codex sidebar](#codex-sidebar).
+
 - **Fixed** reserves a narrow strip using the [Windows appbar API](https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars). Maximised windows fit beside it. If the Windows taskbar already uses that side, Daybreak sits next to it.
 - **Auto-hide** releases the reservation. Hover over the thin strip at the edge of the work area to reveal the toolbar. It temporarily overlays the app and retracts after you move away. Use the pin or the pin command in **… More** to toggle modes. Right-click the toolbar to change sides or switch back to Classic.
 - **Spacing** adapts to the available height, display scaling and running apps. Buttons stay at least 40 logical pixels tall (50 screen pixels at 125%). Extra commands move into **… More** above the clock. Scroll over the running apps to reach more icons, or use the overlapping windows button to see the full list. On exceptionally short displays you can scroll the whole strip.
-- **On-Screen Keyboard** opens or restores the Windows accessibility keyboard. Look for the keyboard icon below the meters, right-click the sidebar or search for **OSK** in Daybreak Start. The icon highlights when the keyboard is visible. It remains available when running app icons are turned off. Minimise or close the keyboard using its own controls.
+- **On-Screen Keyboard** opens or restores the Windows accessibility keyboard. Look for the keyboard icon on the bottom bar beside the tray when the [Codex sidebar](#codex-sidebar) is active, or below the meters on the full sidebar. You can always right-click the sidebar or search for **OSK** in Daybreak Start. Minimise or close the keyboard using its own controls.
 - **Start** opens from the sunrise at the top. Click the total and active counters underneath to open **Agent Pulse**. Press **Ctrl+Alt+P** from another app to toggle the Pulse panel when the shortcut is available. If another app owns it, use the toolbar. Type a name and press **Enter** to open the first match if it is a Codex thread. **Esc** closes the panel.
 - The **bell** opens [My Attention](#my-attention). It counts decisions, errors and recent reports across all selected agents. It shows **!** if some activity is unavailable and there are no items to show.
 - The conversation shortcut opens the most recently updated active thread, falling back to the latest timestamp. **Private display** disables it and hides individual rows. Look in **… More** on short displays. Other controls include notes, reminders, app search, File Explorer, CPU and memory, Task Manager, network, sound, settings and the clock.
@@ -478,6 +521,8 @@ In **Settings → Command Centre → My Attention on the desktop**, choose **Alw
 Drag the weekday, calendar, weather, system meters, Agent Pulse, My Attention, reminders, note or dock with the left mouse button. The meters move as a set, as do the dock controls. In Pulse or My Attention, drag the heading to move the panel and use the edge grips to resize. A click without dragging still opens the usual action.
 
 Positions save locally as you drop each widget in Preview or desktop mode. The preview shows a single canvas. In desktop mode you can drop a widget on another display. Daybreak remembers the display and the relative position within its work area. It falls back to the primary display if a saved screen is missing. To reposition the expanded Pulse list, drag its title bar and close it.
+
+Drop Calendar or Weather within five logical pixels of the other tile’s top edge to line them up on the same display. They will keep their row when the available desktop height changes. Drag either tile farther away to position it independently.
 
 To recover a hidden or overlapping widget, right-click the sunrise tray icon and select **Reset widget positions**. You can also choose **Settings → Reset widget positions → Save settings**. This leaves sizes, the thread selection, notes and wallpaper intact.
 

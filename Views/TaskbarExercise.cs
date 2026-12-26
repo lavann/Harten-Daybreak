@@ -62,6 +62,24 @@ internal sealed partial class CommandBar
             bar.AttachTray(feed, value => feed.Quiet = value);
             bar.Start([]);
             await Settle("reserve right and bottom", () => TaskbarProbe.Placed(bar, before, true));
+            stage = "Codex sidebar";
+            const string selected = "00000000-0000-4000-8000-000000000104";
+            var example = profile with { PulseThreads = [selected] };
+            var data = new PulseSnapshot([
+                new(selected, "Design review", "Waiting", "Example question", DateTimeOffset.UtcNow),
+                new("00000000-0000-4000-8000-000000000105", "Unselected", "Active", "", DateTimeOffset.UtcNow)
+            ], DateTimeOffset.UtcNow, null);
+            bar.Update(example, data, [], DateTime.Now);
+            await Task.Delay(150);
+            if (TaskbarProbe.Find(bar, "Design review · Waiting") is not { } thread ||
+                !TaskbarProbe.Reachable(thread, bar) || TaskbarProbe.Find(bar, "Unselected · Active") != null ||
+                TaskbarProbe.Find(bar, "Open Daybreak Files") != null ||
+                TaskbarProbe.Find(bar._taskbar!, "Show Windows On-Screen Keyboard") == null)
+                throw new InvalidOperationException("Expected a private, scoped sidebar and a separate keyboard button.");
+            bar.Update(example with { PulsePrivate = true }, data, [], DateTime.Now);
+            if (thread.IsEnabled || TaskbarProbe.Find(bar, "Design review · Waiting") != null)
+                throw new InvalidOperationException("A private thread was not retired.");
+            bar.Update(profile, snapshot, [], DateTime.Now);
             foreach (string name in new[] { "Daybreak Start", "Daybreak Files" })
             {
                 stage = name;
@@ -96,6 +114,8 @@ internal sealed partial class CommandBar
             stage = "restore taskbar";
             bar.Update(profile, snapshot, [], DateTime.Now);
             await Settle(stage, () => bar._taskbar != previous && TaskbarProbe.Placed(bar, before, true));
+            stage = "arrange windows";
+            await ArrangeExercise.Desktop(bar);
         }
         catch (Exception e)
         {
@@ -138,8 +158,11 @@ internal sealed partial class CommandBar
             };
             if (scale <= 0 || work != expected || !GetWindowRect(handle, out var rail) ||
                 rail.Right != before.Right || rail.Left != work.Right || rail.Top != before.Top ||
-                rail.Bottom < work.Bottom || Find(bar, "Daybreak Start") is not { } start || !Reachable(start, bar))
+                rail.Bottom < work.Bottom || bar.CodexMode != both)
                 return false;
+            var start = Find(bar, "Daybreak Start");
+            if (both && (start != null || bar._codexRail == null || !Reachable(bar._codexRail.PulseButton, bar))) return false;
+            if (!both && (start == null || !Reachable(start, bar))) return false;
             if (!both) return bar._taskbar == null;
             if (bar._taskbar is not { IsVisible: true } taskbar ||
                 !GetWindowRect(new WindowInteropHelper(taskbar).Handle, out var strip)) return false;

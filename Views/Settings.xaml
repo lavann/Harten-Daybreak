@@ -207,11 +207,13 @@
      </Border>
       <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Taskbar and notifications</TextBlock>
       <CheckBox x:Name="TaskbarEnabled">Show the Daybreak taskbar along the bottom</CheckBox>
+      <CheckBox x:Name="OtherDisplays" Margin="20,4,0,0" IsEnabled="{Binding ElementName=TaskbarEnabled, Path=IsChecked}">Show taskbars on additional displays</CheckBox>
       <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,5">The taskbar reserves its own space alongside the sidebar. Windows keeps its current taskbar settings.</TextBlock>
       <CheckBox x:Name="QuietAlerts">Keep Daybreak notifications quiet</CheckBox>
       <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,5">Keep unread counts and history without pop-up banners.</TextBlock>
       <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Application switching</TextBlock>
       <CheckBox x:Name="RunningApps">Show running apps on the sidebar and taskbar</CheckBox>
+      <CheckBox x:Name="ShiftSnap" Margin="0,4,0,5">Hold Shift and drag a title bar to snap at an edge or corner</CheckBox>
      <StackPanel Margin="20,0,0,0" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
       <CheckBox x:Name="WindowKey">Use Ctrl+Alt+W to switch windows when available</CheckBox>
       <CheckBox x:Name="HideTitles">Use window numbers instead of titles</CheckBox>
