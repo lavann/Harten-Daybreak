@@ -11,6 +11,20 @@ internal static class DaybreakKeysChecks
         const ShortcutModifiers alt = ShortcutModifiers.Alt;
         const ShortcutModifiers shift = ShortcutModifiers.Shift;
         var state = new DaybreakKeysState(true, true);
+        foreach (bool startAlso in new[] { true, false })
+        {
+            var files = new DaybreakKeysState(startAlso, false, files: true);
+            files.Step(LeftWin, true, None);
+            files.MaskApplied();
+            expect(files.Step(FileKey, true, Windows) is { Consume: true, Action: DaybreakKeyAction.Files } &&
+                files.Step(FileKey, true, Windows) is { Consume: true, Action: null } &&
+                files.Step(LeftWin, false, Windows) == default && files.Step(FileKey, false, None).Consume &&
+                !files.Tracking, "Win+E opens Files once without also opening Start");
+            foreach (var other in new[] { None, Windows | Control, Windows | alt, Windows | shift })
+                expect(files.Step(FileKey, true, other) == default, "unrelated E key combinations pass through");
+            expect(files.Step(FileKey, true, Windows, canStart: false) == default,
+                "busy desktop retains the system Win+E action");
+        }
         foreach (int key in new[] { LeftWin, RightWin })
         {
             expect(state.Step(key, true, None) is { Mask: true, Consume: false, Action: null },

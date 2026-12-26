@@ -40,6 +40,7 @@ internal partial class Settings : Window
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
         RunningApps.IsChecked = state.ShowRunningApps;
         WindowsKey.IsChecked = state.WindowsKeyStart;
+        WinFiles.IsChecked = state.WindowsKeyFiles;
         AltTab.IsChecked = state.AltTabSwitcher;
         Previews.IsChecked = state.TaskbarPreviews;
         JumpLists.IsChecked = state.TaskbarJumpLists;
@@ -230,6 +231,7 @@ internal partial class Settings : Window
             AutoHideWindowsTaskbar = !daybreakOnly && HideWindowsTaskbar.IsChecked == true,
             ShowRunningApps = RunningApps.IsChecked == true, WindowShortcut = WindowKey.IsChecked == true,
             ShowTaskbar = WindowsMode.IsChecked != true, DaybreakOnly = daybreakOnly,
+            WindowsKeyFiles = WinFiles.IsChecked == true,
             WindowsKeyStart = WindowsKey.IsChecked == true, AltTabSwitcher = AltTab.IsChecked == true,
             TaskbarPreviews = Previews.IsChecked == true, TaskbarJumpLists = JumpLists.IsChecked == true,
             QuietNotifications = QuietAlerts.IsChecked == true,

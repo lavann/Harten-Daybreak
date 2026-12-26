@@ -51,11 +51,14 @@ internal sealed class DesktopTaskbar : Window
     internal event Action? VisualPositionChanged;
     internal string? Device { get; }
     internal Button StartButton { get; }
+    private Button FilesButton { get; }
 
-    internal void ShowDesktopKeys(bool windowsKey, bool altTab)
+    internal void ShowDesktopKeys(bool windowsKey, bool altTab, bool files = false)
     {
         StartButton.ToolTip = windowsKey ? "Daybreak Start · Win" : "Daybreak Start";
         AutomationProperties.SetAcceleratorKey(StartButton, windowsKey ? "Win" : "");
+        FilesButton.ToolTip = files ? "Daybreak Files · Win+E" : "Daybreak Files";
+        AutomationProperties.SetAcceleratorKey(FilesButton, files ? "Win+E" : "");
         AutomationProperties.SetHelpText(_picker, altTab ? "Hold Alt and tap Tab to switch windows." : "");
     }
     internal Action<LiveWindow>? PreviewSelected { get; set; }
@@ -111,7 +114,8 @@ internal sealed class DesktopTaskbar : Window
         _brand.Margin = _files.Margin = new Thickness(8, 0, 1, 0);
         StartButton = ActionButton(Row(logo, _brand), "Daybreak Start", "search");
         left.Children.Add(StartButton);
-        left.Children.Add(ActionButton(Row(Glyph("\uE8B7", Theme.BarWarm), _files), "Daybreak Files", "daybreak-files"));
+        FilesButton = ActionButton(Row(Glyph("\uE8B7", Theme.BarWarm), _files), "Daybreak Files", "daybreak-files");
+        left.Children.Add(FilesButton);
         var arrange = ActionButton(Glyph("\uE89F", Theme.BarCool), "Arrange windows", "arrange");
         left.Children.Add(arrange);
         _count.Margin = new Thickness(6, 0, 0, 0);

@@ -100,7 +100,9 @@
    </Border>
    <TextBlock DockPanel.Dock="Bottom" Name="Summary" Style="{StaticResource Detail}" Margin="10,6,6,2" AutomationProperties.LiveSetting="Polite"/>
    <Grid>
-    <ListBox Name="Items" Background="Transparent" Foreground="{DynamicResource DbInk}" BorderThickness="0" Padding="0" SelectionMode="Single"
+    <d:FileListBox x:Name="Items" Background="Transparent" Foreground="{DynamicResource DbInk}" BorderThickness="0" Padding="0" SelectionMode="Extended"
+             AllowDrop="True" PreviewMouseLeftButtonDown="BeginPointer" PreviewMouseLeftButtonUp="EndPointer"
+             PreviewMouseMove="DragPointer" DragOver="OverList" DragLeave="LeaveList" Drop="DropOnList"
              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
              VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
              SelectionChanged="SelectionChanged" PreviewMouseRightButtonDown="SelectAtPointer" MouseDoubleClick="ItemDoubleClick"
@@ -116,7 +118,7 @@
      </ListBox.Template>
      <ListBox.ItemContainerStyle>
       <Style TargetType="ListBoxItem">
-       <Setter Property="Height" Value="38"/>
+       <Setter Property="Height" Value="{Binding RowHeight, RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
        <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
        <Setter Property="ToolTip" Value="{Binding Name}"/>
        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
@@ -130,6 +132,7 @@
            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
            <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+            <Trigger Property="Tag" Value="Drop"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource DbAccent}"/><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
           </ControlTemplate.Triggers>
          </ControlTemplate>
         </Setter.Value>
@@ -142,21 +145,25 @@
         <TextBlock DockPanel.Dock="Right" Width="85" Style="{StaticResource Detail}" TextAlignment="Right" Text="{Binding SizeLabel}" Visibility="{Binding SizeColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
         <TextBlock DockPanel.Dock="Right" Width="116" Style="{StaticResource Detail}" Text="{Binding Type}" Visibility="{Binding TypeColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
         <TextBlock DockPanel.Dock="Right" Width="148" Style="{StaticResource Detail}" Text="{Binding ModifiedLabel}" Visibility="{Binding ModifiedColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
-        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Width="29" Text="{Binding Converter={StaticResource FileGlyph}}" VerticalAlignment="Center">
+        <Grid Width="{Binding ImageWidth,RelativeSource={RelativeSource AncestorType=d:FilePane}}" Margin="0,0,9,0" ClipToBounds="True">
+        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" TextAlignment="Center" Text="{Binding Converter={StaticResource FileGlyph}}" VerticalAlignment="Center">
          <TextBlock.Style>
           <Style TargetType="TextBlock">
            <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
            <Style.Triggers>
             <DataTrigger Binding="{Binding IsFolder}" Value="True"><Setter Property="Foreground" Value="{DynamicResource DbAccent}"/></DataTrigger>
+            <DataTrigger Binding="{Binding ElementName=Picture,Path=IsVisible}" Value="True"><Setter Property="Visibility" Value="Hidden"/></DataTrigger>
            </Style.Triggers>
           </Style>
          </TextBlock.Style>
         </TextBlock>
+        <d:FileThumbnail x:Name="Picture" Stretch="Uniform" Margin="0,2" RenderOptions.BitmapScalingMode="HighQuality"/>
+        </Grid>
         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0"/>
        </DockPanel>
       </DataTemplate>
      </ListBox.ItemTemplate>
-    </ListBox>
+    </d:FileListBox>
     <TextBlock Name="Empty" Margin="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
    </Grid>
   </DockPanel>

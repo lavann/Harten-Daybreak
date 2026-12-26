@@ -76,6 +76,21 @@ internal sealed partial class FilesWindow
         await Until(() => !_writing && !artwork.Loading && artwork.Selected?.Name == brief.Name);
         if (studio.Selected != brief || !Same(studio.Folder, root) || _pending != null ||
             artwork.Items.Items.Count != 4 || _pages.Count != 1) throw new InvalidOperationException();
+        artwork.Items.SelectAll();
+        if (artwork.SelectedCount != 4) throw new InvalidOperationException("Multi-selection failed.");
+        Press(Rename);
+        Input.Text = "Gallery";
+        if (Plan.Items.Count != 4) throw new InvalidOperationException("No batch rename preview.");
+        Press(Confirm);
+        await Until(() => !_writing && artwork.SelectedCount == 4 && _history.UndoLabel == "Rename");
+        Press(UndoFile);
+        Press(Confirm);
+        await Until(() => !_writing && _history.CanRedo && artwork.Items.Items.Cast<FileItem>().Any(f => f.Name == brief.Name));
+        artwork.Items.UnselectAll();
+        Pick(artwork, brief.Name);
+        Press(InfoButton);
+        if (!Input.Text.Contains(brief.Name, StringComparison.Ordinal)) throw new InvalidOperationException("Properties missing.");
+        Press(Cancel);
         UpdateLayout();
     }
 }

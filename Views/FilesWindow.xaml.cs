@@ -35,21 +35,24 @@ internal sealed partial class FilesWindow : Window
     private FilePane Current => _current.Active;
     private FilePane? Other => Current == _current.First ? _current.Second : _current.First;
     private readonly bool _shell;
-    private bool _closed, _placesHidden, _drawer, _writing;
+    private bool _closed, _placesHidden, _drawer, _writing, _largeThumbnails;
     internal bool Writing => _writing;
     internal string StartFolder { get; }
     private readonly string _home;
     internal FileFavourites Favourites { get; }
     internal string? InitialSelection { get; init; }
     internal static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
-    internal static string LabelFor(string path) => path.Length == 3 ? path : Path.GetFileName(path);
+    internal static string LabelFor(string path) => FileShares.LabelFor(path);
     internal static bool Expected(Exception e) => e is IOException or InvalidDataException or UnauthorizedAccessException or
-        ArgumentException or InvalidOperationException or ExternalException or NotSupportedException or System.Security.SecurityException;
+        ArgumentException or InvalidOperationException or ExternalException or NotSupportedException or System.Security.SecurityException
+        or Win32Exception or TimeoutException or OverflowException;
 
     internal FilesWindow(bool shell, string? folder = null)
     {
         _shell = shell;
         InitializeComponent();
+        Input.TextChanged += (_, _) => _nameChanged?.Invoke(Input.Text);
+        Plan.SelectionChanged += (_, _) => { if (_recycled != null) Confirm.IsEnabled = Plan.SelectedItems.Count > 0; };
         var area = SystemParameters.WorkArea;
         MinWidth = Math.Min(MinWidth, area.Width);
         MinHeight = Math.Min(MinHeight, area.Height);
@@ -70,7 +73,7 @@ internal sealed partial class FilesWindow : Window
         AddPlace(Places, Path.Combine(_home, "Downloads"), "Downloads", "\uE896");
         AddPlace(Places, LocalFolder(Environment.SpecialFolder.MyPictures), "Pictures", "\uEB9F");
         PaintSaved();
-        SizeChanged += (_, _) => Adapt();
+        SizeChanged += (_, _) => { Adapt(); SizePlan(); };
         Closing += (_, e) =>
         {
             if (_writing) { e.Cancel = true; ShowNotice("Wait for the file operation to finish."); }
@@ -78,6 +81,7 @@ internal sealed partial class FilesWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _previewJob?.Cancel();
             foreach (var pane in _pages.SelectMany(tab => tab.Panes())) pane.Dispose();
         };
         Loaded += async (_, _) =>
@@ -93,7 +97,11 @@ internal sealed partial class FilesWindow : Window
 
     private static string? LocalFolder(Environment.SpecialFolder folder)
     {
-        try { return FileBrowser.Normalize(Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify)); }
+        try
+        {
+            string path = Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+            return FileShares.IsMapped(path) ? null : FileBrowser.Normalize(path);
+        }
         catch (Exception e) when (Expected(e)) { return null; }
     }
 
@@ -101,9 +109,16 @@ internal sealed partial class FilesWindow : Window
     {
         try
         {
-            var drives = await Task.Run(() => DriveInfo.GetDrives().Where(d => FileBrowser.Local(d.DriveType)).Select(d => d.Name).ToArray());
+            var (drives, mapped) = await Task.Run(() =>
+            {
+                var remote = FileShares.MappedRoots();
+                var local = DriveInfo.GetDrives().Where(d => !remote.Contains(d.Name, StringComparer.OrdinalIgnoreCase) &&
+                    FileBrowser.Local(d.DriveType)).Select(d => d.Name).ToArray();
+                return (local, remote);
+            });
             if (_closed) return;
             foreach (string drive in drives) AddPlace(Drives, drive, drive, "\uEDA2");
+            foreach (string drive in mapped) AddPlace(Mapped, drive, drive, "\uE968");
             PaintPlaces();
         }
         catch (Exception ex) when (Expected(ex)) { if (!_closed) ShowNotice("Some local drives are unavailable."); }
@@ -134,6 +149,8 @@ internal sealed partial class FilesWindow : Window
     private Page AddPage()
     {
         var page = new Page(new FilePane(this));
+        page.First.SetThumbnails(_largeThumbnails);
+        DropTarget(page.Header, () => page.Active.Loading ? null : page.Active.Folder);
         var choose = new Button
         {
             Style = (Style)FindResource("Flat"), Height = 34, Padding = new Thickness(10, 0, 5, 0),
@@ -194,6 +211,7 @@ internal sealed partial class FilesWindow : Window
             if (Current.Folder == null) return;
             string path = Current.Folder;
             _current.Second = new FilePane(this);
+            _current.Second.SetThumbnails(_largeThumbnails);
             _current.Active = _current.Second;
             SelectPage(_current);
             _ = Current.Navigate(path);
@@ -234,7 +252,9 @@ internal sealed partial class FilesWindow : Window
         SplitText.Visibility = NewFolderText.Visibility = TabText.Visibility =
             ActualWidth < 725 ? Visibility.Collapsed : Visibility.Visible;
         Actions.Visibility = ActualHeight < 298 ? Visibility.Collapsed : Visibility.Visible;
-        Preview.Visibility = ActualWidth < 650 ? Visibility.Collapsed : Visibility.Visible;
+        Preview.Visibility = ActualWidth < 855 ? Visibility.Collapsed : Visibility.Visible;
+        ArchiveButton.Visibility = ActualWidth < 740 ? Visibility.Collapsed : Visibility.Visible;
+        InfoButton.Visibility = ActualWidth < 650 ? Visibility.Collapsed : Visibility.Visible;
         Workspace.Margin = ActualHeight < 300 ? new Thickness(5) : new Thickness(12, 10, 12, 8);
         Toolbar.Margin = new Thickness(0, 0, 0, ActualHeight < 300 ? 3 : 10);
     }
@@ -255,15 +275,31 @@ internal sealed partial class FilesWindow : Window
         PaintPlaces();
         var row = pane.Selected;
         bool ready = !pane.Loading && pane.Folder != null;
-        NewFolder.IsEnabled = ready;
+        int count = pane.SelectedCount;
+        bool local = ready && !FileShares.IsShare(pane.Folder);
+        NewFolder.IsEnabled = local;
         SplitButton.IsEnabled = ready || page.Second != null;
-        Rename.IsEnabled = Move.IsEnabled = ready && row != null;
-        Copy.IsEnabled = Preview.IsEnabled = ready && row is { IsFolder: false };
-        Paste.IsEnabled = ready && _pending != null;
+        Rename.IsEnabled = Move.IsEnabled = Recycle.IsEnabled = local && count > 0;
+        Rename.Content = count > 1 ? "Rename all" : "Rename";
+        Copy.IsEnabled = ready && count > 0;
+        Preview.IsEnabled = ready && count == 1 && row is { IsFolder: false };
+        InfoButton.IsEnabled = ready && count > 0;
+        bool extract = count == 1 && row != null && CanExtract(row);
+        ArchiveButton.IsEnabled = local && count > 0;
+        ArchiveButton.Content = extract ? "Extract" : "Zip";
+        ArchiveButton.ToolTip = extract ? "Extract to a new folder" : "Compress selection to ZIP";
+        Paste.IsEnabled = ready && _pending != null && (local || !_pending.Move);
+        UndoFile.IsEnabled = !_writing && _history.CanUndo;
+        RedoFile.IsEnabled = !_writing && _history.CanRedo;
+        if (!_writing)
+        {
+            UndoFile.ToolTip = $"Undo {_history.UndoLabel} (Ctrl+Z)";
+            RedoFile.ToolTip = $"Redo {_history.RedoLabel} (Ctrl+Y)";
+        }
         Status.Text = _writing ? "Working…" : _pending is { } pending ?
-            $"{(pending.Move ? "Move" : "Copy")} {pending.Item.Name} · Choose a folder and paste" :
-            pane.Loading ? "Loading…" : row?.Name ?? pane.Folder ?? "Choose a folder";
-        Status.ToolTip = _pending?.Item.Path ?? row?.Path ?? pane.Folder;
+            $"{(pending.Move ? "Move" : "Copy")} {pending.Label} · Choose a folder and paste" :
+            pane.Loading ? "Loading…" : count > 1 ? $"{count:N0} selected" : row?.Name ?? pane.Folder ?? "Choose a folder";
+        Status.ToolTip = _pending?.Label ?? (count > 1 ? Status.Text : row?.Path ?? pane.Folder);
     }
 
     private void TogglePlaces(object sender, RoutedEventArgs e)
@@ -290,7 +326,8 @@ internal sealed partial class FilesWindow : Window
             Adapt();
             _ = Current.Navigate(path);
         };
-        var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink };
+        if (group != Mapped) DropTarget(button, () => path);
+        var menu = FileMenu();
         AddAction(menu, "Open in new tab", () => NewPage(path));
         if (group == Saved) AddAction(menu, "Remove from favourites", () => ToggleFavourite(path));
         button.ContextMenu = menu;
@@ -300,7 +337,7 @@ internal sealed partial class FilesWindow : Window
     private void PaintPlaces()
     {
         if (_current == null) return;
-        foreach (var panel in new[] { Places, Saved, Drives })
+        foreach (var panel in new[] { Places, Saved, Drives, Mapped })
             foreach (var b in panel.Children.OfType<Button>())
                 b.Background = Same((string)b.Tag, Current.Folder) ? Theme.Hover : Brushes.Transparent;
     }
@@ -315,6 +352,7 @@ internal sealed partial class FilesWindow : Window
 
     internal void ToggleFavourite(string folder)
     {
+        if (FileShares.IsShare(folder)) return;
         try
         {
             Favourites.Toggle(folder);
@@ -329,10 +367,18 @@ internal sealed partial class FilesWindow : Window
     {
         NoticeBar.Visibility = Visibility.Visible;
         Notice.Text = text;
+        Notice.ToolTip = text;
     }
     private void DismissNotice(object sender, RoutedEventArgs e) => NoticeBar.Visibility = Visibility.Collapsed;
     private void NewTabClick(object sender, RoutedEventArgs e) => NewPage(Current.Folder ?? _home);
     private void SplitClick(object sender, RoutedEventArgs e) => ToggleSplit();
+    private void ThumbClick(object sender, RoutedEventArgs e)
+    {
+        _largeThumbnails = !_largeThumbnails;
+        foreach (var pane in _pages.SelectMany(page => page.Panes())) pane.SetThumbnails(_largeThumbnails);
+        ThumbButton.Background = _largeThumbnails ? Theme.Hover : Theme.Soft;
+        ThumbButton.ToolTip = _largeThumbnails ? "Compact list (Ctrl+Shift+2)" : "Larger thumbnails (Ctrl+Shift+2)";
+    }
     private void TabWheel(object sender, MouseWheelEventArgs e)
     {
         TabScroller.ScrollToHorizontalOffset(TabScroller.HorizontalOffset - Math.Sign(e.Delta) * 142);

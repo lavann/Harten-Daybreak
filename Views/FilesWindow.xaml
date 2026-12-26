@@ -39,6 +39,7 @@
    <DockPanel Name="Toolbar" DockPanel.Dock="Top" Margin="0,0,0,10">
     <Button Style="{StaticResource Icon}" Margin="0,0,8,0" Name="LocationsButton" Content="&#xE700;" ToolTip="Show or hide locations" Click="TogglePlaces"/>
     <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE712;" ToolTip="More file actions" Name="MenuButton" Click="MenuClick"/>
+    <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE8A9;" ToolTip="Larger thumbnails (Ctrl+Shift+2)" Name="ThumbButton" Click="ThumbClick"/>
     <Button Style="{StaticResource Action}" DockPanel.Dock="Right" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" Click="CreateClick" Name="NewFolder" ToolTip="New folder (Ctrl+Shift+N)">
      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE710;"/><TextBlock Name="NewFolderText" Text="New folder" Margin="8,0,0,0"/></StackPanel>
     </Button>
@@ -53,9 +54,14 @@
     </ScrollViewer>
    </DockPanel>
    <DockPanel Name="Actions" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+    <Button Style="{StaticResource Icon}" Name="UndoFile" Content="&#xE7A7;" ToolTip="Undo (Ctrl+Z)" Click="UndoClick"/>
+    <Button Style="{StaticResource Icon}" Name="RedoFile" Content="&#xE7A6;" ToolTip="Redo (Ctrl+Y)" Click="RedoClick"/>
+    <Button Style="{StaticResource Icon}" Name="Recycle" Content="&#xE74D;" DockPanel.Dock="Right" ToolTip="Move to Recycle Bin (Delete)" Click="DeleteClick"/>
+    <Button Style="{StaticResource Icon}" Name="InfoButton" Content="&#xE946;" DockPanel.Dock="Right" ToolTip="Properties (Alt+Enter)" Click="PropertiesClick"/>
+    <Button Style="{StaticResource Action}" Name="ArchiveButton" Content="Zip" DockPanel.Dock="Right" ToolTip="Compress selection to ZIP" Click="ArchiveClick"/>
     <Button Style="{StaticResource Action}" Name="Paste" Content="Paste" DockPanel.Dock="Right" Click="PasteClick" ToolTip="Paste into this folder (Ctrl+V)"/>
     <Button Style="{StaticResource Action}" Name="Move" Content="Move" DockPanel.Dock="Right" Click="MoveClick" ToolTip="Choose an item to move (Ctrl+X)"/>
-    <Button Style="{StaticResource Action}" Name="Copy" Content="Copy" DockPanel.Dock="Right" Click="CopyClick" ToolTip="Choose a file to copy (Ctrl+C)"/>
+    <Button Style="{StaticResource Action}" Name="Copy" Content="Copy" DockPanel.Dock="Right" Click="CopyClick" ToolTip="Copy selection (Ctrl+C)"/>
     <Button Style="{StaticResource Action}" Name="Rename" Content="Rename" DockPanel.Dock="Right" Click="RenameClick" ToolTip="Rename selection (F2)"/>
     <Button Style="{StaticResource Action}" Name="Preview" Content="Preview" DockPanel.Dock="Right" Click="PreviewClick" ToolTip="Quick preview (Space)"/>
     <TextBlock Name="Status" Margin="7,0" Foreground="{DynamicResource DbMuted}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
@@ -63,7 +69,7 @@
    <Border Name="NoticeBar" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,6,0,0" Background="{DynamicResource DbSoft}" CornerRadius="8">
     <DockPanel>
      <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE711;" Click="DismissNotice" ToolTip="Dismiss"/>
-     <TextBlock Name="Notice" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource DbWarning}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+     <TextBlock Name="Notice" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource DbWarning}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="62" AutomationProperties.LiveSetting="Assertive"/>
     </DockPanel>
    </Border>
    <Grid>
@@ -82,18 +88,26 @@
       <StackPanel Margin="0,0,5,0">
        <TextBlock Text="Locations" Style="{StaticResource GroupTitle}" Margin="10,6,0,6"/>
        <StackPanel Name="Places"/>
+       <Button Style="{StaticResource Flat}" Name="BinButton" Click="BinClick" Height="37" Padding="10,0" ToolTip="Browse and restore deleted local items">
+        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Width="26" Text="&#xE74D;" Foreground="{DynamicResource DbAccent}"/><TextBlock VerticalAlignment="Center">Recycle Bin</TextBlock></StackPanel>
+       </Button>
        <TextBlock Text="Favourites" Style="{StaticResource GroupTitle}"/>
        <StackPanel Name="Saved"/>
        <TextBlock Name="SavePrompt" Margin="10,3,9,4" Text="Use the star beside a folder to save it here." FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}"/>
        <TextBlock Text="Drives" Style="{StaticResource GroupTitle}"/>
        <StackPanel Name="Drives"/>
+       <TextBlock Text="Network" Style="{StaticResource GroupTitle}"/>
+       <StackPanel Name="Mapped"/>
+       <Button Style="{StaticResource Flat}" Click="ShareClick" Height="37" Padding="10,0" ToolTip="Open a network share">
+        <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE968;" Width="26" Foreground="{DynamicResource DbAccent}"/><TextBlock VerticalAlignment="Center">Open share…</TextBlock></StackPanel>
+       </Button>
       </StackPanel>
      </ScrollViewer>
     </Border>
    </Grid>
   </DockPanel>
   <Grid Name="Overlay" Background="#7206141C" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
-   <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Margin="18" Padding="18" CornerRadius="14" MaxWidth="480" Name="Dialog" VerticalAlignment="Center">
+   <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Margin="12" Padding="14" CornerRadius="14" MaxWidth="480" Name="Dialog" VerticalAlignment="Center">
     <DockPanel>
      <TextBlock DockPanel.Dock="Top" Name="DialogTitle" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,11"/>
      <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
@@ -101,8 +115,46 @@
       <Button Style="{StaticResource Action}" Name="Confirm" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" ToolTip="Confirm (Enter)" Click="ConfirmClick"/>
      </StackPanel>
      <TextBlock Name="Explanation" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="0,0,0,10" MaxHeight="75" TextTrimming="CharacterEllipsis"/>
-     <TextBox Name="Input" Padding="8,7" Background="{DynamicResource DbSurface}" CaretBrush="{DynamicResource DbInk}" Foreground="{DynamicResource DbInk}" BorderBrush="{DynamicResource DbLine}" AutomationProperties.Name="Name"/>
+     <DockPanel>
+      <ListBox Name="Plan" Visibility="Collapsed" DockPanel.Dock="Bottom" Margin="0,10,0,0" Background="{DynamicResource DbSurface}"
+               Foreground="{DynamicResource DbInk}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1"
+               ScrollViewer.HorizontalScrollBarVisibility="Disabled" SelectionMode="Extended" VirtualizingPanel.VirtualizationMode="Recycling"
+               AutomationProperties.Name="Items for this operation">
+       <ListBox.ItemContainerStyle>
+        <Style TargetType="ListBoxItem">
+         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+         <Setter Property="Template">
+          <Setter.Value>
+           <ControlTemplate TargetType="ListBoxItem">
+            <Border Name="Tile" Padding="9,7" Margin="1" Background="Transparent" BorderThickness="1">
+             <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" Foreground="{DynamicResource DbInk}"/>
+            </Border>
+            <ControlTemplate.Triggers>
+             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+             <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tile" Property="Background" Value="{DynamicResource DbHover}"/><Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+            </ControlTemplate.Triggers>
+           </ControlTemplate>
+          </Setter.Value>
+         </Setter>
+        </Style>
+       </ListBox.ItemContainerStyle>
+      </ListBox>
+      <Grid>
+       <TextBox Name="Input" Padding="8,7" Background="{DynamicResource DbSurface}" CaretBrush="{DynamicResource DbInk}" Foreground="{DynamicResource DbInk}" BorderBrush="{DynamicResource DbLine}" AutomationProperties.Name="Name"/>
+       <Image Name="Photo" Visibility="Collapsed" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+      </Grid>
+     </DockPanel>
     </DockPanel>
+   </Border>
+  </Grid>
+  <Grid Name="BusyPanel" Visibility="Collapsed" Background="#80061013" KeyboardNavigation.TabNavigation="Cycle">
+   <Border VerticalAlignment="Center" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Padding="20" Margin="18" MaxWidth="480" CornerRadius="14">
+    <StackPanel>
+     <TextBlock Name="BusyTitle" FontSize="18" FontWeight="SemiBold"/>
+     <TextBlock Name="BusyDetail" TextTrimming="CharacterEllipsis" Margin="0,10" Foreground="{DynamicResource DbMuted}" AutomationProperties.LiveSetting="Polite"/>
+     <ProgressBar IsIndeterminate="True" Height="4" Foreground="{DynamicResource DbAccent}" BorderThickness="0"/>
+     <Button Name="CancelJob" Style="{StaticResource Action}" Click="CancelWork" Content="Cancel" HorizontalAlignment="Right" Margin="0,18,0,0" ToolTip="Cancel operation (Esc)"/>
+    </StackPanel>
    </Border>
   </Grid>
  </Grid>

@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.7.0 - 2026-12-26
+
+### Added
+
+- **Daybreak Files** can copy and move selections and folder trees, preview numbered renames, and accept drag and drop. Review the destination and confirm before writing. Existing items are never overwritten.
+- Delete to the Windows Recycle Bin on supported local drives, browse deleted items and restore a selection. Use **Ctrl+Z** and **Ctrl+Y** for undo and redo in the current Files window. Copies to a network share have no undo.
+- Create ZIP files, inspect and extract archives, browse mapped drives and trusted network shares, see local image thumbnails and open **Properties** with **Alt+Enter**.
+- In **Daybreak only**, enable **Open Daybreak Files with Win+E**. The setting starts off on upgrades. Turn it off or return to Companion to restore the Windows shortcut.
+
+[Daybreak Files guide](https://github.com/lavann/Harten-Daybreak/blob/v2.7.0/README.md#daybreak-files) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.7.0)
+
 ## 2.6.2 - 2026-12-26
 
 ### Fixed

@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.6.2
+## Shipped through 2.7.0
 
 | Version | What changed |
 | --- | --- |
@@ -57,6 +57,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.6.0 | Windows key for Daybreak Start, live taskbar previews, jump lists and an optional Daybreak Alt+Tab switcher. |
 | 2.6.1 | My Attention shows and searches longer questions while keeping desktop previews compact. |
 | 2.6.2 | Clear a question answered in ordinary chat with a reversible local acknowledgement. |
+| 2.7.0 | Daybreak Files gains multi-selection, recursive transfers, drag and drop, the Recycle Bin, undo and redo, batch rename, archives, network shares, thumbnails, properties and optional Win+E. |
 
 ## Where we’re heading
 

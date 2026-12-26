@@ -15,115 +15,121 @@ namespace Daybreak;
 
 internal sealed partial class FilesWindow
 {
-    private sealed record Transfer(FileItem Item, bool Move);
+    private sealed record Transfer(FileItem[] Rows, bool Move)
+    {
+        internal string Label => Rows.Length == 1 ? Rows[0].Name : CountLabel(Rows.Length);
+    }
+
+    private readonly FileBatch _history = new();
     private Transfer? _pending;
-    private Action<string>? _accept;
-    private int _dialog;
     internal event Action<string, string>? OperationFinished;
 
+    private bool CanExtract(FileItem row) =>
+        FileArchive.CanExtract(row) && (!_shell || !FileArchive.RequiresHelper(row));
+
+    private static string CountLabel(int count) => count == 1 ? "1 item" : $"{count:N0} items";
     private static SearchFile Entry(FileItem item) =>
         new(Path.GetDirectoryName(item.Path)!, item.Path, item.ModifiedUtc, item.Size)
             { FileId = item.FileId, Volume = item.Volume };
 
     internal async void OpenSelected()
     {
-        if (_closed || _writing || Current.Loading || Current.Selected is not { } row) return;
+        if (_closed || _writing || Current.Loading || Current.SelectedCount != 1 || Current.Selected is not { } row) return;
         if (row.IsFolder) { await Current.Navigate(row.Path); return; }
         var file = Entry(row);
-        if (_shell || !FileResults.CanOpen(file)) { await PreviewFile(row); return; }
+        if (_shell || CanExtract(row) || !FileResults.CanOpen(file)) { await PreviewFile(row); return; }
         var pane = Current;
         try
         {
-            bool current = await Task.Run(() => FileBrowser.IsCurrent(row));
-            if (_closed || pane != Current || pane.Selected != row || pane.Loading || Overlay.IsVisible) return;
+            bool current = await Task.Run(() => FileBrowser.IsCurrent(row)).WaitAsync(TimeSpan.FromSeconds(15));
+            if (_closed || _writing || pane != Current || pane.SelectedCount != 1 || pane.Selected != row || pane.Loading || Overlay.IsVisible) return;
             if (!current) { ShowNotice("File changed or unavailable for opening. Refresh and try again."); return; }
             using var process = Process.Start(new ProcessStartInfo(file.FullPath) { UseShellExecute = true, Verb = "open" });
         }
         catch (Exception e) when (Expected(e)) { ShowNotice("Couldn’t open this file with its default application."); }
     }
 
-    private void ShowDialogCard(string title, string description, string? name, string? action, Action<string>? accept)
-    {
-        _dialog++;
-        _accept = accept;
-        bool preview = accept == null;
-        Dialog.MaxWidth = preview ? 760 : 480;
-        Dialog.VerticalAlignment = preview ? VerticalAlignment.Stretch : VerticalAlignment.Center;
-        DialogTitle.Text = title;
-        Explanation.Text = description;
-        Explanation.ToolTip = description;
-        Input.IsReadOnly = preview;
-        Input.AcceptsReturn = preview;
-        Input.TextWrapping = preview ? TextWrapping.Wrap : TextWrapping.NoWrap;
-        Input.VerticalScrollBarVisibility = preview ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
-        Input.MaxLength = preview ? 0 : 255;
-        Input.Text = name ?? "";
-        Input.Visibility = name == null ? Visibility.Collapsed : Visibility.Visible;
-        Input.VerticalContentAlignment = preview ? VerticalAlignment.Top : VerticalAlignment.Center;
-        AutomationProperties.SetName(Input, preview ? "File preview" : title);
-        Cancel.Content = preview ? "Close" : "Cancel";
-        Confirm.Visibility = preview ? Visibility.Collapsed : Visibility.Visible;
-        Confirm.Content = action;
-        Workspace.IsEnabled = false;
-        Overlay.Visibility = Visibility.Visible;
-        if (name != null && !preview)
-        {
-            Input.Focus();
-            Input.SelectAll();
-        }
-        else Cancel.Focus();
-    }
-
-    private async Task PreviewFile(FileItem item)
-    {
-        string detail = $"{item.Type}   ·   {item.SizeLabel}   ·   {item.ModifiedLabel}";
-        ShowDialogCard(item.Name, detail, "Reading preview…", null, null);
-        int id = _dialog;
-        // Explicit one-file preview. Never modify the saved content-search scope or index.
-        try
-        {
-            string? body = await Task.Run(() => FileBrowser.Preview(item, CancellationToken.None));
-            if (_closed || id != _dialog) return;
-            Input.Text = body ?? "No text preview available. Preview supports small local text files and selected documents.";
-            Input.ScrollToHome();
-        }
-        catch (Exception ex) when (Expected(ex)) { if (id == _dialog) Input.Text = "Preview unavailable."; }
-    }
-
-    private void DismissCard()
-    {
-        _dialog++;
-        _accept = null;
-        Input.Text = "";
-        Overlay.Visibility = Visibility.Collapsed;
-        Workspace.IsEnabled = true;
-        Current.Items.Focus();
-    }
-
-    private void CancelClick(object sender, RoutedEventArgs e) => DismissCard();
-    private void ConfirmClick(object sender, RoutedEventArgs e)
-    {
-        var accept = _accept;
-        string value = Input.Text;
-        if (accept == null || _writing) return;
-        DismissCard();
-        accept(value);
-    }
-
     private void CreateClick(object sender, RoutedEventArgs e)
     {
         if (Current.Folder is not string directory || !NewFolder.IsEnabled) return;
         ShowDialogCard("New folder", directory, "New folder", "Create",
-            name => Change(() => FileOperations.CreateFolder(directory, name), directory));
+            name => Change("New folder", (token, progress) => _history.CreateFolder(directory, name, token, progress), directory));
     }
 
     private void RenameClick(object sender, RoutedEventArgs e)
     {
-        if (Current.Selected is not { } item || Current.Folder is not string directory || !Rename.IsEnabled) return;
-        ShowDialogCard("Rename", item.Path, item.Name, "Rename", name =>
-            Change(() => FileOperations.Rename(item, name), directory, original: item));
-        int dot = item.Name.LastIndexOf('.');
-        if (!item.IsFolder && dot > 0) Input.Select(0, dot);
+        if (!Rename.IsEnabled || Current.Folder is not string directory || Current.Selected is not { } first) return;
+        var rows = Current.Selection();
+        bool batch = rows.Length > 1;
+        ShowDialogCard(batch ? $"Rename {CountLabel(rows.Length)}" : "Rename", batch ?
+            "Enter a base name. Numbers follow the order shown. File extensions stay the same." : first.Path,
+            batch ? "Project" : first.Name, "Rename",
+            name => Change("Rename", (token, progress) => _history.Rename(rows, FileBatch.RenameSeries(rows, name), token, progress),
+                directory, rows));
+        if (batch)
+        {
+            _nameChanged = name =>
+            {
+                Confirm.IsEnabled = !string.IsNullOrWhiteSpace(name) && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
+                Plan.ItemsSource = Confirm.IsEnabled ? FileBatch.RenameSeries(rows, name)
+                    .Select((leaf, index) => $"{rows[index].Name}   →   {leaf}").ToArray() : null;
+                SizePlan();
+            };
+            _nameChanged(Input.Text);
+        }
+        else if (!first.IsFolder && first.Name.LastIndexOf('.') is int dot && dot > 0) Input.Select(0, dot);
+    }
+
+    private void DeleteClick(object sender, RoutedEventArgs e)
+    {
+        if (!Recycle.IsEnabled || Current.Folder is not string folder) return;
+        var rows = Current.Selection();
+        ShowDialogCard($"Move {CountLabel(rows.Length)} to the Recycle Bin?",
+            "Restore these from the Recycle Bin if needed. Daybreak stops if Windows cannot recycle an item.",
+            null, "Move to Recycle Bin", _ => Change("Recycle", (token, progress) => _history.Delete(rows, token, progress),
+                folder, rows), rows.Select(item => item.Path).ToArray());
+    }
+
+    private void ArchiveClick(object sender, RoutedEventArgs e)
+    {
+        if (!ArchiveButton.IsEnabled) return;
+        if (Current.SelectedCount == 1 && Current.Selected is { } item && CanExtract(item)) Extract(item);
+        else Compress();
+    }
+
+    private void Compress()
+    {
+        if (!ArchiveButton.IsEnabled || Current.Folder is not string folder) return;
+        var rows = Current.Selection();
+        string name = rows.Length > 1 ? "Archive" : rows[0].IsFolder ? rows[0].Name : Path.GetFileNameWithoutExtension(rows[0].Name);
+        ShowDialogCard("Compress to ZIP", $"Save {CountLabel(rows.Length)} in a new ZIP in {folder}", name + ".zip", "Create ZIP",
+            leaf => Change("Compress", (token, progress) => _history.RegisterCreated(
+                new[] { FileArchive.Create(rows, folder, leaf, token, progress) }), folder),
+            rows.Select(i => i.Name).ToArray());
+        Input.Select(0, name.Length);
+    }
+
+    private void Extract(FileItem item)
+    {
+        if (!CanExtract(item) || Current.Folder is not string folder || Current.Selected != item) return;
+        ShowDialogCard("Extract archive", $"Extract {item.Name} into a new folder in {folder}", FileArchive.FolderName(item), "Extract",
+            leaf => Change("Extract", (token, progress) => _history.RegisterCreated(
+                new[] { FileArchive.Extract(item, folder, leaf, token, progress) }), folder));
+    }
+
+    private void UndoClick(object sender, RoutedEventArgs e) => Replay(false);
+    private void RedoClick(object sender, RoutedEventArgs e) => Replay(true);
+    private void Replay(bool redo)
+    {
+        if (_writing || (redo ? !_history.CanRedo : !_history.CanUndo)) return;
+        string action = redo ? "Redo" : "Undo";
+        string label = redo ? _history.RedoLabel : _history.UndoLabel;
+        string detail = label == "Move" ? "Across drives, Daybreak restores one copy and recycles the other after verification." :
+            (redo && label == "Recycle") || (!redo && label is "Copy" or "New folder" or "Archive" or "Restore")
+            ? "This sends the affected items to the Recycle Bin. Existing files are never overwritten."
+            : "This applies to the last operation in this Files window. Existing files are never overwritten.";
+        ShowDialogCard($"{action} {label.ToLowerInvariant()}?", detail, null, action, _ =>
+            Change(action, redo ? _history.Redo : _history.Undo, null), _history.HistoryPreview(redo));
     }
 
     private void CopyClick(object sender, RoutedEventArgs e) => Prepare(false);
@@ -135,108 +141,119 @@ internal sealed partial class FilesWindow
 
     private void Prepare(bool move)
     {
-        if (Current.Selected is not { } item || Current.Loading || (!move && item.IsFolder)) return;
-        _pending = new Transfer(item, move);
+        if (_writing || Current.Loading || !(move ? Move.IsEnabled : Copy.IsEnabled)) return;
+        _pending = new Transfer(Current.Selection(), move);
         Changed(Current);
     }
 
     private void PasteClick(object sender, RoutedEventArgs e)
     {
-        if (_pending != null && Paste.IsEnabled) TransferTo(_pending, Current);
+        if (_pending != null && Paste.IsEnabled && Current.Folder != null) TransferTo(_pending, Current.Folder);
     }
 
-    private void TransferTo(Transfer pending, FilePane destination)
+    private void TransferTo(Transfer transfer, string directory)
     {
-        if (destination.Folder is not string directory || destination.Loading) return;
-        var item = pending.Item;
-        string action = pending.Move ? "Move" : "Copy";
-        ShowDialogCard($"{action} {item.Name}?", "To " + directory + "\nFrom " + Path.GetDirectoryName(item.Path), null, action,
-            _ => Change(() => pending.Move ? FileOperations.Move(item, directory) : FileOperations.Copy(item, directory),
-                directory, pending.Move ? item : null, pending));
+        string action = transfer.Move ? "Move" : "Copy";
+        if (transfer.Move && FileShares.IsShare(directory)) { ShowNotice("Use Copy for shared folders."); return; }
+        string detail = "To " + directory;
+        if (FileShares.IsShare(directory)) detail += "\nCopies to network shares cannot be undone.";
+        else if (transfer.Move && transfer.Rows.Any(r => char.ToUpperInvariant(r.Path[0]) != char.ToUpperInvariant(directory[0])))
+            detail += "\nDaybreak verifies each copy before recycling the original.";
+        ShowDialogCard($"{action} {transfer.Label}?", detail, null, action, _ =>
+            Change(action, (token, progress) => _history.Transfer(transfer.Rows, directory, transfer.Move, token, progress),
+                directory, transfer.Move ? transfer.Rows : null, transfer), transfer.Rows.Select(i => i.Path).ToArray());
     }
 
-    private async void Change(Func<string> operation, string destination, FileItem? original = null, Transfer? transfer = null)
+    private static readonly ResourceDictionary MenuStyles = new()
     {
-        if (_writing || _closed) return;
-        _writing = true;
-        Workspace.IsEnabled = false;
-        NoticeBar.Visibility = Visibility.Collapsed;
-        Changed(Current);
-        try
-        {
-            string result = await Task.Run(operation);
-            if (_closed) return;
-            if (_pending == transfer || _pending?.Item == original) _pending = null;
-            // Update all open views of the source and destination, including inactive tabs.
-            var updates = new List<Task>();
-            foreach (var pane in _pages.SelectMany(t => t.Panes()))
-            {
-                if (pane.Folder is not string folder) continue;
-                if (original?.IsFolder == true) pane.Relocate(original.Path, result);
-                if (Same(folder, destination)) updates.Add(pane.Navigate(destination, result));
-                else if (original != null && Same(folder, Path.GetDirectoryName(original.Path))) updates.Add(pane.Navigate(folder));
-                else if (original?.IsFolder == true && (Same(folder, original.Path) ||
-                    folder.StartsWith(original.Path + "\\", StringComparison.OrdinalIgnoreCase)))
-                    updates.Add(pane.Navigate(result + folder[original.Path.Length..]));
-            }
-            await Task.WhenAll(updates);
-            string action = transfer?.Move == true ? "moved" : transfer != null ? "copied" :
-                original != null ? "renamed" : "created";
-            OperationFinished?.Invoke("file-" + action, action == "created" ? "New folder created." : $"Item {action} successfully.");
-        }
-        catch (Exception ex) when (Expected(ex))
-        {
-            if (!_closed)
-            {
-                ShowNotice(ex.Message);
-                OperationFinished?.Invoke("file-error", "A file operation failed. Check Daybreak Files for details.");
-            }
-        }
-        finally
-        {
-            _writing = false;
-            if (!_closed) { Workspace.IsEnabled = true; Changed(Current); Current.Items.Focus(); }
-        }
-    }
+        Source = new Uri("pack://application:,,,/Views/JumpStyles.xaml")
+    };
+
+    private static ContextMenu FileMenu() => new()
+    {
+        Style = (Style)MenuStyles["JumpMenu"],
+        MaxHeight = Math.Max(140, SystemParameters.WorkArea.Height - 48)
+    };
 
     private static void AddAction(ContextMenu menu, string name, Action action, bool enabled = true, string shortcut = "")
     {
-        var entry = new MenuItem { Header = name, InputGestureText = shortcut, IsEnabled = enabled, MinHeight = 32 };
+        string icon = name switch
+        {
+            "Copy" or "Copy path" or "Copy to other pane…" => "\uE8C8",
+            "Move" or "Move to other pane…" => "\uE8DE",
+            "Paste here…" => "\uE77F",
+            "Properties" => "\uE946",
+            "Move to Recycle Bin…" or "Recycle Bin" => "\uE74D",
+            "Open network share…" => "\uE968",
+            "Compress to ZIP…" or "Extract archive…" => "\uF012",
+            "Select all" => "\uE8B3",
+            "New folder…" => "\uE8F4",
+            "Rename…" or "Rename selection…" => "\uE8AC",
+            "Quick preview" or "Preview" => "\uE890",
+            "Refresh" => "\uE72C",
+            "Open" or "Open in new tab" => "\uE8A7",
+            _ when name.StartsWith("Undo ", StringComparison.Ordinal) => "\uE7A7",
+            _ when name.StartsWith("Redo ", StringComparison.Ordinal) => "\uE7A6",
+            _ => ""
+        };
+        var header = new DockPanel { MinWidth = 212 };
+        var keys = new TextBlock { Text = shortcut, FontSize = 12, Foreground = Theme.Muted,
+            Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(keys, Dock.Right);
+        header.Children.Add(keys);
+        header.Children.Add(new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center });
+        var entry = new MenuItem
+        {
+            Header = header, Style = (Style)MenuStyles["JumpCommand"], IsEnabled = enabled,
+            MinHeight = 32, Padding = new Thickness(7, 4, 10, 4),
+            Icon = new TextBlock { Text = icon, Foreground = Theme.Accent, FontSize = 15,
+                FontFamily = new System.Windows.Media.FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets") }
+        };
+        AutomationProperties.SetName(entry, name);
+        AutomationProperties.SetAcceleratorKey(entry, shortcut);
         entry.Click += (_, _) => action();
         menu.Items.Add(entry);
     }
 
     private void CopyPath()
     {
-        string? path = Current.Selected?.Path ?? Current.Folder;
-        if (path == null) return;
-        try { Clipboard.SetText(path); Status.Text = "Path copied"; }
+        if (Current.Folder == null) return;
+        string paths = Current.SelectedCount == 0 ? Current.Folder :
+            string.Join(Environment.NewLine, Current.Selection().Select(i => i.Path));
+        try { Clipboard.SetText(paths); Status.Text = Current.SelectedCount > 1 ? "Paths copied" : "Path copied"; }
         catch (Exception e) when (Expected(e)) { ShowNotice("Clipboard unavailable. Please try again."); }
     }
 
     private void MenuClick(object sender, RoutedEventArgs e) => ShowMenu(MenuButton, false);
-    internal void ShowMenu(FrameworkElement target, bool pointer)
+    internal void ShowMenu(FrameworkElement anchor, bool pointer)
     {
         if (_closed || _writing || Current.Loading) return;
-        var menu = new ContextMenu
-        {
-            PlacementTarget = target, Background = Theme.Card, Foreground = Theme.Ink,
-            Placement = pointer ? PlacementMode.MousePoint : PlacementMode.Bottom
-        };
+        var menu = FileMenu();
+        menu.PlacementTarget = anchor;
+        menu.Placement = pointer ? PlacementMode.MousePoint : PlacementMode.Bottom;
         var row = Current.Selected;
+        int count = Current.SelectedCount;
         if (row != null)
         {
-            AddAction(menu, _shell && !row.IsFolder ? "Preview" : "Open", OpenSelected, shortcut: "Enter");
-            if (row.IsFolder) AddAction(menu, "Open in new tab", () => NewPage(row.Path));
-            else if (!_shell) AddAction(menu, "Quick preview", () => _ = PreviewFile(row), shortcut: "Space");
-            AddAction(menu, "Rename…", () => RenameClick(this, new()), Rename.IsEnabled, "F2");
-            if (Other is { Folder: not null } other && !Same(other.Folder, Current.Folder))
+            if (count == 1)
             {
-                if (!row.IsFolder) AddAction(menu, "Copy to other pane…", () => TransferTo(new(row, false), other));
-                AddAction(menu, "Move to other pane…", () => TransferTo(new(row, true), other));
+                AddAction(menu, _shell && !row.IsFolder ? "Preview" : "Open", OpenSelected, shortcut: "Enter");
+                if (row.IsFolder) AddAction(menu, "Open in new tab", () => NewPage(row.Path));
+                else if (!_shell) AddAction(menu, "Quick preview", () => _ = PreviewFile(row), shortcut: "Space");
             }
-            AddAction(menu, "Copy file", () => Prepare(false), !row.IsFolder, "Ctrl+C");
-            AddAction(menu, "Move item", () => Prepare(true), shortcut: "Ctrl+X");
+            AddAction(menu, count > 1 ? "Rename selection…" : "Rename…", () => RenameClick(this, new()), Rename.IsEnabled, "F2");
+            if (Other is { Folder: string target, Loading: false } && !Same(target, Current.Folder))
+            {
+                AddAction(menu, "Copy to other pane…", () => TransferTo(new(Current.Selection(), false), target));
+                if (Move.IsEnabled && !FileShares.IsShare(target))
+                    AddAction(menu, "Move to other pane…", () => TransferTo(new(Current.Selection(), true), target));
+            }
+            AddAction(menu, "Copy", () => Prepare(false), shortcut: "Ctrl+C");
+            AddAction(menu, "Move", () => Prepare(true), Move.IsEnabled, "Ctrl+X");
+            if (count == 1 && CanExtract(row)) AddAction(menu, "Extract archive…", () => Extract(row));
+            if (ArchiveButton.IsEnabled) AddAction(menu, "Compress to ZIP…", Compress);
+            if (Recycle.IsEnabled) AddAction(menu, "Move to Recycle Bin…", () => DeleteClick(this, new()), shortcut: "Delete");
+            AddAction(menu, "Properties", () => PropertiesClick(this, new()), shortcut: "Alt+Enter");
         }
         if (_pending != null)
         {
@@ -245,6 +262,11 @@ internal sealed partial class FilesWindow
         }
         AddAction(menu, "Copy path", CopyPath, Current.Folder != null, "Ctrl+Shift+C");
         AddAction(menu, "New folder…", () => CreateClick(this, new()), NewFolder.IsEnabled, "Ctrl+Shift+N");
+        if (_history.CanUndo) AddAction(menu, "Undo " + _history.UndoLabel, () => Replay(false), shortcut: "Ctrl+Z");
+        if (_history.CanRedo) AddAction(menu, "Redo " + _history.RedoLabel, () => Replay(true), shortcut: "Ctrl+Y");
+        AddAction(menu, "Select all", Current.Items.SelectAll, Current.Items.HasItems, "Ctrl+A");
+        AddAction(menu, "Recycle Bin", () => BinClick(this, new()));
+        AddAction(menu, "Open network share…", () => ShareClick(this, new()));
         AddAction(menu, "Edit address", Current.EditAddress, shortcut: "Ctrl+L");
         AddAction(menu, "Refresh", Current.Reload, Current.Folder != null, "F5");
         menu.IsOpen = true;
@@ -252,12 +274,17 @@ internal sealed partial class FilesWindow
 
     private void Keys(object sender, KeyEventArgs e)
     {
-        if (e.Handled || _current == null || _closed || _writing) return;
+        if (e.Handled || _current == null || _closed) return;
+        if (_writing)
+        {
+            if (e.Key == Key.Escape) { CancelWork(this, new()); e.Handled = true; }
+            return;
+        }
         var key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (Overlay.Visibility == Visibility.Visible)
         {
             if (key == Key.Escape) { DismissCard(); e.Handled = true; }
-            else if (key == Key.Enter && !Cancel.IsKeyboardFocused && _accept != null && !e.IsRepeat)
+            else if (key == Key.Enter && Confirm.IsEnabled && !Cancel.IsKeyboardFocused && _accept != null && !e.IsRepeat)
             { ConfirmClick(this, new()); e.Handled = true; }
             return;
         }
@@ -281,6 +308,13 @@ internal sealed partial class FilesWindow
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.N) CreateClick(this, new());
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.C) CopyPath();
         else if (text) return;
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.D2) ThumbClick(this, new());
+        else if (modifiers == ModifierKeys.Control && key == Key.A) Current.Items.SelectAll();
+        else if (modifiers == ModifierKeys.Control && key == Key.Z && !e.IsRepeat) Replay(false);
+        else if (modifiers == ModifierKeys.Control && key == Key.Y && !e.IsRepeat) Replay(true);
+        else if (modifiers == ModifierKeys.Alt && key == Key.Enter && !e.IsRepeat) PropertiesClick(this, new());
+        else if (modifiers == ModifierKeys.None && key == Key.Delete && !e.IsRepeat && Current.Items.IsKeyboardFocusWithin)
+            DeleteClick(this, new());
         else if (modifiers == ModifierKeys.Control && key == Key.C) Prepare(false);
         else if (modifiers == ModifierKeys.Control && key == Key.X) Prepare(true);
         else if (modifiers == ModifierKeys.Control && key == Key.V) PasteClick(this, new());

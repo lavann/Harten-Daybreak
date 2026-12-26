@@ -251,10 +251,13 @@
         <CheckBox x:Name="WindowsKey" Margin="0,10,0,4">
          <TextBlock TextWrapping="Wrap">Open Daybreak Start with the Windows key</TextBlock>
         </CheckBox>
+        <CheckBox x:Name="WinFiles" Margin="0,3,0,4">
+         <TextBlock TextWrapping="Wrap">Open Daybreak Files with Win+E</TextBlock>
+        </CheckBox>
         <CheckBox x:Name="AltTab" Margin="0,3,0,4" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
          <TextBlock TextWrapping="Wrap">Use Daybreak for Alt+Tab</TextBlock>
         </CheckBox>
-        <TextBlock Style="{StaticResource Hint}">Win shortcuts stay available. Hold Alt and tap Tab to cycle, add Shift to go back, or press Esc to cancel.</TextBlock>
+        <TextBlock Style="{StaticResource Hint}">Other Windows shortcuts stay available. Hold Alt and tap Tab to cycle, add Shift to go back, or press Esc to cancel.</TextBlock>
        </StackPanel>
        <CheckBox x:Name="OtherDisplays" Margin="0,9,0,3">Show taskbars on additional displays</CheckBox>
        <StackPanel x:Name="WindowsOptions">

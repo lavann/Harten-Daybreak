@@ -83,8 +83,13 @@ internal static class ShellTrial
 
             if (check)
             {
+                var bin = Directory.CreateTempSubdirectory("Daybreak-bin-check-");
+                await Task.Run(() => FileBatch.ExerciseRecycle(bin.FullName));
+                bin.Delete();
+                log.Add("RECYCLE verified · delete, undo, redo and restore through the Windows Recycle Bin");
+                log.Add("SHARE loopback · " + await FileShareExercise.Run());
                 await CommandBar.ExerciseTaskbar();
-                log.Add("DESKTOP controls · Windows key, chord pass-through, Alt+Tab, reverse, cancel, external app activation, previews and jump lists verified");
+                log.Add("DESKTOP controls · Win+E Files, Windows key, chord pass-through, Alt+Tab, reverse, cancel, external app activation, previews and jump lists verified");
                 log.Add("ONLY taskbar · pin and unpin, hidden Explorer bar, tray registration, update, click, menu, removal and heartbeat recovery verified");
                 log.Add("CODEX sidebar · selected conversation, privacy, bottom keyboard and full sidebar fallback verified");
                 log.Add("ARRANGE Command Centre · real test window snapped, moved between two regions on one monitor, minimised, restored, maximised and returned");

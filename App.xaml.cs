@@ -519,7 +519,7 @@ public partial class App : Application
         bool resetAgents = next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads);
         bool repaint = next.ThemeName != _profile.ThemeName;
         bool changeMode = next.DaybreakOnly != _profile.DaybreakOnly;
-        bool changeKeys = next.WindowsKeyStart != _profile.WindowsKeyStart ||
+        bool changeKeys = next.WindowsKeyFiles != _profile.WindowsKeyFiles || next.WindowsKeyStart != _profile.WindowsKeyStart ||
             next.AltTabSwitcher != _profile.AltTabSwitcher || next.ShowRunningApps != _profile.ShowRunningApps;
         if (changeMode && !next.DaybreakOnly) StopOnly();
         if (resetAgents || repaint)

@@ -35,6 +35,16 @@ internal sealed partial class CommandBar
         bool chord = false, bound = false;
         int opens = 0;
         Window? menu = null;
+        FilesWindow? files = null;
+        int fileOpens = 0;
+        var fixture = Directory.CreateTempSubdirectory("Daybreak-WinE-");
+        void OpenFiles()
+        {
+            fileOpens++;
+            files ??= new FilesWindow(true, fixture.FullName);
+            files.Show();
+            files.Activate();
+        }
         var heartbeat = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         heartbeat.Tick += (_, _) => { ShortcutHeartbeat(); guard.Pulse(ReplacementBars()); };
         nint Chord(nint hwnd, int msg, nint w, nint l, ref bool handled)
@@ -78,7 +88,7 @@ internal sealed partial class CommandBar
             _source.AddHook(Chord);
             bound = RegisterHotKey(_source.Handle, testChord, 0x4008, f9);
             if (!bound) throw new InvalidOperationException("Expected a free Win+F9 on the VM.");
-            _profile = saved with { DaybreakOnly = true, WindowsKeyStart = true, ShowRunningApps = true,
+            _profile = saved with { DaybreakOnly = true, WindowsKeyStart = true, WindowsKeyFiles = true, ShowRunningApps = true,
                 AltTabSwitcher = true, TaskbarPreviews = true };
             one.Show();
             two.Show();
@@ -86,7 +96,7 @@ internal sealed partial class CommandBar
             three.Activate();
             _cycleReady = true;
             heartbeat.Start();
-            if (!StartDesktopKeys(guard, tray, () => true, Start)) throw new InvalidOperationException("Could not enable desktop shortcuts.");
+            if (!StartDesktopKeys(guard, tray, () => true, Start, OpenFiles)) throw new InvalidOperationException("Could not enable desktop shortcuts.");
             for (int round = 0; round < 2; round++)
             {
                 await Tap(win);
@@ -100,6 +110,13 @@ internal sealed partial class CommandBar
             await Tap(f9);
             await Key(win, false);
             await Wait("Windows chord", () => chord && opens == 4);
+            await Key(win, true);
+            await Tap(0x45);
+            await Key(win, false);
+            await Wait("Win+E opens Daybreak Files", () => files is { IsVisible: true, IsActive: true } &&
+                fileOpens == 1 && opens == 4 && menu == null);
+            files!.Close();
+            files = null;
             three.Activate();
             await Wait("original window focus", () => three.IsActive);
             await Key(alt, true);
@@ -160,6 +177,8 @@ internal sealed partial class CommandBar
             if (bound) UnregisterHotKey(_source.Handle, testChord);
             _source.RemoveHook(Chord);
             menu?.Close();
+            files?.Close();
+            fixture.Delete();
             one.Close(); two.Close(); three.Close();
             _profile = saved;
             _cycleReady = false;

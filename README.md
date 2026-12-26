@@ -63,11 +63,12 @@ Daybreak stores up to 40 pins in `%LOCALAPPDATA%\Harten\Daybreak\taskbar-pins.js
 
 ### Daybreak shortcuts and previews
 
-Open **Settings → Command Centre → Taskbar and notifications → Daybreak only**. The two keyboard options are independent and start off. Enable either and save. Application switching needs to be on for Alt+Tab, previews and jump lists.
+Open **Settings → Command Centre → Taskbar and notifications → Daybreak only**. The three keyboard options are independent and start off. Enable the ones you want and save. Application switching needs to be on for Alt+Tab, previews and jump lists.
 
 | Gesture | What happens |
 | --- | --- |
-| Tap either **Windows key** | Toggle Daybreak Start over the primary taskbar, ready to search. Windows shortcuts such as Win+E and Win+R keep their usual actions. |
+| Tap either **Windows key** | Toggle Daybreak Start over the primary taskbar, ready to search. Other shortcuts, such as Win+R, keep their usual actions. |
+| **Win+E** | Open or restore [Daybreak Files](#daybreak-files) when its own option is on. Otherwise Windows opens File Explorer. |
 | **Alt+Tab** | Switch to the previous window. Hold Alt for the window picker. Tap Tab to move forward, or Shift+Tab to move back. Release Alt to switch or press Esc to cancel. |
 | Hover over a running app | Preview its windows. Select a card to switch. Use the wheel or arrows for more than four windows. |
 | **Right-click** or **Shift+F10** on an app | Pin or unpin, launch supported apps, choose a specific window or open a recent item. |
@@ -78,7 +79,7 @@ Open **Settings → Command Centre → Taskbar and notifications → Daybreak on
 
 Windows [provides automatic lists](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-iapplicationdocumentlists) for some apps. Daybreak can show up to six verified local documents, media files or folders from Recent or Frequent. They open with the default Windows association. App-specific tasks, pinned destinations and browser history are excluded. The menu still offers **Pin** or **Unpin** when you turn jump lists off.
 
-The two keyboard options use a [local Windows shortcut handler](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc) while the guarded taskbar is running. It tracks shortcut gestures and passes actions to Daybreak. It never translates keystrokes into text or records a key history. Elevated apps and secure desktops can restrict shortcuts and switching. Return to **Companion**, quit or press **Ctrl+Alt+Shift+F11** to release the shortcuts to Windows. Existing Start and open-window shortcuts remain available.
+The keyboard options use a [local Windows shortcut handler](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc) while the guarded taskbar is running. It tracks shortcut gestures and passes actions to Daybreak. It never translates keystrokes into text or records a key history. Elevated apps and secure desktops can restrict shortcuts and switching. Return to **Companion**, quit or press **Ctrl+Alt+Shift+F11** to release the shortcuts to Windows. Existing Start and open-window shortcuts remain available.
 
 ### Restore Windows
 
@@ -128,21 +129,43 @@ Daybreak does not read other apps’ Windows notification messages. Third-party 
 
 ## Daybreak Files
 
-Click the **folder** in Command Centre or choose **Daybreak Files** in Start or the tray menu. Opening it again brings back the existing window. Right-click the sidebar for **Windows File Explorer**. Windows defaults, Win+E and saved workspace launch targets stay unchanged.
+Click the **folder** on your taskbar or sidebar, or choose **Daybreak Files** in Start or the system tray. In **Settings → Command Centre → Taskbar and notifications → Daybreak only**, enable **Open Daybreak Files with Win+E** and save. Win+E now opens or restores your Files window. Turn that option off or return to Companion to give Win+E back to Windows. Right-click the sidebar for **Windows File Explorer** at any time. Folder associations and saved workspace launch targets stay unchanged.
 
-In both the shell preview and the independent VM desktop, use **Start → Daybreak Files**, click the folder on the dock or press **Ctrl+4** while the shell has focus. File operations affect real local files, including in the preview. In a timed VM trial, use disposable data and allow copies to finish before returning.
+In the shell preview or disposable desktop, choose **Start → Daybreak Files**, click the folder in the dock or press **Ctrl+4** with the shell focused. These actions work on real files. Use disposable data in the timed trial and finish transfers before returning.
 
-![Daybreak Files in the independent shell, with a sample design brief copied between two folders](docs/files-vm.png)
+![A selection of example documents and a folder copied between panes in Daybreak Files](docs/files-270.png)
 
-*Captured in a [Windows VM rehearsal](https://github.com/lavann/Harten-Daybreak/actions/runs/51991580384) using sample files. Screenshot capture was specific to the rehearsal.*
+### Select, preview and organise
 
-- **Navigate** with Back, Forward and Up or **Alt+Left**, **Alt+Right** and **Alt+Up**. Click the current folder name or press **Ctrl+L** to enter a local path. **F5** refreshes the listing. Use the menu at the top left to show locations on narrow windows.
-- **Tabs and split view** keep independent folder history and filters. Use **Ctrl+T** for a new tab, **Ctrl+Tab** to switch and **Ctrl+W** to close. **F6** toggles split view. The highlighted pane stays open when you return to single view. Open up to 16 tabs.
-- **Favourites** use the star beside the address. Save up to 32 paths in `%LOCALAPPDATA%\Harten\Daybreak\file-favourites.json`. Right-click an unavailable favourite to remove it. Shell favourites last until the file window closes. Tab history and folder listings stay in memory.
-- **Find and preview** with **Ctrl+F** to filter names in this folder. For subfolders or opt-in content search, use [Start file search](#file-search). Select a file and press **Space** to preview supported text and document content up to 2 MB. A preview reads the selected file without changing your search choices. Command Centre opens common documents and media in the default app. The shell uses previews and never starts programs from a file selection.
-- **Organise** with **Ctrl+Shift+N** for a new folder and **F2** to rename. Right-click a file in split view to copy or move it to the other pane. Alternatively choose **Copy** or **Move**, navigate to a destination and **Paste**. Review the destination before confirming. **Ctrl+C**, **Ctrl+X** and **Ctrl+V** use a pending item inside Files. **Esc** cancels it. **Ctrl+Shift+C** copies the path to the Windows clipboard.
+| Action | How to use it |
+| --- | --- |
+| Navigate | **Ctrl+L** edits the address. **Alt+Left**, **Alt+Right** and **Alt+Up** move through folders. **F5** refreshes. |
+| Tabs and panes | **Ctrl+T** opens a tab, **Ctrl+Tab** switches and **Ctrl+W** closes. **F6** toggles split view. Each pane has its own folder history and filter. |
+| Select | **Ctrl+click** adds or removes an item. **Shift+click** selects a range. **Ctrl+A** selects all visible matches. |
+| Filter | **Ctrl+F** searches the current folder. Use [Start file search](#file-search) to search subfolders or file contents. |
+| Properties | **Alt+Enter** shows file details or a selection summary. **Ctrl+Shift+C** copies the selected paths. |
+| Thumbnails | Click the grid button or use **Ctrl+Shift+2** for a larger view. Only visible rows request image thumbnails. Network items use icons. |
+| Quick preview | **Space** previews a supported text document up to 2 MiB, a local image up to 16 MiB or the contents of a supported local archive. |
+| New folder | **Ctrl+Shift+N** creates a local folder. |
+| Batch rename | Select items and press **F2**. Enter a base name and check every proposed name. Numbering follows display order and preserves file extensions. |
+| Copy or move | **Ctrl+C** or **Ctrl+X** prepares a selection inside Files. **Ctrl+V** offers to paste it into the current folder. **Esc** cancels the selection for transfer. |
 
-Files lists up to 50,000 items per directory on local drives with file ID support. It skips hidden and system entries, links, online-only items and network shares. Transfers cover one file at a time. You can also move a folder on the same drive. Existing destinations, cross-drive moves, recursive folder copies and deletion are unsupported.
+Right-click for actions, including **Copy to other pane** and **Move to other pane**. The **…** menu keeps commands accessible when the window is narrow. Use the star beside the address to save up to 32 local favourites. Command Centre saves them in `%LOCALAPPDATA%\Harten\Daybreak\file-favourites.json`. Shell favourites last until the window closes.
+
+### Transfers and recovery
+
+- Drag a selection onto a folder, a pane, a tab or a local location to copy. Within Files, hold **Shift** to move between local folders. Check the destination before confirming. Command Centre also accepts local files dropped from Explorer and offers local files to other apps for copying.
+- Files copies nested folders and refuses existing destinations. If a folder contains unsupported items, Files stops and reports the problem. Cross-drive moves compare copied contents before recycling originals. Cancel stops at a safe point. Completed steps can remain on disk. Check both locations if an operation stops early.
+- Press **Delete** or click the bin icon to review the selection before sending it to the Windows Recycle Bin. Daybreak requires a supported fixed local drive. There is no permanent delete command. Choose **Recycle Bin** in the sidebar to select and restore available items. The original parent must exist and the original name must be free.
+- **Ctrl+Z** and **Ctrl+Y** preview undo and redo for up to 24 operations in the current Files window. Closing the window clears that history. Undoing a new copy, folder or archive uses the Recycle Bin. A changed item or conflicting destination can prevent undo. Recycle Bin entries remain subject to Windows retention settings.
+
+Listings support up to 50,000 items per directory and require stable file identities. Hidden or system entries, links and online-only placeholders may be unavailable. A recursive local copy checks up to 100,000 items per tree and stops if it cannot account for the entire folder.
+
+### Archives and network shares
+
+Choose **Zip** or **Compress to ZIP** to create an archive. Select a local archive and press **Space** to inspect up to 150 entry names, or choose **Extract** to unpack into a new folder. ZIP, TAR, TAR.GZ and TGZ are supported in both desktop modes. Command Centre also reads compatible 7z and RAR variants using Windows’ built-in `tar.exe` when available. Encrypted or unsupported archives can fail. Limits are 10,000 entries, 32 path levels, 2 GiB input and 1 GiB of expanded data. Daybreak rejects unsafe paths, links and duplicate output names.
+
+Open **Network → Open share** or use **Ctrl+L** to enter a trusted path such as `\\server\share\folder`. You can also select a mapped drive. Windows uses your existing network access. Daybreak never creates a share or saves network passwords. Browse, filter, preview supported documents and copy in either direction where the server supports stable file identities. Moves, renames and deletion stay local. **Copies to a share have no undo.** Network paths stay outside the background search index.
 
 ## Daybreak Shell
 

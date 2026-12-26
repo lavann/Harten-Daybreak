@@ -80,7 +80,7 @@ internal static class FileText
             {
                 var destination = buffer.AsSpan(0, length);
                 bool verified = selected != null
-                    ? FileOperations.CheckCurrent(selected, destination, token)
+                    ? FileBrowser.CheckCurrent(selected, destination, token)
                     : FileInventory.ReadContent(file, scope!, destination, token);
                 if (!verified) return null;
                 token.ThrowIfCancellationRequested();

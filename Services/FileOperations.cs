@@ -9,9 +9,9 @@ using System.Threading;
 
 namespace Daybreak;
 
-// Local, single-item operations. The destination is always a directory
-// plus one leaf. There is no overwrite, recursive copy or delete fallback.
-internal static class FileOperations
+// Local, single-item primitives. The batch layer handles recursive plans,
+// the recycle operation and history. Targets are always exclusive.
+internal static partial class FileOperations
 {
     private const FileAttributes Unsafe = FileAttributes.Device | FileAttributes.ReparsePoint |
         FileAttributes.Offline | (FileAttributes)0x40000 | (FileAttributes)0x400000 | (FileAttributes)0x100000;
@@ -39,6 +39,9 @@ internal static class FileOperations
     internal static string Copy(FileItem item, string destinationFolder) =>
         Transfer(item, destinationFolder, item.Name, true);
 
+    internal static string Copy(FileItem item, string destinationFolder, CancellationToken token) =>
+        Transfer(item, destinationFolder, item.Name, true, token);
+
     private static string Parent(FileItem item)
     {
         string source = FileBrowser.Normalize(item.Path);
@@ -48,7 +51,7 @@ internal static class FileOperations
         return Path.GetDirectoryName(source)!;
     }
 
-    private static string Child(string directory, string name)
+    internal static string Child(string directory, string name)
     {
         if (string.IsNullOrWhiteSpace(name) || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             throw new ArgumentException("Enter a single file or folder name.");
@@ -73,13 +76,14 @@ internal static class FileOperations
 
     // Explicit selections are independent of recursive search roots. As with
     // mutations, revalidate the exact object and reject linked or stale rows.
-    internal static bool CheckCurrent(FileItem item, Span<byte> destination, CancellationToken token)
+    internal static bool CheckCurrent(FileItem item, Span<byte> destination, CancellationToken token,
+        int maxBytes = FileText.MaxBytes)
     {
         token.ThrowIfCancellationRequested();
         try
         {
             bool read = !destination.IsEmpty;
-            if (read && (item.IsFolder || destination.Length != item.Size || item.Size > FileText.MaxBytes))
+            if (read && (item.IsFolder || destination.Length != item.Size || item.Size > maxBytes))
                 return false;
             using var pins = new DirectoryPins();
             pins.Add(Parent(item));
@@ -100,7 +104,7 @@ internal static class FileOperations
             ArgumentException or NotSupportedException or System.Security.SecurityException) { return false; }
     }
 
-    private static string Transfer(FileItem item, string destinationFolder, string name, bool copy)
+    private static string Transfer(FileItem item, string destinationFolder, string name, bool copy, CancellationToken token = default)
     {
         string parent = Parent(item);
         string directory = FileBrowser.Normalize(destinationFolder);
@@ -123,8 +127,14 @@ internal static class FileOperations
             // Preserve streams and metadata. The pinned source cannot be renamed
             // or written while Windows copies it. Never follow a destination link.
             const uint failIfExists = 1, copySymlink = 0x800;
-            if (!CopyFileExW(Native(item.Path), Native(target), 0, 0, 0, failIfExists | copySymlink))
+            token.ThrowIfCancellationRequested();
+            CopyProgress? progress = token.CanBeCanceled ? (_, _, _, _, _, _, _, _, _) =>
+                token.IsCancellationRequested ? 1u : 0u : null;
+            if (!CopyFileExW(Native(item.Path), Native(target), progress, 0, 0, failIfExists | copySymlink))
+            {
+                token.ThrowIfCancellationRequested();
                 throw Failure();
+            }
         }
         else
         {
@@ -142,11 +152,11 @@ internal static class FileOperations
         return target;
     }
 
-    private static string Native(string path) => @"\\?\" + path;
+    internal static string Native(string path) => @"\\?\" + path;
 
     // Hold each ancestor without FILE_SHARE_DELETE so a rename cannot
     // substitute a different directory between validation and the action.
-    private sealed class DirectoryPins : IDisposable
+    internal sealed class DirectoryPins : IDisposable
     {
         private readonly List<SafeFileHandle> _handles = [];
 
@@ -244,6 +254,9 @@ internal static class FileOperations
     private static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, byte[] data, int size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
     private static extern bool CreateDirectoryW(string path, nint security);
+    private delegate uint CopyProgress(long total, long transferred, long stream, long done,
+        uint number, uint reason, nint input, nint output, nint data);
+
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]
-    private static extern bool CopyFileExW(string source, string target, nint callback, nint data, nint cancel, uint flags);
+    private static extern bool CopyFileExW(string source, string target, CopyProgress? callback, nint data, nint cancel, uint flags);
 }

@@ -75,6 +75,9 @@ try
     FileBrowserChecks.Run(folder, Expect);
     FileFavouritesChecks.Run(folder, Expect);
     FileOperationsChecks.Run(folder, Expect);
+    FileBatchChecks.Run(folder, Expect);
+    FileArchiveChecks.Run(folder, Expect);
+    FileShareChecks.Run(folder, Expect);
     var locations = new FolderHistory();
     locations.Visit(@"C:\Apps");
     locations.Visit(@"C:\App\Projects");

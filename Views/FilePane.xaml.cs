@@ -12,6 +12,12 @@ using System.Windows.Input;
 
 namespace Daybreak;
 
+internal sealed class FileListBox : ListBox
+{
+    // Restore a large selection with one SelectionChanged notification.
+    internal void SelectBatch(FileItem[] items) => SetSelectedItems(items);
+}
+
 internal sealed class FilesGlyph : IValueConverter
 {
     public object Convert(object value, Type type, object parameter, CultureInfo culture) =>
@@ -20,7 +26,7 @@ internal sealed class FilesGlyph : IValueConverter
             ".jpg" or ".png" or ".gif" or ".webp" or ".bmp" or ".jpeg" => "\uEB9F",
             ".mp3" or ".flac" or ".wav" => "\uE8D6",
             ".cs" or ".js" or ".cpp" or ".py" or ".json" or ".ts" => "\uE943",
-            ".zip" or ".7z" => "\uF012",
+            ".zip" or ".7z" or ".rar" or ".tar" or ".tgz" or ".gz" => "\uF012",
             _ => "\uE8A5"
         };
     public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => Binding.DoNothing;
@@ -46,6 +52,37 @@ internal sealed partial class FilePane : UserControl, IDisposable
     internal string? Folder => _history.Current;
     internal void Relocate(string original, string destination) => _history.Relocate(original, destination);
     internal FileItem? Selected => Items.SelectedItem as FileItem;
+    internal int SelectedCount => Items.SelectedItems.Count;
+    internal FileItem[] Selection()
+    {
+        var chosen = Items.SelectedItems.Cast<FileItem>().ToHashSet();
+        return Items.Items.Cast<FileItem>().Where(chosen.Contains).ToArray();
+    }
+    internal void SelectPaths(string[] paths)
+    {
+        if (paths.Length == 0) return;
+        var wanted = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var selected = Items.Items.Cast<FileItem>().Where(i => wanted.Contains(i.Path)).ToArray();
+        if (selected.Length == 0) return;
+        _setting = true;
+        try
+        {
+            Items.SelectBatch(selected);
+            Items.ScrollIntoView(selected[0]);
+        }
+        finally { _setting = false; _host.Changed(this); }
+    }
+    public static readonly DependencyProperty RowHeightProperty = DependencyProperty.Register(nameof(RowHeight),
+        typeof(double), typeof(FilePane), new PropertyMetadata(40d));
+    public static readonly DependencyProperty ImageWidthProperty = DependencyProperty.Register(nameof(ImageWidth),
+        typeof(double), typeof(FilePane), new PropertyMetadata(26d));
+    public double RowHeight => (double)GetValue(RowHeightProperty);
+    public double ImageWidth => (double)GetValue(ImageWidthProperty);
+    internal void SetThumbnails(bool large)
+    {
+        SetValue(RowHeightProperty, large ? 92d : 40d);
+        SetValue(ImageWidthProperty, large ? 100d : 26d);
+    }
     internal bool Loading => _load != null || _filter != null;
     internal string Caption => Folder == null ? "Files" : FilesWindow.LabelFor(Folder);
 
@@ -86,8 +123,9 @@ internal sealed partial class FilePane : UserControl, IDisposable
         Back.IsEnabled = _history.Back != null;
         Forward.IsEnabled = _history.Forward != null;
         Up.IsEnabled = Folder != null && FileBrowser.Parent(Folder) != null;
-        FavouriteButton.IsEnabled = RefreshButton.IsEnabled = Folder != null;
-        bool saved = Folder != null && _host.Favourites.Contains(Folder);
+        RefreshButton.IsEnabled = Folder != null;
+        FavouriteButton.IsEnabled = Folder != null && !FileShares.IsShare(Folder);
+        bool saved = FavouriteButton.IsEnabled && Folder != null && _host.Favourites.Contains(Folder);
         FavouriteButton.Content = saved ? "\uE735" : "\uE734";
         FavouriteButton.Foreground = saved ? Theme.Accent : Theme.Ink;
         FavouriteButton.ToolTip = saved ? "Remove from favourites" : "Add to favourites";
@@ -112,9 +150,9 @@ internal sealed partial class FilePane : UserControl, IDisposable
             bool descending = _descending;
             var (listing, result) = await Task.Run(() =>
             {
-                var folder = FileBrowser.Read(path, token);
+                var folder = FileBrowser.Browse(path, token);
                 return (folder, FileBrowser.Filter(folder.Items, term, order, descending, token));
-            }, token);
+            }, token).WaitAsync(TimeSpan.FromSeconds(15), token);
             if (token.IsCancellationRequested || _closed) return;
             if (history < 0) _history.Previous();
             else if (history > 0) _history.Next();
@@ -130,12 +168,21 @@ internal sealed partial class FilePane : UserControl, IDisposable
             if (select != null && Selected == null && !refresh) _host.ShowNotice("The item is no longer listed in this folder.");
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (TimeoutException)
+        {
+            job.Cancel();
+            if (!_closed && _load == job)
+            {
+                Summary.Text = "Folder timed out";
+                _host.ShowNotice("The folder didn’t respond. Check the connection or try another location.");
+            }
+        }
         catch (Exception ex) when (FilesWindow.Expected(ex))
         {
             if (token.IsCancellationRequested || _closed) return;
-            if (_listing == null) Empty.Text = "Choose an available local folder.";
+            if (_listing == null) Empty.Text = "Choose an available folder.";
             Summary.Text = "Folder unavailable";
-            _host.ShowNotice(ex is ArgumentException ? ex.Message : "Couldn’t read this local folder. Check the path and permissions.");
+            _host.ShowNotice(ex is ArgumentException or IOException ? ex.Message : "Couldn’t read this folder. Check the path and permissions.");
         }
         finally
         {
@@ -173,13 +220,17 @@ internal sealed partial class FilePane : UserControl, IDisposable
         var term = Query.Text;
         var sort = _order;
         bool descending = _descending;
-        var select = Selected?.Path;
+        var selected = Items.SelectedItems.Cast<FileItem>().Select(i => i.Path).ToArray();
         _host.Changed(this);
         try
         {
             if (delay) await Task.Delay(115, token);
             var filtered = await Task.Run(() => FileBrowser.Filter(data, term, sort, descending, token), token);
-            if (!token.IsCancellationRequested && !_closed) Show(filtered, select);
+            if (!token.IsCancellationRequested && !_closed)
+            {
+                Show(filtered, null);
+                SelectPaths(selected);
+            }
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex) when (FilesWindow.Expected(ex))
@@ -278,7 +329,13 @@ internal sealed partial class FilePane : UserControl, IDisposable
         _host.OpenSelected();
     }
 
-    private void SelectAtPointer(object sender, MouseButtonEventArgs e) => Items.SelectedItem = Hit((DependencyObject)e.OriginalSource);
+    private void SelectAtPointer(object sender, MouseButtonEventArgs e)
+    {
+        var row = Hit((DependencyObject)e.OriginalSource);
+        if (row != null && Items.SelectedItems.Contains(row)) return;
+        Items.UnselectAll();
+        Items.SelectedItem = row;
+    }
     private void OpenMenu(object sender, ContextMenuEventArgs e)
     {
         e.Handled = true;

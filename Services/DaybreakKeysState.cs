@@ -2,28 +2,31 @@ using System;
 
 namespace Daybreak;
 
-internal enum DaybreakKeyAction { Start, Next, Previous, Accept, Cancel }
+internal enum DaybreakKeyAction { Start, Next, Previous, Accept, Cancel, Files }
 
 [Flags]
 internal enum ShortcutModifiers { None = 0, Windows = 1, Alt = 2, Control = 4, Shift = 8 }
 
-// State for the two shell gestures only. Ordinary keys can cancel a gesture,
+// State for the shell gestures only. Ordinary keys can cancel a gesture,
 // but their values are never retained. All modifiers go through to Windows.
-internal sealed class DaybreakKeysState(bool windowsKey, bool altTab)
+internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files = false)
 {
     internal const int LeftWin = 0x5b, RightWin = 0x5c, LeftAlt = 0xa4, RightAlt = 0xa5,
         Alt = 0x12, Shift = 0x10, LeftShift = 0xa0, RightShift = 0xa1, Tab = 9, Escape = 0x1b;
     internal readonly record struct Response(DaybreakKeyAction? Action = null, bool Consume = false, bool Mask = false);
     private int _candidate;
-    private bool _masked, _tabHeld, _escHeld;
+    internal const int FileKey = 0x45;
+    private bool _masked, _tabHeld, _escHeld, _filesHeld;
+    internal bool FilesEnabled => files;
+    internal bool FilesHeld => _filesHeld;
     internal bool Switching { get; private set; }
     internal bool Pending => _candidate != 0;
-    internal bool Tracking => Pending || Switching || _tabHeld || _escHeld;
+    internal bool Tracking => Pending || Switching || _tabHeld || _escHeld || _filesHeld;
 
     internal void Reset()
     {
         _candidate = 0;
-        _masked = _tabHeld = _escHeld = Switching = false;
+        _masked = _tabHeld = _escHeld = _filesHeld = Switching = false;
     }
 
     internal void CancelSwitch() => Switching = false;
@@ -34,6 +37,16 @@ internal sealed class DaybreakKeysState(bool windowsKey, bool altTab)
     internal Response Step(int key, bool down, ShortcutModifiers modifiers, bool canSwitch = true, bool canStart = true)
     {
         if (Pending && key != _candidate) _candidate = 0;
+        if (key == FileKey && _filesHeld)
+        {
+            _filesHeld = down;
+            return new(Consume: true);
+        }
+        if (files && key == FileKey && down && canStart && !Switching && modifiers == ShortcutModifiers.Windows)
+        {
+            _filesHeld = true;
+            return new(DaybreakKeyAction.Files, Consume: true, Mask: true);
+        }
         if (key is LeftWin or RightWin)
         {
             if (!down)

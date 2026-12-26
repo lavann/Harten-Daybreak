@@ -20,7 +20,8 @@ public partial class App
         if (_bar == null) return;
         _bar.ReleaseDesktopKeys();
         if (_guard is not { } guard || _nativeTray is not { Running: true } tray || !_profile.DaybreakOnly) return;
-        if (!_bar.StartDesktopKeys(guard, tray, () => !_dialogOpen, () => DispatchCommand("search", _bar?.PrimaryStartBar)))
+        if (!_bar.StartDesktopKeys(guard, tray, () => !_dialogOpen, () => DispatchCommand("search", _bar?.PrimaryStartBar),
+            () => Dispatch("daybreak-files")))
             TaskbarWarning("Windows retained its shortcuts. Use the taskbar or Ctrl+Alt+W to switch windows.");
     }
 }
@@ -35,11 +36,12 @@ internal sealed partial class CommandBar
 
     internal void ShortcutHeartbeat() => Interlocked.Exchange(ref _keyBeat, Environment.TickCount64);
 
-    internal bool StartDesktopKeys(TaskbarGuard guard, NativeTrayHost tray, Func<bool> idle, Action start)
+    internal bool StartDesktopKeys(TaskbarGuard guard, NativeTrayHost tray, Func<bool> idle, Action start, Action files)
     {
         bool win = _profile.WindowsKeyStart;
         bool alt = _profile.AltTabSwitcher && _profile.ShowRunningApps;
-        if (!win && !alt) return true;
+        bool winFiles = _profile.WindowsKeyFiles;
+        if (!win && !alt && !winFiles) return true;
         if (_closing || !HasTaskbar || _keys != null) return false;
         ShortcutHeartbeat();
         bool Available() => !guard.Releasing && tray.Running;
@@ -54,11 +56,11 @@ internal sealed partial class CommandBar
                     CancelCycle();
                     return;
                 }
-                if (action == DaybreakKeyAction.Start)
+                if (action is DaybreakKeyAction.Start or DaybreakKeyAction.Files)
                 {
                     CancelCycle();
                     HidePreviews();
-                    start();
+                    if (action == DaybreakKeyAction.Files) files(); else start();
                     return;
                 }
                 if (action == DaybreakKeyAction.Accept) FinishCycle();
@@ -67,9 +69,9 @@ internal sealed partial class CommandBar
             }, DispatcherPriority.Input);
         }
         bool Ready() => idle() && Environment.TickCount64 - Interlocked.Read(ref _keyBeat) < 3000;
-        owner = DaybreakKeys.Start(win, alt, Available, Post, () => Ready() && _cycleReady, Ready);
+        owner = DaybreakKeys.Start(win, alt, Available, Post, () => Ready() && _cycleReady, Ready, winFiles);
         _keys = owner;
-        if (owner != null) _taskbar?.ShowDesktopKeys(win, alt);
+        if (owner != null) _taskbar?.ShowDesktopKeys(win, alt, winFiles);
         return owner != null;
     }
 

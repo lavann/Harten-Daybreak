@@ -11,6 +11,7 @@ internal sealed record FileItem(string Path, string Name, bool IsFolder, long Si
 {
     internal ulong Volume { get; init; }
     internal Guid FileId { get; init; }
+    internal bool OnShare => FileShares.IsShare(Path);
 
     public string Type => IsFolder ? "Folder" : System.IO.Path.GetExtension(Name) is { Length: > 1 } extension
         ? extension[1..].ToUpperInvariant() + " file" : "File";
@@ -41,9 +42,21 @@ internal static class FileBrowser
         WorkspaceTarget.TryCreate(WorkspaceTarget.Folder, path, null, out var target, out _)
             ? target!.Value : throw new ArgumentException("Enter an absolute local path such as C:\\Projects.");
 
-    internal static string? Parent(string folder) => Path.GetDirectoryName(Normalize(folder));
+    internal static string? Parent(string folder) => Path.GetDirectoryName(FileShares.Normalize(folder));
 
-    internal static bool IsCurrent(FileItem item) => FileOperations.CheckCurrent(item, default, default);
+    internal static bool IsCurrent(FileItem item) => CheckCurrent(item, default, default);
+
+    internal static bool CheckCurrent(FileItem item, Span<byte> destination, CancellationToken token) =>
+        item.OnShare ? FileShares.CheckCurrent(item, destination, token) : FileOperations.CheckCurrent(item, destination, token);
+
+    // Only direct Files navigation opts into network locations. Resolve
+    // mapped letters once, so following a saved row cannot follow a remap.
+    internal static FolderListing Browse(string path, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        string folder = FileShares.ForNavigation(path);
+        return FileShares.IsShare(folder) ? FileShares.List(folder, token) : Read(folder, token);
+    }
 
     internal static string? Preview(FileItem item, CancellationToken token) => FileText.Preview(item, token);
 
@@ -96,7 +109,7 @@ internal sealed class FolderHistory
 
     internal void Visit(string path)
     {
-        string next = FileBrowser.Normalize(path);
+        string next = FileShares.Normalize(path);
         if (string.Equals(Current, next, StringComparison.OrdinalIgnoreCase)) return;
         _paths.RemoveRange(_at + 1, _paths.Count - _at - 1);
         if (_paths.Count == 100) _paths.RemoveAt(0);

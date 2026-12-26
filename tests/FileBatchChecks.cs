@@ -1,0 +1,98 @@
+using System;
+using System.Buffers.Binary;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading;
+
+namespace Daybreak;
+
+internal static class FileBatchChecks
+{
+    internal static void Run(string folder, Action<bool,string> expect)
+    {
+        string home = Directory.CreateDirectory(Path.Combine(folder, "batch-" + Guid.NewGuid().ToString("N"))).FullName;
+        static bool Rejected(Action operation)
+        {
+            try { operation(); return false; }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException or
+                UnauthorizedAccessException or ArgumentException) { return true; }
+        }
+        try
+        {
+            var history = new FileBatch();
+            string source = history.CreateFolder(home, "Source").Single();
+            string destination = history.CreateFolder(home, "Destination").Single();
+            string branch = FileOperations.CreateFolder(source, "Folder");
+            string nested = FileOperations.CreateFolder(branch, "Nested");
+            string empty = FileOperations.CreateFolder(branch, "Empty");
+            string a = Path.Join(source, "First.txt"), b = Path.Join(source, "Second.csv");
+            File.WriteAllText(a, "hello");
+            File.WriteAllText(b, "sample");
+            File.WriteAllText(Path.Join(nested, "Contents.txt"), "Example");
+            var first = FileBatch.Pick(a);
+            var second = FileBatch.Pick(b);
+            var tree = FileBrowser.Read(source, default).Items.Single(i => i.Path == branch);
+            expect(FileBatch.RenameSeries([first, second, tree], "Sample").SequenceEqual(
+                new[] { "Sample (1).txt", "Sample (2).csv", "Sample (3)" }) &&
+                FileBatch.RenameSeries([first], "Exact.bin").Single() == "Exact.bin",
+                "number a batch, preserve each extension and accept an exact single leaf");
+            expect(Rejected(() => history.Rename([first, second], ["One.txt", "one.TXT"])) &&
+                Rejected(() => history.Rename([first, second], ["One.txt", @"..\invalid"])) &&
+                File.Exists(a) && File.Exists(b), "reject duplicate and unsafe targets before changing any item");
+            var names = history.Rename([first, second], ["One.txt", "Two.csv"]);
+            expect(File.ReadAllText(names[0]) == "hello" && File.ReadAllText(names[1]) == "sample" &&
+                history.CanUndo && !history.CanRedo, "batch rename returns input order");
+            history.Undo();
+            expect(File.Exists(a) && File.Exists(b) && history.CanRedo, "undo one batch");
+            File.WriteAllText(names[1], "unrelated");
+            expect(Rejected(() => history.Redo()) && File.Exists(a) && File.ReadAllText(names[1]) == "unrelated",
+                "replay validates every destination before touching any source");
+            File.Delete(names[1]);
+            history.Redo();
+            expect(names.All(File.Exists), "redo after removing collision");
+            history.Undo();
+            expect(Rejected(() => history.Transfer([tree], nested, false)) &&
+                Rejected(() => history.Transfer([tree, FileBatch.Pick(nested)], destination, false)),
+                "avoid descendant copies and overlapping selections");
+            expect(Rejected(() => history.Transfer([first], destination, false, new CancellationToken(true))) &&
+                !Directory.EnumerateFileSystemEntries(destination).Any(), "cancel before writing");
+            var copied = history.Transfer([tree, first, second], destination, false);
+            expect(copied.Length == 3 && File.ReadAllText(Path.Join(copied[0], "Nested", "Contents.txt")) == "Example" &&
+                Directory.Exists(Path.Join(copied[0], "Empty")) && File.Exists(a) && !history.CanRedo,
+                "copy folders, nested files and empty subfolders together");
+            expect(Rejected(() => history.Transfer([first], destination, false)) && File.ReadAllText(copied[1]) == "hello",
+                "copies cannot overwrite existing files");
+            expect(!Rejected(() => history.CheckUndo()), "unchanged recursive copies are eligible for undo");
+
+            // Deliberately change a descendant. The whole operation must fail at
+            // preflight before any shell calls; never recycle a fixture locally.
+            File.AppendAllText(Path.Join(copied[0], "Nested", "Contents.txt"), " edited");
+            expect(Rejected(() => history.CheckUndo()) && copied.Skip(1).All(File.Exists) && Directory.Exists(copied[0]),
+                "undo refuses to recycle changed outputs");
+            var moved = history.Transfer([tree, first, second], home, true);
+            expect(moved.All(Path.Exists) && history.Relocations[branch] == moved[0], "batch move updates folder locations");
+            history.Undo();
+            expect(Directory.Exists(branch) && File.Exists(a) && File.Exists(b) && history.Relocations[moved[0]] == branch,
+                "undo move returns every source and maps folders");
+            history.Redo();
+            expect(moved.All(Path.Exists), "redo move");
+            File.AppendAllText(moved[1], " changed");
+            expect(Rejected(() => history.Undo()) && moved.All(Path.Exists), "undo cannot retarget a changed file");
+            expect(!FileRecycle.MayRecycle(0) && !FileRecycle.MayRecycle(0x40) && FileRecycle.MayRecycle(0x80),
+                "refuse permanent deletion without the shell recycle flag");
+            string sample = @"C:\Example\Test.txt";
+            var info = new byte[28 + 2 * (sample.Length + 1)];
+            BinaryPrimitives.WriteInt64LittleEndian(info, 2);
+            BinaryPrimitives.WriteInt64LittleEndian(info.AsSpan(16), DateTime.UtcNow.ToFileTimeUtc());
+            BinaryPrimitives.WriteInt32LittleEndian(info.AsSpan(24), sample.Length + 1);
+            Encoding.Unicode.GetBytes(sample).CopyTo(info.AsSpan(28));
+            expect(FileRecycle.Metadata(info).Path == sample && Rejected(() => FileRecycle.Metadata(info[..^1])),
+                "read verified original name and reject incomplete recycle metadata");
+            expect(Rejected(() => FileRecycle.CheckDrive(@"\\server\share\item.txt")) &&
+                Rejected(() => FileRecycle.CheckDrive(@"C:\$Recycle.Bin\item.txt")),
+                "only selected ordinary local items can be recycled");
+        }
+        finally { Directory.Delete(home, recursive: true); }
+    }
+}
