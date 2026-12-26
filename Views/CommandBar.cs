@@ -117,7 +117,10 @@ internal sealed partial class CommandBar : Window
         Background = _shown ? _dark : _edge;
         _strip.InvokeCommand += Queue;
         _strip.Apps.Selected += ChooseApp;
-        _shell = new ShellBar(this, Right, AutoHide, BarWidth);
+        _shell = new ShellBar(this, Right, AutoHide, BarWidth)
+        {
+            PairedTaskbar = () => _taskbar is { IsVisible: true } bar ? bar.Placement : null
+        };
         _shell.PlacementChanged += () =>
         {
             if (_closing) return;

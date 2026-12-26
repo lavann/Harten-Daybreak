@@ -44,6 +44,7 @@ internal sealed class DesktopTaskbar : Window
     internal event Action? Failed;
     internal event Action? PlacementChanged;
     internal bool Reserved => _shell.IsRegistered;
+    internal ShellBar Placement => _shell;
     internal int NativeLiftPixels => _shell.NativeLiftPixels;
     internal event Action? VisualPositionChanged;
     internal string? Device { get; }

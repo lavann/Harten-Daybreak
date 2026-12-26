@@ -38,6 +38,7 @@ internal sealed class ShellBar : IDisposable
 
     internal event Action? PlacementChanged;
     internal event Action? VisualPositionChanged;
+    internal Func<ShellBar?>? PairedTaskbar { get; init; }
     internal int NativeLiftPixels { get; private set; }
     internal event Action? DisplaysChanged;
     internal event Action? Failed;
@@ -163,6 +164,8 @@ internal sealed class ShellBar : IDisposable
             if (dpi == 0) throw new InvalidOperationException("The toolbar window is unavailable.");
             int size = Math.Max(1, (int)Math.Round((_autoHide && !_revealed ? 4 : _thicknessDip) * dpi / 96));
             Bounds target = _autoHide ? Slice(display.Work, size, _right) : Reserve(display, size);
+            _baseline = target;
+            _monitor = display.Monitor;
             if (_bottom)
             {
                 // Avoid overlapping an existing side rail. Never feed this
@@ -172,11 +175,11 @@ internal sealed class ShellBar : IDisposable
                 var windows = new WindowsTaskbar();
                 bool automatic = windows.Edge == TaskbarEdge.Bottom && windows.ReadAutoHide() == true;
                 _baseline = target;
-                _monitor = display.Monitor;
                 WatchNativeTray(automatic && _device == null);
                 if (automatic) target = DrawerTarget();
                 NativeLiftPixels = _baseline.Top - target.Top;
             }
+            else if (!_autoHide) target = SidebarTarget(display.Work);
             if (target.Width <= 0 || target.Height <= 0 ||
                 (_device != null && (target.Bottom > display.Monitor.Bottom || target.Top < display.Monitor.Top)))
                 throw new InvalidOperationException("Windows could not allocate space for the toolbar.");
@@ -243,25 +246,51 @@ internal sealed class ShellBar : IDisposable
         return new Bounds(result.Left, result.Top, result.Right, result.Bottom);
     }
 
+    private Bounds SidebarTarget(Bounds work)
+    {
+        if (PairedTaskbar?.Invoke() is not { IsRegistered: true, _bottom: true, _device: null } bar ||
+            bar._placed is not { } visible || _monitor != bar._monitor) return _baseline;
+        var joined = TaskbarClearance.Join(_baseline.Pixels, work.Pixels,
+            bar._baseline.Pixels, visible.Pixels, _right);
+        return _baseline with { Bottom = joined.Bottom };
+    }
+
+    internal void FollowCorner()
+    {
+        if (_disposed || _placing || _restart || _lowered || _bottom || _autoHide || !IsRegistered) return;
+        try
+        {
+            var display = Locate();
+            if (display.Monitor == _monitor) MoveVisual(SidebarTarget(display.Work));
+        }
+        catch (InvalidOperationException) { RequestRefresh(); }
+    }
+
+    // A temporary visual change must not trigger another reservation or
+    // activate either toolbar. Both follow the same physical pixel edge.
+    private bool MoveVisual(Bounds target)
+    {
+        if (_placed == target) return false;
+        _followingTray = true;
+        try
+        {
+            if (!SetWindowPos(_handle, 0, target.Left, target.Top, target.Width, target.Height, NoActivate | NoZOrder))
+            {
+                RequestRefresh();
+                return false;
+            }
+        }
+        finally { _followingTray = false; }
+        _placed = target;
+        return true;
+    }
+
     private void FollowNativeTray()
     {
         if (_disposed || _placing || _restart || _lowered || _nativeTray == 0 || !IsRegistered) return;
         var target = DrawerTarget();
-        if (_placed != target)
+        if (MoveVisual(target))
         {
-            // This is a visual translation only. Do not re-negotiate the work
-            // area, send a synthetic activation or reorder either toolbar.
-            _followingTray = true;
-            try
-            {
-                if (!SetWindowPos(_handle, 0, target.Left, target.Top, target.Width, target.Height, NoActivate | NoZOrder))
-                {
-                    RequestRefresh();
-                    return;
-                }
-            }
-            finally { _followingTray = false; }
-            _placed = target;
             NativeLiftPixels = _baseline.Top - target.Top;
             _animationUntil = Environment.TickCount64 + 400;
             VisualPositionChanged?.Invoke();

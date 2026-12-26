@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.4.1 - 2026-12-26
+
+### Fixed
+
+- The fixed sidebar now fills the corner beside the Daybreak taskbar, including when Windows reveals its auto-hidden taskbar. The available space for apps and the Windows reveal edge stay unchanged.
+
+[Source](https://github.com/lavann/Harten-Daybreak/tree/v2.4.1)
+
 ## 2.4.0 - 2026-12-26
 
 ### Added

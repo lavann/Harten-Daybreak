@@ -167,7 +167,8 @@ internal sealed partial class CommandBar
             if (bar._taskbar is not { IsVisible: true } taskbar ||
                 !GetWindowRect(new WindowInteropHelper(taskbar).Handle, out var strip)) return false;
             return strip.Top == work.Bottom && strip.Bottom <= before.Bottom && strip.Bottom >= before.Bottom - 2 &&
-                strip.Left == work.Left && strip.Right == work.Right &&
+                strip.Left == work.Left && strip.Right == work.Right && rail.Bottom == strip.Bottom &&
+                GetAncestor(WindowFromPoint(new Pixel(rail.Right - 3, strip.Bottom - 3)), 2) == handle &&
                 (strip.Right <= rail.Left || rail.Bottom <= strip.Top) &&
                 Find(taskbar, "Daybreak Start") is { } logo && Reachable(logo, taskbar) &&
                 Find(taskbar, "Daybreak Files") is { } files && Reachable(files, taskbar);

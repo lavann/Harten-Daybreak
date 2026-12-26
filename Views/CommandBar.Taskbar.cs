@@ -82,14 +82,18 @@ internal sealed partial class CommandBar
 
     private void TaskbarVisibilityChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
-        if (!_closing && sender == _taskbar) SyncRail();
+        if (_closing || sender != _taskbar) return;
+        _shell.RequestRefresh();
+        SyncRail();
     }
 
     // Native auto-hide temporarily overlays the work area. Keep our tray
     // clear of the raised bar without making another appbar reservation.
     private void FollowNativeBar()
     {
-        if (!_closing && _trayDevice == null) _deskTray?.Reposition();
+        if (_closing) return;
+        _shell.FollowCorner();
+        if (_trayDevice == null) _deskTray?.Reposition();
     }
 
     private Rect? SecondaryTrayArea()
