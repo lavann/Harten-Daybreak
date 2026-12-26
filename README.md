@@ -539,11 +539,21 @@ Follow up to 100 agents across Codex and local feeds. The tile shows totals abov
 3. Select **Private display** for counts only, particularly when sharing your screen. The picker itself shows titles so you can choose threads.
 4. Choose **Save**. If you opened the picker from Settings, also choose **Save settings**. **Clear shown** affects only visible matches. To disable Pulse, clear the search field, choose **Selected → Clear all** and save.
 
-**Selected** shows your choices across tabs. **Subagents** lists helpers started by other conversations. **Reviews** lists automatic [Codex Guardian checks](https://github.com/openai/codex/blob/main/codex-rs/core/src/guardian/review.rs) of proposed actions for risk and authorisation. The count represents review sessions. It doesn't indicate how many approvals need your attention. **All** searches across all categories.
+**Selected** shows your choices across tabs. **Subagents** lists helpers started by other conversations. **Reviews** lists automatic [Codex Guardian checks](https://github.com/openai/codex/blob/main/codex-rs/core/src/guardian/review.rs) of proposed actions for risk and authorisation. **All** searches across all categories.
 
 ![Agent Pulse thread picker with example conversations sorted by recent activity](docs/thread-picker.png)
 
 Pulse checks files roughly every six seconds and refreshes the list of local names about once a minute. You can start the application directly in desktop mode with `Harten.Daybreak.exe --desktop`.
+
+### Inspect Guardian reviews
+
+In **Agent Pulse → Choose agents → Reviews**, search by the parent conversation title when available. Click a review name or **Inspect** to see its history. The checkbox controls whether you follow that session. You can also focus a review and press **Enter** to inspect it or **Space** to toggle the selection.
+
+One session can contain many actions. The newest appear first. **Allowed** and **Blocked** reflect explicit Guardian decisions. **No decision** covers errors, interruptions and missing or unreadable results. An approval alone doesn't establish that the action ran. Daybreak shows the recorded reason, risk level and user authorisation when available.
+
+![Example Guardian decisions in a fictional release checklist](docs/guardian-reviews.png)
+
+Inspection is read-only and local. Daybreak reads the session header and up to the latest 16 MiB of the chosen file, showing up to 200 entries. It matches actions to decisions by turn ID. It shows a command or tool summary and omits scripts, raw tool arguments and embedded conversations. Reasons and titles can still contain sensitive details. **Private display** disables inspection. Close and reopen a review to refresh it.
 
 ### Open a conversation
 

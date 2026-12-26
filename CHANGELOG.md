@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.4.4 - 2026-12-26
+
+### Added
+
+- In **Agent Pulse → Choose agents → Reviews**, click a Guardian session to inspect its proposed actions, decisions and recorded reasons. Filter by **Allowed**, **Blocked** or **No decision**. Search by the parent conversation title when available.
+- Inspection reads the selected local session on demand and leaves your Pulse selection unchanged. **Private display** disables inspection. A missing explanation stays marked as missing.
+
+[Guardian review guide](https://github.com/lavann/Harten-Daybreak/blob/v2.4.4/README.md#inspect-guardian-reviews) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.4.4)
+
 ## 2.4.3 - 2026-12-26
 
 ### Fixed

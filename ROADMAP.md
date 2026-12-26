@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.4.3
+## Shipped through 2.4.4
 
 | Version | What changed |
 | --- | --- |
@@ -51,6 +51,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.4.1 | The fixed sidebar and bottom taskbar meet at the corner as the Windows taskbar appears and hides. |
 | 2.4.2 | Daybreak Start follows the clicked taskbar button on its own display. |
 | 2.4.3 | Agent Pulse sorts conversations by recent activity and separates subagents and Guardian reviews. |
+| 2.4.4 | Open a Guardian review to see its actions, decisions and recorded reasons. |
 
 ## Where we’re heading
 

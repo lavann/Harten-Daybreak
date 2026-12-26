@@ -11,6 +11,7 @@ namespace Daybreak;
 internal sealed record ThreadChoice(string Id, string Name, DateTimeOffset? Updated)
 {
     internal ThreadKind Kind { get; init; }
+    internal string? ReviewParentId { get; init; }
     internal DateTimeOffset? Written { get; init; } = Updated;
 
     // Keep a visible prefix in narrow lists. The full picker puts the name
@@ -142,8 +143,12 @@ internal sealed class AgentPulse
                     if ((File.GetAttributes(file.FullName) & FileAttributes.ReparsePoint) != 0) continue;
                     using var stream = OpenShared(file.FullName);
                     choice = SessionMetadata.Describe(stream, choice, buffer);
-                    if (choice.Kind == ThreadKind.Guardian && !titles.ContainsKey(id))
-                        choice = choice with { Name = "Guardian review" };
+                    if (choice.Kind == ThreadKind.Guardian)
+                    {
+                        string parent = titles.GetValueOrDefault(choice.ReviewParentId ?? "", "");
+                        if (parent.Length > 0) choice = choice with { Name = $"Guardian review · {parent}" };
+                        else if (!titles.ContainsKey(id)) choice = choice with { Name = "Guardian review" };
+                    }
                 }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException)
                 { /* Keep the indexed name and modification time if the writer is busy. */ }
@@ -153,6 +158,14 @@ internal sealed class AgentPulse
                 result[id] = new Source(file.FullName, choice);
         }
         return result;
+    }
+
+    // Resolve an ID through the same local-only discovery rules, never a path from a review.
+    internal FileStream? OpenReview(string id)
+    {
+        if (!Discover(false).TryGetValue(id, out var source) ||
+            (File.GetAttributes(source.File) & FileAttributes.ReparsePoint) != 0) return null;
+        return OpenShared(source.File);
     }
 
     private static FileStream OpenShared(string path) => new(path, FileMode.Open, FileAccess.Read,

@@ -11,6 +11,7 @@
     <None Include="../examples/agents.json" Link="examples/agents.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Services/AgentPulse.cs" Link="AgentPulse.cs" />
     <Compile Include="../Services/ThreadPicker.cs" Link="ThreadPicker.cs" />
+    <Compile Include="../Services/GuardianReviews.cs" Link="GuardianReviews.cs" />
     <Compile Include="../Services/AgentProviders.cs" Link="AgentProviders.cs" />
     <Compile Include="../Services/Attention.cs" Link="Attention.cs" />
     <Compile Include="../Services/AttentionFilter.cs" Link="AttentionFilter.cs" />

@@ -64,7 +64,8 @@ internal static class SessionMetadata
         }
         while (end < 0 && read < count);
 
-        var kind = end > 0 ? Classify(buffer.AsSpan(0, end), choice.Id) : ThreadKind.Conversation;
+        string? parent = null;
+        var kind = end > 0 ? Classify(buffer.AsSpan(0, end), choice.Id, out parent) : ThreadKind.Conversation;
         if (length > count)
         {
             file.Position = length - count;
@@ -72,11 +73,13 @@ internal static class SessionMetadata
         }
         else if (read < count) file.ReadExactly(buffer, read, count - read);
         var updated = LastEvent(buffer.AsSpan(0, count), length > count);
-        return choice with { Kind = kind, Updated = updated ?? choice.Updated };
+        return choice with { Kind = kind, Updated = updated ?? choice.Updated,
+            ReviewParentId = kind == ThreadKind.Guardian ? parent : null };
     }
 
-    private static ThreadKind Classify(ReadOnlySpan<byte> line, string id)
+    internal static ThreadKind Classify(ReadOnlySpan<byte> line, string id, out string? parent)
     {
+        parent = null;
         try
         {
             var reader = new Utf8JsonReader(WithoutBom(line));
@@ -86,6 +89,7 @@ internal static class SessionMetadata
                 !record.TryGetProperty("payload", out var meta) ||
                 !string.Equals(TurnSample.Field(meta, "id"), id, StringComparison.OrdinalIgnoreCase))
                 return ThreadKind.Conversation;
+            if (Guid.TryParseExact(TurnSample.Field(meta, "parent_thread_id"), "D", out var uuid)) parent = uuid.ToString();
             string kind = TurnSample.Field(meta, "thread_source");
             if (kind == "guardian_review") return ThreadKind.Guardian;
             if (meta.TryGetProperty("source", out var source) && source.ValueKind == JsonValueKind.Object &&

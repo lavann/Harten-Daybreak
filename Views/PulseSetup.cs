@@ -119,7 +119,7 @@ internal sealed class PulseSetup : Window
         actions.Children.Add(off);
         footer.Children.Add(actions);
 
-        var threads = new ThreadList();
+        var threads = new ThreadList(this);
         var empty = Hint("");
         empty.Margin = new Thickness(24, 5, 24, 5);
         empty.VerticalAlignment = VerticalAlignment.Center;
@@ -206,7 +206,8 @@ internal sealed class PulseSetup : Window
             prompt.Visibility = search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
             description.Text = view switch
             {
-                ThreadView.Reviews => "Codex uses Guardian to check proposed actions for risk and permission. These reviews run automatically.",
+                ThreadView.Reviews when Privacy => "Private display hides Guardian decisions. Turn it off to inspect the actions and recorded reasons.",
+                ThreadView.Reviews => "Click a review to see what Guardian checked and why. Use the checkbox to follow the session in Pulse.",
                 ThreadView.Subagents => "Subagents are helpers started by another Codex conversation. Each has its own activity.",
                 ThreadView.Selected => "Your choices across all tabs. Deselect a row to stop following it.",
                 ThreadView.All => "All conversations, local feeds, subagents and Guardian reviews.",
@@ -258,6 +259,8 @@ internal sealed class PulseSetup : Window
             Filter();
         };
         search.TextChanged += (_, _) => Filter();
+        _privacy.Checked += (_, _) => Filter(reset: false);
+        _privacy.Unchecked += (_, _) => Filter(reset: false);
         save.Click += (_, _) =>
         {
             Selected.AddRange(ThreadPicker.SaveOrder(selected, available, ids));
@@ -276,12 +279,20 @@ internal sealed class PulseSetup : Window
         Loaded += (_, _) => search.Focus();
     }
 
-    // Native multiple selection supports keyboard toggling and virtualized scrolling.
-    // The checkbox reflects the row's selection so the entire row is one click target.
+    private void Inspect(ThreadChoice choice)
+    {
+        if (!Privacy && choice.Kind == ThreadKind.Guardian)
+            new GuardianDetails(this, choice, () => GuardianReviews.Read(choice)).ShowDialog();
+    }
+
+    // Keep native multiple selection for the checkbox and Space key. The
+    // separate review button opens a read-only window without changing Pulse.
     private sealed class ThreadList : ListBox
     {
-        internal ThreadList()
+        private readonly PulseSetup _owner;
+        internal ThreadList(PulseSetup owner)
         {
+            _owner = owner;
             SelectionMode = SelectionMode.Multiple;
             Foreground = Ink;
             Background = Theme.Card;
@@ -293,6 +304,17 @@ internal sealed class PulseSetup : Window
             ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Disabled);
             VirtualizingPanel.SetVirtualizationMode(this, VirtualizationMode.Recycling);
             AutomationProperties.SetName(this, "Available agents");
+        }
+
+        protected override void OnPreviewKeyDown(KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter && e.OriginalSource is ListBoxItem { DataContext: ThreadChoice { Kind: ThreadKind.Guardian } choice })
+            {
+                e.Handled = true;
+                if (!e.IsRepeat) _owner.Inspect(choice);
+                return;
+            }
+            base.OnPreviewKeyDown(e);
         }
 
         internal void Replace(List<ThreadChoice> matches, HashSet<string> ids, bool reset)
@@ -337,8 +359,26 @@ internal sealed class PulseSetup : Window
             };
             check.SetBinding(CheckBox.IsCheckedProperty, new Binding(nameof(ListBoxItem.IsSelected))
                 { Source = row, Mode = BindingMode.OneWay });
+            var line = new DockPanel();
+            Place(line, check, Dock.Left);
             var content = new DockPanel();
-            Place(content, check, Dock.Left);
+            if (thread.Kind == ThreadKind.Guardian)
+            {
+                Place(content, new TextBlock
+                {
+                    Text = _owner.Privacy ? "Private" : "Inspect ›", FontWeight = FontWeights.SemiBold, Foreground = Accent,
+                    Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
+                }, Dock.Right);
+                var open = new Button
+                {
+                    Style = TryFindResource("Flat") as Style, Content = content, IsEnabled = !_owner.Privacy,
+                    Padding = new Thickness(3, 8, 5, 8), ToolTip = "View actions, decisions and recorded reasons"
+                };
+                AutomationProperties.SetName(open, $"Inspect {name}");
+                open.Click += (_, _) => _owner.Inspect(thread);
+                line.Children.Add(open);
+            }
+            else line.Children.Add(content);
             if (thread.Updated is { } updated)
                 Place(content, new TextBlock
                 {
@@ -346,7 +386,8 @@ internal sealed class PulseSetup : Window
                     VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 0, 0)
                 }, Dock.Right);
             content.Children.Add(new TextBlock { Text = name, Foreground = Ink, TextTrimming = TextTrimming.CharacterEllipsis });
-            row.Content = new Border { Style = _itemStyle, Padding = new Thickness(8), Child = content };
+            row.Content = new Border { Style = _itemStyle, Child = line,
+                Padding = thread.Kind == ThreadKind.Guardian ? new Thickness(8, 0, 3, 0) : new Thickness(8) };
         }
 
         // Native ListBox selection colours can make light text unreadable in a dark theme.
