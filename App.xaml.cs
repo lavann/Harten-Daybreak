@@ -67,6 +67,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--taskbar-guard", ..]) { Shutdown(TaskbarGuard.Run(e.Args)); return; }
         // A prototype session never enters the regular sidebar, tray,
         // personal settings, search, weather or agent startup path.
         if (e.Args is ["--shell-preview"] or ["--shell-preview", _])
@@ -84,6 +85,8 @@ public partial class App : Application
             return;
         }
         if (e.Args is ["--shell-display", ..]) { ShellWorker.Start(this, e.Args); return; }
+        if (e.Args is ["--shell-vm-owner", var supervisor]) { CommandBar.GuardCrashOwner(this, supervisor); return; }
+        if (e.Args is ["--shell-vm-tray", var token, var controller]) { CommandBar.TestTrayClient(this, token, controller); return; }
         if (e.Args is [var flag, ..] && flag.StartsWith("--shell-", StringComparison.Ordinal))
         { Shutdown(2); return; }
         if (e.Args is ["--controls"] or ["--controls", _])
@@ -347,6 +350,12 @@ public partial class App : Application
                 case "toggle-taskbar":
                     Commit(_profile with { ShowTaskbar = !_profile.ShowTaskbar });
                     break;
+                case "toggle-daybreak-only" when _bar != null:
+                    Commit(_profile with { ShowTaskbar = true, DaybreakOnly = !_profile.DaybreakOnly });
+                    break;
+                case "restore-windows-taskbar" when _profile.DaybreakOnly:
+                    Commit(_profile with { DaybreakOnly = false });
+                    break;
                 case "toggle-extra-taskbars":
                     Commit(_profile with { ExtraTaskbars = !_profile.ExtraTaskbars });
                     break;
@@ -508,6 +517,8 @@ public partial class App : Application
         }
         bool resetAgents = next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads);
         bool repaint = next.ThemeName != _profile.ThemeName;
+        bool changeMode = next.DaybreakOnly != _profile.DaybreakOnly;
+        if (changeMode && !next.DaybreakOnly) StopOnly();
         if (resetAgents || repaint)
         {
             _attentionDetails?.Close();
@@ -547,6 +558,7 @@ public partial class App : Application
         _board.ShowProfile(_profile, Desktop);
         RefreshAttention(force: true);
         _bar?.Update(_profile, _snapshot, _readings, DateTime.Now);
+        if (changeMode && !repaint && Desktop && _bar != null) SyncWindowsTaskbar();
         return true;
     }
 

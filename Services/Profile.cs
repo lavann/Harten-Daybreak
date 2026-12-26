@@ -52,6 +52,7 @@ internal sealed record Profile
     public bool BarRight { get; init; }
     public bool ShowRunningApps { get; init; } = true;
     public bool ShowTaskbar { get; init; }
+    public bool DaybreakOnly { get; init; }
     public bool ExtraTaskbars { get; init; }
     public bool ShiftSnap { get; init; }
     public bool QuietNotifications { get; init; }
@@ -87,8 +88,21 @@ internal sealed record Profile
     internal WidgetPosition? Position(string key) => ActivePositions?.GetValueOrDefault(key);
     internal Profile ClearPositions() => CommandCentre
         ? this with { CommandPositions = new() } : this with { Positions = null };
-    internal Profile PrepareLayout() => CommandCentre && CommandPositions == null
-        ? this with { CommandPositions = Positions == null ? new() : new(Positions) } : this;
+    internal Profile PrepareLayout()
+    {
+        var profile = NormalizeTaskbar();
+        return CommandCentre && CommandPositions == null
+            ? profile with { CommandPositions = Positions == null ? new() : new(Positions) } : profile;
+    }
+
+    // A missing replacement bar must never opt the next launch into hiding
+    // Windows. Only the recovery guard manages auto-hide in Daybreak-only mode.
+    private Profile NormalizeTaskbar()
+    {
+        if (!DaybreakOnly) return this;
+        if (!CommandCentre || !ShowTaskbar) return this with { DaybreakOnly = false, AutoHideWindowsTaskbar = false };
+        return AutoHideWindowsTaskbar ? this with { AutoHideWindowsTaskbar = false } : this;
+    }
 
     internal Profile WithPosition(string key, WidgetPosition position)
     {
@@ -130,6 +144,7 @@ internal sealed record Profile
         if (state.CommandPositions is { } centre &&
             (centre.Count > 32 || centre.Values.Any(p => p == null || !p.Valid)))
             state = state with { CommandPositions = null };
+        state = state.NormalizeTaskbar();
         return state.PulseScale is double old
             ? state with { PulseWidthFactor = old, PulseHeightFactor = old, PulseScale = null }
             : state;
@@ -141,7 +156,7 @@ internal sealed record Profile
         string temp = Path.Combine(folder, Path.GetRandomFileName());
         try
         {
-            File.WriteAllText(temp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.WriteAllText(temp, JsonSerializer.Serialize(NormalizeTaskbar(), new JsonSerializerOptions { WriteIndented = true }));
             File.Move(temp, Path.Combine(folder, "state.json"), true);
         }
         finally { File.Delete(temp); }

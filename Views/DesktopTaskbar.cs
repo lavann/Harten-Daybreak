@@ -21,6 +21,7 @@ internal sealed class DesktopTaskbar : Window
     private const int Slot = 48;
     private readonly ShellBar _shell;
     private readonly Dictionary<string, RunningApps.AppButton> _buttons = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Button> _launchers = new(StringComparer.Ordinal);
     private readonly StackPanel _items = Row();
     private readonly Grid _lane = new() { ClipToBounds = true };
     private readonly ScrollViewer _scroll = new()
@@ -44,6 +45,7 @@ internal sealed class DesktopTaskbar : Window
     internal event Action? Failed;
     internal event Action? PlacementChanged;
     internal bool Reserved => _shell.IsRegistered;
+    internal Func<bool>? IsDaybreakOnly { get; init; }
     internal ShellBar Placement => _shell;
     internal int NativeLiftPixels => _shell.NativeLiftPixels;
     internal event Action? VisualPositionChanged;
@@ -98,7 +100,7 @@ internal sealed class DesktopTaskbar : Window
         left.Children.Add(_picker);
 
         _scroll.Content = _items;
-        AutomationProperties.SetName(_scroll, "Running applications");
+        AutomationProperties.SetName(_scroll, "Pinned and running applications");
         _back = ActionButton(Glyph("\uE76B", Theme.BarMuted, 15), "Previous applications");
         _forward = ActionButton(Glyph("\uE76C", Theme.BarMuted, 15), "Next applications");
         _back.HorizontalAlignment = HorizontalAlignment.Left;
@@ -149,6 +151,18 @@ internal sealed class DesktopTaskbar : Window
         var hide = new MenuItem { Header = device == null ? "Hide Daybreak taskbar" : "Hide secondary taskbars" };
         hide.Click += (_, _) => HideRequested();
         ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { arrangeItem, hide } };
+        if (device == null)
+        {
+            var mode = new MenuItem();
+            mode.Click += (_, _) => Command?.Invoke("toggle-daybreak-only", null);
+            ContextMenu.Items.Insert(1, mode);
+            ContextMenu.Opened += (_, _) =>
+            {
+                bool guarded = IsDaybreakOnly?.Invoke() == true;
+                mode.Header = guarded ? "Restore Windows taskbar" : "Use Daybreak taskbar only";
+                mode.InputGestureText = guarded ? "Ctrl+Alt+Shift+F11" : "";
+            };
+        }
         root.SizeChanged += (_, e) =>
         {
             _brand.Visibility = _files.Visibility = e.NewSize.Width >= 630 ? Visibility.Visible : Visibility.Collapsed;
@@ -199,8 +213,9 @@ internal sealed class DesktopTaskbar : Window
         _released = true;
         if (ContextMenu != null) ContextMenu.IsOpen = false;
         _shell.Dispose();
-        foreach (var button in _buttons.Values) button.Retire();
-        _buttons.Clear();
+        foreach (string key in _buttons.Keys.ToArray()) Retire(key);
+        foreach (var button in _launchers.Values) Disable(button);
+        _launchers.Clear();
         _items.Children.Clear();
         Close();
     }
@@ -238,7 +253,7 @@ internal sealed class DesktopTaskbar : Window
     }
 
     internal void UpdateApps(bool enabled, IReadOnlyList<SwitchGroup> groups, Func<LiveWindow, ImageSource?> icon,
-        bool shortcut, bool unavailable)
+        bool shortcut, bool unavailable, TaskbarPinController? pins = null)
     {
         if (_released) return;
         _picker.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
@@ -249,21 +264,40 @@ internal sealed class DesktopTaskbar : Window
         Describe(_picker, shortcut ? hint + " · Ctrl+Alt+W" : hint);
         AutomationProperties.SetAcceleratorKey(_picker, shortcut ? "Ctrl+Alt+W" : "");
 
-        var keys = groups.Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
-        foreach (var key in _buttons.Keys.Where(key => !keys.Contains(key)).ToArray()) Retire(key);
-        string? active = null;
-        for (int i = 0; i < groups.Count; i++)
+        var local = groups.ToDictionary(group => group.Key, StringComparer.Ordinal);
+        var pinned = enabled && pins != null ? pins.Store.Items : [];
+        foreach (var key in _buttons.Keys.Where(key => !local.ContainsKey(key)).ToArray()) Retire(key);
+        foreach (var key in _launchers.Keys.Where(k => local.ContainsKey(k) || !pinned.Any(p => p.Key == k)).ToArray())
         {
-            var group = groups[i];
-            if (_buttons.TryGetValue(group.Key, out var prior) && !prior.SameTargets(group)) Retire(group.Key);
-            if (!_buttons.TryGetValue(group.Key, out var button))
+            Disable(_launchers[key]);
+            _items.Children.Remove(_launchers[key]);
+            _launchers.Remove(key);
+        }
+        string? active = null;
+        int i = 0;
+        foreach (string key in TaskbarPins.Order(pinned, groups))
+        {
+            var pin = pins?.Store.Find(key);
+            if (!local.TryGetValue(key, out var group))
+            {
+                if (!_launchers.TryGetValue(key, out var launch))
+                    _launchers.Add(key, launch = Launcher(pins!, pin!));
+                launch.IsEnabled = !unavailable;
+                Place(i++, launch);
+                continue;
+            }
+            if (_buttons.TryGetValue(key, out var prior) && !prior.SameTargets(group)) Retire(key);
+            var image = icon(group.Windows[0]);
+            if (!_buttons.TryGetValue(key, out var button))
             {
                 button = new RunningApps.AppButton(g => Selected?.Invoke(g));
                 button.Control.Margin = new Thickness(1, 0, 1, 0);
-                _buttons.Add(group.Key, button);
-                _items.Children.Insert(i, button.Control);
+                pins?.Attach(button.Control, key, group.Windows[0], image);
+                _buttons.Add(key, button);
             }
-            button.Show(group, icon(group.Windows[0]), false, horizontal: true);
+            Place(i++, button.Control);
+            button.Show(group, image, false, horizontal: true);
+            ShowPin(button.Control, pin != null);
             if (group.Active) active = group.Key;
         }
         ArrangeLane();
@@ -275,15 +309,62 @@ internal sealed class DesktopTaskbar : Window
     private void Retire(string key)
     {
         var button = _buttons[key];
+        Disable(button.Control);
         button.Retire();
         _items.Children.Remove(button.Control);
         _buttons.Remove(key);
     }
 
+    private static void Disable(Button button)
+    {
+        if (button.ContextMenu != null) button.ContextMenu.IsOpen = false;
+        button.IsEnabled = false;
+    }
+
+    private void Place(int index, Button button)
+    {
+        if (index < _items.Children.Count && _items.Children[index] == button) return;
+        _items.Children.Remove(button);
+        _items.Children.Insert(index, button);
+    }
+
+    private Button Launcher(TaskbarPinController pins, TaskbarPin pin)
+    {
+        var icon = new Image { Width = 24, Height = 24 };
+        RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
+        var fallback = Label(StringInfo.GetNextTextElement(pin.Name).ToUpperInvariant(), 17);
+        var holder = new Grid { Width = 46, Height = 38, Children = { icon, fallback } };
+        var button = ActionButton(holder, $"{pin.Name} · Pinned · Open or switch");
+        button.Padding = new Thickness(0);
+        button.Margin = new Thickness(1, 0, 1, 0);
+        button.Click += (_, _) => pins.Open(button, pin);
+        pins.Attach(button, pin.Key, null, null);
+        pins.SetIcon(button, pin, icon, fallback);
+        ShowPin(button, true);
+        return button;
+    }
+
+    private static void ShowPin(Button button, bool pinned)
+    {
+        if (button.Content is not Grid grid) return;
+        if (button.Tag is not TextBlock mark)
+        {
+            if (!pinned) return;
+            mark = Glyph("\uE718", Theme.BarCool, 10);
+            mark.HorizontalAlignment = HorizontalAlignment.Left;
+            mark.VerticalAlignment = VerticalAlignment.Top;
+            mark.IsHitTestVisible = false;
+            grid.Children.Add(mark);
+            button.Tag = mark;
+        }
+        mark.Visibility = pinned ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetItemStatus(button, pinned ? "Pinned" : "");
+    }
+
     private void ArrangeLane()
     {
         int slots = (int)(_lane.ActualWidth / Slot);
-        bool arrows = slots >= 3 && _buttons.Count > slots;
+        bool arrows = slots >= 3 && _items.Children.Count > slots;
         _back.Visibility = _forward.Visibility = arrows ? Visibility.Visible : Visibility.Collapsed;
         _scroll.Margin = new Thickness(arrows ? Slot : 0, 0, 0, 0);
         _scroll.Width = Slot * (arrows ? slots - 2 : slots);

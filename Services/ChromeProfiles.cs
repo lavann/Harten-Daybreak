@@ -111,14 +111,16 @@ internal static class ChromeProfiles
         return info;
     }
 
-    internal static bool Open(WorkspaceWindow target, IEnumerable<string> registeredIds)
+    internal static bool Open(WorkspaceWindow target, IEnumerable<string> registeredIds) =>
+        target.App == Browser && Open(target.AppKey, registeredIds);
+
+    internal static bool Open(string appKey, IEnumerable<string> registeredIds)
     {
-        if (target.App != Browser) return false;
         try
         {
             foreach (string id in registeredIds.Where(IsBrowserId))
             {
-                if (!Discover([id]).TryGetValue(target.AppKey, out var name) || Executable(id) is not { } exe)
+                if (!Discover([id]).TryGetValue(appKey, out var name) || Executable(id) is not { } exe)
                     continue;
                 using var process = Process.Start(StartInfo(exe, name));
                 return process != null;

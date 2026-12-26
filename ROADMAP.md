@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.4.5
+## Shipped through 2.5.0
 
 | Version | What changed |
 | --- | --- |
@@ -53,6 +53,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.4.3 | Agent Pulse sorts conversations by recent activity and separates subagents and Guardian reviews. |
 | 2.4.4 | Open a Guardian review to see its actions, decisions and recorded reasons. |
 | 2.4.5 | My Attention keeps one live notification and retires superseded or resolved alerts. |
+| 2.5.0 | Optional Daybreak-only taskbar, native tray icons, crash recovery and persistent taskbar pins. |
 
 ## Where we’re heading
 
@@ -60,7 +61,7 @@ These are directions for exploration. Version numbers indicate the intended orde
 
 | Target | Direction |
 | --- | --- |
-| 2.5 | Measure and optimise search, idle CPU and memory use |
+| Upcoming | Measure and optimise search, idle CPU and memory use |
 | Upcoming | Explore reversible Task Manager integration with a reliable way back to the Windows tool |
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
 | Upcoming | Expand provider support and investigate Claude Code and VS Code integrations |

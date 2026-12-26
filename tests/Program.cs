@@ -14,6 +14,9 @@ try
     CheckProfile();
     CheckProfiles();
     TaskbarSessionChecks.Run(folder, Expect);
+    TaskbarGuardChecks.Run(Expect);
+    TaskbarPinsChecks.Run(folder, Expect);
+    TrayProtocolChecks.Run(Expect);
     CheckWidgetPositions();
     WorkspaceLayoutChecks.Run(Expect);
     SnapLayoutChecks.Run(Expect);

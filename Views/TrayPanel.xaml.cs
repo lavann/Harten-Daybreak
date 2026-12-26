@@ -27,7 +27,7 @@ internal sealed partial class TrayPanel : Window
         _feed = session.Feed;
         InitializeComponent();
         Today.Text = DateTime.Now.ToString("ddd, d MMM");
-        ExplorerLinks.Visibility = session.Shell ? Visibility.Collapsed : Visibility.Visible;
+        ExplorerLinks.Visibility = session.Shell || session.NativeIcons != null ? Visibility.Collapsed : Visibility.Visible;
         IconsButton.Visibility = session.Private() ? Visibility.Collapsed : Visibility.Visible;
         AppsTitle.Text = session.Shell ? "Shell apps" : "Daybreak services";
         AllClearDetail.Text = session.Shell ? "Activity on this desktop will appear here." :
@@ -43,6 +43,7 @@ internal sealed partial class TrayPanel : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _iconTimer.Stop();
             _lifetime.Cancel();
             _lifetime.Dispose();
             Icons.Children.Clear();
@@ -87,11 +88,21 @@ internal sealed partial class TrayPanel : Window
         }
         if (alerts)
         {
+            _iconTimer.Stop();
             Icons.Children.Clear();
             AlertScroll.ScrollToTop();
             DrawFeed();
         }
-        else _ = _session.Refresh();
+        else
+        {
+            if (_session.NativeIcons != null)
+            {
+                HostedArea.Visibility = Visibility.Visible;
+                RefreshHosted();
+                _iconTimer.Start();
+            }
+            _ = _session.Refresh();
+        }
         Status();
     }
 

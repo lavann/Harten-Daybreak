@@ -239,11 +239,12 @@ internal sealed partial class CommandBar : Window
     private ContextMenu Options()
     {
         var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink };
-        void Add(string text, string action, bool selected = false)
+        MenuItem Add(string text, string action, bool selected = false)
         {
             var item = new MenuItem { Header = text, IsChecked = selected };
             item.Click += (_, _) => Queue(action);
             menu.Items.Add(item);
+            return item;
         }
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
@@ -251,7 +252,8 @@ internal sealed partial class CommandBar : Window
         Add("Arrange windows", "arrange");
         Add("Daybreak tray", "daybreak-tray");
         Add("Notifications", "notifications");
-        Add("Windows system tray", "system-tray");
+        var windowsTray = Add("Windows system tray", "system-tray");
+        var only = Add("Use Daybreak taskbar only", "toggle-daybreak-only");
         Add("Switch workspace or work profile", "switch-work");
         Add("Note", "note");
         Add("Reminders", "reminders");
@@ -288,12 +290,21 @@ internal sealed partial class CommandBar : Window
         Add("Quit Daybreak", "exit");
         menu.Opened += (_, _) =>
         {
+            bool guarded = _profile.DaybreakOnly;
+            only.Header = guarded ? "Restore Windows taskbar" : "Use Daybreak taskbar only";
+            only.InputGestureText = guarded ? "Ctrl+Alt+Shift+F11" : "";
+            only.ToolTip = guarded ? "Keep both taskbars in Companion mode." :
+                "Hide the Windows taskbar where Daybreak has a bar. Press Ctrl+Alt+Shift+F11 to restore Windows.";
+            windowsTray.Visibility = taskbar.Visibility = guarded ? Visibility.Collapsed : Visibility.Visible;
             ownTaskbar.IsChecked = HasTaskbar;
-            taskbar.IsChecked = _profile.AutoHideWindowsTaskbar;
-            var status = ReadTaskbar?.Invoke() ?? new TaskbarStatus(null, TaskbarEdge.Unknown);
-            taskbar.Header = status.MenuText(taskbar.IsChecked);
-            taskbar.IsEnabled = status.CanChange(taskbar.IsChecked);
-            taskbar.ToolTip = status.Description(taskbar.IsChecked);
+            if (!guarded)
+            {
+                taskbar.IsChecked = _profile.AutoHideWindowsTaskbar;
+                var status = ReadTaskbar?.Invoke() ?? new TaskbarStatus(null, TaskbarEdge.Unknown);
+                taskbar.Header = status.MenuText(taskbar.IsChecked);
+                taskbar.IsEnabled = status.CanChange(taskbar.IsChecked);
+                taskbar.ToolTip = status.Description(taskbar.IsChecked);
+            }
             ((MenuItem)menu.Items[0]).InputGestureText = ShortcutAvailable ? "Ctrl+Alt+P" : "";
             ((MenuItem)menu.Items[1]).InputGestureText = _strip.StartShortcut;
             var windows = (MenuItem)menu.Items[2];

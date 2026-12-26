@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.5.0 - 2026-12-26
+
+### Added
+
+- Choose **Windows**, **Companion** or **Daybreak only** under Command Centre. Daybreak only hides Explorer’s taskbar on displays covered by Daybreak. It keeps the desktop and Explorer running. Existing layouts stay as they are until you opt in.
+- **Right-click an app → Pin to taskbar** keeps it available after closing its windows. Click to switch or reopen it. Choose **Unpin from taskbar** to remove the shortcut.
+- The Daybreak tray hosts compatible app icons directly, including clicks and context menus. Some apps need to restart or use the Windows tray.
+- A separate recovery process restores Windows if Daybreak exits or stops responding. Use **Ctrl+Alt+Shift+F11** or **Restore Windows taskbar** to return to Companion. Daybreak preserves a pre-existing Windows auto-hide preference.
+
+[Taskbar guide](https://github.com/lavann/Harten-Daybreak/blob/v2.5.0/README.md#taskbar-and-notifications) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.5.0)
+
 ## 2.4.5 - 2026-12-26
 
 ### Fixed

@@ -173,7 +173,13 @@ internal sealed class ShellBar : IDisposable
                 target.Left = Math.Max(target.Left, display.Work.Left);
                 target.Right = Math.Min(target.Right, display.Work.Right);
                 var windows = new WindowsTaskbar();
-                bool automatic = windows.Edge == TaskbarEdge.Bottom && windows.ReadAutoHide() == true;
+                nint explorer = WindowsTaskbar.ShellTaskbar();
+                bool covered = NativeTrayHost.Hosting && explorer != 0 && !IsWindowVisible(explorer);
+                bool automatic = !covered && windows.Edge == TaskbarEdge.Bottom && windows.ReadAutoHide() == true;
+                // Share the filled edge with the paired sidebar, including
+                // Explorer's otherwise unused two-pixel reveal strip.
+                if (covered && target.Bottom >= display.Monitor.Bottom - TaskbarClearance.RevealEdge)
+                    target.Bottom = display.Monitor.Bottom;
                 _baseline = target;
                 WatchNativeTray(automatic && _device == null);
                 if (automatic) target = DrawerTarget();
@@ -205,7 +211,7 @@ internal sealed class ShellBar : IDisposable
         _nativeTray = 0;
         if (enabled)
         {
-            nint shell = GetShellWindow(), tray = FindWindowW("Shell_TrayWnd", null);
+            nint shell = GetShellWindow(), tray = WindowsTaskbar.ShellTaskbar();
             if (shell != 0 && tray != 0 && GetWindowThreadProcessId(shell, out _nativeOwner) != 0 &&
                 GetWindowThreadProcessId(tray, out uint owner) != 0 && _nativeOwner == owner)
                 _nativeTray = tray;
@@ -354,7 +360,9 @@ internal sealed class ShellBar : IDisposable
         }
         if (message == _taskbarCreated)
         {
-            _restart = true;
+            // Our own notification-area handoff also asks apps to register
+            // again. The Explorer appbar registration is still intact.
+            _restart = !NativeTrayHost.Hosting;
             _refresh.Start();
             DisplaysChanged?.Invoke();
         }

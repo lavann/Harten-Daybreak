@@ -50,6 +50,35 @@
    </Setter>
   </Style>
   <BooleanToVisibilityConverter x:Key="VisibleIf"/>
+  <Style x:Key="TaskbarChoice" TargetType="RadioButton">
+   <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Margin" Value="2,0"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="RadioButton">
+      <Border x:Name="Choice" Background="{DynamicResource DbSoft}" CornerRadius="8"
+              Padding="4,8" BorderThickness="2" BorderBrush="Transparent">
+       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True">
+        <Setter TargetName="Choice" Property="Background" Value="{DynamicResource DbHover}"/>
+       </Trigger>
+       <Trigger Property="IsChecked" Value="True">
+        <Setter TargetName="Choice" Property="Background" Value="{DynamicResource DbAccent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource DbAccentInk}"/>
+       </Trigger>
+       <Trigger Property="IsKeyboardFocused" Value="True">
+        <Setter TargetName="Choice" Property="BorderBrush" Value="{DynamicResource DbInk}"/>
+       </Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
   <Style x:Key="PaletteChoice" TargetType="RadioButton">
    <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
    <Setter Property="Cursor" Value="Hand"/>
@@ -195,30 +224,51 @@
                 Visibility="{Binding ElementName=BarAutoHide, Path=IsChecked, Converter={StaticResource VisibleIf}}">
       Auto-hide reserves no space. Move the pointer to the thin strip at the screen edge to reveal the toolbar.
      </TextBlock>
+     <TextBlock FontWeight="SemiBold" Margin="0,16,0,8">Taskbar and notifications</TextBlock>
      <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1"
-             CornerRadius="9" Margin="0,14,0,0" Padding="13,9,13,11">
+             CornerRadius="9" Margin="0,0,0,6" Padding="12">
       <StackPanel>
-       <CheckBox x:Name="HideWindowsTaskbar" FontWeight="SemiBold">
-        <TextBlock TextWrapping="Wrap">Auto-hide the Windows taskbar in Command Centre</TextBlock>
-       </CheckBox>
-         <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Move the pointer to its edge to reveal it. Press Win+B for the Windows tray.</TextBlock>
-       <TextBlock x:Name="WindowsTaskbarHint" Style="{StaticResource Hint}" Margin="0,5,0,0" />
+       <UniformGrid Rows="1" Columns="3" KeyboardNavigation.TabNavigation="Once" Margin="-2,0,-2,8"
+                    AutomationProperties.Name="Taskbar mode">
+        <RadioButton x:Name="WindowsMode" Style="{StaticResource TaskbarChoice}" Content="Windows"
+                     AutomationProperties.HelpText="Use the Windows taskbar and keep the Daybreak sidebar."/>
+        <RadioButton x:Name="CompanionMode" Style="{StaticResource TaskbarChoice}" Content="Companion"
+                     AutomationProperties.HelpText="Show Daybreak’s bottom bar alongside the Windows taskbar."/>
+        <RadioButton x:Name="DaybreakOnlyMode" Style="{StaticResource TaskbarChoice}" Content="Daybreak only"
+                     AutomationProperties.HelpText="Hide Windows taskbars on displays with Daybreak bars. Press Ctrl+Alt+Shift+F11 to restore Windows."/>
+       </UniformGrid>
+       <TextBlock Style="{StaticResource Hint}" Visibility="{Binding ElementName=WindowsMode, Path=IsChecked, Converter={StaticResource VisibleIf}}">
+        Keep the Windows taskbar and the Daybreak sidebar.
+       </TextBlock>
+       <TextBlock Style="{StaticResource Hint}" Visibility="{Binding ElementName=CompanionMode, Path=IsChecked, Converter={StaticResource VisibleIf}}">
+        Add Daybreak’s bottom bar while keeping the Windows taskbar available.
+       </TextBlock>
+       <StackPanel Visibility="{Binding ElementName=DaybreakOnlyMode, Path=IsChecked, Converter={StaticResource VisibleIf}}">
+        <TextBlock Style="{StaticResource Hint}">Hide the Windows taskbar on displays with a Daybreak bar. A separate process restores it if Daybreak stops responding or closes.</TextBlock>
+        <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource DbAccent}" FontWeight="SemiBold" Margin="0,5,0,0">
+         Press Ctrl+Alt+Shift+F11 to restore the Windows taskbar.
+        </TextBlock>
+       </StackPanel>
+       <CheckBox x:Name="OtherDisplays" Margin="0,9,0,3">Show taskbars on additional displays</CheckBox>
+       <StackPanel x:Name="WindowsOptions">
+        <CheckBox x:Name="HideWindowsTaskbar" FontWeight="SemiBold">
+         <TextBlock TextWrapping="Wrap">Auto-hide the Windows taskbar in Command Centre</TextBlock>
+        </CheckBox>
+        <TextBlock x:Name="WindowsTaskbarHint" Style="{StaticResource Hint}" Margin="0,3,0,0" />
+       </StackPanel>
       </StackPanel>
      </Border>
-      <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Taskbar and notifications</TextBlock>
-      <CheckBox x:Name="TaskbarEnabled">Show the Daybreak taskbar along the bottom</CheckBox>
-      <CheckBox x:Name="OtherDisplays" Margin="20,4,0,0" IsEnabled="{Binding ElementName=TaskbarEnabled, Path=IsChecked}">Show taskbars on additional displays</CheckBox>
-      <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,5">The taskbar reserves its own space alongside the sidebar. Windows keeps its current taskbar settings.</TextBlock>
       <CheckBox x:Name="QuietAlerts">Keep Daybreak notifications quiet</CheckBox>
       <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,5">Keep unread counts and history without pop-up banners.</TextBlock>
       <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Application switching</TextBlock>
       <CheckBox x:Name="RunningApps">Show running apps on the sidebar and taskbar</CheckBox>
-      <CheckBox x:Name="ShiftSnap" Margin="0,4,0,5">Hold Shift and drag a title bar to snap at an edge or corner</CheckBox>
+      <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,5">Right-click an app on the Daybreak taskbar to pin or unpin it. Shift+F10 opens the same menu.</TextBlock>
+      <CheckBox x:Name="ShiftSnap" Margin="0,4,0,5"><TextBlock TextWrapping="Wrap">Hold Shift and drag a title bar to snap at an edge or corner</TextBlock></CheckBox>
      <StackPanel Margin="20,0,0,0" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
       <CheckBox x:Name="WindowKey">Use Ctrl+Alt+W to switch windows when available</CheckBox>
       <CheckBox x:Name="HideTitles">Use window numbers instead of titles</CheckBox>
      </StackPanel>
-     <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Private display always hides window titles. Your Windows taskbar and Alt+Tab stay available.</TextBlock>
+     <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Private display always hides window titles. Alt+Tab stays available in all taskbar modes.</TextBlock>
      <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">My Attention on the desktop</TextBlock>
      <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,6">The bell lists decisions, errors and fresh reports across all selected agents. Classic keeps the full Agent Pulse widget.</TextBlock>
      <WrapPanel KeyboardNavigation.TabNavigation="Once">

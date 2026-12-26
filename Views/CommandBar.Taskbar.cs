@@ -31,7 +31,7 @@ internal sealed partial class CommandBar
         if (_taskbar != null) { SyncExtras(); return; }
         try
         {
-            var bar = new DesktopTaskbar();
+            var bar = new DesktopTaskbar { IsDaybreakOnly = () => _profile.DaybreakOnly };
             _taskbar = bar;
             bar.Selected += ChoosePrimaryApp;
             bar.Command += TaskbarCommand;
@@ -45,7 +45,7 @@ internal sealed partial class CommandBar
             _shell.PlacementChanged += RefreshTaskbarPlacement;
             bar.SetUnread(_taskbarUnread);
             if (_deskTray?.Current is { } status) bar.SetSystemStatus(status.AudioLabel, status.Network, status.Battery);
-            bar.UpdateApps(_profile.ShowRunningApps, _groups, _images.Get, _switchKeyRegistered, _unavailable);
+            bar.UpdateApps(_profile.ShowRunningApps, _groups, _images.Get, _switchKeyRegistered, _unavailable, ActivePins);
             bar.Start();
             SyncRail();
             SyncExtras();

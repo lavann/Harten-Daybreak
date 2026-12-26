@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 
 namespace Daybreak;
@@ -11,8 +12,21 @@ internal sealed class WindowsTaskbar : ITaskbarState
     public TaskbarEdge Edge => TryRead(out var data, out _) && data.Edge <= 3
         ? (TaskbarEdge)data.Edge : TaskbarEdge.Unknown;
 
-    public bool? ReadAutoHide() =>
-        TryRead(out _, out var state) ? (state & AutoHide) != 0 : null;
+    public bool? ReadAutoHide()
+    {
+        // A hidden notification area can return no ABM_GETTASKBARPOS geometry.
+        // An explicit ABS_AUTOHIDE bit is still authoritative. For a zero
+        // response require the usual geometry and owner checks before treating
+        // it as an instruction to change Windows.
+        nint tray = OperatingSystem.IsWindows() ? ShellTaskbar() : 0;
+        if (tray == 0) return null;
+        if (!IsWindowVisible(tray))
+        {
+            var data = new AppBarData { Size = (uint)Marshal.SizeOf<AppBarData>(), Window = tray };
+            if ((SHAppBarMessage(GetState, ref data) & AutoHide) != 0 && ShellTaskbar() == tray) return true;
+        }
+        return TryRead(out _, out var state) ? (state & AutoHide) != 0 : null;
+    }
 
     public bool SetAutoHide(bool enabled)
     {
@@ -43,13 +57,26 @@ internal sealed class WindowsTaskbar : ITaskbarState
         return data.Window == tray && ShellTaskbar() == tray;
     }
 
-    private static nint ShellTaskbar()
+    // In Daybreak-only mode more than one window can have this class.
+    // SHAppBarMessage must reference the window belonging to the real shell.
+    internal static nint ShellTaskbar()
     {
-        nint shell = GetShellWindow();
-        nint tray = FindWindowW("Shell_TrayWnd", null);
-        if (shell == 0 || tray == 0 || GetWindowThreadProcessId(shell, out uint owner) == 0 ||
-            GetWindowThreadProcessId(tray, out uint process) == 0 || owner != process) return 0;
-        return tray;
+        foreach (nint window in ShellBars(false)) return window;
+        return 0;
+    }
+
+    internal static IEnumerable<nint> ShellBars(bool secondary)
+    {
+        nint shell = GetShellWindow(), after = 0;
+        if (shell == 0 || GetWindowThreadProcessId(shell, out uint owner) == 0) yield break;
+        string kind = secondary ? "Shell_SecondaryTrayWnd" : "Shell_TrayWnd";
+        for (int i = 0; i < 128; i++)
+        {
+            nint window = FindWindowExW(0, after, kind, null);
+            if (window == 0 || window == after) yield break;
+            after = window;
+            if (GetWindowThreadProcessId(window, out uint process) != 0 && owner == process) yield return window;
+        }
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -64,7 +91,8 @@ internal sealed class WindowsTaskbar : ITaskbarState
 
     [DllImport("shell32.dll")] private static extern nuint SHAppBarMessage(uint message, ref AppBarData data);
     [DllImport("user32.dll")] private static extern nint GetShellWindow();
+    [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
     [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-    private static extern nint FindWindowW(string className, string? windowName);
+    private static extern nint FindWindowExW(nint parent, nint after, string className, string? windowName);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint window, out uint process);
 }

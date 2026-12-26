@@ -30,9 +30,9 @@ internal sealed partial class CommandBar
     private void PresentRunningApps()
     {
         if (!CodexMode) _strip.Apps.Update(_groups, _images.Get, Right, _switchKeyRegistered, _unavailable);
-        _taskbar?.UpdateApps(_profile.ShowRunningApps, GroupsFor(""), _images.Get, _switchKeyRegistered, _unavailable);
+        _taskbar?.UpdateApps(_profile.ShowRunningApps, GroupsFor(""), _images.Get, _switchKeyRegistered, _unavailable, ActivePins);
         foreach (var (device, bar) in _extras)
-            bar.UpdateApps(_profile.ShowRunningApps, GroupsFor(device), _images.Get, _switchKeyRegistered, _unavailable);
+            bar.UpdateApps(_profile.ShowRunningApps, GroupsFor(device), _images.Get, _switchKeyRegistered, _unavailable, ActivePins);
         _switcher?.Update(GroupsFor(_switcherDevice), _lastExternal, _unavailable);
     }
 
@@ -207,7 +207,7 @@ internal sealed partial class CommandBar
         _switcher?.Close();
         Reveal(true);
         _collapse.Stop();
-        var panel = new WindowSwitcher(key, _profile.PrivateWindows, w => _images.Get(w));
+        var panel = new WindowSwitcher(key, _profile.PrivateWindows, w => _images.Get(w), HasTaskbar ? ActivePins : null);
         _switcher = panel;
         _switcherDevice = device;
         panel.ArrangeRequested = window =>
@@ -228,7 +228,8 @@ internal sealed partial class CommandBar
         };
         panel.Deactivated += (_, _) => Dispatcher.InvokeAsync(() =>
         {
-            if (_switcher == panel && !_activating && !panel.IsActive && !IsMouseOver && !TaskbarHovered && ContextMenu?.IsOpen != true)
+            if (_switcher == panel && !_activating && !panel.IsActive && !panel.AppMenuOpen &&
+                !IsMouseOver && !TaskbarHovered && ContextMenu?.IsOpen != true)
                 panel.Close();
         }, DispatcherPriority.Background);
         PositionSwitcher(panel);

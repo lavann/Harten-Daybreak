@@ -42,6 +42,7 @@ internal sealed class TraySession : IDisposable
     private long _bannerId;
     internal TrayPanel? Panel { get; private set; }
     internal DaybreakNotifications Feed { get; }
+    internal NativeTrayHost? NativeIcons { get; set; }
     internal bool Shell { get; }
     internal Func<bool> Private { get; }
     internal Func<IReadOnlyList<TrayLink>> Links { get; }

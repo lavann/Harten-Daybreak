@@ -84,6 +84,7 @@ internal static class ShellTrial
             if (check)
             {
                 await CommandBar.ExerciseTaskbar();
+                log.Add("ONLY taskbar · pin and unpin, hidden Explorer bar, tray registration, update, click, menu, removal and heartbeat recovery verified");
                 log.Add("CODEX sidebar · selected conversation, privacy, bottom keyboard and full sidebar fallback verified");
                 log.Add("ARRANGE Command Centre · real test window snapped, moved between two regions on one monitor, minimised, restored, maximised and returned");
                 log.Add("TASKBAR Command Centre · sidebar, taskbar, tray, notification actions and work area restoration verified");
@@ -91,6 +92,11 @@ internal static class ShellTrial
             string[] scenarios = check ? ["return", "exit", "stall", "disconnect", "not-ready"] : ["trial"];
             foreach (string scenario in scenarios)
                 await Task.Run(() => Supervise(scenario, log));
+            if (check)
+            {
+                await CommandBar.VerifyGuardCrash();
+                log.Add("GUARD crash · Explorer taskbar and auto-hide restored after owner process exit");
+            }
             code = 0;
         }
         catch (Exception ex)

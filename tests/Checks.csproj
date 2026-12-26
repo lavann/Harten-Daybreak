@@ -28,6 +28,10 @@
     <Compile Include="../Services/WorkPriorities.cs" Link="WorkPriorities.cs" />
     <Compile Include="../Services/Profile.cs" Link="Profile.cs" />
     <Compile Include="../Services/TaskbarSession.cs" Link="TaskbarSession.cs" />
+    <Compile Include="../Services/WindowsTaskbar.cs" Link="WindowsTaskbar.cs" />
+    <Compile Include="../Services/TaskbarGuard*.cs" />
+    <Compile Include="../Services/TaskbarPins.cs" Link="TaskbarPins.cs" />
+    <Compile Include="../Services/TrayProtocol.cs" Link="TrayProtocol.cs" />
     <Compile Include="../Services/PulseSize.cs" Link="PulseSize.cs" />
     <Compile Include="../Services/Signals.cs" Link="Signals.cs" />
     <Compile Include="../Services/ControlSystem.cs" Link="ControlSystem.cs" />

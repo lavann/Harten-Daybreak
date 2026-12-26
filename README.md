@@ -43,7 +43,29 @@ The independent VM desktop creates a background and compact controls on each ext
 
 ## Taskbar and notifications
 
-**Command Centre** keeps your chosen sidebar. To add a bottom taskbar, right-click the sidebar and choose **Show Daybreak bottom taskbar** or enable it under **Settings → Command Centre → Taskbar and notifications**. It starts off. Start, Files, Arrange, grouped app buttons, the open windows picker, system tray, notification bell and clock share the primary display. All bars use the same window scan. Turn the bottom bar off from the same menu or right-click it and choose **Hide Daybreak taskbar**. Daybreak releases its space and leaves your Windows taskbar settings alone.
+**Command Centre** keeps your sidebar. In **Settings → Command Centre → Taskbar and notifications**, select a mode and save. Existing installations keep their previous layout.
+
+| Mode | What you see |
+| --- | --- |
+| **Windows** | The Windows taskbar and your Daybreak sidebar. This is the default for Command Centre. |
+| **Companion** | The Daybreak bottom bar alongside the Windows taskbar. Windows auto-hide is optional. |
+| **Daybreak only** | Daybreak hides the Windows taskbar where it has a replacement. Explorer still runs the desktop. |
+
+![Taskbar choices and recovery shortcut in the Harten theme](docs/taskbar-modes.png)
+
+Right-click the sidebar or empty space on the primary taskbar for **Use Daybreak taskbar only** or **Restore Windows taskbar**. You can also restore Windows from **System tray**. Start, Files, Arrange, grouped app buttons, Open windows, the tray, notifications and clock share the primary display. Extra bars use the same window scan.
+
+### Pin to taskbar
+
+With application switching enabled, **right-click a running app → Pin to taskbar**. This also works on a row in **Open windows** while the Daybreak taskbar is on. Use **Shift+F10** on a focused app for the same menu. Pins stay at the front after the app closes or Daybreak restarts. A click switches to an open instance, offers a choice of windows or reopens the app. Right-click again for **Unpin from taskbar**. Start favourites are separate.
+
+Daybreak stores up to 40 pins in `%LOCALAPPDATA%\Harten\Daybreak\taskbar-pins.json`. It saves app names and identifiers, including distinct Chrome profile identities when available. For an app outside the Windows catalogue, it can save a local executable path and file hash. A changed executable needs a fresh pin. Pins never replay a command line or capture open documents. Unverifiable targets are declined.
+
+### Restore Windows
+
+Press **Ctrl+Alt+Shift+F11** to leave Daybreak only, even if the main interface is stuck. The recovery process must claim this shortcut before it hides anything. A separate instance of Daybreak watches the main process, its UI heartbeat and its replacement bars. On exit, a lost bar or about eight seconds without a heartbeat it brings Explorer’s taskbar back. Normal exit preserves your selected mode for next time. After a crash the next launch uses Companion. Windows auto-hide stays enabled if you already had it on. Move to the usual edge to reveal the restored bar.
+
+This mode uses Windows shell compatibility behaviour that can change across Windows builds. Classic and Preview release the replacement. If Windows cannot reserve a bar or start the guard, Daybreak leaves the Windows taskbar available. If both processes are stopped together, open Task Manager with **Ctrl+Shift+Esc** and restart Windows Explorer. Open Daybreak again to check any outstanding recovery record.
 
 **Daybreak Shell** includes its own bottom taskbar in the windowed preview and the [temporary desktop](#disposable-vm-trial). In the VM it stays above maximised apps. Use the tray’s **Explorer** button to end the trial or press **Ctrl+Shift+F11**. Unsaved work is discarded on return.
 
@@ -59,13 +81,15 @@ With the **right sidebar and bottom taskbar** both visible, the sidebar becomes 
 
 **Choose** changes your selection and the briefcase opens Project Centre. Right-click the sidebar for workspaces, notes, reminders, settings and other commands. The keyboard button moves down to the taskbar. Hide the bottom taskbar and the full sidebar returns automatically. A left sidebar keeps the original layout.
 
-When the Windows auto-hide taskbar appears along the bottom of the primary display, Daybreak moves above it. When Windows hides again, Daybreak returns to its normal position. The available space for applications stays the same during this movement.
+In Companion, when the Windows auto-hide taskbar appears along the bottom of the primary display, Daybreak moves above it. When Windows hides again, Daybreak returns to its normal position. The available space for applications stays the same during this movement.
 
 ### System tray
 
 Open the **chevron** on the taskbar or full sidebar. In Command Centre you can also search for **Daybreak tray** in Start. Check network and battery status, adjust volume, mute the default sound device or change supported built-in display brightness. Device changes apply to Windows and stay in effect after Daybreak closes. Unavailable controls are hidden or disabled. Use **F5** to refresh or **Esc** to close.
 
-The tray offers shortcuts to Daybreak services in Command Centre, and to shell tools and running trial apps on the independent desktop. On an Explorer desktop, **Show Windows icons** requests the accessible icons in the Windows notification area. Availability depends on the Windows version and taskbar visibility. This list is disabled when titles are private. Use **Windows tray** or **Win+B** to reach Explorer’s own icons and overflow menu. Windows retains third-party icon registrations. The independent desktop has no Explorer icon bridge.
+**Daybreak only** hosts compatible app icons directly in **System tray → Tray apps**. Click or double-click an icon to use its app, or right-click for the app’s menu. The tray requests fresh registrations as it starts and releases them back to Windows on exit. Some apps only register at launch, use a different protocol or run at a different privilege level. Restart that app or choose **Restore Windows taskbar** for access through Explorer. Icon titles and images stay in memory. Private display and private window titles hide the icon list.
+
+In Windows and Companion modes, **Show Windows icons** requests accessible icons from Explorer’s notification area. Use **Windows tray** or **Win+B** to reach the original overflow menu. The independent VM desktop has a separate tray for shell tools and trial apps.
 
 ### Notification centre
 
@@ -380,7 +404,7 @@ Command Centre resumes when you next launch Daybreak. **Open preview** temporari
 
 ### Windows taskbar and system tray
 
-To keep the Daybreak sidebar visible while the Windows taskbar slides away, select **Settings → Command Centre → Fixed**. Tick **Auto-hide the Windows taskbar in Command Centre** and save. The option starts off. You can also right-click the sidebar and toggle **Auto-hide Windows taskbar** directly.
+For a full replacement see [Daybreak only and recovery](#taskbar-and-notifications). For Windows or Companion with a fixed sidebar, select **Settings → Command Centre → Fixed**. Tick **Auto-hide the Windows taskbar in Command Centre** and save. The option starts off. You can also right-click the sidebar and toggle **Auto-hide Windows taskbar** directly.
 
 ![Command Centre settings in Harten colours with a fixed right sidebar and Windows already managing taskbar auto-hide](docs/taskbar-settings.png)
 
@@ -462,7 +486,7 @@ In Command Centre, look for the **overlapping windows** button above the running
 
 The long coloured marker follows the active app. A short dim marker means all its windows are minimised. Hover for details or use the mouse wheel over the icons to reach more apps. The list covers the current Windows virtual desktop across displays. Tool windows, hidden or inaccessible windows and Daybreak itself are excluded. Windows can [decline foreground activation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow). If a window has closed, choose a different one.
 
-**Settings → Command Centre → Application switching** lets you turn off the shortcut, hide window titles or disable the whole feature. **Private display** always substitutes numbered labels for titles. The switcher keeps its list and search in memory, takes no screenshots and saves no window titles. Scanning pauses when neither bar is visible. Switching to Classic or quitting releases the shortcut. Your Windows taskbar and Alt+Tab remain available.
+**Settings → Command Centre → Application switching** lets you turn off the shortcut, hide window titles or disable the whole feature. **Private display** always substitutes numbered labels for titles. The switcher keeps its list and search in memory, takes no screenshots and saves no window titles. Scanning pauses when neither bar is visible. Switching to Classic or quitting releases the shortcut. Windows Alt+Tab remains available in every mode.
 
 ## My Attention
 
@@ -599,7 +623,7 @@ Daybreak saves the selection, privacy preference and widget dimensions in the ex
 | Daybreak Start | Open apps, selected threads, projects, folders or tools. **Ctrl+K** opens it in Preview. |
 | Dock | Open File Explorer, Notepad, Calculator, network settings or sound settings. **Ctrl+,** opens Daybreak settings in the preview. |
 
-Daybreak keeps the desktop widgets low in the [Windows stacking order](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). The optional Command Centre toolbar stays above normal windows. It does not inject code into Explorer, replace the taskbar, install a service or add itself to startup. The Classic dock launches apps. Command Centre can also switch between open windows. Windows still handles system notifications. For a cleaner desktop, the **Taskbar settings** link opens Windows' own auto-hide controls.
+Daybreak keeps the desktop widgets low in the [Windows stacking order](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos). The optional Command Centre toolbar stays above normal windows. Daybreak only hides Explorer’s taskbar while the replacement is running. It does not inject code into Explorer, install a service or add itself to startup. The Classic dock launches apps. Command Centre can also switch between open windows. Windows still handles system notifications.
 
 [Show Desktop](https://devblogs.microsoft.com/oldnewthing/20040527-00/?p=39153) can temporarily cover the widgets. Use **Show desktop widgets** from the tray to bring them back. The preview simulates frosted glass using the bundled picture. Desktop mode uses translucent panels without taking screenshots.
 

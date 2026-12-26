@@ -68,6 +68,7 @@ public partial class App
 
     private void ReleaseBar()
     {
+        StopOnly();
         var previous = _bar;
         _bar = null;
         previous?.Release();
@@ -125,6 +126,7 @@ public partial class App
             bar.Closed += (_, _) =>
             {
                 if (_bar != bar) return;
+                StopOnly();
                 _bar = null;
                 ReleaseWindowsTaskbar();
             };

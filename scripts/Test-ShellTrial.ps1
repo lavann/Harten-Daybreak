@@ -19,7 +19,7 @@ if (!(Test-Path -LiteralPath $report)) { throw "No VM evidence was produced. Exi
 $lines = Get-Content -LiteralPath $report
 $lines | ForEach-Object { Write-Output $_ }
 if ($worker.ExitCode -ne 0) { throw "VM recovery did not pass. Exit $($worker.ExitCode)." }
-foreach ($entry in 'TASKBAR Command Centre', 'TRAY return', 'ARRANGE Command Centre', 'ARRANGE shell', 'CODEX sidebar') {
+foreach ($entry in 'TASKBAR Command Centre', 'TRAY return', 'ARRANGE Command Centre', 'ARRANGE shell', 'CODEX sidebar', 'ONLY taskbar', 'GUARD crash') {
     if (@($lines | Where-Object { $_ -clike "$entry *" }).Count -ne 1) {
         throw "Missing or duplicate evidence for $entry."
     }

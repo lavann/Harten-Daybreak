@@ -36,16 +36,9 @@ internal partial class Settings : Window
         }).IsChecked = true;
         (state.CommandCentre ? CentreMode : ClassicMode).IsChecked = true;
         (state.BarAutoHide ? BarAutoHide : BarFixed).IsChecked = true;
-        HideWindowsTaskbar.IsChecked = state.AutoHideWindowsTaskbar;
-        var status = taskbar ?? new TaskbarStatus(false, TaskbarEdge.Unknown);
-        HideWindowsTaskbar.IsEnabled = status.CanChange(state.AutoHideWindowsTaskbar);
-        WindowsTaskbarHint.Text = status.Description(state.AutoHideWindowsTaskbar);
-        if (status.SideOrTop && status.AutoHide == false) WindowsTaskbarHint.Foreground = Theme.Warning;
-        else if (status.AutoHide == true && !state.AutoHideWindowsTaskbar) WindowsTaskbarHint.Foreground = Theme.Positive;
-        AutomationProperties.SetHelpText(HideWindowsTaskbar, WindowsTaskbarHint.Text);
+        ConfigureTaskbar(state, taskbar ?? new TaskbarStatus(false, TaskbarEdge.Unknown));
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
         RunningApps.IsChecked = state.ShowRunningApps;
-        TaskbarEnabled.IsChecked = state.ShowTaskbar;
         OtherDisplays.IsChecked = state.ExtraTaskbars;
         ShiftSnap.IsChecked = state.ShiftSnap;
         QuietAlerts.IsChecked = state.QuietNotifications;
@@ -68,6 +61,35 @@ internal partial class Settings : Window
         Lon.Text = state.Longitude.ToString(CultureInfo.InvariantCulture);
         UpdatePulseLabel();
         RefreshButtons();
+    }
+
+    private void ConfigureTaskbar(Profile state, TaskbarStatus status)
+    {
+        (!state.ShowTaskbar ? WindowsMode : state.DaybreakOnly ? DaybreakOnlyMode : CompanionMode).IsChecked = true;
+        HideWindowsTaskbar.IsChecked = state.AutoHideWindowsTaskbar;
+        if (state.DaybreakOnly)
+        {
+            // Windows reports the guard's temporary auto-hide state until the
+            // saved mode changes. Avoid presenting it as the user's preference.
+            HideWindowsTaskbar.IsEnabled = false;
+            WindowsTaskbarHint.Text = "Saving restores your previous Windows setting. Reopen settings to change auto-hide.";
+        }
+        else
+        {
+            HideWindowsTaskbar.IsEnabled = status.CanChange(state.AutoHideWindowsTaskbar);
+            WindowsTaskbarHint.Text = status.Description(state.AutoHideWindowsTaskbar);
+            if (status.SideOrTop && status.AutoHide == false) WindowsTaskbarHint.Foreground = Theme.Warning;
+            else if (status.AutoHide == true && !state.AutoHideWindowsTaskbar) WindowsTaskbarHint.Foreground = Theme.Positive;
+        }
+        AutomationProperties.SetHelpText(HideWindowsTaskbar, WindowsTaskbarHint.Text);
+        void UpdateMode()
+        {
+            OtherDisplays.IsEnabled = WindowsMode.IsChecked != true;
+            WindowsOptions.Visibility = DaybreakOnlyMode.IsChecked == true ? Visibility.Collapsed : Visibility.Visible;
+        }
+        foreach (var option in new[] { WindowsMode, CompanionMode, DaybreakOnlyMode })
+            option.Checked += (_, _) => UpdateMode();
+        UpdateMode();
     }
 
     private void AddPalette(string name)
@@ -198,11 +220,13 @@ internal partial class Settings : Window
             }
             Result = Result with { Latitude = latitude, Longitude = longitude, City = Place.Text.Trim() };
         }
+        bool daybreakOnly = CentreMode.IsChecked == true && DaybreakOnlyMode.IsChecked == true;
         Result = Result with { Weather = Online.IsChecked == true, Scale = SizeSlider.Value / 100,
             CommandCentre = CentreMode.IsChecked == true,
-            AutoHideWindowsTaskbar = HideWindowsTaskbar.IsChecked == true,
+            AutoHideWindowsTaskbar = !daybreakOnly && HideWindowsTaskbar.IsChecked == true,
             ShowRunningApps = RunningApps.IsChecked == true, WindowShortcut = WindowKey.IsChecked == true,
-            ShowTaskbar = TaskbarEnabled.IsChecked == true, QuietNotifications = QuietAlerts.IsChecked == true,
+            ShowTaskbar = WindowsMode.IsChecked != true, DaybreakOnly = daybreakOnly,
+            QuietNotifications = QuietAlerts.IsChecked == true,
             ExtraTaskbars = OtherDisplays.IsChecked == true, ShiftSnap = ShiftSnap.IsChecked == true,
             HideWindowTitles = HideTitles.IsChecked == true,
             AttentionWidget = AlwaysShow.IsChecked == true ? "Always" : SidebarOnly.IsChecked == true ? "Off" : "WhenNeeded",

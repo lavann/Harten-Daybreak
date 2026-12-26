@@ -15,6 +15,7 @@ internal sealed class WindowSwitcher : Window
     private sealed record Row(LiveWindow Window, string App, string State, Button Button, Border Mark);
     private const int RowHeight = 58;
     private readonly bool _privacy;
+    private readonly TaskbarPinController? _pins;
     private readonly Func<LiveWindow, ImageSource?> _icon;
     private readonly TextBlock _heading = Label("Open windows", Theme.Ink, 20, true);
     private readonly TextBlock _prompt = Label("", Theme.Muted, 14);
@@ -42,12 +43,15 @@ internal sealed class WindowSwitcher : Window
     private bool _initialised, _closed, _scanFailed;
 
     internal string? GroupKey { get; private set; }
+    internal bool AppMenuOpen => _rows.Any(r => r.Button.ContextMenu?.IsOpen == true);
     internal Action<LiveWindow>? SwitchRequested { get; set; }
     internal Action<LiveWindow>? ArrangeRequested { get; set; }
     private readonly Button _arrange;
 
-    internal WindowSwitcher(string? groupKey, bool privacy, Func<LiveWindow, ImageSource?> icon)
+    internal WindowSwitcher(string? groupKey, bool privacy, Func<LiveWindow, ImageSource?> icon,
+        TaskbarPinController? pins = null)
     {
+        _pins = pins;
         GroupKey = groupKey;
         _privacy = privacy;
         _icon = icon;
@@ -173,6 +177,8 @@ internal sealed class WindowSwitcher : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            foreach (var row in _rows)
+                if (row.Button.ContextMenu is { IsOpen: true } menu) menu.IsOpen = false;
             _groups = [];
             _rows = [];
             _selection = null;
@@ -252,6 +258,8 @@ internal sealed class WindowSwitcher : Window
         }
         if (_list.Children.Count > _rows.Length)
             _list.Children.RemoveRange(_rows.Length, _list.Children.Count - _rows.Length);
+        foreach (var old in prior)
+            if (old.Button.Parent == null && old.Button.ContextMenu is { IsOpen: true } menu) menu.IsOpen = false;
         Select(target, false);
         if (!retain) { _scroll.ScrollToTop(); Hint(); }
         else if (lost) Notice("Select another window.");
@@ -310,6 +318,7 @@ internal sealed class WindowSwitcher : Window
         button.MouseEnter += (_, _) => { if (_selection?.Button != button) button.Background = Theme.Soft; };
         button.MouseLeave += (_, _) => { if (_selection?.Button != button) button.Background = Brushes.Transparent; };
         button.Click += (_, _) => Request(button);
+        _pins?.Attach(button, window.Info.AppKey, window, picture);
         return new Row(window, app, state, button, mark);
     }
 

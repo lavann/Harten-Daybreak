@@ -204,6 +204,15 @@ internal static class AppCatalog
             return _current?.Entries.Values.FirstOrDefault(e => e.WindowKey == appKey && e.ShellId != null)?.App;
     }
 
+    // A copy for rendering a closed pinned application's system icon. The
+    // caller never gets the catalogue's launch buffer or a private path.
+    internal static byte[]? IconId(string appKey, string? catalogId, bool chromeProfile)
+    {
+        lock (Gate)
+            return _current?.Entries.Values.FirstOrDefault(e => chromeProfile ? e.ChromeModel != null :
+                e.WindowKey == appKey && e.App.Id == catalogId)?.ShellId?.ToArray();
+    }
+
     internal static bool Launch(InstalledApp app)
     {
         Entry? entry;

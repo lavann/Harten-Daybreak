@@ -12,6 +12,15 @@ public partial class App
 
     private void RecoverTaskbar()
     {
+        if (TaskbarGuard.RecoveryPending)
+        {
+            // After an abnormal exit always return in Companion. A fresh
+            // opt-in is required before hiding Explorer's taskbar again.
+            if (!_profile.DaybreakOnly || Commit(_profile with { DaybreakOnly = false }))
+                TaskbarGuard.AcknowledgeRecovery();
+            else _profile = _profile with { DaybreakOnly = false };
+            TaskbarWarning("Daybreak restored Companion after an interruption. Check the Windows bar before enabling Daybreak only again.");
+        }
         if (!_taskbarSession.RecoveryPending) return;
         TurnOffTaskbarOption();
         string? error = _taskbarSession.Recover(() =>
@@ -67,6 +76,12 @@ public partial class App
 
     private void SyncWindowsTaskbar()
     {
+        if (_profile.DaybreakOnly && _profile.CommandCentre && _bar?.IsVisible == true)
+        {
+            StartOnly();
+            return;
+        }
+        StopOnly();
         bool requested = _profile.CommandCentre && _profile.AutoHideWindowsTaskbar && _bar?.IsVisible == true;
         bool active = _taskbarSession.Active;
         if (!requested)

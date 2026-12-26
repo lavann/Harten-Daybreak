@@ -454,6 +454,41 @@ internal static class ShellWorker
         foreach (var directory in new[] { artwork, contracts, releases, studio, scratch }) directory.Delete();
     }
 
+    // Raising a WPF routed event while another process has the foreground
+    // bypasses the window activation that accompanies an actual dock click.
+    // Exercise that path only on our own active, disposable CI desktop.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseEvent
+    {
+        public uint Type;
+        public MouseInput Mouse;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MouseInput
+    {
+        public int X, Y;
+        public uint Data, Flags, Time;
+        public nuint Extra;
+    }
+
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern uint SendInput(uint count, [In] MouseEvent[] events, int size);
+
+    private static void ClickTrialDock(Button button, string desktop)
+    {
+        if (!ShellTrial.Hosted || !desktop.StartsWith("DaybreakTrial-", StringComparison.Ordinal) ||
+            !TrialDesktop.Active(desktop) || !TrialDesktop.On(desktop) ||
+            Window.GetWindow(button) is not { } owner || !CommandBar.TaskbarProbe.Reachable(button, owner))
+            throw new InvalidOperationException("The disposable dock is unavailable.");
+        var p = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+        if (!SetCursorPos((int)p.X, (int)p.Y) || !TrialDesktop.Active(desktop) ||
+            !CommandBar.TaskbarProbe.Reachable(button, owner) ||
+            SendInput(2, [new() { Mouse = new() { Flags = 2 } }, new() { Mouse = new() { Flags = 4 } }],
+                Marshal.SizeOf<MouseEvent>()) != 2)
+            throw new InvalidOperationException("The disposable dock did not receive its click.");
+    }
+
     private static async Task ExerciseApps(ShellHome view, TrialApps apps, Action<int> stage, bool checkAbout, string desktop)
     {
         static void Press(Button button)
@@ -496,7 +531,7 @@ internal static class ShellWorker
         stage(142);
         if (first <= 0 || second <= 0 || first == second || apps.Count != 2)
             throw new InvalidOperationException();
-        Press(view.AppDock(editor));
+        ClickTrialDock(view.AppDock(editor), desktop);
         await Verify(editor, 170);
         if (checkAbout)
         {

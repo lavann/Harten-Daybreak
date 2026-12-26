@@ -62,6 +62,7 @@ internal sealed partial class CommandBar
             bar.AttachTray(feed, value => feed.Quiet = value);
             bar.Start([]);
             await Settle("reserve right and bottom", () => TaskbarProbe.Placed(bar, before, true));
+            bar.ExercisePins();
             stage = "Codex sidebar";
             const string selected = "00000000-0000-4000-8000-000000000104";
             var example = profile with { PulseThreads = [selected] };
@@ -148,6 +149,8 @@ internal sealed partial class CommandBar
             await Settle(stage, () => bar._taskbar != previous && TaskbarProbe.Placed(bar, before, true));
             stage = "arrange windows";
             await ArrangeExercise.Desktop(bar);
+            stage = "Daybreak only";
+            await bar.ExerciseOnly();
         }
         catch (Exception e)
         {
