@@ -69,7 +69,9 @@ The tray offers shortcuts to Daybreak services in Command Centre, and to shell t
 
 ### Notification centre
 
-Click the **bell** or select **Notifications** in the tray. Daybreak keeps up to 50 notifications in memory per session. Select a row to mark it read and follow its action if available. Dismiss a single entry, mark everything read or clear the history. Clearing the history leaves My Attention and its outstanding questions intact.
+Click the **bell** or select **Notifications** in the tray. Daybreak keeps up to 50 notification cards in memory per session. Select a row to mark it read and follow its action if available. Dismiss a single entry, mark everything read or clear the history. Clearing the history leaves My Attention and its outstanding questions intact.
+
+**My Attention** groups new alerts into one card. The taskbar badge counts each unread item on that card plus other unread notifications. A later report from the same agent replaces the old report. Separate unanswered questions still count individually. Opening the full inbox reads its alert. The sidebar keeps counting pending work until you review it, answer it or the agent moves on. Previously unanswered questions stay visible while the agent works.
 
 - **Command Centre** reports workspace restores, file operations, network and low battery transitions, and new My Attention items. Attention alerts use counts, never conversation text. Private display suppresses them.
 - **The shell** has its own history for apps, tools, files and system changes. Opening or closing a tool updates the history silently.

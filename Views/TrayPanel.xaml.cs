@@ -130,7 +130,8 @@ internal sealed partial class TrayPanel : Window
             var body = new TextBlock { Text = item.Message, TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(0, 3, 0, 4), Foreground = Theme.Muted, FontSize = 13 };
             var when = new TextBlock { Text = item.Created.ToLocalTime().ToString("HH:mm") +
-                (item.Action != null ? "   ·   Open  ↗" : item.Read ? "   ·   Read" : "   ·   Mark read"),
+                (item.Action != null ? (item.Read ? "   ·   Read   ·   Open  ↗" : "   ·   Open  ↗") :
+                    item.Read ? "   ·   Read" : "   ·   Mark read"),
                 FontSize = 12, Foreground = item.Read ? Theme.Muted : Theme.Accent };
             var open = new Button
             {

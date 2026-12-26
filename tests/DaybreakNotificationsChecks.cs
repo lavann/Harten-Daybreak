@@ -53,6 +53,7 @@ internal static class DaybreakNotificationsChecks
             feed.Items.Last().Key == "event-1" && feed.Items.Select(n => n.Id).Distinct().Count() == feed.Items.Count,
             "discard the oldest entries at capacity and never reuse IDs");
         CheckAttention(expect);
+        CheckCurrentAlerts(expect);
         CheckSystem(expect);
     }
 
@@ -87,13 +88,15 @@ internal static class DaybreakNotificationsChecks
         feed.Clear();
         Observe(review, error);
         expect(feed.Items.Count == 0 && banners.Count == 1, "missed scans, review undo and clear never replay events");
-        Observe(question with { QuestionKey = "secret-key-3" });
-        Observe(question with { QuestionKey = "secret-key-4" });
-        Observe(question with { QuestionKey = "secret-key-5", Delivery = ReplyState.Queued });
+        var first = question with { QuestionKey = "secret-key-3" };
+        var second = question with { QuestionKey = "secret-key-4" };
+        Observe(first);
+        Observe(first, second);
+        Observe(first, second, question with { QuestionKey = "secret-key-5", Delivery = ReplyState.Queued });
         expect(feed.Unread == 2 && banners.Count == 3, "two different questions survive identical counts and queued answers stay quiet");
         profile = profile with { PulseThreads = profile.PulseThreads.Reverse().ToArray() };
         feed.Quiet = true;
-        Observe(review with { Agent = review.Agent with { Updated = Start.AddMinutes(5) } });
+        Observe(first, second, review with { Agent = review.Agent with { Updated = Start.AddMinutes(5) } });
         expect(feed.Unread == 3 && banners.Count == 3, "reordering the agent set keeps history and counts a later report");
         feed.Quiet = false;
         feed.Post("system", "Example", "Local status", "controls");
@@ -109,6 +112,82 @@ internal static class DaybreakNotificationsChecks
         profile = profile with { PulseThreads = [agent.Id] };
         Observe(decision);
         expect(feed.Items is [{ Key: "system" }], "changing selected agents clears old attention records and starts silently");
+    }
+
+    private static void CheckCurrentAlerts(Action<bool, string> expect)
+    {
+        var now = Start;
+        var profile = new Profile { PulseThreads = ["local:first", "local:second"] };
+        var agent = new AgentEntry("local:first", "Private name", "Idle", "Private text", now) { Completed = true };
+        var feed = new DaybreakNotifications(() => now);
+        int banners = 0, changes = 0;
+        feed.Banner += _ => banners++;
+        feed.Changed += () => changes++;
+        void Observe(params AttentionItem[] pending) => feed.Observe(new(pending, now, null, false, 0), profile);
+        Observe();
+        var report = new AttentionItem(agent, "Review");
+        foreach (int minute in new[] { 40, 47, 48 })
+        {
+            now = Start.AddMinutes(minute);
+            report = report with { Agent = agent with { Updated = now } };
+            Observe(report);
+        }
+        expect(feed.Unread == 1 && feed.Items is [{ Message: "1 review" }] && feed.Items[0].Created == now,
+            "three successive reports for one thread leave one current review alert");
+        var latest = feed.Items.Single();
+        Observe(report);
+        feed.Observe(new([], now.AddMinutes(-1), null, false, 0), profile);
+        feed.Observe(new([], now, "Check failed", false, 0), profile);
+        expect(feed.Items.Single() == latest && changes == 3 && banners == 3,
+            "unchanged, stale and failed observations leave the current alert alone");
+        var error = new AttentionItem(agent with { Id = "local:second", Status = "Error" }, "Error");
+        Observe(report, error);
+        expect(feed.Unread == 2 && feed.Items is [{ Message: "1 error · 1 review" }],
+            "the tray groups live updates and counts each outstanding alert once");
+        Observe(error);
+        expect(feed.Unread == 1 && feed.Items is [{ Message: "1 error" }] && banners == 4,
+            "reviewing an item at the same check time silently updates the remaining counts");
+        Observe(error, report);
+        expect(feed.Unread == 1 && banners == 4, "undo does not replay a reviewed notification");
+        Observe();
+        expect(feed.Items.Count == 0 && feed.Unread == 0, "no stale alerts after the final item resolves");
+
+        var first = new AttentionItem(agent, "Decision") { QuestionKey = "one" };
+        var second = first with { QuestionKey = "two" };
+        var other = error with { Agent = error.Agent with { Updated = now.AddSeconds(1) } };
+        Observe(first, second, other);
+        var lost = new PulseSnapshot([agent with { Status = "Unknown" }, other.Agent], now, null);
+        feed.Observe(new([other], now, null, false, 1), profile, lost);
+        expect(feed.Unread == 3 && feed.Items is [{ Message: "2 decisions · 1 error" }],
+            "an inaccessible source doesn't silently drop its unanswered questions");
+        Observe(first with { Delivery = ReplyState.Queued }, second, other);
+        expect(feed.Unread == 2 && feed.Items is [{ Message: "1 decision · 1 error" }],
+            "queuing a reply retires only the matching question alert");
+        feed.Post("files", "Example", "File copied");
+        feed.MarkAttentionRead();
+        Observe(second, other);
+        expect(feed.Unread == 1 && !feed.Items[0].Read && feed.Items[1].Read,
+            "opening the inbox reads only its notification and refreshes do not rearm it");
+        var third = first with { QuestionKey = "three" };
+        Observe(second, third, other);
+        expect(feed.Unread == 2 && feed.Items is [{ Message: "1 decision" }, { Key: "files" }],
+            "a fresh alert cannot resurrect read entries");
+        feed.Dismiss(feed.Items[0].Id);
+        Observe(second, third, other);
+        expect(feed.Items is [{ Key: "files" }], "dismissed attention remains dismissed on the next refresh");
+        for (int i = 0; i < 2; i++)
+        {
+            var next = third with { QuestionKey = $"new-{i}" };
+            Observe(next);
+            expect(feed.Unread == 2 && feed.Items.Count == 2, "fresh alert alongside unrelated history");
+            feed.MarkAllRead();
+            Observe(next);
+            expect(feed.Unread == 0, "mark all read survives refresh");
+            feed.Clear();
+            Observe(next);
+            expect(feed.Items.Count == 0, "cleared alerts stay cleared");
+            feed.Post($"copied-{i}", "Example", "File copied");
+        }
     }
 
     private static void CheckSystem(Action<bool, string> expect)

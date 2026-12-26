@@ -21,6 +21,7 @@ internal sealed partial class AttentionDetails
     private Button? _clearFilters, _showDecisions;
     private TextBlock? _resultCount;
     private DockPanel? _filterInfo;
+    internal bool ShowingAll => _kind == "All" && string.IsNullOrEmpty(_query?.Text);
 
     private static Brush CategoryColour(string kind) => kind switch
     {

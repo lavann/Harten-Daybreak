@@ -24,6 +24,9 @@ internal sealed class DaybreakNotifications
     // thread title, question text, provider message or reply in the feed.
     private readonly record struct EventId(string Agent, string Kind, string? Question, long Stamp);
     private HashSet<EventId> _seen = [];
+    // The tray has one live card. Its membership is independent of the longer
+    // deduplication history, so resolving or dismissing work cannot replay it.
+    private HashSet<EventId> _alerted = [];
     private HashSet<string> _scope = new(StringComparer.Ordinal);
     private bool _private, _primed;
     private DateTimeOffset _checked;
@@ -37,7 +40,8 @@ internal sealed class DaybreakNotifications
     }
 
     internal IReadOnlyList<DaybreakNotice> Items { get; }
-    internal int Unread => _items.Count(n => !n.Read);
+    // One Attention card can represent several independent unread requests.
+    internal int Unread => _items.Sum(n => n.Read ? 0 : (n.Action == "attention" ? _alerted.Count : 1));
     internal event Action? Changed;
     internal event Action<DaybreakNotice>? Banner;
 
@@ -68,7 +72,7 @@ internal sealed class DaybreakNotifications
     private void Add(string key, string title, string message, string? action, DateTimeOffset now)
     {
         var notice = new DaybreakNotice(++_nextId, key, title, message, action, now, false);
-        if (_items.Count == Limit) _items.RemoveAt(Limit - 1);
+        if (_items.Count == Limit) RemoveAt(Limit - 1);
         _items.Insert(0, notice);
         Changed?.Invoke();
         if (!Quiet && _items.Contains(notice)) Banner?.Invoke(notice);
@@ -82,6 +86,11 @@ internal sealed class DaybreakNotifications
         Changed?.Invoke();
     }
 
+    internal void MarkAttentionRead()
+    {
+        if (_items.Find(n => n.Action == "attention") is { } notice) MarkRead(notice.Id);
+    }
+
     internal void MarkAllRead()
     {
         if (Unread == 0) return;
@@ -92,7 +101,16 @@ internal sealed class DaybreakNotifications
 
     internal void Dismiss(long id)
     {
-        if (_items.RemoveAll(n => n.Id == id) > 0) Changed?.Invoke();
+        int index = _items.FindIndex(n => n.Id == id);
+        if (index < 0) return;
+        RemoveAt(index);
+        Changed?.Invoke();
+    }
+
+    private void RemoveAt(int index)
+    {
+        if (_items[index].Action == "attention") _alerted.Clear();
+        _items.RemoveAt(index);
     }
 
     internal void Clear()
@@ -100,16 +118,18 @@ internal sealed class DaybreakNotifications
         // Keep baselines so clearing the feed does not replay outstanding work.
         if (_items.Count == 0) return;
         _items.Clear();
+        _alerted.Clear();
         Changed?.Invoke();
     }
 
-    internal void Observe(AttentionSnapshot data, Profile profile)
+    internal void Observe(AttentionSnapshot data, Profile profile, PulseSnapshot? source = null)
     {
         if (_private != profile.PulsePrivate || !_scope.SetEquals(profile.PulseThreads))
         {
             _private = profile.PulsePrivate;
             _scope = profile.PulseThreads.ToHashSet(StringComparer.Ordinal);
             _seen.Clear();
+            _alerted.Clear();
             _checked = default;
             _primed = false;
             if (_items.RemoveAll(n => n.Action == "attention") > 0) Changed?.Invoke();
@@ -121,21 +141,30 @@ internal sealed class DaybreakNotifications
         // identities across missed scans, review/undo, and inbox refreshes.
         const int capacity = 1024;
         var current = new HashSet<EventId>();
-        int decisions = 0, errors = 0, reviews = 0;
+        var active = new HashSet<EventId>();
+        bool fresh = false;
         foreach (var item in data.Items)
         {
             if (current.Count == capacity) break;
             if (!_scope.Contains(item.Agent.Id) || item.Kind is not ("Decision" or "Error" or "Review")) continue;
             var id = new EventId(item.Agent.Id, item.Kind, item.QuestionKey,
                 item.QuestionKey == null ? item.Agent.Updated?.UtcTicks ?? 0 : 0);
-            if (!current.Add(id) || !_primed || _seen.Contains(id) || item.Delivery == ReplyState.Queued) continue;
-            switch (item.Kind)
-            {
-                case "Decision": decisions++; break;
-                case "Error": errors++; break;
-                case "Review": reviews++; break;
-            }
+            if (!current.Add(id) || !_primed || item.Delivery == ReplyState.Queued) continue;
+            bool isNew = !_seen.Contains(id);
+            fresh |= isNew;
+            if (isNew || _alerted.Contains(id)) active.Add(id);
         }
+        // A temporarily missing provider or an incomplete question scan is
+        // not evidence that the user answered a question or reviewed a report.
+        if (source != null && _alerted.Count > 0 && (data.Unavailable > 0 || data.Error != null))
+        {
+            var unavailable = source.Agents.Where(a => a.Status == "Unknown").Select(a => a.Id).ToHashSet();
+            var incomplete = source.Agents.Where(a => a.QuestionCheckIncomplete).Select(a => a.Id).ToHashSet();
+            foreach (var id in _alerted)
+                if (!current.Contains(id) && (unavailable.Contains(id.Agent) ||
+                    (id.Question != null && incomplete.Contains(id.Agent)))) active.Add(id);
+        }
+
         foreach (var id in _seen)
         {
             if (current.Count == capacity) break;
@@ -144,15 +173,45 @@ internal sealed class DaybreakNotifications
         _seen = current;
         _primed = true;
         _checked = data.Checked;
-        if (decisions + errors + reviews == 0) return;
+        if (!fresh && active.SetEquals(_alerted)) return;
+        UpdateAttention(active, fresh);
+    }
 
+    private void UpdateAttention(HashSet<EventId> active, bool fresh)
+    {
+        int index = _items.FindIndex(n => n.Action == "attention");
+        var previous = index < 0 ? null : _items[index];
+        // A new agent update must never make earlier read items unread again.
+        if (fresh && previous is { Read: true }) active.ExceptWith(_alerted);
+        _alerted = active;
+        if (active.Count == 0)
+        {
+            if (index < 0) return;
+            _items.RemoveAt(index);
+            Changed?.Invoke();
+            return;
+        }
+
+        int decisions = active.Count(id => id.Kind == "Decision");
+        int errors = active.Count(id => id.Kind == "Error");
+        int reviews = active.Count - decisions - errors;
         var parts = new List<string>(3);
         if (decisions > 0) parts.Add(decisions == 1 ? "1 decision" : $"{decisions} decisions");
         if (errors > 0) parts.Add(errors == 1 ? "1 error" : $"{errors} errors");
         if (reviews > 0) parts.Add(reviews == 1 ? "1 review" : $"{reviews} reviews");
-        // Distinct question IDs may legitimately produce identical counts a
-        // second apart. Identity comparison above is the duplicate check.
-        Add("attention", "New in My Attention", string.Join(" · ", parts), "attention", _clock());
+        string message = string.Join(" · ", parts);
+        if (fresh)
+        {
+            if (index >= 0) _items.RemoveAt(index);
+            Add("attention", "My Attention", message, "attention", _clock());
+        }
+        else if (previous != null)
+        {
+            // A new ID retires any banner showing the previous counts.
+            // Keep the card in place without making it unread or raising a banner.
+            _items[index] = previous with { Id = ++_nextId, Message = message };
+            Changed?.Invoke();
+        }
     }
 
     internal void ObserveSystem(bool? online, int? batteryPercent, bool? pluggedIn)

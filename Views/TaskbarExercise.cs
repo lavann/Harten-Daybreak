@@ -117,6 +117,21 @@ internal sealed partial class CommandBar
             await Task.Delay(200);
             if (bar._deskTray?.Panel is not { IsVisible: true, ShowingAlerts: true } panel ||
                 !TaskbarProbe.Reachable(panel.ReadButton, panel)) throw new InvalidOperationException("notifications unavailable");
+            // A newer completion replaces the previous one while the tray is open.
+            // The unrelated workspace notification must survive resolution.
+            var at = DateTimeOffset.UtcNow.AddMinutes(-8);
+            feed.Observe(new([], at, null, false, 0), example);
+            foreach (int minute in new[] { 0, 7, 8 })
+            {
+                var stamp = at.AddMinutes(minute);
+                var report = new AgentEntry(selected, "Example", "Idle", "Ready", stamp) { Completed = true };
+                feed.Observe(new([new(report, "Review")], stamp, null, false, 0), example);
+                if (feed.Unread != 2 || panel.Alerts.Children.Count != 2 || panel.Count.Text != "2")
+                    throw new InvalidOperationException("Superseded attention notifications are still visible.");
+            }
+            feed.Observe(new([], at.AddMinutes(8), null, false, 0), example);
+            if (feed.Items is not [{ Key: "sample", Read: false }] || panel.Alerts.Children.Count != 1 || panel.Count.Text != "1")
+                throw new InvalidOperationException("Resolving attention changed unrelated notifications.");
             panel.ReadButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             panel.SystemPage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (feed.Unread != 0 || panel.ShowingAlerts || panel.ExplorerLinks.Visibility != Visibility.Visible)

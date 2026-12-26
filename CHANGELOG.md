@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.4.5 - 2026-12-26
+
+### Fixed
+
+- My Attention now uses one live notification. A newer report replaces its predecessor, resolved items drop out and distinct unanswered questions count separately. Earlier reports no longer inflate the unread badge.
+- Opening the full My Attention inbox marks its alert read. Reports still need **Mark reviewed** and questions still need an answer. Other notifications keep their read state.
+
+[Notification centre](https://github.com/lavann/Harten-Daybreak/blob/v2.4.5/README.md#notification-centre) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.4.5)
+
 ## 2.4.4 - 2026-12-26
 
 ### Added
