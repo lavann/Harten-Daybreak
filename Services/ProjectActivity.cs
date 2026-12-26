@@ -37,8 +37,11 @@ internal static class ProjectActivity
         var needsAttention = attention.Items.Select(i => Identity(i.Agent.Id)).ToHashSet(StringComparer.Ordinal);
         // An active agent may have several pending questions and a separate
         // report. Count that agent once, independently of its running status.
+        // When available, the inbox knows which questions were explicitly
+        // acknowledged. Fall back to raw pending questions during startup.
         var ids = rows.Where(a => needsAttention.Contains(Identity(a.Id)) ||
-            a.Questions.Count > 0 || a.PendingInput || a.Status == "Waiting")
+            (attention.Checked == default && a.Questions.Count > 0) ||
+            ((a.PendingInput || a.Status == "Waiting") && (!a.QuestionSignal || a.Questions.Count == 0)))
             .Select(a => a.Id).ToHashSet(StringComparer.Ordinal);
         return new(linked.Count, rows.Count(a => a.Status == "Active"), rows.Count(a => a.Status == "Waiting"),
             rows.Count(a => a.Status == "Idle"), ids.Count,

@@ -38,8 +38,11 @@ internal sealed class ReplyLedger
         { ReadOnly = true; }
     }
 
-    private static string Key(AttentionItem item) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-        $"{item.Agent.Id.ToLowerInvariant()}|{item.QuestionKey}|{item.Agent.Updated?.UtcTicks}")));
+    internal static string Fingerprint(string id, string? key, DateTimeOffset? at) =>
+        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
+            $"{id.ToLowerInvariant()}|{key}|{at?.UtcTicks}")));
+
+    private static string Key(AttentionItem item) => Fingerprint(item.Agent.Id, item.QuestionKey, item.Agent.Updated);
 
     internal ReplyState Status(AttentionItem item) => _states.GetValueOrDefault(Key(item));
 

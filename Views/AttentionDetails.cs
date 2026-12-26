@@ -27,6 +27,7 @@ internal sealed partial class AttentionDetails : Window
         PanningMode = PanningMode.VerticalOnly, Focusable = false
     };
     private readonly Button _undo = ActionButton("Undo review");
+    private readonly Button _restoreQuestion = ActionButton("Restore question", compact: true);
     private readonly Button _pulse = ActionButton("Agent Pulse", primary: true);
     private Row[] _visible = [];
     private bool _closed;
@@ -35,6 +36,8 @@ internal sealed partial class AttentionDetails : Window
     internal Action? UndoReview { get; set; }
     internal Action? OpenPulse { get; set; }
     internal Action<AttentionItem>? AnswerRequested { get; set; }
+    internal Action<AttentionItem>? AlreadyAnswered { get; set; }
+    internal Action<string>? RestoreAnswered { get; set; }
 
     internal void ReplyStatus(string text)
     {
@@ -87,7 +90,18 @@ internal sealed partial class AttentionDetails : Window
         _undo.Visibility = Visibility.Collapsed;
         _undo.ToolTip = "Return the last reviewed item to My Attention";
         _undo.Click += (_, _) => { if (_undo.IsVisible && !_privacy) UndoReview?.Invoke(); };
-        if (!privacy) footer.Children.Add(_undo);
+        _restoreQuestion.Visibility = Visibility.Collapsed;
+        _restoreQuestion.ToolTip = "Show the last question marked already answered. Nothing is sent to Codex.";
+        _restoreQuestion.Margin = new Thickness(0, 0, 7, 0);
+        _restoreQuestion.Click += (_, _) =>
+        {
+            if (!_privacy && _restoreQuestion.IsVisible && _source.RestoreQuestion is { } key)
+                RestoreAnswered?.Invoke(key);
+        };
+        if (!privacy) footer.Children.Add(new WrapPanel
+        {
+            VerticalAlignment = VerticalAlignment.Center, Children = { _restoreQuestion, _undo }
+        });
         else footer.Children.Add(new Border());
         Place(root, new Border
         {
@@ -166,6 +180,7 @@ internal sealed partial class AttentionDetails : Window
         _status.Text = snapshot.Checked == default ? "" : $"Checked {snapshot.Checked.ToLocalTime():T}";
         bool undoFocused = _undo.IsKeyboardFocused;
         _undo.Visibility = snapshot.CanUndo ? Visibility.Visible : Visibility.Collapsed;
+        _restoreQuestion.Visibility = snapshot.RestoreQuestion == null ? Visibility.Collapsed : Visibility.Visible;
         if (undoFocused && !snapshot.CanUndo && IsActive) _pulse.Focus();
         bool refresh = !ReferenceEquals(_source, snapshot) && (_source.Error != snapshot.Error ||
             _source.Unavailable != snapshot.Unavailable || !_source.Items.SequenceEqual(snapshot.Items));
@@ -292,6 +307,15 @@ internal sealed partial class AttentionDetails : Window
                 if (Current((Button)sender)) MarkReviewed?.Invoke(item);
             };
             actions.Children.Add(review);
+        }
+        if (item.CanAcknowledge)
+        {
+            var handled = ActionButton("Already answered", compact: true);
+            handled.ToolTip = "Hide this question in Daybreak only. Nothing is sent. Use Restore question to undo.";
+            AutomationProperties.SetName(handled, $"Already answered · {name}");
+            AutomationProperties.SetHelpText(handled, (string)handled.ToolTip);
+            handled.Click += (_, _) => { if (Current(handled)) AlreadyAnswered?.Invoke(item); };
+            actions.Children.Add(handled);
         }
         content.Children.Add(actions);
         return new Row(item, name, view, open, review, answer);

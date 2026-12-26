@@ -11,6 +11,8 @@ internal sealed record AttentionItem(AgentEntry Agent, string Kind)
     internal string? QuestionKey { get; init; }
     internal bool CanAnswer { get; init; }
     internal ReplyState Delivery { get; init; }
+    internal bool CanAcknowledge => Kind == "Decision" && QuestionKey != null && CanAnswer &&
+        Agent.CanOpen && Agent.Updated != null && Delivery == ReplyState.None;
     internal string Label => Kind switch
     {
         "Decision" when Delivery == ReplyState.Queued => "Answer queued",
@@ -28,12 +30,13 @@ internal sealed record AttentionSnapshot(IReadOnlyList<AttentionItem> Items, Dat
     internal int Decisions => Items.Count(a => a.Kind == "Decision");
     internal int Errors => Items.Count(a => a.Kind == "Error");
     internal int Reviews => Items.Count(a => a.Kind == "Review");
+    internal string? RestoreQuestion { get; init; }
     internal static readonly AttentionSnapshot Empty = new([], DateTimeOffset.MinValue, null, false, 0);
 }
 
 // Open questions and the latest observation have independent lifetimes.
 // A review refers to an error or report, never to a question or conversation.
-internal sealed class AttentionInbox
+internal sealed partial class AttentionInbox
 {
     internal const string FileName = "attention.json";
     private const int Limit = 512;
@@ -46,6 +49,7 @@ internal sealed class AttentionInbox
     internal AttentionInbox(string folder)
     {
         _folder = folder;
+        LoadAnswered();
         var path = Path.Combine(folder, FileName);
         if (!File.Exists(path)) return;
         try
@@ -71,6 +75,7 @@ internal sealed class AttentionInbox
         var selected = profile.PulseThreads.ToHashSet(StringComparer.Ordinal);
         var items = new List<AttentionItem>();
         int unavailable = 0;
+        int latest = -1;
         bool incomplete = false;
         foreach (var agent in all.Agents)
         {
@@ -78,6 +83,11 @@ internal sealed class AttentionInbox
             incomplete |= agent.QuestionCheckIncomplete;
             foreach (var q in agent.Questions)
             {
+                if (_answered.Count > 0 && _answered.TryGetValue(ReplyLedger.Fingerprint(agent.Id, q.Key, q.At), out int position))
+                {
+                    latest = Math.Max(latest, position);
+                    continue;
+                }
                 var question = agent with
                 {
                     Name = profile.PulsePrivate ? "" : agent.Name,
@@ -106,10 +116,14 @@ internal sealed class AttentionInbox
         string? error = all.Error == null ? null : "Agent activity is unavailable. Check Agent Pulse.";
         if (incomplete) error = "Some questions are still being checked or couldn’t be saved. Check Codex for updates.";
         if (_readOnly) error = "Review history unavailable. Check attention.json in Daybreak’s local folder.";
+        if (_answersReadOnly) error = "Local question history unavailable. Check answered-questions.json in Daybreak’s local folder.";
         if (all.Checked == DateTimeOffset.MinValue) error = "Checking agent activity…";
         var ordered = items.OrderBy(i => i.Kind == "Decision" ? 0 : i.Kind == "Error" ? 1 : 2)
             .ThenByDescending(i => i.Agent.Updated).ThenBy(i => i.Agent.Name).ToArray();
-        return new(ordered, all.Checked, error, _undo != null && !profile.PulsePrivate, unavailable + selected.Count);
+        return new(ordered, all.Checked, error, _undo != null && !profile.PulsePrivate, unavailable + selected.Count)
+        {
+            RestoreQuestion = latest < 0 || profile.PulsePrivate ? null : _answerOrder[latest]
+        };
     }
 
     private static string? Classify(AgentEntry a, DateTimeOffset now)

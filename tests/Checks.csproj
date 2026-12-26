@@ -14,6 +14,7 @@
     <Compile Include="../Services/GuardianReviews.cs" Link="GuardianReviews.cs" />
     <Compile Include="../Services/AgentProviders.cs" Link="AgentProviders.cs" />
     <Compile Include="../Services/Attention.cs" Link="Attention.cs" />
+    <Compile Include="../Services/AnsweredQuestions.cs" Link="AnsweredQuestions.cs" />
     <Compile Include="../Services/AttentionFilter.cs" Link="AttentionFilter.cs" />
     <Compile Include="../Services/QuestionEvents.cs" Link="QuestionEvents.cs" />
     <Compile Include="../Services/QuestionTracker.cs" Link="QuestionTracker.cs" />

@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.6.2 - 2026-12-26
+
+### Fixed
+
+- A reply saved as ordinary chat can leave a question in My Attention. Choose **Already answered** on the matching question to clear it locally without sending another reply. **Restore question** reverses that action, even after restarting.
+- The correction applies to one question in one conversation. Approvals, pending deliveries, reports and other questions stay separate. Project Centre uses the same corrected attention count.
+
+[Tracking replies](https://github.com/lavann/Harten-Daybreak/blob/v2.6.2/README.md#how-daybreak-tracks-replies) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.6.2)
+
 ## 2.6.1 - 2026-12-26
 
 ### Fixed

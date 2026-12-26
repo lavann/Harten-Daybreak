@@ -20,6 +20,7 @@ public partial class App
         next = WithReplyStatus(next);
         _notices.Observe(next, _profile, _allAgents);
         bool changed = force || next.Error != _attention.Error || next.CanUndo != _attention.CanUndo ||
+            next.RestoreQuestion != _attention.RestoreQuestion ||
             next.Unavailable != _attention.Unavailable || !_attention.Items.SequenceEqual(next.Items);
         _attention = next;
         _attentionDetails?.Update(next);
@@ -59,6 +60,8 @@ public partial class App
         view.Closed += (_, _) => _attentionDetails = null;
         view.MarkReviewed = item => Review(item);
         view.AnswerRequested = AnswerQuestion;
+        view.AlreadyAnswered = item => ChangeAnswerVisibility(item, null);
+        view.RestoreAnswered = key => ChangeAnswerVisibility(null, key);
         view.UndoReview = () => Review(null);
         view.OpenPulse = () =>
         {
@@ -70,6 +73,25 @@ public partial class App
         view.Show();
         view.Activate();
         _notices.MarkAttentionRead();
+    }
+
+    private void ChangeAnswerVisibility(AttentionItem? item, string? key)
+    {
+        if (_inbox == null || _profile.PulsePrivate || _answering || _dialogOpen || _terminating ||
+            _attentionDetails is not { IsVisible: true } view) return;
+        try
+        {
+            bool changed = item != null ? _inbox.AlreadyAnswered(_attention, item, false) :
+                key != null && _inbox.RestoreAnswered(_attention, key, false);
+            if (!changed) return;
+            RefreshAttention();
+            view.ReplyStatus(item == null ? "Question restored. Nothing was sent." :
+                "Marked answered in Daybreak. Nothing was sent to Codex.");
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            view.ReplyStatus("Couldn’t save local question history. The list is unchanged.");
+        }
     }
 
     private void Review(AttentionItem? item)

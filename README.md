@@ -551,7 +551,9 @@ This feature uses the [Codex app server](https://learn.chatgpt.com/docs/app-serv
 
 For selected local Codex conversations, Daybreak follows structured question requests and matches replies by thread, request and question. It also recognises explicit cancellation or delivery failure. Progress updates, other messages, completed work, opening the conversation and restarting Daybreak leave an unanswered question in place. There is no age limit for a tracked question. A later report can still replace an earlier report.
 
-Use **Answer** in My Attention or the Codex question controls. Daybreak cannot infer questions or answers from ordinary chat text. If Codex does not record a matching reply locally, a question can remain visible. Approval status and local JSON feeds still depend on the latest provider update. Missing or stale activity is flagged separately. Monitoring uses no model calls.
+Use **Answer** in My Attention or the Codex question controls. A reply can appear as ordinary chat text without the question identifier. Daybreak leaves the question visible because an unrelated message could otherwise hide a pending decision. Approval status and local JSON feeds still depend on the latest provider update. Missing or stale activity is flagged separately. Monitoring uses no model calls.
+
+If you've confirmed your answer is already in the chat, choose **Already answered** under that question. This clears only that occurrence in Daybreak without sending anything or changing the Codex conversation. **Restore question** brings back the last locally acknowledged question that Codex still lists as pending, even after a restart. You can repeat it to restore earlier ones. These controls are unavailable for approvals, synchronous questions, queued or unconfirmed replies, and in Private display.
 
 Daybreak starts with the last 1 MiB of each selected session, so it can miss questions from before tracking began. It then follows appended records in order, including work done while Daybreak was closed. Catch-up runs in batches of up to 4 MiB per thread per refresh. Individual records over 512 KiB are skipped. Tracking is bounded to 512 open questions across the selection. Keep a conversation selected for continuous tracking.
 
@@ -560,6 +562,7 @@ Daybreak starts with the last 1 MiB of each selected session, so it can miss que
 - `questions.json` stores thread IDs, file positions, timestamps, fingerprints and hashed request identifiers. Daybreak re-reads the original question for display when available. It does not save the question, options or your answer in this file.
 - `attention.json` stores up to 512 reviewed items by agent ID, category and timestamp. It contains no message text.
 - `reply-status.json` stores question fingerprints and delivery states after a send attempt. Daybreak does not save drafts or answers. Codex stores a submitted message, including the original question and your answer, in its own queue and conversation history.
+- `answered-questions.json` stores up to 512 local acknowledgements as fingerprints of the thread, request, question index and timestamp. No question or answer text is saved here.
 
 In **Settings → Command Centre → My Attention on the desktop**, choose **Always** (default), **Only when needed** or **Sidebar only**. The last option hides the agent widget and leaves the bell and Start available. Clearing the Pulse selection turns off both agent widgets.
 

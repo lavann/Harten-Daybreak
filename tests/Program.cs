@@ -62,6 +62,7 @@ try
     AgentProviderChecks.Run(folder, Expect);
     AttentionSourceChecks.Run(folder, Expect);
     AttentionChecks.Run(folder, Expect);
+    AnsweredQuestionChecks.Run(folder, Expect);
     AttentionFilterChecks.Run(Expect);
     QuestionEventChecks.Run(Expect);
     QuestionTrackerChecks.Run(folder, Expect);
