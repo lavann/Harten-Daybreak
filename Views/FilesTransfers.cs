@@ -96,6 +96,9 @@ internal sealed partial class FilesWindow
             if (problem != null) ShowNotice(problem);
             else if (FileShares.IsShare(destination))
                 ShowNotice("Copied to the network share. This copy has no Undo.");
+            else if (action is "Copy" or "New folder" or "Extract" or "Compress" &&
+                destination != null && KnownFatDrive(destination))
+                ShowNotice("Completed on FAT or exFAT. This operation has no Undo.");
             string key = action switch
             {
                 "Copy" => "copied", "Move" => "moved", "New folder" => "created", "Rename" => "renamed",

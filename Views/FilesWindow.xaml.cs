@@ -36,6 +36,7 @@ internal sealed partial class FilesWindow : Window
     private FilePane? Other => Current == _current.First ? _current.Second : _current.First;
     private readonly bool _shell;
     private bool _closed, _placesHidden, _drawer, _writing, _largeThumbnails;
+    private FilePane? _navigationNotice;
     internal bool Writing => _writing;
     internal string StartFolder { get; }
     private readonly string _home;
@@ -267,6 +268,7 @@ internal sealed partial class FilesWindow : Window
         page.Label.Text = pane.Caption;
         page.Header.ToolTip = pane.Folder;
         if (page != _current) return;
+        if (_navigationNotice != null && _navigationNotice != pane) NavigationNotice(_navigationNotice, null);
         foreach (var p in page.Panes())
         {
             p.Frame.BorderBrush = p == pane && page.Second != null ? Theme.Accent : Theme.Line;
@@ -279,7 +281,11 @@ internal sealed partial class FilesWindow : Window
         bool local = ready && !FileShares.IsShare(pane.Folder);
         NewFolder.IsEnabled = local;
         SplitButton.IsEnabled = ready || page.Second != null;
-        Rename.IsEnabled = Move.IsEnabled = Recycle.IsEnabled = local && count > 0;
+        Rename.IsEnabled = Move.IsEnabled = local && count > 0;
+        Recycle.IsEnabled = local && count > 0 && !pane.LegacyIds;
+        Recycle.ToolTip = pane.LegacyIds ? "Daybreak can’t verify Recycle Bin recovery on FAT or exFAT." :
+            "Move to Recycle Bin (Delete)";
+        ToolTipService.SetShowOnDisabled(Recycle, pane.LegacyIds);
         Rename.Content = count > 1 ? "Rename all" : "Rename";
         Copy.IsEnabled = ready && count > 0;
         Preview.IsEnabled = ready && count == 1 && row is { IsFolder: false };
@@ -320,11 +326,16 @@ internal sealed partial class FilesWindow : Window
             Content = new DockPanel { Children = { icon, label } }, Padding = new Thickness(10, 0, 6, 0)
         };
         AutomationProperties.SetName(button, text);
-        button.Click += (_, _) =>
+        button.Click += async (_, _) =>
         {
             _drawer = false;
             Adapt();
-            _ = Current.Navigate(path);
+            var pane = Current;
+            await pane.Navigate(path);
+            // A focused sidebar button looks like a selected location even
+            // after Windows rejected it. Never steal focus from a newer click.
+            if (!_closed && pane == Current && button.IsKeyboardFocused && !pane.Loading)
+                pane.Items.Focus();
         };
         if (group != Mapped) DropTarget(button, () => path);
         var menu = FileMenu();
@@ -365,9 +376,31 @@ internal sealed partial class FilesWindow : Window
 
     internal void ShowNotice(string text)
     {
+        _navigationNotice = null;
         NoticeBar.Visibility = Visibility.Visible;
         Notice.Text = text;
         Notice.ToolTip = text;
+    }
+    internal void NavigationNotice(FilePane pane, string? text)
+    {
+        if (text == null)
+        {
+            if (_navigationNotice != pane) return;
+            _navigationNotice = null;
+            NoticeBar.Visibility = Visibility.Collapsed;
+            Notice.Text = "";
+            Notice.ToolTip = null;
+            return;
+        }
+        if (_closed || _current == null || Current != pane) return;
+        // A folder result must not erase feedback for a file operation.
+        if (_navigationNotice == null && NoticeBar.Visibility == Visibility.Visible)
+        {
+            pane.Summary.Text = text;
+            return;
+        }
+        ShowNotice(text);
+        _navigationNotice = pane;
     }
     private void DismissNotice(object sender, RoutedEventArgs e) => NoticeBar.Visibility = Visibility.Collapsed;
     private void NewTabClick(object sender, RoutedEventArgs e) => NewPage(Current.Folder ?? _home);

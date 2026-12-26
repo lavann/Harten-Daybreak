@@ -1,8 +1,10 @@
 using System;
+using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Threading;
 
 namespace Daybreak;
@@ -11,6 +13,7 @@ internal static class FileBrowserChecks
 {
     internal static void Run(string folder, Action<bool, string> expect)
     {
+        CheckDirectoryFormats(expect);
         expect(FileBrowser.Normalize("c:/Project files/") == @"C:\Project files" &&
             FileBrowser.Normalize(@"C:\") == @"C:\" && FileBrowser.Parent(@"C:\") == null &&
             FileBrowser.Parent(@"C:\Projects") == @"C:\", "normalise local paths and stop at the drive root");
@@ -102,6 +105,42 @@ internal static class FileBrowserChecks
                 "folders stay first when sorting " + key + " in either direction");
         }
         expect(original.SequenceEqual([second, dir, first]), "filtering does not reorder the original snapshot");
+    }
+
+    private static void CheckDirectoryFormats(Action<bool, string> expect)
+    {
+        const string leaf = "Sample folder ✓";
+        const ulong index = 0x1020304050607080;
+        long created = DateTime.UnixEpoch.ToFileTimeUtc();
+        var id = Guid.NewGuid();
+        var compact = LocalFileId.FromIndex(index, created);
+        expect(new LocalFileId(42, id, false).DirectoryClass == 19 &&
+            new LocalFileId(42, compact, true).DirectoryClass == 10 && LocalFileId.FatVolume("exFAT") &&
+            LocalFileId.FatVolume("FAT32") && !LocalFileId.FatVolume("ReFS") && !LocalFileId.FatVolume("NTFS"),
+            "use compact directory entries only on confirmed FAT volumes");
+        expect(compact != Guid.Empty && LocalFileId.FromIndex(0, created) == Guid.Empty &&
+            LocalFileId.FromIndex(index, created + 1) != compact && LocalFileId.FromIndex(index + 1, created) != compact,
+            "distinguish reused FAT directory slots and reject zero child IDs");
+        foreach (bool legacy in new[] { true, false })
+        {
+            int header = legacy ? 104 : 88;
+            byte[] bytes = new byte[header + leaf.Length * 2];
+            BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(8), created);
+            BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(24), created + 1000);
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(56), (int)FileAttributes.Directory);
+            BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(60), leaf.Length * 2);
+            if (legacy) BinaryPrimitives.WriteUInt64LittleEndian(bytes.AsSpan(96), index);
+            else id.TryWriteBytes(bytes.AsSpan(72));
+            Encoding.Unicode.GetBytes(leaf, bytes.AsSpan(header));
+            expect(FileInventory.TryEntry(bytes, legacy, out var row, out var name) &&
+                name.SequenceEqual(leaf.AsSpan()) && row.Id == (legacy ? compact : id) &&
+                row.Attributes == FileAttributes.Directory && row.Modified == created + 1000,
+                "decode Unicode name, metadata and identity together");
+            expect(!FileInventory.TryEntry(bytes.AsSpan(0, bytes.Length - 1), legacy, out _, out _) &&
+                !FileInventory.TryEntry(bytes.AsSpan(0, 81), legacy, out _, out _), "reject truncated directory entries");
+            BinaryPrimitives.WriteInt32LittleEndian(bytes, header);
+            expect(!FileInventory.TryEntry(bytes, legacy, out _, out _), "reject overlapping directory entries");
+        }
     }
 
     private static void CheckPreview(string bin, Action<bool, string> expect)

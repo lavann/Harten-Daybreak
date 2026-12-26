@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.7.1 - 2026-12-26
+
+### Fixed
+
+- **Daybreak Files** now opens local exFAT and FAT drives that previously reported an unavailable folder. Existing permissions and hidden-file rules still apply.
+- If a folder fails to open, Files identifies the folder still on screen. If refreshing the current folder fails, Files clears stale rows and disables file actions until you retry with **F5** or choose another location.
+- Use **Copy** to transfer between drives when either is FAT or exFAT. Daybreak disables Recycle Bin actions on these drives, so new copies, folders and archive outputs there have no undo.
+
+[Daybreak Files guide](https://github.com/lavann/Harten-Daybreak/blob/v2.7.1/README.md#daybreak-files) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.7.1)
+
 ## 2.7.0 - 2026-12-26
 
 ### Added

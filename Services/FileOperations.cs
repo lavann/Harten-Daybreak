@@ -31,16 +31,29 @@ internal static partial class FileOperations
     }
 
     internal static string Rename(FileItem item, string name) =>
-        Transfer(item, Parent(item), name, false);
+        Relocate(item, Parent(item), name).Path;
 
     internal static string Move(FileItem item, string destinationFolder) =>
-        Transfer(item, destinationFolder, item.Name, false);
+        Relocate(item, destinationFolder, item.Name).Path;
+
+    // A FAT rename may allocate a new directory slot. Obtain its new ID
+    // through the original open handle and verify the destination against
+    // that exact result before publishing a new row or recording an undo.
+    internal static FileItem Relocate(FileItem item, string directory, string name)
+    {
+        string target = Transfer(item, directory, name, false, out var after);
+        var moved = Pick(target);
+        if (moved.Volume != after.Volume || moved.FileId != after.Id || moved.LegacyId != after.Legacy ||
+            moved.IsFolder != item.IsFolder || item.Volume != moved.Volume ||
+            (!item.LegacyId && moved.FileId != item.FileId)) throw new IOException("Moved item could not be verified.");
+        return moved;
+    }
 
     internal static string Copy(FileItem item, string destinationFolder) =>
-        Transfer(item, destinationFolder, item.Name, true);
+        Transfer(item, destinationFolder, item.Name, true, out _);
 
     internal static string Copy(FileItem item, string destinationFolder, CancellationToken token) =>
-        Transfer(item, destinationFolder, item.Name, true, token);
+        Transfer(item, destinationFolder, item.Name, true, out _, token);
 
     private static string Parent(FileItem item)
     {
@@ -65,8 +78,8 @@ internal static partial class FileOperations
     {
         var basic = Check(source, item.Path, item.IsFolder);
         if (FileInventory.ExcludedAttributes(basic.Attributes) ||
-            !ReadIdentity(source, 18, out var identity, Marshal.SizeOf<Identity>()) ||
-            identity.Id != item.FileId || identity.Volume != item.Volume ||
+            !LocalFileId.TryRead(source, out var identity) ||
+            identity.Id != item.FileId || identity.Volume != item.Volume || identity.Legacy != item.LegacyId ||
             basic.Modified != item.ModifiedUtc.ToFileTimeUtc() ||
             !ReadStandard(source, 1, out var standard, Marshal.SizeOf<Standard>()) ||
             standard.DeletePending != 0 || (!item.IsFolder && (standard.Links != 1 || standard.Size != item.Size)))
@@ -104,8 +117,10 @@ internal static partial class FileOperations
             ArgumentException or NotSupportedException or System.Security.SecurityException) { return false; }
     }
 
-    private static string Transfer(FileItem item, string destinationFolder, string name, bool copy, CancellationToken token = default)
+    private static string Transfer(FileItem item, string destinationFolder, string name, bool copy,
+        out LocalFileId after, CancellationToken token = default)
     {
+        after = default;
         string parent = Parent(item);
         string directory = FileBrowser.Normalize(destinationFolder);
         string target = Child(directory, name);
@@ -148,6 +163,7 @@ internal static partial class FileOperations
             BitConverter.TryWriteBytes(rename.AsSpan(lengthOffset), path.Length * sizeof(char));
             MemoryMarshal.AsBytes(path.AsSpan()).CopyTo(rename.AsSpan(start));
             if (!SetFileInformationByHandle(source, 3, rename, rename.Length)) throw Failure();
+            if (!LocalFileId.TryRead(source, out after)) throw new IOException("The new file identity is unavailable. Refresh the folder.");
         }
         return target;
     }
@@ -221,9 +237,6 @@ internal static partial class FileOperations
         };
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Identity { public ulong Volume; public Guid Id; }
-
     [StructLayout(LayoutKind.Explicit, Size = 40)]
     private struct Basic
     {
@@ -248,8 +261,6 @@ internal static partial class FileOperations
     private static extern bool ReadBasic(SafeFileHandle handle, int kind, out Basic basic, int size);
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
     private static extern bool ReadStandard(SafeFileHandle handle, int kind, out Standard standard, int size);
-    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
-    private static extern bool ReadIdentity(SafeFileHandle handle, int kind, out Identity id, int size);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern bool SetFileInformationByHandle(SafeFileHandle handle, int kind, byte[] data, int size);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true, SetLastError = true)]

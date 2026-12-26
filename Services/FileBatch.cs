@@ -117,6 +117,9 @@ internal sealed partial class FileBatch
         ValidateSelection(items, token);
         var targets = items.Select(item => FileOperations.Child(destination, item.Name)).ToArray();
         CheckTargets(items, targets, rename: false);
+        if (move && items.Any(i => i.Path[0] != destination[0]) &&
+            (items.Any(i => i.LegacyId) || LocalFileId.FatVolume(new DriveInfo(destination[..3]).DriveFormat)))
+            throw new IOException("Use Copy between drives when one is FAT or exFAT. A cross-drive move requires recoverable originals.");
         var steps = new List<Step>();
         try
         {
@@ -258,6 +261,9 @@ internal sealed partial class FileBatch
     {
         if (steps.Count == 0) return;
         _redo.Clear();
+        // Recycling can change a FAT item's ID. Do not offer a destructive
+        // inverse when we could not verify a subsequent restore.
+        if (steps.Any(s => s.Item.LegacyId && s.MoveTo == null)) return;
         if (_undo.Count == MaxHistory) _undo.RemoveAt(0);
         _undo.Add(new(label, steps));
     }
@@ -265,12 +271,8 @@ internal sealed partial class FileBatch
     private Step Relocate(FileItem item, string target)
     {
         string destination = Path.GetDirectoryName(target)!;
-        string actual = Paths.Equals(Parent(item), destination)
-            ? FileOperations.Rename(item, Path.GetFileName(target))
-            : FileOperations.Move(item, destination);
-        var moved = Pick(actual);
-        if (moved.Volume != item.Volume || moved.FileId != item.FileId) throw new IOException("Moved item could not be verified.");
-        if (moved.IsFolder) _relocations[item.Path] = actual;
+        var moved = FileOperations.Relocate(item, destination, Path.GetFileName(target));
+        if (moved.IsFolder) _relocations[item.Path] = moved.Path;
         return new(moved, item.Path);
     }
 

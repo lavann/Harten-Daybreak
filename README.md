@@ -159,7 +159,11 @@ Right-click for actions, including **Copy to other pane** and **Move to other pa
 - Press **Delete** or click the bin icon to review the selection before sending it to the Windows Recycle Bin. Daybreak requires a supported fixed local drive. There is no permanent delete command. Choose **Recycle Bin** in the sidebar to select and restore available items. The original parent must exist and the original name must be free.
 - **Ctrl+Z** and **Ctrl+Y** preview undo and redo for up to 24 operations in the current Files window. Closing the window clears that history. Undoing a new copy, folder or archive uses the Recycle Bin. A changed item or conflicting destination can prevent undo. Recycle Bin entries remain subject to Windows retention settings.
 
-Listings support up to 50,000 items per directory and require stable file identities. Hidden or system entries, links and online-only placeholders may be unavailable. A recursive local copy checks up to 100,000 items per tree and stops if it cannot account for the entire folder.
+Listings support up to 50,000 items per directory. Hidden or system entries, links and online-only placeholders may be unavailable. A recursive local copy checks up to 100,000 items per tree and stops if it cannot account for the entire folder.
+
+On **exFAT, FAT32 and FAT**, Files checks each selected item using its volume, file index and creation time. It rechecks the destination after a rename or move within the drive. Use **Copy** between drives when either uses one of these formats. Daybreak cannot reliably verify Recycle Bin recovery there, so recycling and undo for newly created folders, copies and archive outputs are unavailable. NTFS and ReFS keep their existing file ID checks.
+
+If a folder won’t open, the notice identifies the folder still displayed. If the current folder becomes unavailable during refresh, Files clears the listing. Reconnect the drive and press **F5** to retry.
 
 ### Archives and network shares
 

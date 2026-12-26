@@ -45,6 +45,12 @@ internal sealed partial class FilesWindow
         ClosePage(_current);
         await Until(() => studio.FavouriteButton.IsVisible);
         if (Current != studio) throw new InvalidOperationException();
+        await studio.Navigate(Path.Combine(root, "Not present"));
+        if (!Same(studio.Folder, root) || studio.Items.Items.Count != 7 || !NoticeBar.IsVisible ||
+            !Notice.Text.Contains("Still showing", StringComparison.Ordinal))
+            throw new InvalidOperationException("Failed navigation lost the current folder.");
+        await studio.Navigate(root);
+        if (NoticeBar.IsVisible) throw new InvalidOperationException("Folder error did not clear on retry.");
         Press(studio.FavouriteButton);
         if (!Favourites.Contains(root)) throw new InvalidOperationException();
         DismissNotice(this, new());

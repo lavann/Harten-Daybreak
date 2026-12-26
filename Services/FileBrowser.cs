@@ -11,6 +11,7 @@ internal sealed record FileItem(string Path, string Name, bool IsFolder, long Si
 {
     internal ulong Volume { get; init; }
     internal Guid FileId { get; init; }
+    internal bool LegacyId { get; init; }
     internal bool OnShare => FileShares.IsShare(Path);
 
     public string Type => IsFolder ? "Folder" : System.IO.Path.GetExtension(Name) is { Length: > 1 } extension
@@ -28,7 +29,10 @@ internal sealed record FileItem(string Path, string Name, bool IsFolder, long Si
     public string ModifiedLabel => ModifiedUtc.ToLocalTime().ToString("g");
 }
 
-internal sealed record FolderListing(string Path, FileItem[] Items, bool Truncated, int Skipped);
+internal sealed record FolderListing(string Path, FileItem[] Items, bool Truncated, int Skipped)
+{
+    internal bool LegacyIds { get; init; }
+}
 
 internal static class FileBrowser
 {
@@ -156,25 +160,20 @@ internal static partial class FileInventory
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            if (!ReadDirectory(handle, 19, page, page.Length))
+            if (!ReadDirectory(handle, volume.DirectoryClass, page, page.Length))
             {
                 if (Marshal.GetLastPInvokeError() != 18) throw new IOException("Windows couldn’t finish listing this folder.");
-                return new(folder, items.ToArray(), false, skipped);
+                return new(folder, items.ToArray(), false, skipped) { LegacyIds = volume.Legacy };
             }
             var remaining = page.AsSpan();
             while (true)
             {
                 token.ThrowIfCancellationRequested();
-                if (!MemoryMarshal.TryRead(remaining, out DirectoryEntry entry) ||
-                    entry.NameBytes is <= 0 or > 510 || (entry.NameBytes & 1) != 0 ||
-                    entry.NameBytes > remaining.Length - DirectoryEntry.Header ||
-                    (entry.Next != 0 && (entry.Next < DirectoryEntry.Header + entry.NameBytes || entry.Next > remaining.Length)))
+                if (!TryEntry(remaining, volume.Legacy, out var entry, out var name))
                     throw new IOException("Windows returned an incomplete folder listing.");
-
-                var name = MemoryMarshal.Cast<byte, char>(remaining.Slice(DirectoryEntry.Header, entry.NameBytes));
                 if (name is not ("." or ".."))
                 {
-                    if (++examined > MaxEntries) return new(folder, items.ToArray(), true, skipped);
+                    if (++examined > MaxEntries) return new(folder, items.ToArray(), true, skipped) { LegacyIds = volume.Legacy };
                     if (ExcludedAttributes(entry.Attributes) || entry.Id == Guid.Empty || entry.Length < 0 ||
                         entry.Modified < 0 || entry.Modified > DateTime.MaxValue.ToFileTimeUtc() ||
                         folder.Length + 1 + name.Length > 32767 ||
@@ -183,12 +182,12 @@ internal static partial class FileInventory
                     else
                     {
                         if (items.Count == limit || (chars += folder.Length + 1 + name.Length) > MaxPathChars)
-                            return new(folder, items.ToArray(), true, skipped);
+                            return new(folder, items.ToArray(), true, skipped) { LegacyIds = volume.Legacy };
                         bool directory = entry.Attributes.HasFlag(FileAttributes.Directory);
                         string leaf = name.ToString();
                         items.Add(new FileItem(Path.Join(folder, leaf), leaf, directory,
                             directory ? 0 : entry.Length, DateTime.FromFileTimeUtc(entry.Modified))
-                            { Volume = volume.Volume, FileId = entry.Id });
+                            { Volume = volume.Volume, FileId = entry.Id, LegacyId = volume.Legacy });
                     }
                 }
                 if (entry.Next == 0) break;

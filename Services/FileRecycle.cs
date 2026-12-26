@@ -91,7 +91,7 @@ internal static partial class FileRecycle
             token.ThrowIfCancellationRequested();
             try
             {
-                if (drive.DriveType != DriveType.Fixed) continue;
+                if (drive.DriveType != DriveType.Fixed || LocalFileId.FatVolume(drive.DriveFormat)) continue;
                 string folder = Bin(drive.Name);
                 using var pins = new FileOperations.DirectoryPins();
                 pins.Add(folder);
@@ -119,6 +119,8 @@ internal static partial class FileRecycle
 
     internal static RecycledItem Send(FileItem source, CancellationToken token)
     {
+        if (source.LegacyId)
+            throw new IOException("Daybreak cannot verify Recycle Bin recovery on a FAT or exFAT drive.");
         CheckDrive(source.Path);
         using var pins = new FileOperations.DirectoryPins();
         pins.Add(Path.GetDirectoryName(source.Path)!);
@@ -144,6 +146,7 @@ internal static partial class FileRecycle
 
     internal static FileItem Restore(RecycledItem row)
     {
+        if (row.Stored.LegacyId) throw new IOException("Use Windows to restore this FAT or exFAT item.");
         Verify(row);
         using var pins = new FileOperations.DirectoryPins();
         pins.Add(Path.GetDirectoryName(row.Path)!);

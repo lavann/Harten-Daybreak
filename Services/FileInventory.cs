@@ -165,12 +165,12 @@ internal static partial class FileInventory
                 volume = identity.Volume;
                 while (true)
                 {
-                    if (!ReadDirectory(handle, 19, _page, _page.Length)) // FileIdExtdDirectoryInfo
+                    if (!ReadDirectory(handle, identity.DirectoryClass, _page, _page.Length))
                     {
                         if (Marshal.GetLastPInvokeError() != 18) _skipped++; // ERROR_NO_MORE_FILES
                         break;
                     }
-                    if (!Consume(root, folder, pending, identity.Volume)) break;
+                    if (!Consume(root, folder, pending, identity)) break;
                     yield return true;
                     token.ThrowIfCancellationRequested();
                 }
@@ -179,21 +179,17 @@ internal static partial class FileInventory
             }
         }
 
-        private bool Consume(string root, Folder folder, Queue<Folder> pending, ulong volume)
+        private bool Consume(string root, Folder folder, Queue<Folder> pending, LocalFileId identity)
         {
-            // FILE_ID_EXTD_DIR_INFO provides the ID, size and timestamps in one enumeration.
+            // Both directory formats provide identity, size and timestamps.
             // File contents and individual file handles are never needed while indexing.
             var remaining = _page.AsSpan();
             while (true)
             {
                 token.ThrowIfCancellationRequested();
                 if (++_entries > MaxEntries || _chars >= MaxPathChars) { _stop = _truncated = true; return false; }
-                if (!MemoryMarshal.TryRead(remaining, out DirectoryEntry entry) ||
-                    entry.NameBytes is <= 0 or > 510 || (entry.NameBytes & 1) != 0 ||
-                    entry.NameBytes > remaining.Length - DirectoryEntry.Header ||
-                    (entry.Next != 0 && (entry.Next < DirectoryEntry.Header + entry.NameBytes || entry.Next > remaining.Length)))
+                if (!TryEntry(remaining, identity.Legacy, out var entry, out var name))
                 { _skipped++; return false; }
-                var name = MemoryMarshal.Cast<byte, char>(remaining.Slice(DirectoryEntry.Header, entry.NameBytes));
                 if (name is not ("." or ".."))
                 {
                     if (ExcludedAttributes(entry.Attributes) || name[0] == '.') _excluded++;
@@ -221,7 +217,7 @@ internal static partial class FileInventory
                         {
                             _chars += path.Length;
                             _files.Add(new SearchFile(root, path, DateTime.FromFileTimeUtc(entry.Modified),
-                                entry.Length) { Volume = volume, FileId = entry.Id });
+                                entry.Length) { Volume = identity.Volume, FileId = entry.Id });
                         }
                     }
                 }
@@ -300,7 +296,7 @@ internal static partial class FileInventory
             0, openExisting, backupSemantics | openReparsePoint | noRecall, 0);
     }
 
-    private static bool Identify(SafeFileHandle handle, string expected, char[] buffer, out FileIdentity identity, out BasicInfo info,
+    private static bool Identify(SafeFileHandle handle, string expected, char[] buffer, out LocalFileId identity, out BasicInfo info,
         bool driveRoot = false)
     {
         identity = default;
@@ -308,8 +304,8 @@ internal static partial class FileInventory
         // Windows can mark a volume root hidden and system. Only the browser
         // opts into listing a root. Search always enforces the full exclusion.
         var ignore = driveRoot && expected.Length == 3 ? FileAttributes.Hidden | FileAttributes.System : 0;
-        if (handle.IsInvalid || !ReadIdentity(handle, 18, out identity, Marshal.SizeOf<FileIdentity>()) ||
-            identity.Id == Guid.Empty || !ReadBasic(handle, 0, out info, Marshal.SizeOf<BasicInfo>()) ||
+        if (!LocalFileId.TryRead(handle, out identity, driveRoot && expected.Length == 3) ||
+            !ReadBasic(handle, 0, out info, Marshal.SizeOf<BasicInfo>()) ||
             ExcludedAttributes(info.Attributes & ~ignore)) return false;
         // Detect substituted ancestors and short-name aliases before enumerating or returning a file.
         uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
@@ -318,10 +314,11 @@ internal static partial class FileInventory
     }
 
     [StructLayout(LayoutKind.Explicit, Size = Header)]
-    private struct DirectoryEntry
+    internal struct DirectoryEntry
     {
         internal const int Header = 88;
         [FieldOffset(0)] public int Next;
+        [FieldOffset(8)] public long Created;
         [FieldOffset(24)] public long Modified;
         [FieldOffset(40)] public long Length;
         [FieldOffset(56)] public FileAttributes Attributes;
@@ -329,8 +326,20 @@ internal static partial class FileInventory
         [FieldOffset(72)] public Guid Id;
     }
 
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FileIdentity { public ulong Volume; public Guid Id; }
+    internal static bool TryEntry(ReadOnlySpan<byte> remaining, bool legacy, out DirectoryEntry entry,
+        out ReadOnlySpan<char> name)
+    {
+        name = default;
+        int header = legacy ? 104 : DirectoryEntry.Header;
+        if (!MemoryMarshal.TryRead(remaining, out entry) ||
+            entry.NameBytes is <= 0 or > 510 || (entry.NameBytes & 1) != 0 ||
+            entry.NameBytes > remaining.Length - header ||
+            (entry.Next != 0 && (entry.Next < header + entry.NameBytes || entry.Next > remaining.Length))) return false;
+        if (legacy)
+            entry.Id = LocalFileId.FromIndex(System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(remaining[96..]), entry.Created);
+        name = MemoryMarshal.Cast<byte, char>(remaining.Slice(header, entry.NameBytes));
+        return true;
+    }
 
     [StructLayout(LayoutKind.Explicit, Size = 40)]
     private struct BasicInfo
@@ -358,8 +367,6 @@ internal static partial class FileInventory
     private static extern uint GetFinalPathNameByHandleW(SafeFileHandle handle, [Out] char[] buffer, uint length, uint flags);
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx", SetLastError = true)]
     private static extern bool ReadDirectory(SafeFileHandle handle, int kind, [Out] byte[] data, int size);
-    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
-    private static extern bool ReadIdentity(SafeFileHandle handle, int kind, out FileIdentity value, int size);
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
     private static extern bool ReadBasic(SafeFileHandle handle, int kind, out BasicInfo value, int size);
 }

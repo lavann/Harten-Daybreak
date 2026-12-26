@@ -35,7 +35,7 @@ internal static partial class FileOperations
         pins.Add(Parent(created));
         using var handle = Open(created.Path, RenameAccess, FileShare.Read);
         Check(handle, created.Path, created.IsFolder);
-        if (!ReadIdentity(handle, 18, out var id, Marshal.SizeOf<Identity>()) ||
+        if (!LocalFileId.TryRead(handle, out var id) ||
             id.Id != created.FileId || id.Volume != created.Volume ||
             !SetFileInformationByHandle(handle, 4, [1, 0, 0, 0], 4)) throw Failure();
     }
@@ -84,9 +84,9 @@ internal static partial class FileArchive
             var item = FileOperations.Pick(Temp);
             if (item.FileId != _made[0].FileId || item.Volume != _made[0].Volume)
                 throw new IOException("The temporary archive output changed.");
-            string path = FileOperations.Rename(item, name);
+            var result = FileOperations.Relocate(item, directory, name);
             _made.Clear();
-            return item with { Path = path, Name = name };
+            return result;
         }
 
         public void Dispose()

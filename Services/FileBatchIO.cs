@@ -25,11 +25,11 @@ internal static partial class FileOperations
         bool folder = info.Attributes.HasFlag(FileAttributes.Directory);
         Check(handle, full, folder);
         if (FileInventory.ExcludedAttributes(info.Attributes) ||
-            !ReadIdentity(handle, 18, out var id, Marshal.SizeOf<Identity>()) || id.Id == Guid.Empty ||
+            !LocalFileId.TryRead(handle, out var id) ||
             !ReadStandard(handle, 1, out var data, Marshal.SizeOf<Standard>()) ||
             data.DeletePending != 0 || (!folder && (data.Links != 1 || data.Size < 0)))
             throw new InvalidOperationException(Changed);
         return new FileItem(full, Path.GetFileName(full), folder, folder ? 0 : data.Size,
-            DateTime.FromFileTimeUtc(info.Modified)) { FileId = id.Id, Volume = id.Volume };
+            DateTime.FromFileTimeUtc(info.Modified)) { FileId = id.Id, Volume = id.Volume, LegacyId = id.Legacy };
     }
 }

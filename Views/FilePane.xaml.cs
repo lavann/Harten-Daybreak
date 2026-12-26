@@ -49,7 +49,10 @@ internal sealed partial class FilePane : UserControl, IDisposable
     public Visibility ModifiedColumn => (Visibility)GetValue(ModifiedColumnProperty);
     public Visibility TypeColumn => (Visibility)GetValue(TypeColumnProperty);
     public Visibility SizeColumn => (Visibility)GetValue(SizeColumnProperty);
-    internal string? Folder => _history.Current;
+    // Keep the last address for retrying, but never expose a failed refresh
+    // as a destination for Paste, New folder or a drop.
+    internal string? Folder => _listing == null ? null : _history.Current;
+    internal bool LegacyIds => _listing?.LegacyIds == true;
     internal void Relocate(string original, string destination) => _history.Relocate(original, destination);
     internal FileItem? Selected => Items.SelectedItem as FileItem;
     internal int SelectedCount => Items.SelectedItems.Count;
@@ -123,7 +126,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
         Back.IsEnabled = _history.Back != null;
         Forward.IsEnabled = _history.Forward != null;
         Up.IsEnabled = Folder != null && FileBrowser.Parent(Folder) != null;
-        RefreshButton.IsEnabled = Folder != null;
+        RefreshButton.IsEnabled = _history.Current != null;
         FavouriteButton.IsEnabled = Folder != null && !FileShares.IsShare(Folder);
         bool saved = FavouriteButton.IsEnabled && Folder != null && _host.Favourites.Contains(Folder);
         FavouriteButton.Content = saved ? "\uE735" : "\uE734";
@@ -165,24 +168,20 @@ internal sealed partial class FilePane : UserControl, IDisposable
             AutomationProperties.SetName(Location, "Current folder " + listing.Path);
             Prompt.Text = "Search " + Caption;
             Show(result, select);
-            if (select != null && Selected == null && !refresh) _host.ShowNotice("The item is no longer listed in this folder.");
+            _host.NavigationNotice(this, select != null && Selected == null && !refresh
+                ? "The item is no longer listed in this folder." : null);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (TimeoutException)
         {
             job.Cancel();
-            if (!_closed && _load == job)
-            {
-                Summary.Text = "Folder timed out";
-                _host.ShowNotice("The folder didn’t respond. Check the connection or try another location.");
-            }
+            if (!_closed && _load == job) NavigationFailed(path, refresh, "The folder didn’t respond in time.");
         }
         catch (Exception ex) when (FilesWindow.Expected(ex))
         {
             if (token.IsCancellationRequested || _closed) return;
-            if (_listing == null) Empty.Text = "Choose an available folder.";
-            Summary.Text = "Folder unavailable";
-            _host.ShowNotice(ex is ArgumentException or IOException ? ex.Message : "Couldn’t read this folder. Check the path and permissions.");
+            NavigationFailed(path, refresh, ex is ArgumentException or IOException ? ex.Message :
+                "Check the path and permissions.");
         }
         finally
         {
@@ -197,6 +196,33 @@ internal sealed partial class FilePane : UserControl, IDisposable
         }
     }
 
+    private void NavigationFailed(string path, bool refresh, string detail)
+    {
+        string destination = path.Trim().ReplaceLineEndings(" ");
+        string message = string.IsNullOrEmpty(destination) ? "Enter a folder address." : $"“{destination}” is unavailable.";
+        if (!refresh && !_host.Writing && _listing != null && FilesWindow.Same(_listing.Path, Folder) &&
+            !FilesWindow.Same(Folder, path))
+        {
+            // Navigation never committed. Retain the listing, query, selection
+            // and history together, and identify the folder still on screen.
+            ShowSummary(Items.Items.Count);
+            message += $" Still showing “{Folder}”.";
+        }
+        else
+        {
+            _listing = null;
+            Items.ItemsSource = null;
+            Empty.Text = "Choose an available folder.";
+            Summary.Text = "Folder unavailable";
+            LocationText.Text = "Choose a folder";
+            Location.ToolTip = "Edit address · Ctrl+L";
+            AutomationProperties.SetName(Location, "Choose a folder");
+            Prompt.Text = "Search this folder";
+            UpdateAncestor();
+        }
+        _host.NavigationNotice(this, message + " " + detail);
+    }
+
     private void Show(FileItem[] result, string? select)
     {
         Items.ItemsSource = result;
@@ -204,7 +230,13 @@ internal sealed partial class FilePane : UserControl, IDisposable
         Items.SelectedItem = match;
         if (result.Length > 0) Items.ScrollIntoView(match ?? result[0]);
         Empty.Text = result.Length > 0 ? "" : Query.Text.Length == 0 ? "This folder has no visible items." : "No matching names.";
-        Summary.Text = $"{result.Length:N0} {(result.Length == 1 ? "item" : "items")}" +
+        ShowSummary(result.Length);
+    }
+
+    private void ShowSummary(int count)
+    {
+        Summary.Text = $"{count:N0} {(count == 1 ? "item" : "items")}" +
+            (LegacyIds ? "  ·  FAT/exFAT · Recycle Bin unavailable" : "") +
             (_listing?.Truncated == true ? $"  ·  First {FileBrowser.Limit:N0} items only" : "") +
             (_listing?.Skipped > 0 ? $"  ·  {_listing.Skipped:N0} hidden or unavailable" : "");
     }
@@ -235,7 +267,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception ex) when (FilesWindow.Expected(ex))
         {
-            if (!token.IsCancellationRequested) _host.ShowNotice("Couldn’t filter this folder.");
+            if (!token.IsCancellationRequested) _host.NavigationNotice(this, "Couldn’t filter this folder.");
         }
         finally
         {
@@ -280,7 +312,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
 
     internal void EditAddress()
     {
-        Address.Text = Folder ?? "";
+        Address.Text = _history.Current ?? "";
         Address.Visibility = Visibility.Visible;
         Crumbs.Visibility = Visibility.Collapsed;
         Address.Focus();
@@ -310,7 +342,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
         if (direction > 0 && _history.Forward is string forward) _ = Navigate(forward, history: 1);
         if (direction == 0 && Folder != null && FileBrowser.Parent(Folder) is string parent) _ = Navigate(parent, Folder);
     }
-    internal void Reload() { if (Folder != null) _ = Navigate(Folder, Selected?.Path, refresh: true); }
+    internal void Reload() { if (_history.Current is { } path) _ = Navigate(path, Selected?.Path, refresh: true); }
     private void ClearSearch(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }
     private void BackClick(object sender, RoutedEventArgs e) => Travel(-1);
     private void ForwardClick(object sender, RoutedEventArgs e) => Travel(1);

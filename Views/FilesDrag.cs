@@ -153,7 +153,7 @@ internal sealed partial class FilesWindow
                 return;
             }
             string[] snapshot = paths.ToArray();
-            string detail = "To " + destination + (FileShares.IsShare(destination) ? "\nNetwork copies have no Undo." : "");
+            string detail = "To " + destination + (FileShares.IsShare(destination) ? "\nNetwork copies have no Undo." : CreationWarning(destination));
             ShowDialogCard($"Copy {CountLabel(paths.Length)}?", detail, null, "Copy",
                 _ => Change("Copy", (token, progress) =>
                 {

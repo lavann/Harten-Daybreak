@@ -49,10 +49,19 @@ internal sealed partial class FilesWindow
         catch (Exception e) when (Expected(e)) { ShowNotice("Couldn’t open this file with its default application."); }
     }
 
+    // Use the drive information already returned by the listing. Never probe
+    // removable media synchronously on the UI thread.
+    private bool KnownFatDrive(string directory) =>
+        _pages.SelectMany(page => page.Panes()).Any(pane => pane.LegacyIds &&
+            pane.Folder is { } folder && Same(Path.GetPathRoot(folder), Path.GetPathRoot(directory)));
+
+    private string CreationWarning(string directory) =>
+        KnownFatDrive(directory) ? "\nThis operation cannot be undone on FAT or exFAT." : "";
+
     private void CreateClick(object sender, RoutedEventArgs e)
     {
         if (Current.Folder is not string directory || !NewFolder.IsEnabled) return;
-        ShowDialogCard("New folder", directory, "New folder", "Create",
+        ShowDialogCard("New folder", directory + CreationWarning(directory), "New folder", "Create",
             name => Change("New folder", (token, progress) => _history.CreateFolder(directory, name, token, progress), directory));
     }
 
@@ -102,7 +111,7 @@ internal sealed partial class FilesWindow
         if (!ArchiveButton.IsEnabled || Current.Folder is not string folder) return;
         var rows = Current.Selection();
         string name = rows.Length > 1 ? "Archive" : rows[0].IsFolder ? rows[0].Name : Path.GetFileNameWithoutExtension(rows[0].Name);
-        ShowDialogCard("Compress to ZIP", $"Save {CountLabel(rows.Length)} in a new ZIP in {folder}", name + ".zip", "Create ZIP",
+        ShowDialogCard("Compress to ZIP", $"Save {CountLabel(rows.Length)} in a new ZIP in {folder}" + CreationWarning(folder), name + ".zip", "Create ZIP",
             leaf => Change("Compress", (token, progress) => _history.RegisterCreated(
                 new[] { FileArchive.Create(rows, folder, leaf, token, progress) }), folder),
             rows.Select(i => i.Name).ToArray());
@@ -112,7 +121,7 @@ internal sealed partial class FilesWindow
     private void Extract(FileItem item)
     {
         if (!CanExtract(item) || Current.Folder is not string folder || Current.Selected != item) return;
-        ShowDialogCard("Extract archive", $"Extract {item.Name} into a new folder in {folder}", FileArchive.FolderName(item), "Extract",
+        ShowDialogCard("Extract archive", $"Extract {item.Name} into a new folder in {folder}" + CreationWarning(folder), FileArchive.FolderName(item), "Extract",
             leaf => Change("Extract", (token, progress) => _history.RegisterCreated(
                 new[] { FileArchive.Extract(item, folder, leaf, token, progress) }), folder));
     }
@@ -157,8 +166,16 @@ internal sealed partial class FilesWindow
         if (transfer.Move && FileShares.IsShare(directory)) { ShowNotice("Use Copy for shared folders."); return; }
         string detail = "To " + directory;
         if (FileShares.IsShare(directory)) detail += "\nCopies to network shares cannot be undone.";
-        else if (transfer.Move && transfer.Rows.Any(r => char.ToUpperInvariant(r.Path[0]) != char.ToUpperInvariant(directory[0])))
+        else if (!transfer.Move) detail += CreationWarning(directory);
+        else if (transfer.Rows.Any(r => char.ToUpperInvariant(r.Path[0]) != char.ToUpperInvariant(directory[0])))
+        {
+            if (transfer.Rows.Any(r => r.LegacyId) || KnownFatDrive(directory))
+            {
+                ShowNotice("Use Copy between drives when one is FAT or exFAT. Your originals will stay in place.");
+                return;
+            }
             detail += "\nDaybreak verifies each copy before recycling the original.";
+        }
         ShowDialogCard($"{action} {transfer.Label}?", detail, null, action, _ =>
             Change(action, (token, progress) => _history.Transfer(transfer.Rows, directory, transfer.Move, token, progress),
                 directory, transfer.Move ? transfer.Rows : null, transfer), transfer.Rows.Select(i => i.Path).ToArray());
@@ -268,7 +285,7 @@ internal sealed partial class FilesWindow
         AddAction(menu, "Recycle Bin", () => BinClick(this, new()));
         AddAction(menu, "Open network share…", () => ShareClick(this, new()));
         AddAction(menu, "Edit address", Current.EditAddress, shortcut: "Ctrl+L");
-        AddAction(menu, "Refresh", Current.Reload, Current.Folder != null, "F5");
+        AddAction(menu, "Refresh", Current.Reload, Current.RefreshButton.IsEnabled, "F5");
         menu.IsOpen = true;
     }
 
