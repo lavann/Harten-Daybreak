@@ -34,6 +34,7 @@ internal sealed partial class CommandBar : Window
     internal bool AutoHide { get; }
     internal bool ShortcutAvailable { get; private set; }
     internal bool IsReserved => _shell.IsRegistered;
+    internal bool PointerOverBars => IsMouseOver || TaskbarHovered;
     internal Func<TaskbarStatus>? ReadTaskbar { get; set; }
     internal event Action? Failed;
     internal Func<bool>? AllowPanelOpening { get; set; }
@@ -82,12 +83,13 @@ internal sealed partial class CommandBar : Window
             if (_closing) return;
             if (_panel != null) PositionPanel(_panel);
             if (_switcher != null) PositionSwitcher(_switcher);
+            _deskTray?.Reposition();
         };
         _shell.Failed += () => Dispatcher.InvokeAsync(() => { if (!_closing) Failed?.Invoke(); });
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
-            if (!IsMouseOver && !_startOpen && _panel == null && _switcher == null &&
+            if (!IsMouseOver && !_startOpen && _panel == null && _switcher == null && _deskTray?.Visible != true &&
                 ContextMenu?.IsOpen != true && _more?.IsOpen != true && !IsMouseCaptureWithin)
                 Reveal(false);
         };
@@ -123,6 +125,8 @@ internal sealed partial class CommandBar : Window
         Show();
         _shell.Attach();
         ConfigureSwitching();
+        SyncTaskbar();
+        _deskTray?.Start();
     }
 
     private nint WindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
@@ -151,6 +155,7 @@ internal sealed partial class CommandBar : Window
         Dispatcher.InvokeAsync(() =>
         {
             if (_closing || !IsEnabled) return;
+            if (command is not ("daybreak-tray" or "notifications")) _deskTray?.Close();
             if (command == "more")
             {
                 if (_more?.IsOpen == true) return;
@@ -161,6 +166,7 @@ internal sealed partial class CommandBar : Window
                 menu.Closed += (_, _) => { if (_more == menu) _more = null; DelayHide(); };
                 menu.IsOpen = true;
             }
+            else if (command is "daybreak-tray" or "notifications") ShowTray(command == "notifications");
             else if (command == "osk") _dispatch(command);
             else if (command == "switch-windows") ChooseApp(null);
             else if (command == "pulse") TogglePanel();
@@ -185,6 +191,9 @@ internal sealed partial class CommandBar : Window
         Add("Agent Pulse", "pulse");
         Add("Daybreak Start", "search");
         Add("Switch windows", "switch-windows");
+        Add("Daybreak tray", "daybreak-tray");
+        Add("Notifications", "notifications");
+        Add("Windows system tray", "system-tray");
         Add("Switch workspace or work profile", "switch-work");
         Add("Search files", "files");
         Add("Daybreak Files", "daybreak-files");
@@ -204,6 +213,9 @@ internal sealed partial class CommandBar : Window
         Add(Right ? "Move to left edge" : "Move to right edge", Right ? "left" : "right");
         menu.Items.Add(new Separator());
         Add("Daybreak settings", "settings");
+        var ownTaskbar = new MenuItem { Header = "Show Daybreak bottom taskbar" };
+        ownTaskbar.Click += (_, _) => Queue("toggle-taskbar");
+        menu.Items.Add(ownTaskbar);
         var taskbar = new MenuItem { Header = "Auto-hide Windows taskbar" };
         ToolTipService.SetShowOnDisabled(taskbar, true);
         taskbar.Click += (_, _) =>
@@ -216,6 +228,7 @@ internal sealed partial class CommandBar : Window
         Add("Quit Daybreak", "exit");
         menu.Opened += (_, _) =>
         {
+            ownTaskbar.IsChecked = HasTaskbar;
             taskbar.IsChecked = _profile.AutoHideWindowsTaskbar;
             var status = ReadTaskbar?.Invoke() ?? new TaskbarStatus(null, TaskbarEdge.Unknown);
             taskbar.Header = status.MenuText(taskbar.IsChecked);
@@ -236,21 +249,24 @@ internal sealed partial class CommandBar : Window
     internal void Update(Profile profile, PulseSnapshot snapshot, double?[] readings, DateTime now)
     {
         if (_closing) return;
-        if (profile.PulsePrivate != _profile.PulsePrivate ||
+        if (profile.PulsePrivate != _profile.PulsePrivate || profile.PrivateWindows != _profile.PrivateWindows ||
             !ReferenceEquals(profile.PulseThreads, _profile.PulseThreads)) ClosePanel();
         bool reconfigure = profile.ShowRunningApps != _profile.ShowRunningApps ||
             profile.PrivateWindows != _profile.PrivateWindows || profile.WindowShortcut != _profile.WindowShortcut;
+        bool resize = profile.ShowTaskbar != _profile.ShowTaskbar;
         _profile = profile;
         _snapshot = snapshot;
         _strip.Update(profile, snapshot, readings, now);
         if (_shown) _strip.KeyboardStatus(OnScreenKeyboard.IsVisible());
         _panel?.Update(snapshot);
         if (reconfigure) ConfigureSwitching();
+        if (resize) { _deskTray?.Close(); SyncTaskbar(); }
+        _taskbar?.SetClock(now);
     }
 
     internal void RefreshPlacement()
     {
-        if (!_closing) _shell.RequestRefresh();
+        if (!_closing) { _shell.RequestRefresh(); RefreshTaskbarPlacement(); }
     }
 
     private void DelayHide()
@@ -334,6 +350,7 @@ internal sealed partial class CommandBar : Window
 
     internal void ClosePanel()
     {
+        _deskTray?.Close();
         _panel?.Close();
         _switcher?.Close();
     }
@@ -353,6 +370,8 @@ internal sealed partial class CommandBar : Window
         if (ContextMenu != null) ContextMenu.IsOpen = false;
         if (_more != null) _more.IsOpen = false;
         ClosePanel();
+        _deskTray?.Dispose();
+        ReleaseTaskbar();
         StopSwitching();
         if (_source is { IsDisposed: false })
         {

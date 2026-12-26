@@ -73,7 +73,7 @@ public partial class App
         }
         var bar = _bar;
         bar?.ClosePanel();
-        var window = new Launcher(_profile, _allAgents, Dispatch, _registeredShortcut, () => bar?.IsMouseOver == true);
+        var window = new Launcher(_profile, _allAgents, Dispatch, _registeredShortcut, () => bar?.PointerOverBars == true);
         window.AgentFocus = _focus;
         window.Work = _work;
         window.Activity = _activity;
@@ -86,7 +86,11 @@ public partial class App
         window.UpdateAttention(_attention);
         window.FocusChanged = PresentAgents;
         window.InitialSave = saveWorkspace;
-        window.Restored = message => _tray?.ShowBalloonTip(4000, "Daybreak Workspaces", message, Forms.ToolTipIcon.Info);
+        window.Restored = message =>
+        {
+            if (_bar != null) _notices.Post("workspace", "Workspace restore", "Restore finished. Check your windows and work profile.", "switch-work");
+            else _tray?.ShowBalloonTip(4000, "Daybreak Workspaces", message, Forms.ToolTipIcon.Info);
+        };
         _start = window;
         window.Closed += (_, _) =>
         {

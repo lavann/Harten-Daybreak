@@ -29,6 +29,7 @@
     <Compile Include="../Services/PulseSize.cs" Link="PulseSize.cs" />
     <Compile Include="../Services/Signals.cs" Link="Signals.cs" />
     <Compile Include="../Services/ControlSystem.cs" Link="ControlSystem.cs" />
+    <Compile Include="../Services/DaybreakNotifications.cs" Link="DaybreakNotifications.cs" />
     <Compile Include="../Services/ShellCalculator.cs" Link="ShellCalculator.cs" />
     <Compile Include="../Services/ShellRecovery.cs" Link="ShellRecovery.cs" />
     <Compile Include="../Services/TrialApp.cs" Link="TrialApp.cs" />

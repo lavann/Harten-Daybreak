@@ -19,6 +19,7 @@ internal sealed partial class FilesWindow
     private Transfer? _pending;
     private Action<string>? _accept;
     private int _dialog;
+    internal event Action<string, string>? OperationFinished;
 
     private static SearchFile Entry(FileItem item) =>
         new(Path.GetDirectoryName(item.Path)!, item.Path, item.ModifiedUtc, item.Size)
@@ -179,8 +180,18 @@ internal sealed partial class FilesWindow
                     updates.Add(pane.Navigate(result + folder[original.Path.Length..]));
             }
             await Task.WhenAll(updates);
+            string action = transfer?.Move == true ? "moved" : transfer != null ? "copied" :
+                original != null ? "renamed" : "created";
+            OperationFinished?.Invoke("file-" + action, action == "created" ? "New folder created." : $"Item {action} successfully.");
         }
-        catch (Exception ex) when (Expected(ex)) { if (!_closed) ShowNotice(ex.Message); }
+        catch (Exception ex) when (Expected(ex))
+        {
+            if (!_closed)
+            {
+                ShowNotice(ex.Message);
+                OperationFinished?.Invoke("file-error", "A file operation failed. Check Daybreak Files for details.");
+            }
+        }
         finally
         {
             _writing = false;

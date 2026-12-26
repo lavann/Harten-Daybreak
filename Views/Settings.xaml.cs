@@ -45,6 +45,8 @@ internal partial class Settings : Window
         AutomationProperties.SetHelpText(HideWindowsTaskbar, WindowsTaskbarHint.Text);
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
         RunningApps.IsChecked = state.ShowRunningApps;
+        TaskbarEnabled.IsChecked = state.ShowTaskbar;
+        QuietAlerts.IsChecked = state.QuietNotifications;
         WindowKey.IsChecked = state.WindowShortcut;
         TasksKey.IsChecked = state.TaskManagerShortcut;
         HideTitles.IsChecked = state.HideWindowTitles;
@@ -198,6 +200,7 @@ internal partial class Settings : Window
             CommandCentre = CentreMode.IsChecked == true,
             AutoHideWindowsTaskbar = HideWindowsTaskbar.IsChecked == true,
             ShowRunningApps = RunningApps.IsChecked == true, WindowShortcut = WindowKey.IsChecked == true,
+            ShowTaskbar = TaskbarEnabled.IsChecked == true, QuietNotifications = QuietAlerts.IsChecked == true,
             HideWindowTitles = HideTitles.IsChecked == true,
             AttentionWidget = AlwaysShow.IsChecked == true ? "Always" : SidebarOnly.IsChecked == true ? "Off" : "WhenNeeded",
             BarAutoHide = BarAutoHide.IsChecked == true, BarRight = BarRight.IsChecked == true,

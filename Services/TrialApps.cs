@@ -189,6 +189,14 @@ internal sealed class TrialApps : IDisposable
     // VM assertions use native ownership, job membership and a hit test, not
     // the indication drawn on the dock.
     internal int ProcessId(string key) => _running.TryGetValue(key, out var app) ? app.Process.Id : 0;
+    internal bool CheckMaximised(string key, bool request = false)
+    {
+        if (!ShellTrial.Hosted || !_running.TryGetValue(key, out var app) || !CanAct(app)) return false;
+        if (request) ShowWindowAsync(app.Window, 3); // SW_MAXIMIZE
+        return IsZoomed(app.Window);
+    }
+
+    [DllImport("user32.dll")] private static extern bool IsZoomed(nint window);
     internal int Check(string key, bool minimised = false)
     {
         if (!_running.TryGetValue(key, out var app) || !CanAct(app)) return 2;

@@ -30,6 +30,8 @@ internal sealed record Profile
     public bool AutoHideWindowsTaskbar { get; init; }
     public bool BarRight { get; init; }
     public bool ShowRunningApps { get; init; } = true;
+    public bool ShowTaskbar { get; init; }
+    public bool QuietNotifications { get; init; }
     public bool WindowShortcut { get; init; } = true;
     public bool HideWindowTitles { get; init; }
     internal bool PrivateWindows => PulsePrivate || HideWindowTitles;

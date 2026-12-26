@@ -131,7 +131,7 @@ internal sealed class RunningApps : DockPanel
         if (GroupCount != previous) OccupancyChanged?.Invoke();
     }
 
-    private sealed class AppButton
+    internal sealed class AppButton
     {
         internal Button Control { get; } = Flat();
         private readonly Border _marker = new() { Width = 3, CornerRadius = new CornerRadius(2) };
@@ -173,15 +173,19 @@ internal sealed class RunningApps : DockPanel
             _group.Windows.Zip(next.Windows).All(pair => pair.First.Handle == pair.Second.Handle &&
                 pair.First.ProcessId == pair.Second.ProcessId && pair.First.Info.SessionKey == pair.Second.Info.SessionKey);
 
-        internal void Show(SwitchGroup group, ImageSource? image, bool right)
+        internal void Show(SwitchGroup group, ImageSource? image, bool right, bool horizontal = false)
         {
             _group = group;
             bool multiple = group.Windows.Count > 1;
             var first = group.Windows[0];
             bool minimized = group.Windows.All(w => w.Info.State == "Minimized");
             Control.Background = group.Active ? Theme.BarAlt : Brushes.Transparent;
-            _marker.HorizontalAlignment = right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            _marker.Height = group.Active ? 23 : minimized ? 5 : 9;
+            double length = group.Active ? 23 : minimized ? 5 : 9;
+            _marker.HorizontalAlignment = horizontal ? HorizontalAlignment.Center :
+                right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+            _marker.VerticalAlignment = horizontal ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
+            _marker.Width = horizontal ? length : 3;
+            _marker.Height = horizontal ? 3 : length;
             _marker.Background = group.Active ? Theme.BarAccent : Theme.BarMuted;
             _marker.Opacity = group.Active ? 1 : minimized ? .45 : .75;
             _icon.Source = image;

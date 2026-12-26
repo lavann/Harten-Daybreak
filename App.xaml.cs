@@ -38,6 +38,7 @@ public partial class App : Application
         if (_files == null)
         {
             var window = new FilesWindow(false, folder) { InitialSelection = selected };
+            window.OperationFinished += (key, text) => _notices.Post(key, "Daybreak Files", text, "daybreak-files");
             _files = window;
             window.Closed += (_, _) => _files = null;
             window.Show();
@@ -131,6 +132,7 @@ public partial class App : Application
         }
 
         CreateBoard();
+        _notices.Quiet = _profile.QuietNotifications;
         _work.Changed = WorkChanged;
         _activity.Changed = UpdateWorkIndicator;
         _board.ShowProfile(_profile, false);
@@ -266,6 +268,8 @@ public partial class App : Application
         Add("Daybreak Task Manager", "tasks");
         _tasksMenuItem = (Forms.ToolStripMenuItem)menu.Items[1]!;
         Add("Control Centre", "controls");
+        Add("Daybreak tray", "daybreak-tray");
+        Add("Notifications", "notifications");
         Add("Daybreak Shell preview", "shell-preview");
         Add("Project Centre", "project-centre");
         Add("Search files", "files");
@@ -337,6 +341,13 @@ public partial class App : Application
                         _tasks.Show();
                     }
                     _tasks?.BringForward();
+                    break;
+                case "toggle-taskbar":
+                    Commit(_profile with { ShowTaskbar = !_profile.ShowTaskbar });
+                    break;
+                case "daybreak-tray": case "notifications":
+                    if (_bar == null) OpenClassicTray(key == "notifications");
+                    else _bar.ShowTray(key == "notifications");
                     break;
                 case "windows-taskbar-on": case "windows-taskbar-off":
                     SetWindowsTaskbar(key == "windows-taskbar-on");
@@ -506,7 +517,11 @@ public partial class App : Application
         }
         bool shortcutChanged = next.StartShortcut != _profile.StartShortcut ||
             next.TaskManagerShortcut != _profile.TaskManagerShortcut;
+        if (next.PrivateWindows != _profile.PrivateWindows || next.PulsePrivate != _profile.PulsePrivate)
+            DisposeClassicTray();
         _profile = next;
+        _notices.Quiet = next.QuietNotifications;
+        if (repaint || next.CommandCentre != (_bar != null)) DisposeClassicTray();
         if (next.PulsePrivate) _fileSearch.Clear();
         if (shortcutChanged) ConfigureStartShortcut();
         if (repaint)
@@ -667,6 +682,7 @@ public partial class App : Application
     {
         _terminating = true;
         _fileSearch.Dispose();
+        DisposeClassicTray();
         _work.Shutdown();
         UnregisterStartShortcut();
         ReleaseBar();

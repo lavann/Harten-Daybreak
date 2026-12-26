@@ -24,6 +24,8 @@ internal sealed class CommandStrip : Grid
     private readonly Button _start, _work, _pulse, _inbox, _codex, _reminders, _notes, _pin, _usage, _clock, _keyboard;
     private readonly TextBlock _startLabel = Text("Start", 11, Theme.BarInk);
     private readonly Button _more;
+    internal Button TrayAnchor { get; }
+    private readonly TextBlock _unread = Text("", 11, Theme.BarAccent);
     private readonly Path _keyboardGlyph = Icon(
         "M3,5 H21 Q23,5 23,7 V17 Q23,19 21,19 H3 Q1,19 1,17 V7 Q1,5 3,5 Z " +
         "M5,9 h.2 M8.5,9 h.2 M12,9 h.2 M15.5,9 h.2 M19,9 h.2 " +
@@ -156,8 +158,10 @@ internal sealed class CommandStrip : Grid
         _usage = Add(_bottom, "tasks", "Open Daybreak Task Manager", new Grid { Children = { _meters, _taskGlyph } });
         Divide(_bottom);
         _keyboard = AddIcon(_bottom, "osk", "Show Windows On-Screen Keyboard", _keyboardGlyph);
-        AddIcon(_bottom, "system-tray", "Focus Windows system tray · Win+B",
-            Icon("M5,15 L12,8 19,15", Theme.BarInk, 20));
+        var tray = new StackPanel { Orientation = Orientation.Horizontal };
+        tray.Children.Add(Icon("M5,15 L12,8 19,15", Theme.BarInk, 20));
+        tray.Children.Add(_unread);
+        TrayAnchor = AddIcon(_bottom, "system-tray", "Daybreak tray and notifications", tray);
         AddIcon(_bottom, "controls", "Control Centre · Audio, brightness, network and power",
             Icon("M6,3 V7 M6,13 V21 M18,3 V12 M18,18 V21 M3,10 A3,3 0 1 0 9,10 A3,3 0 1 0 3,10 M15,15 A3,3 0 1 0 21,15 A3,3 0 1 0 15,15", Theme.BarAccent));
         AddIcon(_bottom, "network", "Network settings",
@@ -276,6 +280,12 @@ internal sealed class CommandStrip : Grid
 
     internal bool OverKeyboard => _keyboard.IsMouseOver;
 
+    internal void SetUnread(int count)
+    {
+        _unread.Text = count == 0 ? "" : count.ToString(CultureInfo.InvariantCulture);
+        Describe(TrayAnchor, $"Daybreak tray and notifications · {count} unread");
+    }
+
     internal void KeyboardStatus(bool visible)
     {
         _keyboardGlyph.Stroke = visible ? Theme.BarAccent : Theme.BarInk;
@@ -307,7 +317,7 @@ internal sealed class CommandStrip : Grid
                 IsEnabled = button.IsEnabled,
                 MinHeight = SidebarLayout.Minimum
             };
-            item.Click += (_, _) => InvokeCommand?.Invoke(command);
+            item.Click += (_, _) => InvokeCommand?.Invoke(command == "system-tray" ? "daybreak-tray" : command);
             menu.Items.Add(item);
         }
         return menu;
@@ -376,7 +386,7 @@ internal sealed class CommandStrip : Grid
         ToolTipService.SetInitialShowDelay(button, 350);
         ToolTipService.SetShowOnDisabled(button, true);
         Describe(button, hint);
-        button.Click += (_, _) => InvokeCommand?.Invoke(command);
+        button.Click += (_, _) => InvokeCommand?.Invoke(command == "system-tray" ? "daybreak-tray" : command);
         panel.Children.Add(button);
         return button;
     }

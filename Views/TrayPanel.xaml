@@ -1,0 +1,133 @@
+<Window x:Class="Daybreak.TrayPanel" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Daybreak tray" Width="394" Height="518" WindowStyle="None" ResizeMode="NoResize"
+ Topmost="True" ShowInTaskbar="False" WindowStartupLocation="Manual" FontFamily="Segoe UI" FontSize="14"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" Background="{DynamicResource DbSurface}"
+ Foreground="{DynamicResource DbInk}" BorderThickness="1" BorderBrush="{DynamicResource DbLine}"
+ KeyboardNavigation.TabNavigation="Cycle" PreviewKeyDown="HandleKeys">
+ <Window.Resources>
+  <Style TargetType="Button" x:Key="Action" BasedOn="{StaticResource Pill}">
+   <Setter Property="Height" Value="36"/>
+   <Setter Property="MinWidth" Value="36"/>
+   <Setter Property="Padding" Value="11,0"/>
+   <Setter Property="HorizontalContentAlignment" Value="Center"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style TargetType="Button" x:Key="Glyph" BasedOn="{StaticResource Action}">
+   <Setter Property="Width" Value="36"/>
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="FontWeight" Value="Normal"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip, RelativeSource={RelativeSource Self}}"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Detail">
+   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style TargetType="Border" x:Key="Block">
+   <Setter Property="Background" Value="{DynamicResource DbCard}"/>
+   <Setter Property="CornerRadius" Value="12"/>
+   <Setter Property="Padding" Value="12"/>
+   <Setter Property="Margin" Value="0,0,0,8"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Symbol">
+   <Setter Property="FontSize" Value="18"/>
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbAccent}"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Margin="14">
+  <DockPanel DockPanel.Dock="Top" Margin="2,0,0,12">
+   <Button DockPanel.Dock="Right" Name="DismissButton" Click="DismissClick" Style="{StaticResource Glyph}" Content="&#xE711;" ToolTip="Close (Esc)" Background="Transparent"/>
+   <Button DockPanel.Dock="Right" Name="QuietButton" Click="ToggleQuiet" Style="{StaticResource Glyph}" Margin="0,0,5,0" Content="&#xE708;" ToolTip="Quiet mode"/>
+   <TextBlock Text="Daybreak" FontSize="19" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   <TextBlock Name="Today" Style="{StaticResource Detail}" Margin="10,3,0,0"/>
+  </DockPanel>
+  <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="4*"/><ColumnDefinition Width="5*"/></Grid.ColumnDefinitions>
+   <Button Style="{StaticResource Action}" Name="SystemPage" Content="System tray" Margin="0,0,3,0" Click="SystemClick"/>
+   <Button Style="{StaticResource Action}" Name="AlertPage" Grid.Column="1" Margin="3,0,0,0" Click="AlertClick">
+    <StackPanel Orientation="Horizontal">
+     <TextBlock Text="Notifications" VerticalAlignment="Center"/>
+     <TextBlock Name="Count" Margin="6,0,0,0" VerticalAlignment="Center"/>
+    </StackPanel>
+   </Button>
+  </Grid>
+  <TextBlock DockPanel.Dock="Bottom" Name="Feedback" TextWrapping="Wrap" FontSize="12" Margin="2,6,2,0" Foreground="{DynamicResource DbMuted}" AutomationProperties.LiveSetting="Polite"/>
+  <Grid>
+   <ScrollViewer Name="SystemPane" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PanningMode="VerticalOnly">
+    <StackPanel>
+     <Border Style="{StaticResource Block}">
+      <StackPanel>
+       <DockPanel>
+        <Button Style="{StaticResource Glyph}" DockPanel.Dock="Right" Name="RefreshButton" Click="RefreshClick" Content="&#xE72C;" ToolTip="Refresh system status" Background="Transparent"/>
+        <TextBlock Style="{StaticResource Symbol}" Text="&#xE774;" Margin="0,0,11,0"/>
+        <StackPanel VerticalAlignment="Center">
+         <TextBlock Name="Network" FontWeight="SemiBold" Text="Network" TextTrimming="CharacterEllipsis"/>
+         <TextBlock Name="Battery" Style="{StaticResource Detail}" Text="Checking power…"/>
+        </StackPanel>
+       </DockPanel>
+       <Border Height="1" Background="{DynamicResource DbLine}" Margin="0,11"/>
+       <DockPanel>
+        <Button Style="{StaticResource Glyph}" Name="MuteButton" Click="MuteClick" Content="&#xE767;" ToolTip="Mute" Margin="0,0,10,0"/>
+        <Button Style="{StaticResource Glyph}" DockPanel.Dock="Right" Name="Louder" Click="LouderClick" Content="&#xE710;" ToolTip="Increase volume"/>
+        <Button Style="{StaticResource Glyph}" DockPanel.Dock="Right" Name="Softer" Click="SofterClick" Content="&#xE738;" ToolTip="Decrease volume" Margin="0,0,5,0"/>
+        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+         <TextBlock Name="Sound" Text="Checking audio…" TextTrimming="CharacterEllipsis" FontSize="13"/>
+         <Grid Height="4" Margin="0,7,0,0">
+          <Border Background="{DynamicResource DbLine}" CornerRadius="2"/>
+          <Border Name="SoundBar" Background="{DynamicResource DbAccent}" CornerRadius="2"/>
+         </Grid>
+        </StackPanel>
+       </DockPanel>
+       <DockPanel Name="LightRow" Margin="0,9,0,0" Visibility="Collapsed">
+        <TextBlock Style="{StaticResource Symbol}" Text="&#xE706;" Width="36" TextAlignment="Center" Margin="0,0,10,0"/>
+        <Button Style="{StaticResource Glyph}" DockPanel.Dock="Right" Name="Brighter" Click="BrighterClick" Content="&#xE710;" ToolTip="Increase brightness"/>
+        <Button Style="{StaticResource Glyph}" DockPanel.Dock="Right" Name="Dimmer" Click="DimmerClick" Content="&#xE738;" ToolTip="Decrease brightness" Margin="0,0,5,0"/>
+        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+         <TextBlock Name="Light" FontSize="13"/>
+         <Grid Height="4" Margin="0,7,0,0">
+          <Border Background="{DynamicResource DbLine}" CornerRadius="2"/>
+          <Border Name="LightBar" Background="{DynamicResource DbPositive}" CornerRadius="2"/>
+         </Grid>
+        </StackPanel>
+       </DockPanel>
+      </StackPanel>
+     </Border>
+     <TextBlock Name="AppsTitle" Text="Tray apps" Style="{StaticResource Detail}" Margin="3,3,0,6" FontWeight="SemiBold"/>
+     <UniformGrid Name="Links" Columns="3"/>
+     <StackPanel Name="ExplorerLinks" Margin="0,6,0,0">
+      <UniformGrid Columns="2">
+       <Button Style="{StaticResource Action}" Name="IconsButton" Click="IconsClick" Content="Show Windows icons" Margin="0,0,3,0"/>
+       <Button Style="{StaticResource Action}" Name="WindowsButton" Click="WindowsClick" Content="Windows tray  ↗" Margin="3,0,0,0"/>
+      </UniformGrid>
+      <StackPanel Name="Icons" Margin="0,6,0,0"/>
+     </StackPanel>
+    </StackPanel>
+   </ScrollViewer>
+   <DockPanel Name="AlertPane" Visibility="Collapsed">
+    <DockPanel Name="ReadActions" DockPanel.Dock="Top" Margin="0,0,0,8">
+     <Button DockPanel.Dock="Right" Name="ClearButton" Style="{StaticResource Action}" Content="Clear all" Click="ClearClick"/>
+     <Button DockPanel.Dock="Right" Name="ReadButton" Style="{StaticResource Action}" Content="Mark all read" Margin="0,0,6,0" Click="ReadClick"/>
+     <TextBlock Name="Unread" Style="{StaticResource Detail}" Margin="3,0,0,0"/>
+    </DockPanel>
+    <Grid>
+     <ScrollViewer Name="AlertScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False" PanningMode="VerticalOnly">
+      <StackPanel Name="Alerts"/>
+     </ScrollViewer>
+     <StackPanel Name="AllClear" VerticalAlignment="Center" Margin="12,0">
+      <TextBlock Name="CheckGlyph" Text="&#xE73E;" Style="{StaticResource Symbol}" FontSize="31" HorizontalAlignment="Center"/>
+      <TextBlock Text="All caught up" FontSize="17" FontWeight="SemiBold" TextAlignment="Center" Margin="0,9,0,5"/>
+      <TextBlock Name="AllClearDetail" Style="{StaticResource Detail}" TextWrapping="Wrap" TextAlignment="Center"/>
+     </StackPanel>
+    </Grid>
+   </DockPanel>
+  </Grid>
+ </DockPanel>
+</Window>

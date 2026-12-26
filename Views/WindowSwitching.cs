@@ -23,26 +23,34 @@ internal sealed partial class CommandBar
     private nint _lastExternal;
     private long _lastScan;
     private int _generation;
+    private bool ShowAppLists => _shown || HasTaskbar;
+
+    private void PresentRunningApps()
+    {
+        _strip.Apps.Update(_groups, _images.Get, Right, _switchKeyRegistered, _unavailable);
+        _taskbar?.UpdateApps(_profile.ShowRunningApps, _groups, _images.Get, _switchKeyRegistered, _unavailable);
+    }
 
     private void ConfigureSwitching()
     {
         StopSwitching();
         if (!_profile.ShowRunningApps || _closing || _source == null) return;
         _switchKeyRegistered = _profile.WindowShortcut && RegisterHotKey(_source.Handle, SwitchKey, 0x4003, 0x57);
-        _strip.Apps.Update([], _images.Get, Right, _switchKeyRegistered);
+        PresentRunningApps();
         _appTimer.Tick += CheckWindows;
-        if (_shown) ResumeSwitching();
+        if (ShowAppLists) ResumeSwitching();
     }
 
     private void ResumeSwitching()
     {
-        if (!_profile.ShowRunningApps || _closing) return;
+        if (!_profile.ShowRunningApps || _closing || _appTimer.IsEnabled) return;
         _appTimer.Start();
         RefreshRunningApps();
     }
 
     private void SuspendSwitching()
     {
+        if (HasTaskbar) return;
         _appTimer.Stop();
         _generation++;
         // Preserve the order, never the visible labels or stale click targets.
@@ -57,7 +65,7 @@ internal sealed partial class CommandBar
             }).ToArray();
         _groups = [];
         _lastScan = 0;
-        _strip.Apps.Update([], _images.Get, Right, _switchKeyRegistered);
+        PresentRunningApps();
     }
 
     private void StopSwitching()
@@ -75,7 +83,7 @@ internal sealed partial class CommandBar
         _lastScan = 0;
         _lastExternal = 0;
         _unavailable = false;
-        _strip.Apps.Update([], _images.Get, Right, false);
+        PresentRunningApps();
     }
 
     // Remember the focused app while the user interacts with Daybreak itself.
@@ -93,16 +101,16 @@ internal sealed partial class CommandBar
 
     private void CheckWindows(object? sender, EventArgs e)
     {
-        if (!_shown || _closing || _activating || _capturing || !_profile.ShowRunningApps) return;
+        if (!ShowAppLists || _closing || _activating || _capturing || !_profile.ShowRunningApps) return;
         nint previous = _lastExternal;
-        int interval = _switcher != null || IsMouseOver ? 1000 : 3000;
+        int interval = _switcher != null || IsMouseOver || TaskbarHovered ? 1000 : 3000;
         if (ExternalWindow() != previous || Environment.TickCount64 - _lastScan >= interval)
             RefreshRunningApps();
     }
 
     private async void RefreshRunningApps()
     {
-        if (!_shown || _closing || _capturing || !_profile.ShowRunningApps) return;
+        if (!ShowAppLists || _closing || _capturing || !_profile.ShowRunningApps) return;
         int generation = _generation;
         bool privacy = _profile.PrivateWindows;
         nint foreground = ExternalWindow();
@@ -116,7 +124,7 @@ internal sealed partial class CommandBar
                 var apps = SwitchList.Build(WorkspaceWindows.CaptureForSwitching(privacy), foreground, privacy, old);
                 return (Groups: apps, Images: SwitchIcons.Capture(apps, icons));
             });
-            if (_closing || generation != _generation || !_shown) return;
+            if (_closing || generation != _generation || !ShowAppLists) return;
             _unavailable = false;
             _groups = next.Groups;
             _hiddenOrder = [];
@@ -135,7 +143,7 @@ internal sealed partial class CommandBar
             if (generation != _generation) _lastScan = 0;
         }
         _lastScan = Environment.TickCount64;
-        _strip.Apps.Update(_groups, _images.Get, Right, _switchKeyRegistered, _unavailable);
+        PresentRunningApps();
         _switcher?.Update(_groups, foreground, _unavailable);
     }
 
@@ -143,6 +151,7 @@ internal sealed partial class CommandBar
     {
         if (_closing || !_profile.ShowRunningApps || !IsEnabled || _activating ||
             AllowPanelOpening?.Invoke() == false) return;
+        _deskTray?.Close();
         _panel?.Close();
         if (group?.Windows.Count == 1)
         {
@@ -177,7 +186,7 @@ internal sealed partial class CommandBar
         };
         panel.Deactivated += (_, _) => Dispatcher.InvokeAsync(() =>
         {
-            if (_switcher == panel && !_activating && !panel.IsActive && !IsMouseOver && ContextMenu?.IsOpen != true)
+            if (_switcher == panel && !_activating && !panel.IsActive && !IsMouseOver && !TaskbarHovered && ContextMenu?.IsOpen != true)
                 panel.Close();
         }, DispatcherPriority.Background);
         PositionSwitcher(panel);
@@ -215,8 +224,9 @@ internal sealed partial class CommandBar
         }
         else
         {
-            if (_switcher is { IsActive: false } && !IsMouseOver) _switcher.Close();
-            if (_switcher == null && WorkspaceWindows.Foreground == _source?.Handle) ShowSwitcher(null);
+            if (_switcher is { IsActive: false } && !IsMouseOver && !TaskbarHovered) _switcher.Close();
+            if (_switcher == null && (WorkspaceWindows.Foreground == _source?.Handle || _taskbar?.IsActive == true))
+                ShowSwitcher(null);
             _switcher?.Notice("Windows couldn’t bring this window forward. Try Alt+Tab.");
         }
         RefreshRunningApps();

@@ -90,12 +90,20 @@ public partial class App
             return;
         }
         ReleaseBar();
+        DisposeClassicTray();
         try
         {
             var bar = new CommandBar(_profile, _snapshot, Dispatch);
             _bar = bar;
             UpdateWorkIndicator();
             bar.ReadTaskbar = () => _taskbarSession.Status;
+            bar.AttachTray(_notices, SaveQuiet);
+            bar.TaskbarFailed += () => Dispatcher.InvokeAsync(() =>
+            {
+                if (_terminating || _bar != bar || !_profile.ShowTaskbar) return;
+                Commit(_profile with { ShowTaskbar = false });
+                _notices.Post("taskbar-error", "Bottom taskbar unavailable", "Windows couldn’t reserve this edge. The sidebar is still available.", "settings");
+            });
             bar.ShowAllAgents = ShowAllAgents;
             bar.UpdateAttention(_attention);
             bar.SetStartShortcut(_registeredShortcut);

@@ -100,6 +100,9 @@ public partial class App
         _bar?.RefreshPlacement();
     }
 
-    private void TaskbarWarning(string message) =>
-        _tray?.ShowBalloonTip(7500, "Windows taskbar", message, Forms.ToolTipIcon.Warning);
+    private void TaskbarWarning(string message)
+    {
+        if (_bar != null) _notices.Post("taskbar", "Windows taskbar", message, "settings");
+        else _tray?.ShowBalloonTip(7500, "Windows taskbar", message, Forms.ToolTipIcon.Warning);
+    }
 }

@@ -13,7 +13,10 @@ namespace Daybreak;
 internal sealed partial class ShellHome
 {
     private sealed record AppControls(Button Start, Button Dock, TextBlock Label, TextBlock Status,
-        Border Mark, MenuItem Close, string Description);
+        Border Mark, MenuItem Close, string Description)
+    {
+        internal bool Ready;
+    }
 
     private readonly Dictionary<string, AppControls> _appButtons = new(StringComparer.Ordinal);
     private TrialApps? _apps;
@@ -39,8 +42,10 @@ internal sealed partial class ShellHome
         AppDockItems.Visibility = AppMenuItems.Visibility = _appButtons.Count > 0
             ? Visibility.Visible : Visibility.Collapsed;
         HomeButton.TabIndex = Keys.Length + _appButtons.Count + 1;
-        MetricsButton.TabIndex = HomeButton.TabIndex + 1;
-        ReturnButton.TabIndex = HomeButton.TabIndex + 2;
+        TrayButton.TabIndex = HomeButton.TabIndex + 1;
+        NotificationsButton.TabIndex = HomeButton.TabIndex + 2;
+        MetricsButton.TabIndex = HomeButton.TabIndex + 3;
+        ReturnButton.TabIndex = HomeButton.TabIndex + 4;
         HomeButton.ToolTip = "Minimise all tools and apps";
         AutomationProperties.SetName(HomeButton, "Minimise all tools and apps");
         SwitchHint.Text = "Ctrl+Tab in Daybreak switches tools and apps";
@@ -64,28 +69,14 @@ internal sealed partial class ShellHome
     // application. Move only our own backdrop, without claiming input focus.
     private void LowerDesktop(object? sender, EventArgs args)
     {
-        if (!_closing && HasVisibleApp)
-            SetWindowPos(new WindowInteropHelper(this).Handle, 1, 0, 0, 0, 0, 0x13); // HWND_BOTTOM, NOSIZE | NOMOVE | NOACTIVATE
+        if (_closing || !HasVisibleApp) return;
+        SetWindowPos(new WindowInteropHelper(this).Handle, 1, 0, 0, 0, 0, 0x13); // HWND_BOTTOM, NOSIZE | NOMOVE | NOACTIVATE
+        if (TaskbarHandle != 0)
+            SetWindowPos(TaskbarHandle, -1, 0, 0, 0, 0, 0x213); // HWND_TOPMOST, also NOOWNERZORDER
     }
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
-
-    private void AdaptDock(double width)
-    {
-        // Compress padding last so even nine buttons fit on a 480 DIP console.
-        bool compact = width < 540 && _appButtons.Count == 3;
-        foreach (var button in DockRow.Children.OfType<Button>().Concat(_appButtons.Values.Select(item => item.Dock)))
-            button.Padding = new Thickness(compact ? 9 : 13, 0, compact ? 9 : 13, 0);
-        StartLabel.Visibility = width < 590 && _appButtons.Count >= 2 ? Visibility.Collapsed : Visibility.Visible;
-        bool allLabels = width >= 700 + 165 * _appButtons.Count;
-        NoteLabel.Visibility = CalcLabel.Visibility = MonitorLabel.Visibility = FilesLabel.Visibility =
-            allLabels ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var controls in _appButtons.Values)
-            controls.Label.Visibility = width >= 460 + 165 * _appButtons.Count
-                ? Visibility.Visible : Visibility.Collapsed;
-        Hint.MaxWidth = Math.Max(1, width - 50);
-    }
 
     private AppControls AddApp(TrialApp app, int index)
     {
@@ -166,6 +157,12 @@ internal sealed partial class ShellHome
             bool active = state == TrialAppState.Active;
             bool busy = state is TrialAppState.Starting or TrialAppState.Closing;
             bool open = state != TrialAppState.Closed;
+            if (!busy && open != buttons.Ready)
+            {
+                buttons.Ready = open;
+                PostShellNotice("app-" + app.Key, app.Name + (open ? " opened" : " closed"),
+                    open ? "Available on the taskbar." : "Open again from the taskbar.", app.Key);
+            }
             string status = state switch
             {
                 TrialAppState.Starting => "Opening…",
@@ -214,6 +211,7 @@ internal sealed partial class ShellHome
     private void ShowAppNotice(string text)
     {
         if (_closing) return;
+        PostShellNotice("app-notice", "Windows apps", text);
         _noticeUntil = Environment.TickCount64 + 5000;
         Hint.Text = text;
         Hint.ToolTip = text;

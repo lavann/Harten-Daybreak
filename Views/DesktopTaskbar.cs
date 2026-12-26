@@ -1,0 +1,291 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Globalization;
+using System.Linq;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+
+namespace Daybreak;
+
+// A second view of Command Centre's window list. No catalog, timer, shortcut
+// registration or native window scans are owned by the horizontal strip.
+internal sealed class DesktopTaskbar : Window
+{
+    internal const int HeightDip = 52;
+    private const int Slot = 48;
+    private readonly ShellBar _shell;
+    private readonly Dictionary<string, RunningApps.AppButton> _buttons = new(StringComparer.Ordinal);
+    private readonly StackPanel _items = Row();
+    private readonly Grid _lane = new() { ClipToBounds = true };
+    private readonly ScrollViewer _scroll = new()
+    {
+        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+        HorizontalAlignment = HorizontalAlignment.Left, PanningMode = PanningMode.HorizontalOnly, Focusable = false
+    };
+    private readonly TextBlock _brand = Label("Start"), _files = Label("Files"), _count = Label("0");
+    private readonly TextBlock _time = Label("", 14), _date = Label("", 11, Theme.BarMuted);
+    private readonly TextBlock _number = Label("", 10, Theme.Bar);
+    private readonly Border _badge;
+    private readonly Button _picker, _back, _forward, _tray, _bell, _clock;
+    private readonly StackPanel _sensors = Row();
+    private string? _active;
+    private bool _released;
+
+    internal event Action<string, Button?>? Command;
+    internal event Action<SwitchGroup?>? Selected;
+    internal event Action? Failed;
+    internal event Action? PlacementChanged;
+    internal bool Reserved => _shell.IsRegistered;
+
+    internal DesktopTaskbar()
+    {
+        Title = "Taskbar · Harten Daybreak";
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        ShowActivated = ShowInTaskbar = false;
+        Topmost = true;
+        Height = HeightDip;
+        FontFamily = new FontFamily("Segoe UI");
+        Background = Theme.Bar;
+        Foreground = Theme.BarInk;
+        UseLayoutRounding = true;
+        var root = new DockPanel { Margin = new Thickness(7, 0, 7, 0) };
+        Content = new Border
+        {
+            BorderBrush = Theme.BarAlt, BorderThickness = new Thickness(0, 1, 0, 0), Child = root
+        };
+        var left = Row();
+        var right = Row();
+        DockPanel.SetDock(right, Dock.Right);
+        root.Children.Add(left);
+        root.Children.Add(right);
+        root.Children.Add(_lane);
+
+        using var asset = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
+        var logo = new Image
+        {
+            Width = 28, Height = 28, Source = new IconBitmapDecoder(asset, BitmapCreateOptions.None,
+                BitmapCacheOption.OnLoad).Frames.MaxBy(image => image.PixelWidth)
+        };
+        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
+        _brand.Margin = _files.Margin = new Thickness(8, 0, 1, 0);
+        left.Children.Add(ActionButton(Row(logo, _brand), "Daybreak Start", "search"));
+        left.Children.Add(ActionButton(Row(Glyph("\uE8B7", Theme.BarWarm), _files), "Daybreak Files", "daybreak-files"));
+        _count.Margin = new Thickness(6, 0, 0, 0);
+        _picker = ActionButton(Row(Glyph("\uE7C4", Theme.BarAccent), _count), "Open windows");
+        _picker.Click += (_, _) => Selected?.Invoke(null);
+        _picker.Background = Theme.BarAlt;
+        left.Children.Add(_picker);
+
+        _scroll.Content = _items;
+        AutomationProperties.SetName(_scroll, "Running applications");
+        _back = ActionButton(Glyph("\uE76B", Theme.BarMuted, 15), "Previous applications");
+        _forward = ActionButton(Glyph("\uE76C", Theme.BarMuted, 15), "Next applications");
+        _back.HorizontalAlignment = HorizontalAlignment.Left;
+        _forward.HorizontalAlignment = HorizontalAlignment.Right;
+        _back.Click += (_, _) => _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset - Slot);
+        _forward.Click += (_, _) => _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset + Slot);
+        _scroll.PreviewMouseWheel += (_, e) =>
+        {
+            if (_scroll.ScrollableWidth <= 0) return;
+            _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset - Math.Sign(e.Delta) * Slot);
+            e.Handled = true;
+        };
+        _scroll.ScrollChanged += (_, _) =>
+        {
+            _back.IsEnabled = _scroll.HorizontalOffset > .5;
+            _forward.IsEnabled = _scroll.ScrollableWidth - _scroll.HorizontalOffset > .5;
+        };
+        _lane.Children.Add(_scroll);
+        _lane.Children.Add(_back);
+        _lane.Children.Add(_forward);
+        _lane.SizeChanged += (_, _) => ArrangeLane();
+
+        _sensors.Children.Add(Glyph("\uE774", Theme.BarInk, 17));
+        _sensors.Children.Add(Glyph("\uE767", Theme.BarInk, 17));
+        _tray = ActionButton(Row(Glyph("\uE70E", Theme.BarInk, 14), _sensors), "Daybreak tray", "daybreak-tray");
+        right.Children.Add(_tray);
+        _badge = new Border
+        {
+            Child = _number, Background = Theme.BarAccent, CornerRadius = new CornerRadius(8),
+            MinWidth = 16, Height = 16, Padding = new Thickness(3, 0, 3, 0),
+            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top
+        };
+        _bell = ActionButton(new Grid
+        {
+            Width = 36, Height = 34, Children = { Glyph("\uEA8F", Theme.BarInk), _badge }
+        }, "Notifications", "notifications");
+        _bell.Padding = new Thickness(2, 0, 2, 0);
+        right.Children.Add(_bell);
+        _clock = ActionButton(new StackPanel { Children = { _time, _date } }, "Date and time settings", "date");
+        right.Children.Add(_clock);
+        SetUnread(0);
+        SetClock(DateTime.Now);
+        var hide = new MenuItem { Header = "Hide Daybreak taskbar" };
+        hide.Click += (_, _) => Command?.Invoke("toggle-taskbar", null);
+        ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { hide } };
+        root.SizeChanged += (_, e) =>
+        {
+            _brand.Visibility = _files.Visibility = e.NewSize.Width >= 630 ? Visibility.Visible : Visibility.Collapsed;
+            _sensors.Visibility = e.NewSize.Width >= 530 ? Visibility.Visible : Visibility.Collapsed;
+            _date.Visibility = e.NewSize.Width >= 400 ? Visibility.Visible : Visibility.Collapsed;
+        };
+        _shell = new ShellBar(this, false, false, HeightDip, bottom: true);
+        _shell.Failed += () => Failed?.Invoke();
+        _shell.PlacementChanged += () => PlacementChanged?.Invoke();
+        Closed += (_, _) => _shell.Dispose();
+    }
+
+    internal void Start()
+    {
+        var area = SystemParameters.WorkArea;
+        Left = area.Left;
+        Top = area.Bottom - HeightDip;
+        Width = area.Width;
+        Show();
+        _shell.Attach();
+    }
+
+    internal void RefreshPlacement() => _shell.RequestRefresh();
+
+    internal void Release()
+    {
+        if (_released) return;
+        _released = true;
+        if (ContextMenu != null) ContextMenu.IsOpen = false;
+        _shell.Dispose();
+        foreach (var button in _buttons.Values) button.Retire();
+        _buttons.Clear();
+        _items.Children.Clear();
+        Close();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (_released) return;
+        e.Cancel = true;
+        Command?.Invoke("toggle-taskbar", null);
+    }
+
+    internal void SetClock(DateTime now)
+    {
+        string time = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        string date = now.ToString("d MMM", CultureInfo.InvariantCulture);
+        if (_time.Text == time && _date.Text == date) return;
+        _time.Text = time;
+        _date.Text = date;
+        Describe(_clock, $"{now:D} · {time} · Date and time settings");
+    }
+
+    internal void SetSystemStatus(string audio, string network, string power) =>
+        Describe(_tray, $"Daybreak tray\nAudio · {audio}\nNetwork · {network}\nPower · {power}");
+
+    internal void SetUnread(int count)
+    {
+        count = Math.Max(0, count);
+        _badge.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        _number.Text = count > 99 ? "99+" : count.ToString();
+        Describe(_bell, $"Notifications · {count} unread");
+    }
+
+    internal void UpdateApps(bool enabled, IReadOnlyList<SwitchGroup> groups, Func<LiveWindow, ImageSource?> icon,
+        bool shortcut, bool unavailable)
+    {
+        if (_released) return;
+        _picker.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
+        if (!enabled || unavailable) groups = [];
+        int total = groups.Sum(group => group.Windows.Count);
+        _count.Text = unavailable ? "!" : total.ToString();
+        string hint = unavailable ? "Open windows · Check again" : $"Open windows · {total}";
+        Describe(_picker, shortcut ? hint + " · Ctrl+Alt+W" : hint);
+        AutomationProperties.SetAcceleratorKey(_picker, shortcut ? "Ctrl+Alt+W" : "");
+
+        var keys = groups.Select(group => group.Key).ToHashSet(StringComparer.Ordinal);
+        foreach (var key in _buttons.Keys.Where(key => !keys.Contains(key)).ToArray()) Retire(key);
+        string? active = null;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var group = groups[i];
+            if (_buttons.TryGetValue(group.Key, out var prior) && !prior.SameTargets(group)) Retire(group.Key);
+            if (!_buttons.TryGetValue(group.Key, out var button))
+            {
+                button = new RunningApps.AppButton(g => Selected?.Invoke(g));
+                button.Control.Margin = new Thickness(1, 0, 1, 0);
+                _buttons.Add(group.Key, button);
+                _items.Children.Insert(i, button.Control);
+            }
+            button.Show(group, icon(group.Windows[0]), false, horizontal: true);
+            if (group.Active) active = group.Key;
+        }
+        ArrangeLane();
+        if (active != null && _active != active && !IsMouseOver && !IsKeyboardFocusWithin)
+            _buttons[active].Control.BringIntoView();
+        _active = active;
+    }
+
+    private void Retire(string key)
+    {
+        var button = _buttons[key];
+        button.Retire();
+        _items.Children.Remove(button.Control);
+        _buttons.Remove(key);
+    }
+
+    private void ArrangeLane()
+    {
+        int slots = (int)(_lane.ActualWidth / Slot);
+        bool arrows = slots >= 3 && _buttons.Count > slots;
+        _back.Visibility = _forward.Visibility = arrows ? Visibility.Visible : Visibility.Collapsed;
+        _scroll.Margin = new Thickness(arrows ? Slot : 0, 0, 0, 0);
+        _scroll.Width = Slot * (arrows ? slots - 2 : slots);
+    }
+
+    private Button ActionButton(UIElement content, string name, string? command = null)
+    {
+        var button = new Button
+        {
+            Content = content, Height = 40, MinWidth = 40, Padding = new Thickness(9, 0, 9, 0),
+            Margin = new Thickness(2, 0, 2, 0), Cursor = Cursors.Hand,
+            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
+        };
+        button.SetResourceReference(StyleProperty, "Flat");
+        Describe(button, name);
+        if (command != null) button.Click += (_, _) => Command?.Invoke(command, button);
+        return button;
+    }
+
+    private static void Describe(Button button, string name)
+    {
+        if (button.ToolTip as string == name) return;
+        button.ToolTip = name;
+        AutomationProperties.SetName(button, name);
+    }
+
+    private static StackPanel Row(params UIElement[] children)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        foreach (var child in children) panel.Children.Add(child);
+        return panel;
+    }
+
+    private static TextBlock Label(string text, double size = 13, Brush? color = null) => new()
+    {
+        Text = text, Foreground = color ?? Theme.BarInk, FontWeight = FontWeights.SemiBold,
+        FontSize = size, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
+    };
+
+    private static TextBlock Glyph(string symbol, Brush color, double size = 20) => new()
+    {
+        Text = symbol, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
+        FontSize = size, Foreground = color, Width = size + 4, TextAlignment = TextAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
+    };
+}

@@ -8,6 +8,38 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Taskbar and notifications
+
+**Command Centre** keeps your chosen sidebar. To add a bottom taskbar, right-click the sidebar and choose **Show Daybreak bottom taskbar** or enable it under **Settings → Command Centre → Taskbar and notifications**. It starts off. Start, Files, grouped app buttons, the open windows picker, system tray, notification bell and clock share the primary display. The two bars use the same app list. Turn the bottom bar off from the same menu or right-click it and choose **Hide Daybreak taskbar**. Daybreak releases its space and leaves your Windows taskbar settings alone.
+
+**Daybreak Shell** includes its own bottom taskbar in the windowed preview and the [temporary desktop](#disposable-vm-trial). In the VM it stays above maximised apps. Use the tray’s **Explorer** button to end the trial or press **Ctrl+Shift+F11**. Unsaved work is discarded on return.
+
+| System tray | Notifications |
+| --- | --- |
+| ![Daybreak tray with sample system readings](docs/daybreak-tray.png) | ![Notification history with sample alerts](docs/daybreak-notifications.png) |
+
+*Illustrative readings and activity in the Harten theme.*
+
+### System tray
+
+Open the **chevron** on either bar. In Command Centre you can also search for **Daybreak tray** in Start. Check network and battery status, adjust volume, mute the default sound device or change supported built-in display brightness. Device changes apply to Windows and stay in effect after Daybreak closes. Unavailable controls are hidden or disabled. Use **F5** to refresh or **Esc** to close.
+
+The tray offers shortcuts to Daybreak services in Command Centre, and to shell tools and running trial apps on the independent desktop. On an Explorer desktop, **Show Windows icons** requests the accessible icons in the Windows notification area. Availability depends on the Windows version and taskbar visibility. This list is disabled when titles are private. Use **Windows tray** or **Win+B** to reach Explorer’s own icons and overflow menu. Windows retains third-party icon registrations. The independent desktop has no Explorer icon bridge.
+
+### Notification centre
+
+Click the **bell** or select **Notifications** in the tray. Daybreak keeps up to 50 notifications in memory per session. Select a row to mark it read and follow its action if available. Dismiss a single entry, mark everything read or clear the history. Clearing the history leaves My Attention and its outstanding questions intact.
+
+- **Command Centre** reports workspace restores, file operations, network and low battery transitions, and new My Attention items. Attention alerts use counts, never conversation text. Private display suppresses them.
+- **The shell** has its own history for apps, tools, files and system changes. Opening or closing a tool updates the history silently.
+- **Quiet mode** pauses banners while unread badges and history keep working. Toggle it with the moon button. The desktop preference is saved locally. The preview and trial have their own temporary preferences.
+
+Daybreak does not read other apps’ Windows notification messages. Third-party notifications remain in Windows.
+
+![Daybreak tray and taskbar in a Windows Server guest](docs/tray-vm.png)
+
+*Captured during the [disposable VM rehearsal](https://github.com/lavann/Harten-Daybreak/actions/runs/51994377018). The VM has no audio device. Capture code was limited to the rehearsal.*
+
 ## Daybreak Files
 
 Click the **folder** in Command Centre or choose **Daybreak Files** in Start or the tray menu. Opening it again brings back the existing window. Right-click the sidebar for **Windows File Explorer**. Windows defaults, Win+E and saved workspace launch targets stay unchanged.
@@ -28,7 +60,7 @@ Files lists up to 50,000 items per directory on local drives with file ID suppor
 
 ## Daybreak Shell
 
-**Daybreak 2.2** includes [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with four built-in tools.
+**Daybreak 2.3** includes the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with four built-in tools.
 
 ![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
 
@@ -39,7 +71,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v2.2.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v2.3.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -50,7 +82,7 @@ Daybreak supplies its own home, launcher, switching and meters on a separate des
 
 1. Open **Start → Windows apps**. Choose **Character Map** or **About Windows** where installed. Windows Server guests with classic **Notepad** also offer it. On client Windows the Notepad launcher can redirect to a packaged app outside the trial, so the trial omits it.
 2. Open another app from the dock. Click a running app to switch to it or click its active button to minimise it. Click again to restore the same window. **Ctrl+Tab** cycles through tools and apps while Daybreak has focus.
-3. Right-click a running app in the dock to request a normal close. Use **Minimise all** to return to the desktop. A native app can cover the dock when maximised. Restore it using its title bar or use the emergency shortcut below.
+3. Right-click a running app on the taskbar to request a normal close. Use **Minimise all** to return to the desktop. Use the chevron for the tray and the bell for notifications.
 
 - Select **Return to Explorer** or press **Ctrl+Shift+F11**. Use the visible return control on the home screen to leave early.
 - A separate supervisor watches for worker exit, missing UI heartbeats and the time limit. The worker also watches its supervisor. Neither path takes over the lock screen or a security prompt. If both processes fail, recover using the VM console and checkpoint.
@@ -312,7 +344,7 @@ If you see **Taskbar auto-hide is on in Windows**, the Windows preference is alr
 Some Windows builds only allow auto-hide at the bottom. If Windows refuses a request, Daybreak explains the problem and leaves your sidebar mode and Windows taskbar position alone. To change the position yourself, open **Windows taskbar settings**. **Auto-hide Daybreak sidebar** affects only Daybreak.
 
 - **Reveal the taskbar** by moving the pointer to its usual edge. Daybreak uses [Windows auto-hide](https://support.microsoft.com/en-us/windows/experience/personalization/customize-the-taskbar-in-windows) across displays. The sidebar’s own Fixed and Auto-hide modes remain independent.
-- **Reach the system tray** with the chevron below the keyboard button or press [Win+B](https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows) yourself. The button requests keyboard focus in the Windows notification area. Use the arrow keys and Enter to reach icons and the overflow menu. On very short displays, choose **… More → Focus Windows system tray**. Windows continues to host third-party icons and notifications.
+- **Reach the Windows tray** via the [Daybreak tray](#system-tray), the sidebar context menu or [Win+B](https://support.microsoft.com/en-us/accessibility/windows/keyboard-shortcuts-in-windows). Use the arrow keys and Enter to reach icons and the overflow menu.
 - **Undo the change** by unticking the option. Leaving Command Centre for Preview or Classic, or quitting normally, also restores a taskbar that Daybreak put into auto-hide. The saved option applies again when Command Centre returns. Auto-hide that was already on stays on. If you turn auto-hide off in Windows while Daybreak is managing it, Daybreak stops managing it.
 - **After an interruption**, Windows may retain auto-hide. Daybreak writes a small recovery record to `%LOCALAPPDATA%\Harten\Daybreak\taskbar-restore.json` before changing Windows. If that record remains at startup, Daybreak turns off its option and asks before restoring a visible taskbar. For manual recovery, right-click the sidebar, choose **Windows taskbar settings**, then change **Taskbar behaviors → Automatically hide the taskbar**.
 
@@ -385,7 +417,7 @@ In Command Centre, look for the **overlapping windows** button above the running
 
 The long coloured marker follows the active app. A short dim marker means all its windows are minimised. Hover for details or use the mouse wheel over the icons to reach more apps. The list covers the current Windows virtual desktop across displays. Tool windows, hidden or inaccessible windows and Daybreak itself are excluded. Windows can [decline foreground activation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow). If a window has closed, choose a different one.
 
-**Settings → Command Centre → Application switching** lets you turn off the shortcut, hide window titles or disable the whole feature. **Private display** always substitutes numbered labels for titles. The switcher keeps its list and search in memory, takes no screenshots and saves no window titles. Auto-hide pauses scanning while the bar is hidden. Switching to Classic or quitting releases the shortcut. Your Windows taskbar and Alt+Tab remain available.
+**Settings → Command Centre → Application switching** lets you turn off the shortcut, hide window titles or disable the whole feature. **Private display** always substitutes numbered labels for titles. The switcher keeps its list and search in memory, takes no screenshots and saves no window titles. Scanning pauses when neither bar is visible. Switching to Classic or quitting releases the shortcut. Your Windows taskbar and Alt+Tab remain available.
 
 ## My Attention
 

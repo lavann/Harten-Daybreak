@@ -112,6 +112,8 @@ internal static class StartIndex
         if (!profile.PulsePrivate)
             yield return new("cmd:files", "Search files", "Search folders and choose where to look", "Tools", "\uE721");
         yield return new("cmd:daybreak-files", "Daybreak Files", "File explorer, tabs, split view and favourites", "Tools", "\uE8B7");
+        yield return new("cmd:daybreak-tray", "Daybreak tray", "System tray, battery, network, volume and brightness", "Tools", "\uE74A");
+        yield return new("cmd:notifications", "Notifications", "Daybreak alerts, unread items and quiet mode", "Tools", "\uEA8F");
         yield return new("cmd:project-centre", "Project Centre", "Workspaces, agents, Git, files and project notes", "Tools", "\uE821");
         yield return new("cmd:attention", "My Attention", "Decisions, errors and reports to review", "Tools", "\uEA8F");
         yield return new("cmd:pulse", "Agent Pulse", "View selected agents", "Tools", "\uE9D9");

@@ -18,6 +18,18 @@ internal static class ControlSystem
 {
     private const string Unknown = "Unavailable";
 
+    // No device names or SSIDs. The tray only needs current link and power
+    // state while closed, not radio, monitor or brightness enumeration.
+    internal static (string Network, string Battery, int? Percent, bool? Plugged) TrayStatus()
+    {
+        string network = ReadSafely(Network);
+        if (!GetSystemPowerStatus(out var status)) return (network, Unknown, null, null);
+        int? percent = status.Percent <= 100 && (status.Flags == 255 || (status.Flags & 128) == 0)
+            ? status.Percent : null;
+        bool? plugged = status.Ac <= 1 ? status.Ac == 1 : null;
+        return (network, BatteryLabel(status.Ac, status.Flags, status.Percent), percent, plugged);
+    }
+
     // Run on a worker when the panel opens. Independent probes keep unavailable
     // hardware from hiding the remaining controls. No network probes or device names.
     internal static ControlOverview Read()

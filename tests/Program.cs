@@ -34,6 +34,7 @@ try
     CheckIndependentSizing();
     CheckWeather();
     ControlSystemChecks.Run(Expect);
+    DaybreakNotificationsChecks.Run(Expect);
     ControlDevicesChecks.Run(Expect);
     ShellCalculatorChecks.Run(Expect);
     ShellRecoveryChecks.Run(Expect);
@@ -158,6 +159,10 @@ void CheckProfiles()
     var classic = Profile.Load(folder);
     Expect(!classic.CommandCentre && !classic.BarAutoHide && !classic.BarRight, "existing installs keep Classic");
     Expect(!classic.AutoHideWindowsTaskbar, "existing profiles leave the Windows taskbar alone");
+    Expect(!classic.ShowTaskbar && !classic.QuietNotifications, "old profiles preserve the existing layout and allow banners");
+    (classic with { CommandCentre = true, ShowTaskbar = true, QuietNotifications = true, BarRight = true }).Save(folder);
+    Expect(Profile.Load(folder) is { ShowTaskbar: true, QuietNotifications: true, BarRight: true, AutoHideWindowsTaskbar: false },
+        "Daybreak taskbar and quiet mode persist independently of the Windows taskbar");
     Expect(!classic.TaskManagerShortcut, "existing profiles leave the Task Manager shortcut off");
     (classic with { TaskManagerShortcut = true, StartShortcut = "Off" }).Save(folder);
     Expect(Profile.Load(folder) is { TaskManagerShortcut: true, StartShortcut: "Off" },

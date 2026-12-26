@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.3.0 - 2026-12-26
+
+### Added
+
+- Enable the **Daybreak bottom taskbar** from the Command Centre sidebar menu or Settings. Start, Files, running apps, the system tray and the notification bell stay within reach. Windows taskbar settings are unchanged.
+- The independent desktop now keeps its own taskbar above maximised apps. Both modes include a Daybreak tray with network and power status, audio and supported brightness controls.
+- Open **Notifications** for a session history with unread counts, quiet mode, mark read and dismiss actions. Command Centre reports new My Attention items without including conversations. Shell notifications include application activity.
+- Windows still hosts third-party icons. Command Centre can show accessible Windows tray icons on request or focus the Windows tray. Daybreak does not import other apps’ Windows notification messages.
+
+[Taskbar and tray guide](https://github.com/lavann/Harten-Daybreak/blob/v2.3.0/README.md#taskbar-and-notifications) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.3.0)
+
 ## 2.2.0 - 2026-12-26
 
 ### Added

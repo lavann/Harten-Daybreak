@@ -201,12 +201,17 @@
        <CheckBox x:Name="HideWindowsTaskbar" FontWeight="SemiBold">
         <TextBlock TextWrapping="Wrap">Auto-hide the Windows taskbar in Command Centre</TextBlock>
        </CheckBox>
-       <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Move the pointer to its edge to reveal it. Use the sidebar chevron or Win+B to reach the system tray.</TextBlock>
+         <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Move the pointer to its edge to reveal it. Press Win+B for the Windows tray.</TextBlock>
        <TextBlock x:Name="WindowsTaskbarHint" Style="{StaticResource Hint}" Margin="0,5,0,0" />
       </StackPanel>
      </Border>
-     <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Application switching</TextBlock>
-     <CheckBox x:Name="RunningApps">Show running apps on the sidebar</CheckBox>
+      <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Taskbar and notifications</TextBlock>
+      <CheckBox x:Name="TaskbarEnabled">Show the Daybreak taskbar along the bottom</CheckBox>
+      <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,5">The taskbar reserves its own space alongside the sidebar. Windows keeps its current taskbar settings.</TextBlock>
+      <CheckBox x:Name="QuietAlerts">Keep Daybreak notifications quiet</CheckBox>
+      <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,5">Keep unread counts and history without pop-up banners.</TextBlock>
+      <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Application switching</TextBlock>
+      <CheckBox x:Name="RunningApps">Show running apps on the sidebar and taskbar</CheckBox>
      <StackPanel Margin="20,0,0,0" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
       <CheckBox x:Name="WindowKey">Use Ctrl+Alt+W to switch windows when available</CheckBox>
       <CheckBox x:Name="HideTitles">Use window numbers instead of titles</CheckBox>

@@ -39,6 +39,7 @@ internal sealed partial class ShellHome : Window
     {
         InitializeComponent();
         _trial = trial;
+        InitTray();
         using var icon = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
         Logo.Source = new IconBitmapDecoder(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad)
             .Frames.MaxBy(frame => frame.PixelWidth);
@@ -74,6 +75,7 @@ internal sealed partial class ShellHome : Window
         _timer.Tick += (_, _) => Tick();
         Loaded += (_, _) =>
         {
+            if (_trial) ShowTaskbar();
             _elapsed.Start();
             Tick();
             _timer.Start();
@@ -112,8 +114,9 @@ internal sealed partial class ShellHome : Window
             _lastDate = now.Date;
             Heading.Day = now.DayOfWeek;
             Date.Text = now.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
+            TaskbarDate.Text = now.ToString("d MMM", CultureInfo.InvariantCulture);
         }
-        Clock.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        Clock.Text = TaskbarTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
         SetMeter(Cpu, CpuFill, cpu);
         SetMeter(Memory, MemoryFill, memory);
         AutomationProperties.SetHelpText(MetricsButton, $"CPU {Cpu.Text}, memory {Memory.Text}");
@@ -135,6 +138,7 @@ internal sealed partial class ShellHome : Window
         Brand.Visibility = width < (_trial ? 674 : 505) ? Visibility.Collapsed : Visibility.Visible;
         Prototype.Visibility = width < 495 ? Visibility.Collapsed : Visibility.Visible;
         AdaptDock(width);
+        PositionTaskbar();
         Heading.Height = Math.Clamp(e.NewSize.Height * .074, 31, 78);
         Widgets.Margin = new Thickness(width < 640 ? 18 : 38, 0, width < 640 ? 18 : 38,
             e.NewSize.Height < 490 ? 8 : 25);
@@ -144,6 +148,7 @@ internal sealed partial class ShellHome : Window
     internal void ShowStart()
     {
         if (_closing) return;
+        CloseTray();
         if (IsVisible && _start == null)
         {
             // A popup keeps Start accessible above our own tool windows.
@@ -191,6 +196,7 @@ internal sealed partial class ShellHome : Window
     internal void OpenTool(string key)
     {
         if (_closing) return;
+        CloseTray();
         if (_appButtons.ContainsKey(key))
         {
             CloseStart();
@@ -199,9 +205,13 @@ internal sealed partial class ShellHome : Window
         }
         if (!Keys.Contains(key, StringComparer.Ordinal)) return;
         CloseStart();
+        bool opening = false;
         if (!_tools.TryGetValue(key, out var window))
         {
+            opening = true;
             window = ShellTools.Open(key, FilesFolder);
+            if (window is FilesWindow browser)
+                browser.OperationFinished += (eventKey, message) => PostShellNotice(eventKey, "Daybreak Files", message, "files");
             window.Owner = this;
             window.ShowInTaskbar = false;
             _tools.Add(key, window);
@@ -226,7 +236,11 @@ internal sealed partial class ShellHome : Window
                 _tools.Remove(key);
                 _restore.Remove(key);
                 if (_front == key) _front = null;
-                if (!_closing) PaintDock();
+                if (!_closing)
+                {
+                    PaintDock();
+                    PostShellNotice("tool-" + key, ToolName(key) + " closed", "Open again from the taskbar.", key);
+                }
             };
             if (_trial) PlaceTrialTool(window, key);
         }
@@ -234,11 +248,12 @@ internal sealed partial class ShellHome : Window
         if (!window.IsVisible) window.Show();
         // A tool hidden while iconic can retain its native minimised state
         // even when WPF reports Normal and IsVisible. Restore only our own
-        // tool on its dispatcher and only after an explicit dock selection.
+        // tool on its dispatcher and only after an explicit selection.
         nint handle = new WindowInteropHelper(window).Handle;
         if (handle != 0 && IsIconic(handle)) ShowWindow(handle, 9); // SW_RESTORE
         window.Activate();
         PaintDock();
+        if (opening) PostShellNotice("tool-" + key, ToolName(key) + " opened", "Available on the taskbar.", key);
     }
 
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
@@ -246,7 +261,7 @@ internal sealed partial class ShellHome : Window
 
     private void PlaceTrialTool(Window window, string key)
     {
-        // Leave both the return control and the dock exposed on the VM display.
+        // Leave both the return control and the taskbar exposed on the VM display.
         bool files = key == "files";
         window.ResizeMode = files ? ResizeMode.CanResize : ResizeMode.CanMinimize;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -259,8 +274,8 @@ internal sealed partial class ShellHome : Window
         double height = Math.Max(1, desktop - 2 * gap);
         if (files && height < 430)
         {
-            // On a short console Files may cover the hint above the dock.
-            // The return control, emergency shortcut and dock remain reachable.
+            // On a short console Files may cover the hint above the taskbar.
+            // The return control, emergency shortcut and taskbar remain reachable.
             height += Math.Min(430 - height, Math.Max(0, BottomBand.ActualHeight - DockFrame.ActualHeight));
         }
         window.MinWidth = Math.Min(width, window.MinWidth);
@@ -310,6 +325,7 @@ internal sealed partial class ShellHome : Window
 
     private void DockClick(object sender, RoutedEventArgs e)
     {
+        CloseTray();
         string key = (string)((Button)sender).Tag;
         if (_apps != null && MinimiseOnClick(key))
             _apps.Minimise(key);
@@ -320,17 +336,25 @@ internal sealed partial class ShellHome : Window
 
     private void MinimiseAll(object sender, RoutedEventArgs e)
     {
+        CloseTray();
         CloseStart();
         foreach (var window in _tools.Values.ToArray())
             if (window.IsVisible) window.WindowState = WindowState.Minimized;
         _apps?.MinimiseAll();
     }
 
+    private static string ToolName(string key) => key switch
+    {
+        "note" => "Scratchpad", "calc" => "Calculator", "monitor" => "System monitor", "files" => "Daybreak Files",
+        _ => throw new ArgumentOutOfRangeException(nameof(key))
+    };
+
     private void PaintDock()
     {
-        void Paint(Button button, Border mark, string title, int index)
+        void Paint(Button button, Border mark, int index)
         {
             string key = (string)button.Tag;
+            string title = ToolName(key);
             var window = Tool(key);
             bool current = _front == key && window?.IsVisible == true;
             string verb = window == null ? "Open" : current ? "Minimise" : window.IsVisible ? "Switch to" : "Restore";
@@ -343,10 +367,10 @@ internal sealed partial class ShellHome : Window
             AutomationProperties.SetItemStatus(button, window == null ? "Closed" : current ? "Active" :
                 window.IsVisible ? "Open" : "Minimised");
         }
-        Paint(NoteButton, NoteMark, "Scratchpad", 1);
-        Paint(CalcButton, CalcMark, "Calculator", 2);
-        Paint(MonitorButton, MonitorMark, "System monitor", 3);
-        Paint(FilesButton, FilesMark, "Daybreak Files", 4);
+        Paint(NoteButton, NoteMark, 1);
+        Paint(CalcButton, CalcMark, 2);
+        Paint(MonitorButton, MonitorMark, 3);
+        Paint(FilesButton, FilesMark, 4);
         HomeButton.IsEnabled = _tools.Values.Any(window => window.IsVisible) || HasVisibleApp;
     }
 
@@ -412,6 +436,8 @@ internal sealed partial class ShellHome : Window
         _timer.Stop();
         DetachApps();
         CloseStart();
+        DisposeTray();
+        CloseTaskbar();
         foreach (var window in _tools.Values.ToArray()) window.Close();
     }
 }

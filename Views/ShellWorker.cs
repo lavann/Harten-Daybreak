@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -203,11 +204,13 @@ internal static class ShellWorker
         await Visible(calc, 120);
         Press(view.HomeButton);
         await Task.Delay(120);
-        await ExerciseApps(view, apps, stage, scenario == "return");
+        await ExerciseApps(view, apps, stage, scenario == "return", name);
         signals.AppsExercised.Set();
         if (scenario == "return")
         {
             await ExerciseFiles(view, Visible, stage);
+            await ExerciseTray(view, name, stage);
+            signals.TrayExercised.Set();
             stage(239);
             if (apps.Count != 1 || apps.Check("notepad", minimised: true) != 0)
                 throw new InvalidOperationException();
@@ -239,6 +242,60 @@ internal static class ShellWorker
                 signals.Disconnected.Set();
                 break;
         }
+    }
+
+    private static async Task ExerciseTray(ShellHome view, string desktop, Action<int> stage)
+    {
+        static void Click(Button control)
+        {
+            if (!control.IsEnabled || !control.IsVisible ||
+                !CommandBar.TaskbarProbe.Reachable(control, Window.GetWindow(control)!))
+                throw new InvalidOperationException();
+            control.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        stage(262);
+        if (!ShellTrial.Hosted || view.Tray is not { } tray || tray.Feed.Unread == 0 ||
+            !tray.Feed.Items.Any(n => n.Key == "file-copied") ||
+            TrialDesktop.SurfaceStatus(desktop, view.TaskbarHandle) != 0) throw new InvalidOperationException();
+        stage(263);
+        Click(view.TrayButton);
+        await Task.Delay(350);
+        stage(264);
+        if (tray.Panel is not { IsVisible: true, ShowingAlerts: false } panel || panel.ExplorerLinks.IsVisible ||
+            TrialDesktop.SurfaceStatus(desktop, new WindowInteropHelper(panel).Handle) != 0)
+            throw new InvalidOperationException();
+        stage(265);
+        Click(panel.AlertPage);
+        await Task.Delay(120);
+        if (!panel.ShowingAlerts || panel.Alerts.Children.Count != tray.Feed.Items.Count)
+            throw new InvalidOperationException();
+        stage(266);
+        Click(panel.ReadButton);
+        if (tray.Feed.Unread != 0 || panel.ReadButton.IsEnabled) throw new InvalidOperationException();
+        stage(267);
+        Click(panel.QuietButton);
+        Click(panel.DismissButton);
+        tray.Feed.Post("quiet-check", "Quiet mode", "This message should stay in history.");
+        if (tray.BannerVisible || tray.Visible || tray.Feed.Unread != 1 || !tray.Feed.Quiet)
+            throw new InvalidOperationException();
+        stage(268);
+        tray.SetQuiet(false);
+        tray.Feed.Post("trial-check", "System monitor", "Test reading available.", "monitor");
+        await Task.Delay(180);
+        if (!tray.BannerVisible || tray.Feed.Unread != 2) throw new InvalidOperationException();
+        Click(view.NotificationsButton);
+        await Task.Delay(200);
+        stage(269);
+        if (tray.BannerVisible || tray.Panel is not { ShowingAlerts: true } history)
+            throw new InvalidOperationException();
+        var remove = CommandBar.TaskbarProbe.Find(history, "Dismiss notification");
+        if (remove == null) throw new InvalidOperationException();
+        Click(remove);
+        if (tray.Feed.Unread != 1) throw new InvalidOperationException();
+        Click(history.ClearButton);
+        if (tray.Feed.Items.Count != 0 || tray.Feed.Unread != 0) throw new InvalidOperationException();
+        Click(history.DismissButton);
     }
 
     private static async Task ExerciseFiles(ShellHome view, Func<Window, int, Task> visible, Action<int> stage)
@@ -309,7 +366,7 @@ internal static class ShellWorker
         foreach (var directory in new[] { artwork, contracts, releases, studio, scratch }) directory.Delete();
     }
 
-    private static async Task ExerciseApps(ShellHome view, TrialApps apps, Action<int> stage, bool checkAbout)
+    private static async Task ExerciseApps(ShellHome view, TrialApps apps, Action<int> stage, bool checkAbout, string desktop)
     {
         static void Press(Button button)
         {
@@ -353,6 +410,18 @@ internal static class ShellWorker
             throw new InvalidOperationException();
         Press(view.AppDock(editor));
         await Verify(editor, 170);
+        if (checkAbout)
+        {
+            stage(260);
+            apps.CheckMaximised(editor, request: true);
+            for (int i = 0; i < 30 && !apps.CheckMaximised(editor); i++) await Task.Delay(75);
+            await Task.Delay(250);
+            if (!apps.CheckMaximised(editor)) throw new InvalidOperationException();
+            stage(261);
+            var dock = view.AppDock(editor);
+            if (TrialDesktop.SurfaceStatus(desktop, view.TaskbarHandle) != 0 ||
+                !CommandBar.TaskbarProbe.Reachable(dock, Window.GetWindow(dock)!)) throw new InvalidOperationException();
+        }
         Press(view.AppDock(editor));
         await Verify(editor, 180, minimised: true);
         Press(view.AppDock(editor));

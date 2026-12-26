@@ -6,8 +6,8 @@ using System.Windows.Threading;
 
 namespace Daybreak;
 
-// One primary-display rail. Fixed mode negotiates a Windows appbar reservation.
-// Auto-hide uses a small overlay inside the existing work area and owns no shell edge.
+// Each fixed bar owns an independent appbar reservation on the primary monitor.
+// Auto-hide is a sidebar overlay and owns no shell edge.
 internal sealed class ShellBar : IDisposable
 {
     private const uint AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3;
@@ -18,28 +18,29 @@ internal sealed class ShellBar : IDisposable
     private const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 16;
 
     private readonly Window _window;
-    private readonly bool _right, _autoHide;
-    private readonly double _widthDip;
+    private readonly bool _right, _autoHide, _bottom;
+    private readonly double _thicknessDip;
     private readonly DispatcherTimer _refresh;
     private readonly DispatcherTimer _fullScreen;
     private HwndSource? _source;
     private nint _handle;
     private int _callback, _taskbarCreated;
     private bool _revealed, _disposed, _placing, _notifying, _restart, _lowered;
-    private Bounds? _placed;
+    private Bounds? _placed, _requested, _granted;
 
     internal event Action? PlacementChanged;
     internal event Action? Failed;
     internal bool IsRegistered { get; private set; }
 
-    internal ShellBar(Window window, bool right, bool autoHide, double widthDip)
+    internal ShellBar(Window window, bool right, bool autoHide, double widthDip, bool bottom = false)
     {
         if (!double.IsFinite(widthDip) || widthDip <= 0)
             throw new ArgumentOutOfRangeException(nameof(widthDip));
         _window = window;
         _right = right;
         _autoHide = autoHide;
-        _widthDip = widthDip;
+        _bottom = bottom;
+        _thicknessDip = widthDip;
         _refresh = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher)
             { Interval = TimeSpan.FromMilliseconds(100) };
         _refresh.Tick += (_, _) => Refresh();
@@ -54,11 +55,11 @@ internal sealed class ShellBar : IDisposable
         if (_source != null) return;
         _handle = new WindowInteropHelper(_window).Handle;
         if (_handle == 0 || HwndSource.FromHwnd(_handle) is not { } source)
-            throw new InvalidOperationException("Create the sidebar window handle before attaching.");
+            throw new InvalidOperationException("Create the toolbar window handle before attaching.");
         _callback = RegisterWindowMessage("Harten.Daybreak.AppBar");
         _taskbarCreated = RegisterWindowMessage("TaskbarCreated");
         if (_callback == 0 || _taskbarCreated == 0)
-            throw new InvalidOperationException("Windows could not initialise sidebar notifications.");
+            throw new InvalidOperationException("Windows could not initialise toolbar notifications.");
 
         _source = source;
         source.AddHook(WindowMessage);
@@ -117,17 +118,30 @@ internal sealed class ShellBar : IDisposable
             if (!GetMonitorInfo(MonitorFromPoint(default, 1), ref display))
                 throw new InvalidOperationException("Windows could not locate the primary display.");
             uint dpi = GetDpiForWindow(_handle);
-            if (dpi == 0) throw new InvalidOperationException("The sidebar window is unavailable.");
-            int width = Math.Max(1, (int)Math.Round((_autoHide && !_revealed ? 4 : _widthDip) * dpi / 96));
-            Bounds target = _autoHide ? Slice(display.Work, width, _right) : Reserve(display, width);
+            if (dpi == 0) throw new InvalidOperationException("The toolbar window is unavailable.");
+            int size = Math.Max(1, (int)Math.Round((_autoHide && !_revealed ? 4 : _thicknessDip) * dpi / 96));
+            Bounds target = _autoHide ? Slice(display.Work, size, _right) : Reserve(display, size);
+            if (_bottom)
+            {
+                // Avoid overlapping an existing side rail. Never feed this
+                // visual trim back into the shell's reserved rectangle.
+                target.Left = Math.Max(target.Left, display.Work.Left);
+                target.Right = Math.Min(target.Right, display.Work.Right);
+                if (target.Bottom == display.Monitor.Bottom)
+                {
+                    var windows = new WindowsTaskbar();
+                    if (windows.Edge == TaskbarEdge.Bottom && windows.ReadAutoHide() == true)
+                        target.Bottom -= 2; // Keep the native reveal edge reachable.
+                }
+            }
             if (target.Width <= 0 || target.Height <= 0)
-                throw new InvalidOperationException("Windows could not allocate space for the sidebar.");
+                throw new InvalidOperationException("Windows could not allocate space for the toolbar.");
 
             changed = _placed != target;
             if (!GetWindowRect(_handle, out var actual) || actual != target)
             {
                 if (!SetWindowPos(_handle, 0, target.Left, target.Top, target.Width, target.Height, NoActivate | NoZOrder))
-                    throw new InvalidOperationException("Windows could not position the sidebar.");
+                    throw new InvalidOperationException("Windows could not position the toolbar.");
                 changed = true;
             }
             _placed = target;
@@ -136,37 +150,44 @@ internal sealed class ShellBar : IDisposable
         if (changed) PlacementChanged?.Invoke();
     }
 
-    private Bounds Reserve(MonitorInfo display, int width)
+    private Bounds Reserve(MonitorInfo display, int size)
     {
         var data = Data();
         if (!IsRegistered)
         {
             if (SHAppBarMessage(AbmNew, ref data) == 0)
-                throw new InvalidOperationException("Explorer could not register the sidebar.");
+                throw new InvalidOperationException("Explorer could not register the toolbar.");
             IsRegistered = true;
         }
 
         // Start from the entire monitor every time. Work already includes our own
         // reservation on later passes and using it as the origin would cause drift.
-        data.Edge = _right ? 2u : 0u; // ABE_RIGHT or ABE_LEFT
+        data.Edge = _bottom ? 3u : _right ? 2u : 0u; // ABE_BOTTOM, ABE_RIGHT or ABE_LEFT
         data.Rect = display.Monitor;
         if (SHAppBarMessage(AbmQueryPos, ref data) == 0)
-            throw new InvalidOperationException("Explorer could not determine the available sidebar area.");
+            throw new InvalidOperationException("Explorer could not determine the available toolbar area.");
         // QUERYPOS subtracts the taskbar and neighbouring appbars. Only then set
         // the inner edge, even if an existing left-side taskbar is wider than us.
-        data.Rect = Slice(data.Rect, width, _right);
-        bool reserved = _right ? display.Work.Right <= data.Rect.Left : display.Work.Left >= data.Rect.Right;
-        if (_placed == data.Rect && reserved) return data.Rect;
+        data.Rect = Slice(data.Rect, size, _right, _bottom);
+        // SETPOS can adjust a request. Cache both values so another bar's
+        // position notification never starts a cycle of identical reservations.
+        if (_requested == data.Rect && _granted is { } last &&
+            (_bottom ? display.Work.Bottom <= last.Top :
+             _right ? display.Work.Right <= last.Left : display.Work.Left >= last.Right))
+            return last;
+        _requested = data.Rect;
         if (SHAppBarMessage(AbmSetPos, ref data) == 0)
-            throw new InvalidOperationException("Explorer could not reserve space for the sidebar.");
+            throw new InvalidOperationException("Explorer could not reserve space for the toolbar.");
+        _granted = data.Rect;
         return data.Rect;
     }
 
-    private static Bounds Slice(Bounds area, int width, bool right)
+    private static Bounds Slice(Bounds area, int size, bool right, bool bottom = false)
     {
-        if (area.Width <= width || area.Height <= 0)
-            throw new InvalidOperationException("The available desktop is too small for this sidebar.");
-        return right ? area with { Left = area.Right - width } : area with { Right = area.Left + width };
+        if (area.Width <= (bottom ? 0 : size) || area.Height <= (bottom ? size : 0))
+            throw new InvalidOperationException("The available desktop is too small for this toolbar.");
+        if (bottom) return area with { Top = area.Bottom - size };
+        return right ? area with { Left = area.Right - size } : area with { Right = area.Left + size };
     }
 
     private nint WindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
@@ -240,6 +261,7 @@ internal sealed class ShellBar : IDisposable
     {
         if (!IsRegistered) return;
         IsRegistered = false;
+        _requested = _granted = null;
         var data = Data();
         SHAppBarMessage(AbmRemove, ref data);
     }

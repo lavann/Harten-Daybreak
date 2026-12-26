@@ -1,0 +1,177 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+
+namespace Daybreak;
+
+internal sealed partial class CommandBar
+{
+    // Hosted VM only, on Explorer's desktop before the separate shell trial.
+    // Exercise the real reservations, but record commands instead of opening
+    // any applications. Never send input or change Windows taskbar preferences.
+    internal static async Task ExerciseTaskbar()
+    {
+        if (!ShellTrial.Hosted || !Application.Current.Dispatcher.CheckAccess() ||
+            !TrialDesktop.On(TrialDesktop.Home) || !TrialDesktop.Active(TrialDesktop.Home) ||
+            !TrialDesktop.ConsoleAvailable() || TrialDesktop.Explorer() == 0)
+            throw new InvalidOperationException("Taskbar check requires the hosted Explorer desktop.");
+        Theme.Apply("Harten");
+        var before = TaskbarProbe.Work();
+        var stopwatch = Stopwatch.StartNew();
+        var profile = new Profile
+        {
+            CommandCentre = true, BarRight = true, BarAutoHide = false, ShowTaskbar = true,
+            ShowRunningApps = false, WindowShortcut = false, ThemeName = "Harten"
+        };
+        var snapshot = new PulseSnapshot([], DateTimeOffset.UtcNow, null);
+        var commands = new List<string>();
+        var bar = new CommandBar(profile, snapshot, commands.Add);
+        var stage = "initial registration";
+        string? failure = null;
+        bar.Failed += () => failure = "sidebar registration";
+        bar.TaskbarFailed += () => failure = "bottom registration";
+
+        async Task Settle(string label, Func<bool> ready, bool releasing = false)
+        {
+            stage = label;
+            // Wait through two refresh intervals. A transient layout during
+            // ABN_POSCHANGED or a single successful frame is insufficient.
+            int stable = 0;
+            for (int pass = 0; pass < 38 && (releasing || stopwatch.ElapsedMilliseconds < 10500); pass++)
+            {
+                await Task.Delay(70);
+                if (!releasing && failure != null) throw new InvalidOperationException(failure);
+                if (!TrialDesktop.Active(TrialDesktop.Home)) throw new InvalidOperationException("input desktop changed");
+                stable = ready() ? stable + 1 : 0;
+                if (stable == 4) return;
+            }
+            throw new TimeoutException($"Taskbar check {label} timed out. Before {before}, now {TaskbarProbe.Work()}, " +
+                $"sidebar {TaskbarProbe.Geometry(bar)}, taskbar {TaskbarProbe.Geometry(bar._taskbar)}.");
+        }
+
+        try
+        {
+            var feed = new DaybreakNotifications { Quiet = true };
+            bar.AttachTray(feed, value => feed.Quiet = value);
+            bar.Start([]);
+            await Settle("reserve right and bottom", () => TaskbarProbe.Placed(bar, before, true));
+            foreach (string name in new[] { "Daybreak Start", "Daybreak Files" })
+            {
+                stage = name;
+                var button = TaskbarProbe.Find(bar._taskbar!, name);
+                if (button == null || !TaskbarProbe.Reachable(button, bar._taskbar!))
+                    throw new InvalidOperationException("button unavailable");
+                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await bar.Dispatcher.InvokeAsync(() => { });
+            }
+            if (commands is not ["search", "daybreak-files"])
+                throw new InvalidOperationException("unexpected dispatch");
+
+            stage = "Command Centre tray";
+            feed.Post("sample", "Workspace ready", "Switch to your workspace.", "switch-work");
+            var bell = TaskbarProbe.Find(bar._taskbar!, "Notifications · 1 unread");
+            if (bell == null || !TaskbarProbe.Reachable(bell, bar._taskbar!)) throw new InvalidOperationException("bell unavailable");
+            bell.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await Task.Delay(200);
+            if (bar._deskTray?.Panel is not { IsVisible: true, ShowingAlerts: true } panel ||
+                !TaskbarProbe.Reachable(panel.ReadButton, panel)) throw new InvalidOperationException("notifications unavailable");
+            panel.ReadButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            panel.SystemPage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (feed.Unread != 0 || panel.ShowingAlerts || panel.ExplorerLinks.Visibility != Visibility.Visible)
+                throw new InvalidOperationException("read state or tray unavailable");
+            panel.DismissButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (bar._deskTray.Visible) throw new InvalidOperationException("panel still open");
+
+            var previous = bar._taskbar!;
+            stage = "hide taskbar";
+            bar.Update(profile with { ShowTaskbar = false }, snapshot, [], DateTime.Now);
+            await Settle(stage, () => !previous.IsVisible && !previous.Reserved && TaskbarProbe.Placed(bar, before, false));
+            stage = "restore taskbar";
+            bar.Update(profile, snapshot, [], DateTime.Now);
+            await Settle(stage, () => bar._taskbar != previous && TaskbarProbe.Placed(bar, before, true));
+        }
+        catch (Exception e)
+        {
+            throw new InvalidOperationException($"Taskbar check failed at {stage}: {e.Message}", e);
+        }
+        finally
+        {
+            var bottom = bar._taskbar;
+            bar.Release();
+            await Settle("restore original work area", () => !bar.IsReserved && !bar.HasTaskbar &&
+                !bar.IsVisible && bottom?.Reserved != true && bottom?.IsVisible != true &&
+                TaskbarProbe.Work() == before, releasing: true);
+        }
+    }
+
+    internal static class TaskbarProbe
+    {
+        [StructLayout(LayoutKind.Sequential)]
+        internal readonly record struct Area(int Left, int Top, int Right, int Bottom);
+        [StructLayout(LayoutKind.Sequential)]
+        private readonly record struct Pixel(int X, int Y);
+
+        internal static Area Work() => SystemParametersInfoW(0x30, 0, out var area, 0) ? area :
+            throw new InvalidOperationException("Could not read the Windows work area.");
+
+        internal static string Geometry(Window? window) => window?.IsVisible == true &&
+            GetWindowRect(new WindowInteropHelper(window).Handle, out var area) ? area.ToString() : "not visible";
+
+        internal static bool Placed(CommandBar bar, Area before, bool both)
+        {
+            if (!bar.IsReserved || !bar.IsVisible || bar.HasTaskbar != both || bar._appTimer.IsEnabled ||
+                bar._switchKeyRegistered || bar._capturing) return false;
+            nint handle = new WindowInteropHelper(bar).Handle;
+            double scale = GetDpiForWindow(handle) / 96d;
+            var work = Work();
+            var expected = before with
+            {
+                Right = before.Right - (int)Math.Round(BarWidth * scale),
+                Bottom = before.Bottom - (both ? (int)Math.Round(DesktopTaskbar.HeightDip * scale) : 0)
+            };
+            if (scale <= 0 || work != expected || !GetWindowRect(handle, out var rail) ||
+                rail.Right != before.Right || rail.Left != work.Right || rail.Top != before.Top ||
+                rail.Bottom < work.Bottom || Find(bar, "Daybreak Start") is not { } start || !Reachable(start, bar))
+                return false;
+            if (!both) return bar._taskbar == null;
+            if (bar._taskbar is not { IsVisible: true } taskbar ||
+                !GetWindowRect(new WindowInteropHelper(taskbar).Handle, out var strip)) return false;
+            return strip.Top == work.Bottom && strip.Bottom <= before.Bottom && strip.Bottom >= before.Bottom - 2 &&
+                strip.Left == work.Left && strip.Right == work.Right &&
+                (strip.Right <= rail.Left || rail.Bottom <= strip.Top) &&
+                Find(taskbar, "Daybreak Start") is { } logo && Reachable(logo, taskbar) &&
+                Find(taskbar, "Daybreak Files") is { } files && Reachable(files, taskbar);
+        }
+
+        internal static Button? Find(DependencyObject node, string name)
+        {
+            if (node is Button button && AutomationProperties.GetName(button) == name) return button;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++)
+                if (Find(VisualTreeHelper.GetChild(node, i), name) is { } child) return child;
+            return null;
+        }
+
+        internal static bool Reachable(Button button, Window window)
+        {
+            if (!button.IsEnabled || !button.IsVisible || button.ActualWidth < 32 || button.ActualHeight < 32) return false;
+            var point = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
+            var native = WindowFromPoint(new Pixel((int)point.X, (int)point.Y));
+            if (GetAncestor(native, 2) != new WindowInteropHelper(window).Handle) return false;
+            return VisualTreeHelper.HitTest(window, window.PointFromScreen(point))?.VisualHit is { } hit &&
+                (hit == button || button.IsAncestorOf(hit));
+        }
+
+        [DllImport("user32.dll", ExactSpelling = true)]
+        private static extern bool SystemParametersInfoW(uint action, uint param, out Area area, uint flags);
+        [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out Area area);
+        [DllImport("user32.dll")] private static extern uint GetDpiForWindow(nint hwnd);
+        [DllImport("user32.dll")] private static extern nint WindowFromPoint(Pixel point);
+    }
+}
