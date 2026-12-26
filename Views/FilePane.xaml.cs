@@ -1,0 +1,294 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Data;
+using System.Windows.Input;
+
+namespace Daybreak;
+
+internal sealed class FilesGlyph : IValueConverter
+{
+    public object Convert(object value, Type type, object parameter, CultureInfo culture) =>
+        value is not FileItem item ? "" : item.IsFolder ? "\uE8B7" : Path.GetExtension(item.Name).ToLowerInvariant() switch
+        {
+            ".jpg" or ".png" or ".gif" or ".webp" or ".bmp" or ".jpeg" => "\uEB9F",
+            ".mp3" or ".flac" or ".wav" => "\uE8D6",
+            ".cs" or ".js" or ".cpp" or ".py" or ".json" or ".ts" => "\uE943",
+            ".zip" or ".7z" => "\uF012",
+            _ => "\uE8A5"
+        };
+    public object ConvertBack(object value, Type type, object parameter, CultureInfo culture) => Binding.DoNothing;
+}
+
+internal sealed partial class FilePane : UserControl, IDisposable
+{
+    private readonly FilesWindow _host;
+    private readonly FolderHistory _history = new();
+    private FolderListing? _listing;
+    private CancellationTokenSource? _load, _filter;
+    private string _order = "Name";
+    private bool _descending, _closed, _setting;
+
+    public static readonly DependencyProperty ModifiedColumnProperty = Column(nameof(ModifiedColumn));
+    public static readonly DependencyProperty TypeColumnProperty = Column(nameof(TypeColumn));
+    public static readonly DependencyProperty SizeColumnProperty = Column(nameof(SizeColumn));
+    private static DependencyProperty Column(string name) =>
+        DependencyProperty.Register(name, typeof(Visibility), typeof(FilePane), new PropertyMetadata(Visibility.Visible));
+    public Visibility ModifiedColumn => (Visibility)GetValue(ModifiedColumnProperty);
+    public Visibility TypeColumn => (Visibility)GetValue(TypeColumnProperty);
+    public Visibility SizeColumn => (Visibility)GetValue(SizeColumnProperty);
+    internal string? Folder => _history.Current;
+    internal void Relocate(string original, string destination) => _history.Relocate(original, destination);
+    internal FileItem? Selected => Items.SelectedItem as FileItem;
+    internal bool Loading => _load != null || _filter != null;
+    internal string Caption => Folder == null ? "Files" : FilesWindow.LabelFor(Folder);
+
+    internal FilePane(FilesWindow host)
+    {
+        _host = host;
+        InitializeComponent();
+        PreviewMouseDown += (_, _) => _host.ActivatePane(this);
+        GotKeyboardFocus += (_, _) => _host.ActivatePane(this);
+        SizeChanged += (_, e) =>
+        {
+            double w = e.NewSize.Width;
+            SetValue(ModifiedColumnProperty, DateHeader.Visibility = w >= 485 ? Visibility.Visible : Visibility.Collapsed);
+            SetValue(TypeColumnProperty, TypeHeader.Visibility = w >= 675 ? Visibility.Visible : Visibility.Collapsed);
+            SetValue(SizeColumnProperty, SizeHeader.Visibility = w >= 320 ? Visibility.Visible : Visibility.Collapsed);
+            Forward.Visibility = w >= 340 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateAncestor();
+            RefreshButton.Visibility = w >= 300 ? Visibility.Visible : Visibility.Collapsed;
+            Summary.Visibility = e.NewSize.Height >= 185 ? Visibility.Visible : Visibility.Collapsed;
+            Headings.Visibility = e.NewSize.Height >= 153 ? Visibility.Visible : Visibility.Collapsed;
+            SearchBox.Visibility = e.NewSize.Height >= 125 ? Visibility.Visible : Visibility.Collapsed;
+        };
+        UpdateButtons();
+        ClearQuery.Visibility = Visibility.Collapsed;
+    }
+
+    private void UpdateAncestor()
+    {
+        string? parent = Folder == null ? null : FileBrowser.Parent(Folder);
+        AncestorText.Text = parent == null ? "" : FilesWindow.LabelFor(parent);
+        Ancestor.ToolTip = parent;
+        Ancestor.Visibility = ActualWidth >= 540 && parent != null && !FilesWindow.Same(Folder, _host.StartFolder)
+            ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    internal void UpdateButtons()
+    {
+        Back.IsEnabled = _history.Back != null;
+        Forward.IsEnabled = _history.Forward != null;
+        Up.IsEnabled = Folder != null && FileBrowser.Parent(Folder) != null;
+        FavouriteButton.IsEnabled = RefreshButton.IsEnabled = Folder != null;
+        bool saved = Folder != null && _host.Favourites.Contains(Folder);
+        FavouriteButton.Content = saved ? "\uE735" : "\uE734";
+        FavouriteButton.Foreground = saved ? Theme.Accent : Theme.Ink;
+        FavouriteButton.ToolTip = saved ? "Remove from favourites" : "Add to favourites";
+    }
+
+    internal async Task Navigate(string path, string? select = null, int history = 0, bool refresh = false)
+    {
+        if (_closed) return;
+        _load?.Cancel();
+        _filter?.Cancel();
+        using var job = new CancellationTokenSource();
+        _load = job;
+        var token = job.Token;
+        _setting = true;
+        Items.IsEnabled = Query.IsEnabled = false;
+        Summary.Text = "Opening folder…";
+        _host.Changed(this);
+        try
+        {
+            string term = refresh ? Query.Text : "";
+            string order = _order;
+            bool descending = _descending;
+            var (listing, result) = await Task.Run(() =>
+            {
+                var folder = FileBrowser.Read(path, token);
+                return (folder, FileBrowser.Filter(folder.Items, term, order, descending, token));
+            }, token);
+            if (token.IsCancellationRequested || _closed) return;
+            if (history < 0) _history.Previous();
+            else if (history > 0) _history.Next();
+            else _history.Visit(listing.Path);
+            _listing = listing;
+            Query.Text = term;
+            LocationText.Text = Caption;
+            UpdateAncestor();
+            Location.ToolTip = listing.Path + "\nEdit address · Ctrl+L";
+            AutomationProperties.SetName(Location, "Current folder " + listing.Path);
+            Prompt.Text = "Search " + Caption;
+            Show(result, select);
+            if (select != null && Selected == null && !refresh) _host.ShowNotice("The item is no longer listed in this folder.");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) when (FilesWindow.Expected(ex))
+        {
+            if (token.IsCancellationRequested || _closed) return;
+            if (_listing == null) Empty.Text = "Choose an available local folder.";
+            Summary.Text = "Folder unavailable";
+            _host.ShowNotice(ex is ArgumentException ? ex.Message : "Couldn’t read this local folder. Check the path and permissions.");
+        }
+        finally
+        {
+            if (_load == job)
+            {
+                _load = null;
+                _setting = false;
+                Items.IsEnabled = Query.IsEnabled = true;
+                UpdateButtons();
+                _host.Changed(this);
+            }
+        }
+    }
+
+    private void Show(FileItem[] result, string? select)
+    {
+        Items.ItemsSource = result;
+        var match = select == null ? null : result.FirstOrDefault(i => FilesWindow.Same(i.Path, select));
+        Items.SelectedItem = match;
+        if (result.Length > 0) Items.ScrollIntoView(match ?? result[0]);
+        Empty.Text = result.Length > 0 ? "" : Query.Text.Length == 0 ? "This folder has no visible items." : "No matching names.";
+        Summary.Text = $"{result.Length:N0} {(result.Length == 1 ? "item" : "items")}" +
+            (_listing?.Truncated == true ? $"  ·  First {FileBrowser.Limit:N0} items only" : "") +
+            (_listing?.Skipped > 0 ? $"  ·  {_listing.Skipped:N0} hidden or unavailable" : "");
+    }
+
+    private async Task Filter(bool delay)
+    {
+        if (_listing == null || _closed || _setting) return;
+        _filter?.Cancel();
+        using var job = new CancellationTokenSource();
+        _filter = job;
+        var token = job.Token;
+        var data = _listing.Items;
+        var term = Query.Text;
+        var sort = _order;
+        bool descending = _descending;
+        var select = Selected?.Path;
+        _host.Changed(this);
+        try
+        {
+            if (delay) await Task.Delay(115, token);
+            var filtered = await Task.Run(() => FileBrowser.Filter(data, term, sort, descending, token), token);
+            if (!token.IsCancellationRequested && !_closed) Show(filtered, select);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) when (FilesWindow.Expected(ex))
+        {
+            if (!token.IsCancellationRequested) _host.ShowNotice("Couldn’t filter this folder.");
+        }
+        finally
+        {
+            if (_filter == job) { _filter = null; _host.Changed(this); }
+        }
+    }
+
+    private void SortClick(object sender, RoutedEventArgs e)
+    {
+        if (_load != null) return;
+        string key = (string)((Button)sender).Tag;
+        _descending = key == _order ? !_descending : key == "Modified";
+        _order = key;
+        foreach (var button in new[] { NameHeader, DateHeader, TypeHeader, SizeHeader })
+        {
+            string name = (string)button.Tag;
+            button.Content = name == key ? name + (_descending ? "  ↓" : "  ↑") : name;
+        }
+        _ = Filter(false);
+    }
+
+    internal void Search() { Query.Focus(); Query.SelectAll(); }
+
+    private void SearchChanged(object sender, TextChangedEventArgs e)
+    {
+        Prompt.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        ClearQuery.Visibility = Query.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (!_setting) _ = Filter(true);
+    }
+
+    private void SearchKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape) { Query.Clear(); Items.Focus(); e.Handled = true; }
+        if (e.Key is not (Key.Enter or Key.Down) || Loading || Items.Items.Count == 0) return;
+        Items.SelectedIndex = 0;
+        Items.ScrollIntoView(Selected);
+        Items.UpdateLayout();
+        (Items.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem)?.Focus();
+        if (e.Key == Key.Enter) _host.OpenSelected();
+        e.Handled = true;
+    }
+
+    internal void EditAddress()
+    {
+        Address.Text = Folder ?? "";
+        Address.Visibility = Visibility.Visible;
+        Crumbs.Visibility = Visibility.Collapsed;
+        Address.Focus();
+        Address.SelectAll();
+    }
+
+    private void EditPath(object sender, RoutedEventArgs e) => EditAddress();
+    private void EndEditing(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        Address.Visibility = Visibility.Collapsed;
+        Crumbs.Visibility = Visibility.Visible;
+    }
+
+    private void AddressKey(object sender, KeyEventArgs e)
+    {
+        if (e.Key is not (Key.Enter or Key.Escape)) return;
+        e.Handled = true;
+        string input = Address.Text.Trim();
+        Crumbs.Visibility = Visibility.Visible;
+        Location.Focus();
+        if (e.Key == Key.Enter) _ = Navigate(input);
+    }
+
+    internal void Travel(int direction)
+    {
+        if (direction < 0 && _history.Back is string back) _ = Navigate(back, history: -1);
+        if (direction > 0 && _history.Forward is string forward) _ = Navigate(forward, history: 1);
+        if (direction == 0 && Folder != null && FileBrowser.Parent(Folder) is string parent) _ = Navigate(parent, Folder);
+    }
+    internal void Reload() { if (Folder != null) _ = Navigate(Folder, Selected?.Path, refresh: true); }
+    private void ClearSearch(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }
+    private void BackClick(object sender, RoutedEventArgs e) => Travel(-1);
+    private void ForwardClick(object sender, RoutedEventArgs e) => Travel(1);
+    private void UpClick(object sender, RoutedEventArgs e) => Travel(0);
+    private void RefreshClick(object sender, RoutedEventArgs e) => Reload();
+    private void FavouriteClick(object sender, RoutedEventArgs e) { if (Folder != null) _host.ToggleFavourite(Folder); }
+    private void SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_setting) _host.Changed(this); }
+
+    private FileItem? Hit(DependencyObject source) =>
+        (ItemsControl.ContainerFromElement(Items, source) as ListBoxItem)?.DataContext as FileItem;
+
+    private void ItemDoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || Hit((DependencyObject)e.OriginalSource) is not { } row || row != Selected) return;
+        e.Handled = true;
+        _host.OpenSelected();
+    }
+
+    private void SelectAtPointer(object sender, MouseButtonEventArgs e) => Items.SelectedItem = Hit((DependencyObject)e.OriginalSource);
+    private void OpenMenu(object sender, ContextMenuEventArgs e)
+    {
+        e.Handled = true;
+        _host.ShowMenu(Items, true);
+    }
+
+    public void Dispose()
+    {
+        _closed = true;
+        _load?.Cancel();
+        _filter?.Cancel();
+    }
+}

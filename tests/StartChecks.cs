@@ -22,6 +22,9 @@ internal static class StartChecks
             .Used(files.Key).Used("thread:" + Agent).Used(project.Key);
         CheckSearch(expect);
         var tools = StartIndex.Core(new Profile(), new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary()).ToArray();
+        expect(StartIndex.Find(tools, library, "Daybreak Files", "Tools").First().Key == "cmd:daybreak-files" &&
+            StartIndex.Find(tools, library, "Search files", "Tools").First().Key == "cmd:files",
+            "the file manager and the scoped search keep distinct Start actions");
         expect(StartIndex.Find(tools, library, "Control Centre", "Tools").First().Key == "cmd:controls",
             "Control Centre is directly searchable in Start");
         expect(StartIndex.Find(tools, library, "osk", "Tools").First().Key == "cmd:osk" &&

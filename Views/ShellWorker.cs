@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -203,6 +205,14 @@ internal static class ShellWorker
         await Task.Delay(120);
         await ExerciseApps(view, apps, stage, scenario == "return");
         signals.AppsExercised.Set();
+        if (scenario == "return")
+        {
+            await ExerciseFiles(view, Visible, stage);
+            stage(239);
+            if (apps.Count != 1 || apps.Check("notepad", minimised: true) != 0)
+                throw new InvalidOperationException();
+            signals.FilesExercised.Set();
+        }
         stage(0);
         switch (scenario)
         {
@@ -229,6 +239,74 @@ internal static class ShellWorker
                 signals.Disconnected.Set();
                 break;
         }
+    }
+
+    private static async Task ExerciseFiles(ShellHome view, Func<Window, int, Task> visible, Action<int> stage)
+    {
+        static void Press(Button button)
+        {
+            if (!button.IsEnabled || !button.IsVisible) throw new InvalidOperationException();
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+
+        if (!ShellTrial.Hosted) throw new InvalidOperationException();
+        stage(230);
+        var scratch = Directory.CreateTempSubdirectory("daybreak-files-vm-");
+        var studio = scratch.CreateSubdirectory("Design studio");
+        var artwork = studio.CreateSubdirectory("Artwork");
+        var contracts = studio.CreateSubdirectory("Contracts");
+        var releases = studio.CreateSubdirectory("Release notes");
+        const string brief = "Autumn collection\n\nPrepare the illustrated cover and colour palette for Friday’s review.\n";
+        var samples = new Dictionary<string, string>
+        {
+            [Path.Combine(studio.FullName, "Launch brief.txt")] = brief,
+            [Path.Combine(studio.FullName, "Review checklist.txt")] = "Check the cover, captions and colour contrast.\n",
+            [Path.Combine(studio.FullName, "Typography.txt")] = "Use a clear type hierarchy and generous margins.\n",
+            [Path.Combine(studio.FullName, "Milestones.csv")] = "Milestone,Day\nProof,Wednesday\nReview,Friday\n",
+            [Path.Combine(artwork.FullName, "Brand colours.txt")] = "Forest, gold and warm ivory.\n",
+            [Path.Combine(artwork.FullName, "Icon guidelines.txt")] = "Use a consistent stroke on a 24-pixel grid.\n",
+            [Path.Combine(artwork.FullName, "Typography notes.txt")] = "Use the title face for chapter headings.\n"
+        };
+        foreach (var (path, text) in samples) File.WriteAllText(path, text);
+        view.FilesFolder = studio.FullName;
+        stage(231);
+        Press(view.StartButton);
+        await Task.Delay(120);
+        view.StartFiles.BringIntoView();
+        Press(view.StartFiles);
+        stage(232);
+        if (view.Tool("files") is not FilesWindow files) throw new InvalidOperationException();
+        await visible(files, 240);
+        nint handle = new WindowInteropHelper(files).Handle;
+        stage(233);
+        await files.ExerciseAsync();
+        stage(234);
+        Press(view.HomeButton);
+        await Task.Delay(120);
+        if (files.IsVisible) throw new InvalidOperationException();
+        stage(235);
+        Press(view.FilesButton);
+        if (!ReferenceEquals(files, view.Tool("files")) || new WindowInteropHelper(files).Handle != handle)
+            throw new InvalidOperationException();
+        await visible(files, 250);
+        stage(236);
+        files.Close();
+        if (files.IsVisible || view.Tool("files") != null) throw new InvalidOperationException();
+        view.FilesFolder = null;
+
+        // Only remove the named fixtures in our own temporary directories.
+        // An unexpected file makes the non-recursive directory deletion fail.
+        stage(237);
+        foreach (var directory in new[] { scratch, studio, artwork, contracts, releases })
+            if (FileInventory.ExcludedAttributes(File.GetAttributes(directory.FullName)))
+                throw new IOException("Unexpected fixture directory attributes.");
+        samples.Add(Path.Combine(artwork.FullName, "Launch brief.txt"), brief);
+        foreach (var (path, text) in samples)
+            if (FileInventory.ExcludedAttributes(File.GetAttributes(path)) || File.ReadAllText(path) != text)
+                throw new IOException("Unexpected Files fixture.");
+        stage(238);
+        foreach (var path in samples.Keys) File.Delete(path);
+        foreach (var directory in new[] { artwork, contracts, releases, studio, scratch }) directory.Delete();
     }
 
     private static async Task ExerciseApps(ShellHome view, TrialApps apps, Action<int> stage, bool checkAbout)

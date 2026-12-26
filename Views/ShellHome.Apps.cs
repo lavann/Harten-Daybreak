@@ -38,7 +38,7 @@ internal sealed partial class ShellHome
         }
         AppDockItems.Visibility = AppMenuItems.Visibility = _appButtons.Count > 0
             ? Visibility.Visible : Visibility.Collapsed;
-        HomeButton.TabIndex = 4 + _appButtons.Count;
+        HomeButton.TabIndex = Keys.Length + _appButtons.Count + 1;
         MetricsButton.TabIndex = HomeButton.TabIndex + 1;
         ReturnButton.TabIndex = HomeButton.TabIndex + 2;
         HomeButton.ToolTip = "Minimise all tools and apps";
@@ -47,7 +47,7 @@ internal sealed partial class ShellHome
         apps.Changed += RefreshApps;
         apps.Notice += ShowAppNotice;
         Activated += LowerDesktop;
-        AdaptApps(Home.ActualWidth);
+        AdaptDock(Home.ActualWidth);
         RefreshApps();
     }
 
@@ -71,16 +71,18 @@ internal sealed partial class ShellHome
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 
-    private void AdaptApps(double width)
+    private void AdaptDock(double width)
     {
-        if (_appButtons.Count == 0) return;
-        // Retain full-size hit targets even on a narrow VM console.
-        StartLabel.Visibility = width < 535 ? Visibility.Collapsed : Visibility.Visible;
-        bool allLabels = width >= 610 + 165 * _appButtons.Count;
-        NoteLabel.Visibility = CalcLabel.Visibility = MonitorLabel.Visibility =
+        // Compress padding last so even nine buttons fit on a 480 DIP console.
+        bool compact = width < 540 && _appButtons.Count == 3;
+        foreach (var button in DockRow.Children.OfType<Button>().Concat(_appButtons.Values.Select(item => item.Dock)))
+            button.Padding = new Thickness(compact ? 9 : 13, 0, compact ? 9 : 13, 0);
+        StartLabel.Visibility = width < 590 && _appButtons.Count >= 2 ? Visibility.Collapsed : Visibility.Visible;
+        bool allLabels = width >= 700 + 165 * _appButtons.Count;
+        NoteLabel.Visibility = CalcLabel.Visibility = MonitorLabel.Visibility = FilesLabel.Visibility =
             allLabels ? Visibility.Visible : Visibility.Collapsed;
         foreach (var controls in _appButtons.Values)
-            controls.Label.Visibility = width >= 370 + 165 * _appButtons.Count
+            controls.Label.Visibility = width >= 460 + 165 * _appButtons.Count
                 ? Visibility.Visible : Visibility.Collapsed;
         Hint.MaxWidth = Math.Max(1, width - 50);
     }

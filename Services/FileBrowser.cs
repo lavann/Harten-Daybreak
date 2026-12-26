@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+namespace Daybreak;
+
+internal sealed record FileItem(string Path, string Name, bool IsFolder, long Size, DateTime ModifiedUtc)
+{
+    internal ulong Volume { get; init; }
+    internal Guid FileId { get; init; }
+
+    public string Type => IsFolder ? "Folder" : System.IO.Path.GetExtension(Name) is { Length: > 1 } extension
+        ? extension[1..].ToUpperInvariant() + " file" : "File";
+
+    public string SizeLabel => IsFolder ? "" : Size switch
+    {
+        < 1024 => $"{Size:N0} B",
+        < 1024 * 1024 => $"{Size / 1024d:0.#} KB",
+        < 1024 * 1024 * 1024 => $"{Size / 1048576d:0.#} MB",
+        < 1L << 40 => $"{Size / 1073741824d:0.#} GB",
+        _ => $"{Size / (double)(1L << 40):0.#} TB"
+    };
+
+    public string ModifiedLabel => ModifiedUtc.ToLocalTime().ToString("g");
+}
+
+internal sealed record FolderListing(string Path, FileItem[] Items, bool Truncated, int Skipped);
+
+internal static class FileBrowser
+{
+    internal const int Limit = 50_000;
+    internal static bool Local(DriveType type) =>
+        type is DriveType.Fixed or DriveType.Removable or DriveType.Ram or DriveType.CDRom;
+
+    // Syntactic only. Navigation never probes a child until its drive and
+    // ancestors have been checked on the background listing thread.
+    internal static string Normalize(string path) =>
+        WorkspaceTarget.TryCreate(WorkspaceTarget.Folder, path, null, out var target, out _)
+            ? target!.Value : throw new ArgumentException("Enter an absolute local path such as C:\\Projects.");
+
+    internal static string? Parent(string folder) => Path.GetDirectoryName(Normalize(folder));
+
+    internal static bool IsCurrent(FileItem item) => FileOperations.CheckCurrent(item, default, default);
+
+    internal static string? Preview(FileItem item, CancellationToken token) => FileText.Preview(item, token);
+
+    internal static FolderListing Read(string path, CancellationToken token) => ReadBounded(path, token, Limit);
+
+    internal static FolderListing ReadBounded(string path, CancellationToken token, int limit)
+    {
+        token.ThrowIfCancellationRequested();
+        string folder = Normalize(path);
+        if (!Local(new DriveInfo(folder[..3]).DriveType))
+            throw new IOException("Choose an available local drive.");
+        return FileInventory.ListFolder(folder, token, Math.Clamp(limit, 1, Limit));
+    }
+
+    internal static FileItem[] Filter(FileItem[] items, string query, string order, bool descending, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        string term = query.Trim();
+        bool Include(FileItem item)
+        {
+            token.ThrowIfCancellationRequested();
+            return term.Length == 0 || item.Name.Contains(term, StringComparison.OrdinalIgnoreCase) ||
+                FileMatcher.NameScore(item.Name, term) > 0;
+        }
+
+        // Group folders first in both directions and use stable name ties.
+        // LINQ computes the selected key once per row, including type labels.
+        var groups = items.Where(Include).OrderByDescending(item => item.IsFolder);
+        var byName = StringComparer.OrdinalIgnoreCase;
+        var sorted = order switch
+        {
+            "Modified" => descending ? groups.ThenByDescending(i => i.ModifiedUtc) : groups.ThenBy(i => i.ModifiedUtc),
+            "Size" => descending ? groups.ThenByDescending(i => i.Size) : groups.ThenBy(i => i.Size),
+            "Type" => descending ? groups.ThenByDescending(i => i.Type, byName) : groups.ThenBy(i => i.Type, byName),
+            _ => descending ? groups.ThenByDescending(i => i.Name, byName) : groups.ThenBy(i => i.Name, byName)
+        };
+        var result = sorted.ThenBy(i => i.Name, byName).ThenBy(i => i.Name, StringComparer.Ordinal).ToArray();
+        token.ThrowIfCancellationRequested();
+        return result;
+    }
+}
+
+internal sealed class FolderHistory
+{
+    private readonly List<string> _paths = [];
+    private int _at = -1;
+    internal string? Current => _at >= 0 ? _paths[_at] : null;
+    internal string? Back => _at > 0 ? _paths[_at - 1] : null;
+    internal string? Forward => _at + 1 < _paths.Count ? _paths[_at + 1] : null;
+
+    internal void Visit(string path)
+    {
+        string next = FileBrowser.Normalize(path);
+        if (string.Equals(Current, next, StringComparison.OrdinalIgnoreCase)) return;
+        _paths.RemoveRange(_at + 1, _paths.Count - _at - 1);
+        if (_paths.Count == 100) _paths.RemoveAt(0);
+        _paths.Add(next);
+        _at = _paths.Count - 1;
+    }
+
+    internal void Previous() { if (Back != null) _at--; }
+    internal void Next() { if (Forward != null) _at++; }
+
+    internal void Relocate(string original, string destination)
+    {
+        for (int i = 0; i < _paths.Count; i++)
+            if (_paths[i].Equals(original, StringComparison.OrdinalIgnoreCase) ||
+                _paths[i].StartsWith(original + "\\", StringComparison.OrdinalIgnoreCase))
+                _paths[i] = destination + _paths[i][original.Length..];
+    }
+}
+
+internal static partial class FileInventory
+{
+    // Reuse the search inventory's pinned handle and native metadata format.
+    // Browsing lists exactly one folder and includes ordinary project folders
+    // such as bin, obj and dot names that the recursive index omits.
+    internal static FolderListing ListFolder(string folder, CancellationToken token, int limit)
+    {
+        for (int end = 3; end < folder.Length;)
+        {
+            token.ThrowIfCancellationRequested();
+            if ((File.GetAttributes(folder[..end]) & (Remote | FileAttributes.Directory)) != FileAttributes.Directory)
+                throw new IOException("This folder is inside a link or an unavailable location.");
+            end = folder.IndexOf('\\', end + 1);
+            if (end < 0) break;
+        }
+
+        using var handle = Open(folder, directory: true);
+        if (!Identify(handle, folder, new char[folder.Length + 5], out var volume, out var info,
+                driveRoot: folder.Length == 3) || !info.Attributes.HasFlag(FileAttributes.Directory))
+            throw new IOException("This folder is unavailable. Choose an accessible local folder with file ID support.");
+
+        var items = new List<FileItem>();
+        var page = new byte[32 * 1024];
+        int skipped = 0, examined = 0, chars = 0;
+        while (true)
+        {
+            token.ThrowIfCancellationRequested();
+            if (!ReadDirectory(handle, 19, page, page.Length))
+            {
+                if (Marshal.GetLastPInvokeError() != 18) throw new IOException("Windows couldn’t finish listing this folder.");
+                return new(folder, items.ToArray(), false, skipped);
+            }
+            var remaining = page.AsSpan();
+            while (true)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!MemoryMarshal.TryRead(remaining, out DirectoryEntry entry) ||
+                    entry.NameBytes is <= 0 or > 510 || (entry.NameBytes & 1) != 0 ||
+                    entry.NameBytes > remaining.Length - DirectoryEntry.Header ||
+                    (entry.Next != 0 && (entry.Next < DirectoryEntry.Header + entry.NameBytes || entry.Next > remaining.Length)))
+                    throw new IOException("Windows returned an incomplete folder listing.");
+
+                var name = MemoryMarshal.Cast<byte, char>(remaining.Slice(DirectoryEntry.Header, entry.NameBytes));
+                if (name is not ("." or ".."))
+                {
+                    if (++examined > MaxEntries) return new(folder, items.ToArray(), true, skipped);
+                    if (ExcludedAttributes(entry.Attributes) || entry.Id == Guid.Empty || entry.Length < 0 ||
+                        entry.Modified < 0 || entry.Modified > DateTime.MaxValue.ToFileTimeUtc() ||
+                        folder.Length + 1 + name.Length > 32767 ||
+                        !WorkspaceTarget.TryCreate(WorkspaceTarget.Folder, @"C:\" + name.ToString(), null, out _, out _))
+                        skipped++;
+                    else
+                    {
+                        if (items.Count == limit || (chars += folder.Length + 1 + name.Length) > MaxPathChars)
+                            return new(folder, items.ToArray(), true, skipped);
+                        bool directory = entry.Attributes.HasFlag(FileAttributes.Directory);
+                        string leaf = name.ToString();
+                        items.Add(new FileItem(Path.Join(folder, leaf), leaf, directory,
+                            directory ? 0 : entry.Length, DateTime.FromFileTimeUtc(entry.Modified))
+                            { Volume = volume.Volume, FileId = entry.Id });
+                    }
+                }
+                if (entry.Next == 0) break;
+                remaining = remaining[entry.Next..];
+            }
+        }
+    }
+}

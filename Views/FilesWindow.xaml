@@ -1,0 +1,109 @@
+<Window x:Class="Daybreak.FilesWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Daybreak Files" Width="1150" Height="724" MinWidth="535" MinHeight="350"
+ WindowStartupLocation="CenterScreen" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+ Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}" Icon="/Assets/Daybreak.ico"
+ FontFamily="Segoe UI" FontSize="14" PreviewKeyDown="Keys">
+ <Window.Resources>
+  <Style TargetType="Button" x:Key="Action" BasedOn="{StaticResource Pill}">
+   <Setter Property="Padding" Value="12,0"/>
+   <Setter Property="Height" Value="36"/>
+   <Setter Property="MinWidth" Value="36"/>
+   <Setter Property="Margin" Value="5,0,0,0"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip,RelativeSource={RelativeSource Self}}"/>
+  </Style>
+  <Style TargetType="Button" x:Key="Icon" BasedOn="{StaticResource Action}">
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="FontWeight" Value="Normal"/>
+   <Setter Property="FontSize" Value="16"/>
+   <Setter Property="HorizontalContentAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="GroupTitle" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="Margin" Value="10,15,0,6"/>
+  </Style>
+  <Style x:Key="ToolGlyph" TargetType="TextBlock">
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="FontWeight" Value="Normal"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+ </Window.Resources>
+ <Grid Background="{DynamicResource DbSurface}">
+  <DockPanel Name="Workspace" Margin="12,10,12,8">
+   <DockPanel Name="Toolbar" DockPanel.Dock="Top" Margin="0,0,0,10">
+    <Button Style="{StaticResource Icon}" Margin="0,0,8,0" Name="LocationsButton" Content="&#xE700;" ToolTip="Show or hide locations" Click="TogglePlaces"/>
+    <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE712;" ToolTip="More file actions" Name="MenuButton" Click="MenuClick"/>
+    <Button Style="{StaticResource Action}" DockPanel.Dock="Right" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" Click="CreateClick" Name="NewFolder" ToolTip="New folder (Ctrl+Shift+N)">
+     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE710;"/><TextBlock Name="NewFolderText" Text="New folder" Margin="8,0,0,0"/></StackPanel>
+    </Button>
+    <Button Style="{StaticResource Action}" DockPanel.Dock="Right" Name="SplitButton" Click="SplitClick" ToolTip="Toggle split view (F6)">
+     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE89F;"/><TextBlock Name="SplitText" Text="Split view" Margin="8,0,0,0"/></StackPanel>
+    </Button>
+    <Button Name="NewTab" DockPanel.Dock="Right" Style="{StaticResource Action}" Click="NewTabClick" ToolTip="Open new tab (Ctrl+T)" Margin="6,0,10,0">
+     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE710;"/><TextBlock Name="TabText" Text="New tab" Margin="8,0,0,0"/></StackPanel>
+    </Button>
+    <ScrollViewer Name="TabScroller" VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Hidden" PanningMode="HorizontalOnly" Focusable="False" PreviewMouseWheel="TabWheel">
+     <StackPanel Name="Tabs" Orientation="Horizontal"/>
+    </ScrollViewer>
+   </DockPanel>
+   <DockPanel Name="Actions" DockPanel.Dock="Bottom" Margin="0,8,0,0">
+    <Button Style="{StaticResource Action}" Name="Paste" Content="Paste" DockPanel.Dock="Right" Click="PasteClick" ToolTip="Paste into this folder (Ctrl+V)"/>
+    <Button Style="{StaticResource Action}" Name="Move" Content="Move" DockPanel.Dock="Right" Click="MoveClick" ToolTip="Choose an item to move (Ctrl+X)"/>
+    <Button Style="{StaticResource Action}" Name="Copy" Content="Copy" DockPanel.Dock="Right" Click="CopyClick" ToolTip="Choose a file to copy (Ctrl+C)"/>
+    <Button Style="{StaticResource Action}" Name="Rename" Content="Rename" DockPanel.Dock="Right" Click="RenameClick" ToolTip="Rename selection (F2)"/>
+    <Button Style="{StaticResource Action}" Name="Preview" Content="Preview" DockPanel.Dock="Right" Click="PreviewClick" ToolTip="Quick preview (Space)"/>
+    <TextBlock Name="Status" Margin="7,0" Foreground="{DynamicResource DbMuted}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+   </DockPanel>
+   <Border Name="NoticeBar" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,6,0,0" Background="{DynamicResource DbSoft}" CornerRadius="8">
+    <DockPanel>
+     <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE711;" Click="DismissNotice" ToolTip="Dismiss"/>
+     <TextBlock Name="Notice" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource DbWarning}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+    </DockPanel>
+   </Border>
+   <Grid>
+    <Grid Name="Panes">
+     <Grid.ColumnDefinitions>
+      <ColumnDefinition x:Name="SidebarSpace" Width="194"/>
+      <ColumnDefinition Width="*"/>
+      <ColumnDefinition x:Name="Gutter" Width="0"/>
+      <ColumnDefinition x:Name="RightSpace" Width="0"/>
+     </Grid.ColumnDefinitions>
+     <ContentControl Name="LeftPane" Grid.Column="1" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+     <ContentControl Name="RightPane" Grid.Column="3" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch"/>
+    </Grid>
+    <Border Name="Sidebar" Width="186" HorizontalAlignment="Left" Background="{DynamicResource DbSurface}" CornerRadius="10">
+     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
+      <StackPanel Margin="0,0,5,0">
+       <TextBlock Text="Locations" Style="{StaticResource GroupTitle}" Margin="10,6,0,6"/>
+       <StackPanel Name="Places"/>
+       <TextBlock Text="Favourites" Style="{StaticResource GroupTitle}"/>
+       <StackPanel Name="Saved"/>
+       <TextBlock Name="SavePrompt" Margin="10,3,9,4" Text="Use the star beside a folder to save it here." FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}"/>
+       <TextBlock Text="Drives" Style="{StaticResource GroupTitle}"/>
+       <StackPanel Name="Drives"/>
+      </StackPanel>
+     </ScrollViewer>
+    </Border>
+   </Grid>
+  </DockPanel>
+  <Grid Name="Overlay" Background="#7206141C" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+   <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Margin="18" Padding="18" CornerRadius="14" MaxWidth="480" Name="Dialog" VerticalAlignment="Center">
+    <DockPanel>
+     <TextBlock DockPanel.Dock="Top" Name="DialogTitle" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,11"/>
+     <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Style="{StaticResource Action}" Name="Cancel" Content="Cancel" ToolTip="Dismiss (Esc)" Click="CancelClick"/>
+      <Button Style="{StaticResource Action}" Name="Confirm" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" ToolTip="Confirm (Enter)" Click="ConfirmClick"/>
+     </StackPanel>
+     <TextBlock Name="Explanation" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="0,0,0,10" MaxHeight="75" TextTrimming="CharacterEllipsis"/>
+     <TextBox Name="Input" Padding="8,7" Background="{DynamicResource DbSurface}" CaretBrush="{DynamicResource DbInk}" Foreground="{DynamicResource DbInk}" BorderBrush="{DynamicResource DbLine}" AutomationProperties.Name="Name"/>
+    </DockPanel>
+   </Border>
+  </Grid>
+ </Grid>
+</Window>

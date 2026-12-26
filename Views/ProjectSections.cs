@@ -249,7 +249,7 @@ internal sealed partial class ProjectCentre
         {
             string label = _roots.Length > 1 ? Path.Combine(Path.GetFileName(file.Folder), file.RelativePath) : file.RelativePath;
             FileRows.Children.Add(Row(label, null, file.Modified.ToLocalTime().ToString("dd MMM HH:mm"),
-                Theme.Muted, () => OpenFolder(file.Folder, file), "Show in File Explorer · " + label));
+                Theme.Muted, () => OpenFolder(file.Folder, file), "Show in Daybreak Files · " + label));
         }
         if (overview.Recent.Count == 0) FileRows.Children.Add(Hint("No recent files found."));
     }

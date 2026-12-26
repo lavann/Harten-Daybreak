@@ -58,6 +58,17 @@ try
     FocusChecks.Run(folder, Expect);
     StartChecks.Run(folder, Expect);
     FileInventoryChecks.Run(folder, Expect);
+    FileBrowserChecks.Run(folder, Expect);
+    FileFavouritesChecks.Run(folder, Expect);
+    FileOperationsChecks.Run(folder, Expect);
+    var locations = new FolderHistory();
+    locations.Visit(@"C:\Apps");
+    locations.Visit(@"C:\App\Projects");
+    locations.Visit(@"C:\App");
+    locations.Relocate(@"C:\App", @"C:\Archive");
+    locations.Previous();
+    Expect(locations.Current == @"C:\Archive\Projects" && locations.Forward == @"C:\Archive" &&
+        locations.Back == @"C:\Apps", "folder moves update current, forward and back history only inside the moved path");
     FileTextChecks.Run(folder, Expect);
     ContentSearchChecks.Run(folder, Expect);
     ContentIntegrationChecks.Run(folder, Expect).GetAwaiter().GetResult();

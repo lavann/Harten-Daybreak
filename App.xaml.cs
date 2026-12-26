@@ -30,6 +30,22 @@ public partial class App : Application
     private TaskManagerWindow? _tasks;
     private ControlCentre? _controls;
     private ShellHome? _shellPreview;
+    private FilesWindow? _files;
+
+    private void ShowFiles(string? folder = null, string? selected = null)
+    {
+        if (_terminating || (folder != null && _profile.PulsePrivate)) return;
+        if (_files == null)
+        {
+            var window = new FilesWindow(false, folder) { InitialSelection = selected };
+            _files = window;
+            window.Closed += (_, _) => _files = null;
+            window.Show();
+        }
+        else if (folder != null) _files.Reveal(folder, selected);
+        if (_files?.WindowState == WindowState.Minimized) _files.WindowState = WindowState.Normal;
+        _files?.Activate();
+    }
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
     private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
     private bool _readingPulse;
@@ -253,6 +269,7 @@ public partial class App : Application
         Add("Daybreak Shell preview", "shell-preview");
         Add("Project Centre", "project-centre");
         Add("Search files", "files");
+        Add("Daybreak Files", "daybreak-files");
         Add("Save current workspace…", "save-workspace");
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
@@ -411,6 +428,8 @@ public partial class App : Application
                     break;
                 case "search": ToggleStart(); break;
                 case "files": ToggleStart(files: true); break;
+                case "daybreak-files": ShowFiles(); break;
+                case "windows-explorer": SystemLinks.Open("explorer"); break;
                 case "switch-work": ToggleStart(switchWork: true); break;
                 case "open-workspaces": ToggleStart(workspaces: true); break;
                 case "save-workspace": ToggleStart(true); break;
@@ -431,6 +450,7 @@ public partial class App : Application
                     }
                     break;
                 case "exit":
+                    if (FileWorkInProgress()) break;
                     if (_work.Active is { BackgroundApps.Length: > 0 } || _work.Pending != 0)
                     {
                         await _work.SetAsync(null);
@@ -449,8 +469,17 @@ public partial class App : Application
         finally { _dialogOpen = false; }
     }
 
+    private bool FileWorkInProgress()
+    {
+        if (!Windows.OfType<FilesWindow>().Any(w => w.Writing)) return false;
+        MessageBox.Show("A file operation is still running. Wait for it to finish, then try again.", "Daybreak Files");
+        return true;
+    }
+
     private bool Commit(Profile next)
     {
+        if ((next.PulsePrivate != _profile.PulsePrivate || next.ThemeName != _profile.ThemeName) &&
+            FileWorkInProgress()) return false;
         next = next.PrepareLayout();
         try { next.Save(Profile.Folder); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -465,6 +494,8 @@ public partial class App : Application
             _attentionDetails?.Close();
             _projects?.Close();
         }
+        if (repaint || next.PulsePrivate != _profile.PulsePrivate)
+            foreach (var files in Windows.OfType<FilesWindow>().ToArray()) files.Close();
         if (resetAgents) _lastSend = null;
         if (resetAgents)
         {

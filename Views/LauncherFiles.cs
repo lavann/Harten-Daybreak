@@ -322,6 +322,8 @@ internal partial class Launcher
         }
     }
 
+    internal Action<string, string?>? ShowFolder { get; set; }
+
     private bool CurrentHit(FileHit hit) => WantsFiles && !_closed &&
         _filePage?.Matches.Hits.Any(item => ReferenceEquals(item, hit)) == true;
 
@@ -367,11 +369,17 @@ internal partial class Launcher
                 return;
             }
             // Never run a program, script, link or arbitrary file association from a search hit.
-            var start = intent == FileIntent.Open && FileResults.CanOpen(hit.File)
-                ? new ProcessStartInfo(path) { UseShellExecute = true, Verb = "open" }
-                : new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"))
-                    { UseShellExecute = false, Arguments = $"/select,\"{path}\"" };
-            using var process = Process.Start(start);
+            if (intent == FileIntent.Open && FileResults.CanOpen(hit.File))
+            {
+                using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "open" });
+            }
+            else if (ShowFolder != null && Path.GetDirectoryName(path) is string directory)
+            {
+                Close();
+                ShowFolder(directory, path);
+                return;
+            }
+            else { Notice("Folder unavailable."); return; }
             Close();
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or Win32Exception or InvalidOperationException or

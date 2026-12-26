@@ -8,20 +8,38 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Daybreak Files
+
+Click the **folder** in Command Centre or choose **Daybreak Files** in Start or the tray menu. Opening it again brings back the existing window. Right-click the sidebar for **Windows File Explorer**. Windows defaults, Win+E and saved workspace launch targets stay unchanged.
+
+In both the shell preview and the independent VM desktop, use **Start → Daybreak Files**, click the folder on the dock or press **Ctrl+4** while the shell has focus. File operations affect real local files, including in the preview. In a timed VM trial, use disposable data and allow copies to finish before returning.
+
+![Daybreak Files in the independent shell, with a sample design brief copied between two folders](docs/files-vm.png)
+
+*Captured in a [Windows VM rehearsal](https://github.com/lavann/Harten-Daybreak/actions/runs/51991580384) using sample files. Screenshot capture was specific to the rehearsal.*
+
+- **Navigate** with Back, Forward and Up or **Alt+Left**, **Alt+Right** and **Alt+Up**. Click the current folder name or press **Ctrl+L** to enter a local path. **F5** refreshes the listing. Use the menu at the top left to show locations on narrow windows.
+- **Tabs and split view** keep independent folder history and filters. Use **Ctrl+T** for a new tab, **Ctrl+Tab** to switch and **Ctrl+W** to close. **F6** toggles split view. The highlighted pane stays open when you return to single view. Open up to 16 tabs.
+- **Favourites** use the star beside the address. Save up to 32 paths in `%LOCALAPPDATA%\Harten\Daybreak\file-favourites.json`. Right-click an unavailable favourite to remove it. Shell favourites last until the file window closes. Tab history and folder listings stay in memory.
+- **Find and preview** with **Ctrl+F** to filter names in this folder. For subfolders or opt-in content search, use [Start file search](#file-search). Select a file and press **Space** to preview supported text and document content up to 2 MB. A preview reads the selected file without changing your search choices. Command Centre opens common documents and media in the default app. The shell uses previews and never starts programs from a file selection.
+- **Organise** with **Ctrl+Shift+N** for a new folder and **F2** to rename. Right-click a file in split view to copy or move it to the other pane. Alternatively choose **Copy** or **Move**, navigate to a destination and **Paste**. Review the destination before confirming. **Ctrl+C**, **Ctrl+X** and **Ctrl+V** use a pending item inside Files. **Esc** cancels it. **Ctrl+Shift+C** copies the path to the Windows clipboard.
+
+Files lists up to 50,000 items per directory on local drives with file ID support. It skips hidden and system entries, links, online-only items and network shares. Transfers cover one file at a time. You can also move a folder on the same drive. Existing destinations, cross-drive moves, recursive folder copies and deletion are unsupported.
+
 ## Daybreak Shell
 
-**Daybreak 2.1** adds real Windows applications to the independent desktop in the VM trial. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window and includes only the three built-in tools.
+**Daybreak 2.2** includes [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with four built-in tools.
 
 ![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
 
-Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+2** for Calculator and **Ctrl+3** for System monitor. **Ctrl+Tab** cycles the open tools. Dock buttons switch, minimise and restore them. **Esc** dismisses Start or closes the home screen. Scratchpad text is discarded on close or recovery.
+Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+2** for Calculator, **Ctrl+3** for System monitor and **Ctrl+4** for Files. **Ctrl+Tab** cycles the open tools while the shell has focus. Dock buttons switch, minimise and restore them. **Esc** dismisses Start or closes the home screen. Scratchpad text is discarded on close or recovery.
 
 ### Disposable VM trial
 
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v2.1.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v2.2.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -103,7 +121,7 @@ Select the project name or press **Ctrl+P** to switch between workspaces and pro
 - **Agents.** Choose **Link agents** on a workspace to select from your existing Pulse threads. The links also control Agent Pulse focus on restore. Choose a counter to filter the list. **Needs attention** counts each linked agent once and can overlap with **Active**. Select a Codex row to open its conversation. **My Attention** opens the inbox across all selected agents.
 - **Applications.** Match saved windows on this virtual desktop and see CPU and working set for their owning processes. The first CPU reading needs two samples. Shared browser hosts count once and can include unrelated work. A dash means a measurement is unavailable or already counted. Project Centre checks for updates every five seconds and stops sampling when minimised or closed.
 - **Notes and reminders.** Choose **Edit project** to save a note, manage a checklist or link up to eight local folders without launching them. Project notes are separate from desktop notes. Journals are plain text under `%LOCALAPPDATA%\Harten\Daybreak\journals` for workspaces or `start-projects\journals` for Start projects. They follow the project ID through renames. Removing a project leaves its journal on disk. Clear and save it before removal if you want to discard the contents.
-- **Files.** Linked folders, saved workspace folder and terminal locations, and Start project folders supply the roots. Choose a folder to open it in Explorer. Select a recent file to reveal it in Explorer. Daybreak lists up to 12 modification times and skips hidden, linked, offline and common build folders. The scan is limited to six levels and 4,096 entries per root.
+- **Files.** Linked folders, saved workspace folder and terminal locations, and Start project folders supply the roots. Choose a folder or a recent file to open its location in Daybreak Files. Daybreak lists up to 12 modification times and skips hidden, linked, offline and common build folders. The scan is limited to six levels and 4,096 entries per root.
 - **Repositories.** Link the root of each local checkout. **Refresh** or **F5** reads the branch, change count including untracked files, and up to three local commits. Git for Windows 2.45+ in Program Files is needed for status and history. Daybreak does not fetch or change the index. Global and system Git settings are ignored, so counts may differ from your terminal. Submodules, unsupported configurations, large or linked trees and timed-out checks can leave results unavailable.
 
 **Private display** hides this view. Data stays local. Browsing uses existing Pulse information, Windows counters and bounded local reads without AI calls.
@@ -235,7 +253,7 @@ Search from **All** with two or more characters, or use **Ctrl+Shift+F** while S
 | `invoice ext:pdf -draft` | PDF invoices excluding drafts |
 | `in:"Project notes" "release plan"` | A literal phrase in a particular folder |
 
-Press **Enter** to open common documents, images or media. Other file types, including programs and scripts, are revealed in Explorer. **Ctrl+Enter** or the folder icon always shows the file in its folder. Use **…** to copy the path. **F5** rebuilds the index.
+Press **Enter** to open common documents, images or media. Other file types, including programs and scripts, are revealed in Daybreak Files. **Ctrl+Enter** or the folder icon always shows the file in its folder. Use **…** to copy the path. **F5** rebuilds the index.
 
 Daybreak searches filenames and paths locally. It saves your folder choices in `search.json` and keeps the index in memory. Private display pauses file searches. Hidden items, links, online-only files, common build folders and network drives are skipped. The index covers up to 100,000 files. Search folders are independent of Project Centre. See [matching research, limits and benchmark instructions](docs/file-search.md).
 

@@ -1,0 +1,164 @@
+<UserControl x:Class="Daybreak.FilePane" x:ClassModifier="internal" x:Name="Browser"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:d="clr-namespace:Daybreak" Foreground="{DynamicResource DbInk}">
+ <UserControl.Resources>
+  <Style x:Key="Nav" TargetType="Button" BasedOn="{StaticResource Flat}">
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="Height" Value="36"/>
+   <Setter Property="Width" Value="33"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="HorizontalContentAlignment" Value="Center"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="AutomationProperties.Name" Value="{Binding ToolTip,RelativeSource={RelativeSource Self}}"/>
+   <Style.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="Field" TargetType="TextBox">
+   <Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+   <Setter Property="CaretBrush" Value="{DynamicResource DbInk}"/>
+   <Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Padding" Value="0"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="FieldFrame" TargetType="Border">
+   <Setter Property="Background" Value="{DynamicResource DbSurface}"/>
+   <Setter Property="CornerRadius" Value="8"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource DbLine}"/>
+   <Style.Triggers>
+    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+     <Setter Property="BorderBrush" Value="{DynamicResource DbAccent}"/>
+    </Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="Header" TargetType="Button" BasedOn="{StaticResource Flat}">
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="FontSize" Value="12"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Height" Value="32"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="HorizontalContentAlignment" Value="Left"/>
+   <EventSetter Event="Click" Handler="SortClick"/>
+   <Style.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource DbAccent}"/></Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="Detail" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <d:FilesGlyph x:Key="FileGlyph"/>
+ </UserControl.Resources>
+ <Border x:Name="Frame" Background="{DynamicResource DbCard}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Padding="7">
+  <DockPanel>
+   <DockPanel DockPanel.Dock="Top" Margin="0,1,0,8">
+    <Button Name="Back" Style="{StaticResource Nav}" Content="&#xE72B;" ToolTip="Back (Alt+Left)" Click="BackClick"/>
+    <Button Name="Forward" Style="{StaticResource Nav}" Content="&#xE72A;" ToolTip="Forward (Alt+Right)" Click="ForwardClick"/>
+    <Button Name="Up" Style="{StaticResource Nav}" Content="&#xE74A;" ToolTip="Up one level (Alt+Up)" Click="UpClick"/>
+    <Button Name="RefreshButton" DockPanel.Dock="Right" Style="{StaticResource Nav}" Content="&#xE72C;" ToolTip="Refresh (F5)" Click="RefreshClick"/>
+    <Button Name="FavouriteButton" DockPanel.Dock="Right" Style="{StaticResource Nav}" Content="&#xE734;" ToolTip="Add to favourites" Click="FavouriteClick"/>
+    <Border Style="{StaticResource FieldFrame}" Margin="4,0">
+     <Grid>
+      <DockPanel Name="Crumbs" Margin="9,0,3,0">
+       <TextBlock Text="&#xE8B7;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource DbAccent}" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="16"/>
+       <Button Name="Ancestor" Style="{StaticResource Flat}" Click="UpClick" MaxWidth="154" Padding="4,0" Visibility="Collapsed">
+        <DockPanel>
+         <TextBlock DockPanel.Dock="Right" Text="&#xE76C;" FontSize="10" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource DbMuted}"/>
+         <TextBlock Name="AncestorText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbMuted}"/>
+        </DockPanel>
+       </Button>
+       <Button Name="Location" Style="{StaticResource Flat}" Click="EditPath" Padding="4,0" ToolTip="Edit folder address (Ctrl+L)">
+        <TextBlock Name="LocationText" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" Text="Choose a folder"/>
+       </Button>
+      </DockPanel>
+      <TextBox Name="Address" Style="{StaticResource Field}" Margin="9,0" Visibility="Collapsed" KeyDown="AddressKey" LostKeyboardFocus="EndEditing" AutomationProperties.Name="Folder address"/>
+     </Grid>
+    </Border>
+   </DockPanel>
+   <Border Name="SearchBox" DockPanel.Dock="Top" Style="{StaticResource FieldFrame}" Height="37" Margin="5,0,5,5">
+    <DockPanel>
+     <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="10,0,9,0" VerticalAlignment="Center" Foreground="{DynamicResource DbMuted}"/>
+     <Button DockPanel.Dock="Right" Name="ClearQuery" Style="{StaticResource Nav}" Height="30" Content="&#xE711;" FontSize="12" Click="ClearSearch" ToolTip="Clear search"/>
+     <Grid>
+      <TextBlock Name="Prompt" Text="Search this folder" VerticalAlignment="Center" Foreground="{DynamicResource DbMuted}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
+      <TextBox Name="Query" Style="{StaticResource Field}" MaxLength="180" TextChanged="SearchChanged" KeyDown="SearchKey" AutomationProperties.Name="Search this folder"/>
+     </Grid>
+    </DockPanel>
+   </Border>
+   <Border Name="Headings" DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DbLine}" Margin="3,0,3,3">
+    <DockPanel Margin="9,0,20,0">
+     <Button Name="SizeHeader" DockPanel.Dock="Right" Style="{StaticResource Header}" Width="85" Tag="Size" Content="Size" HorizontalContentAlignment="Right"/>
+     <Button Name="TypeHeader" DockPanel.Dock="Right" Style="{StaticResource Header}" Width="116" Tag="Type" Content="Type"/>
+     <Button Name="DateHeader" DockPanel.Dock="Right" Style="{StaticResource Header}" Width="148" Tag="Modified" Content="Modified"/>
+     <Button Name="NameHeader" Style="{StaticResource Header}" Tag="Name" Content="Name  ↑"/>
+    </DockPanel>
+   </Border>
+   <TextBlock DockPanel.Dock="Bottom" Name="Summary" Style="{StaticResource Detail}" Margin="10,6,6,2" AutomationProperties.LiveSetting="Polite"/>
+   <Grid>
+    <ListBox Name="Items" Background="Transparent" Foreground="{DynamicResource DbInk}" BorderThickness="0" Padding="0" SelectionMode="Single"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
+             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True"
+             SelectionChanged="SelectionChanged" PreviewMouseRightButtonDown="SelectAtPointer" MouseDoubleClick="ItemDoubleClick"
+             ContextMenuOpening="OpenMenu" AutomationProperties.Name="Folder contents">
+     <ListBox.ContextMenu><ContextMenu/></ListBox.ContextMenu>
+     <ListBox.Template>
+      <ControlTemplate TargetType="ListBox">
+       <ScrollViewer Focusable="False" CanContentScroll="True" VerticalScrollBarVisibility="Visible"
+                     HorizontalScrollBarVisibility="Disabled" PanningMode="VerticalOnly">
+        <ItemsPresenter/>
+       </ScrollViewer>
+      </ControlTemplate>
+     </ListBox.Template>
+     <ListBox.ItemContainerStyle>
+      <Style TargetType="ListBoxItem">
+       <Setter Property="Height" Value="38"/>
+       <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+       <Setter Property="ToolTip" Value="{Binding Name}"/>
+       <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+       <Setter Property="Template">
+        <Setter.Value>
+         <ControlTemplate TargetType="ListBoxItem">
+          <Border Name="Row" CornerRadius="7" Background="Transparent" BorderThickness="1" Padding="11,0,8,0" Margin="0,1">
+           <ContentPresenter/>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+           <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+           <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </Setter.Value>
+       </Setter>
+      </Style>
+     </ListBox.ItemContainerStyle>
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <DockPanel>
+        <TextBlock DockPanel.Dock="Right" Width="85" Style="{StaticResource Detail}" TextAlignment="Right" Text="{Binding SizeLabel}" Visibility="{Binding SizeColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
+        <TextBlock DockPanel.Dock="Right" Width="116" Style="{StaticResource Detail}" Text="{Binding Type}" Visibility="{Binding TypeColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
+        <TextBlock DockPanel.Dock="Right" Width="148" Style="{StaticResource Detail}" Text="{Binding ModifiedLabel}" Visibility="{Binding ModifiedColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
+        <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="18" Width="29" Text="{Binding Converter={StaticResource FileGlyph}}" VerticalAlignment="Center">
+         <TextBlock.Style>
+          <Style TargetType="TextBlock">
+           <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+           <Style.Triggers>
+            <DataTrigger Binding="{Binding IsFolder}" Value="True"><Setter Property="Foreground" Value="{DynamicResource DbAccent}"/></DataTrigger>
+           </Style.Triggers>
+          </Style>
+         </TextBlock.Style>
+        </TextBlock>
+        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0"/>
+       </DockPanel>
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock Name="Empty" Margin="12" TextAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" VerticalAlignment="Center" IsHitTestVisible="False"/>
+   </Grid>
+  </DockPanel>
+ </Border>
+</UserControl>

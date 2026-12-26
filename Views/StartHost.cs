@@ -80,6 +80,7 @@ public partial class App
         window.InitialWorkspaces = workspaces;
         window.InitialRestore = restore;
         window.FileCache = _fileSearch;
+        window.ShowFolder = ShowFiles;
         window.InitialFiles = files;
         if (switchWork) window.EnableWorkSwitcher();
         window.UpdateAttention(_attention);

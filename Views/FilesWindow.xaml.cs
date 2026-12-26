@@ -1,0 +1,341 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+
+namespace Daybreak;
+
+internal sealed partial class FilesWindow : Window
+{
+    private sealed class Page(FilePane first)
+    {
+        internal FilePane First = first;
+        internal FilePane? Second;
+        internal FilePane Active = first;
+        internal readonly TextBlock Label = new() { TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        internal readonly Border Header = new() { CornerRadius = new CornerRadius(9), Margin = new Thickness(0, 0, 4, 0), BorderThickness = new Thickness(1) };
+        internal IEnumerable<FilePane> Panes()
+        {
+            yield return First;
+            if (Second != null) yield return Second;
+        }
+    }
+
+    private readonly List<Page> _pages = [];
+    private Page _current = null!;
+    private FilePane Current => _current.Active;
+    private FilePane? Other => Current == _current.First ? _current.Second : _current.First;
+    private readonly bool _shell;
+    private bool _closed, _placesHidden, _drawer, _writing;
+    internal bool Writing => _writing;
+    internal string StartFolder { get; }
+    private readonly string _home;
+    internal FileFavourites Favourites { get; }
+    internal string? InitialSelection { get; init; }
+    internal static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    internal static string LabelFor(string path) => path.Length == 3 ? path : Path.GetFileName(path);
+    internal static bool Expected(Exception e) => e is IOException or InvalidDataException or UnauthorizedAccessException or
+        ArgumentException or InvalidOperationException or ExternalException or NotSupportedException or System.Security.SecurityException;
+
+    internal FilesWindow(bool shell, string? folder = null)
+    {
+        _shell = shell;
+        InitializeComponent();
+        var area = SystemParameters.WorkArea;
+        MinWidth = Math.Min(MinWidth, area.Width);
+        MinHeight = Math.Min(MinHeight, area.Height);
+        Width = Math.Min(Width, area.Width);
+        Height = Math.Min(Height, area.Height);
+        try { Favourites = new FileFavourites(shell ? null : Profile.Folder); }
+        catch (Exception e) when (Expected(e))
+        {
+            Favourites = new FileFavourites(null);
+            ShowNotice("Couldn’t load favourites. Changes will last for this window only.");
+        }
+        _home = LocalFolder(Environment.SpecialFolder.UserProfile) ?? Environment.SystemDirectory[..3];
+        string? documents = LocalFolder(Environment.SpecialFolder.MyDocuments);
+        StartFolder = folder ?? documents ?? _home;
+        AddPlace(Places, _home, "Home", "\uE80F");
+        AddPlace(Places, LocalFolder(Environment.SpecialFolder.DesktopDirectory), "Desktop", "\uE7F4");
+        AddPlace(Places, documents, "Documents", "\uE8A5");
+        AddPlace(Places, Path.Combine(_home, "Downloads"), "Downloads", "\uE896");
+        AddPlace(Places, LocalFolder(Environment.SpecialFolder.MyPictures), "Pictures", "\uEB9F");
+        PaintSaved();
+        SizeChanged += (_, _) => Adapt();
+        Closing += (_, e) =>
+        {
+            if (_writing) { e.Cancel = true; ShowNotice("Wait for the file operation to finish."); }
+        };
+        Closed += (_, _) =>
+        {
+            _closed = true;
+            foreach (var pane in _pages.SelectMany(tab => tab.Panes())) pane.Dispose();
+        };
+        Loaded += async (_, _) =>
+        {
+            if (_pages.Count != 0) return;
+            var tab = AddPage();
+            _ = LoadDrives();
+            await tab.First.Navigate(StartFolder, InitialSelection);
+            if (folder == null && !tab.First.Loading && tab.First.Folder == null && !_closed)
+                await tab.First.Navigate(_home);
+        };
+    }
+
+    private static string? LocalFolder(Environment.SpecialFolder folder)
+    {
+        try { return FileBrowser.Normalize(Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify)); }
+        catch (Exception e) when (Expected(e)) { return null; }
+    }
+
+    private async Task LoadDrives()
+    {
+        try
+        {
+            var drives = await Task.Run(() => DriveInfo.GetDrives().Where(d => FileBrowser.Local(d.DriveType)).Select(d => d.Name).ToArray());
+            if (_closed) return;
+            foreach (string drive in drives) AddPlace(Drives, drive, drive, "\uEDA2");
+            PaintPlaces();
+        }
+        catch (Exception ex) when (Expected(ex)) { if (!_closed) ShowNotice("Some local drives are unavailable."); }
+    }
+
+    internal void Reveal(string folder, string? file)
+    {
+        if (_closed || _writing || Overlay.IsVisible) return;
+        foreach (var page in _pages)
+        {
+            var open = page.Panes().FirstOrDefault(p => Same(p.Folder, folder));
+            if (open == null) continue;
+            page.Active = open;
+            SelectPage(page);
+            _ = open.Navigate(folder, file);
+            return;
+        }
+        NewPage(folder, file);
+    }
+
+    private void NewPage(string path, string? select = null)
+    {
+        if (_pages.Count >= 16) { ShowNotice("Close a tab before opening more than 16."); return; }
+        var page = AddPage();
+        _ = page.First.Navigate(path, select);
+    }
+
+    private Page AddPage()
+    {
+        var page = new Page(new FilePane(this));
+        var choose = new Button
+        {
+            Style = (Style)FindResource("Flat"), Height = 34, Padding = new Thickness(10, 0, 5, 0),
+            MinWidth = 72, MaxWidth = 157, Content = page.Label
+        };
+        choose.Click += (_, _) => SelectPage(page);
+        var close = new Button
+        {
+            Style = (Style)FindResource("Icon"), Width = 26, MinWidth = 26, Height = 30, FontSize = 10,
+            Content = "\uE711", Margin = new Thickness(0, 0, 3, 0), ToolTip = "Close tab (Ctrl+W)"
+        };
+        close.Click += (_, _) => ClosePage(page);
+        page.Header.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { choose, close } };
+        page.Header.MouseDown += (_, e) =>
+        {
+            if (e.ChangedButton == MouseButton.Middle) { e.Handled = true; ClosePage(page); }
+        };
+        _pages.Add(page);
+        Tabs.Children.Add(page.Header);
+        SelectPage(page);
+        return page;
+    }
+
+    private void ClosePage(Page page)
+    {
+        if (_writing || !_pages.Contains(page)) return;
+        if (_pages.Count == 1) { Close(); return; }
+        int index = _pages.IndexOf(page);
+        _pages.Remove(page);
+        Tabs.Children.Remove(page.Header);
+        foreach (var pane in page.Panes()) pane.Dispose();
+        if (_current == page) SelectPage(_pages[Math.Min(index, _pages.Count - 1)]);
+    }
+
+    private void SelectPage(Page page)
+    {
+        if (!_pages.Contains(page)) return;
+        _current = page;
+        LeftPane.Content = page.First;
+        RightPane.Content = page.Second;
+        foreach (var tab in _pages)
+        {
+            tab.Header.Background = tab == page ? Theme.Card : Brushes.Transparent;
+            tab.Header.BorderBrush = tab == page ? Theme.Line : Brushes.Transparent;
+            tab.Label.Foreground = tab == page ? Theme.Ink : Theme.Muted;
+            tab.Label.FontWeight = tab == page ? FontWeights.SemiBold : FontWeights.Normal;
+        }
+        _drawer = false;
+        Adapt();
+        Changed(Current);
+        Dispatcher.InvokeAsync(() => { if (!_closed && _current == page) page.Header.BringIntoView(); });
+    }
+
+    private void ToggleSplit()
+    {
+        if (_current.Second == null)
+        {
+            if (Current.Folder == null) return;
+            string path = Current.Folder;
+            _current.Second = new FilePane(this);
+            _current.Active = _current.Second;
+            SelectPage(_current);
+            _ = Current.Navigate(path);
+        }
+        else
+        {
+            // Keep the focused folder and its history when returning to one pane.
+            Other!.Dispose();
+            _current.First = Current;
+            _current.Second = null;
+            RightPane.Content = null;
+            SelectPage(_current);
+        }
+    }
+
+    internal void ActivatePane(FilePane pane)
+    {
+        if (_closed || _current == null || !_current.Panes().Contains(pane)) return;
+        if (_drawer) { _drawer = false; Adapt(); }
+        if (Current == pane) return;
+        _current.Active = pane;
+        Changed(pane);
+    }
+
+    private bool Narrow => ActualWidth < (_current?.Second == null ? 735 : 1020);
+    private void Adapt()
+    {
+        bool split = _current?.Second != null;
+        bool show = Narrow ? _drawer : !_placesHidden;
+        SidebarSpace.Width = new GridLength(show && !Narrow ? 194 : 0);
+        Sidebar.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Sidebar.Background = Narrow ? Theme.Card : Theme.Surface;
+        RightSpace.Width = split ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
+        Gutter.Width = new GridLength(split ? 8 : 0);
+        SplitButton.Background = split ? Theme.Hover : Theme.Soft;
+        SplitButton.ToolTip = split ? "Keep active pane (F6)" : "Split view (F6)";
+        SplitText.Text = split ? "Single view" : "Split view";
+        SplitText.Visibility = NewFolderText.Visibility = TabText.Visibility =
+            ActualWidth < 725 ? Visibility.Collapsed : Visibility.Visible;
+        Actions.Visibility = ActualHeight < 298 ? Visibility.Collapsed : Visibility.Visible;
+        Preview.Visibility = ActualWidth < 650 ? Visibility.Collapsed : Visibility.Visible;
+        Workspace.Margin = ActualHeight < 300 ? new Thickness(5) : new Thickness(12, 10, 12, 8);
+        Toolbar.Margin = new Thickness(0, 0, 0, ActualHeight < 300 ? 3 : 10);
+    }
+
+    internal void Changed(FilePane pane)
+    {
+        if (_closed || _current == null) return;
+        var page = _pages.FirstOrDefault(t => t.Active == pane);
+        if (page == null) return;
+        page.Label.Text = pane.Caption;
+        page.Header.ToolTip = pane.Folder;
+        if (page != _current) return;
+        foreach (var p in page.Panes())
+        {
+            p.Frame.BorderBrush = p == pane && page.Second != null ? Theme.Accent : Theme.Line;
+            p.UpdateButtons();
+        }
+        PaintPlaces();
+        var row = pane.Selected;
+        bool ready = !pane.Loading && pane.Folder != null;
+        NewFolder.IsEnabled = ready;
+        SplitButton.IsEnabled = ready || page.Second != null;
+        Rename.IsEnabled = Move.IsEnabled = ready && row != null;
+        Copy.IsEnabled = Preview.IsEnabled = ready && row is { IsFolder: false };
+        Paste.IsEnabled = ready && _pending != null;
+        Status.Text = _writing ? "Working…" : _pending is { } pending ?
+            $"{(pending.Move ? "Move" : "Copy")} {pending.Item.Name} · Choose a folder and paste" :
+            pane.Loading ? "Loading…" : row?.Name ?? pane.Folder ?? "Choose a folder";
+        Status.ToolTip = _pending?.Item.Path ?? row?.Path ?? pane.Folder;
+    }
+
+    private void TogglePlaces(object sender, RoutedEventArgs e)
+    {
+        if (Narrow) _drawer = !_drawer;
+        else _placesHidden = !_placesHidden;
+        Adapt();
+    }
+
+    private void AddPlace(Panel group, string? path, string text, string glyph)
+    {
+        if (path == null) return;
+        var icon = new TextBlock { Text = glyph, Style = (Style)FindResource("ToolGlyph"), Width = 26, Foreground = Theme.Accent };
+        var label = new TextBlock { Text = text, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center };
+        var button = new Button
+        {
+            Style = (Style)FindResource("Flat"), Tag = path, Height = 37, ToolTip = path,
+            Content = new DockPanel { Children = { icon, label } }, Padding = new Thickness(10, 0, 6, 0)
+        };
+        AutomationProperties.SetName(button, text);
+        button.Click += (_, _) =>
+        {
+            _drawer = false;
+            Adapt();
+            _ = Current.Navigate(path);
+        };
+        var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink };
+        AddAction(menu, "Open in new tab", () => NewPage(path));
+        if (group == Saved) AddAction(menu, "Remove from favourites", () => ToggleFavourite(path));
+        button.ContextMenu = menu;
+        group.Children.Add(button);
+    }
+
+    private void PaintPlaces()
+    {
+        if (_current == null) return;
+        foreach (var panel in new[] { Places, Saved, Drives })
+            foreach (var b in panel.Children.OfType<Button>())
+                b.Background = Same((string)b.Tag, Current.Folder) ? Theme.Hover : Brushes.Transparent;
+    }
+
+    private void PaintSaved()
+    {
+        Saved.Children.Clear();
+        foreach (string folder in Favourites.Paths) AddPlace(Saved, folder, LabelFor(folder), "\uE735");
+        SavePrompt.Visibility = Saved.Children.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PaintPlaces();
+    }
+
+    internal void ToggleFavourite(string folder)
+    {
+        try
+        {
+            Favourites.Toggle(folder);
+            PaintSaved();
+            foreach (var pane in _pages.SelectMany(page => page.Panes())) pane.UpdateButtons();
+            if (_shell) ShowNotice("Shell favourites last until this file window closes.");
+        }
+        catch (Exception ex) when (Expected(ex)) { ShowNotice(ex.Message); }
+    }
+
+    internal void ShowNotice(string text)
+    {
+        NoticeBar.Visibility = Visibility.Visible;
+        Notice.Text = text;
+    }
+    private void DismissNotice(object sender, RoutedEventArgs e) => NoticeBar.Visibility = Visibility.Collapsed;
+    private void NewTabClick(object sender, RoutedEventArgs e) => NewPage(Current.Folder ?? _home);
+    private void SplitClick(object sender, RoutedEventArgs e) => ToggleSplit();
+    private void TabWheel(object sender, MouseWheelEventArgs e)
+    {
+        TabScroller.ScrollToHorizontalOffset(TabScroller.HorizontalOffset - Math.Sign(e.Delta) * 142);
+        e.Handled = true;
+    }
+}

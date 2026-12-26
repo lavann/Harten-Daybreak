@@ -14,7 +14,7 @@ namespace Daybreak;
 internal sealed class TrialSignals : IDisposable
 {
     private readonly List<EventWaitHandle> _events = [];
-    internal readonly EventWaitHandle Ready, Entered, Beat, Return, Home, Exercised, AppsExercised, Disconnected, Recovered;
+    internal readonly EventWaitHandle Ready, Entered, Beat, Return, Home, Exercised, AppsExercised, FilesExercised, Disconnected, Recovered;
 
     internal TrialSignals(string id, bool create)
     {
@@ -41,6 +41,7 @@ internal sealed class TrialSignals : IDisposable
             Home = Signal("home");
             Exercised = Signal("exercised");
             AppsExercised = Signal("app-check");
+            FilesExercised = Signal("files-check");
             Disconnected = Signal("disconnect");
             Recovered = Signal("recovered");
         }
@@ -185,27 +186,42 @@ internal static class ShellTrial
                 _ => false
             };
             if (!expected || !signals.Exercised.WaitOne(0) || !signals.AppsExercised.WaitOne(0) ||
+                signals.FilesExercised.WaitOne(0) != (scenario == "return") ||
                 applications.Launched < (scenario == "return" ? 3 : 2) || applications.ActiveCount != 0)
                 throw new InvalidOperationException($"Unexpected exercise result for {scenario} ({reason}, exit {worker.ExitCode}, {Failure(worker.ExitCode)}).");
             log.Add($"APPS {scenario} · notepad.exe and charmap.exe verified on trial desktop, foreground switch, minimise, restore and close passed");
-            if (scenario == "return") log.Add("APP winver.exe · foreground and close verified on trial desktop");
+            if (scenario == "return")
+            {
+                log.Add("APP winver.exe · foreground and close verified on trial desktop");
+                log.Add("FILES return · Start, split view, navigation, preview, copy, minimise, restore, close and fixture cleanup verified");
+            }
             log.Add($"PASS {scenario} · shell tools exercised, original Explorer desktop and window verified");
         }
     }
 
     private static string Failure(int code)
     {
-        string step = code is >= 121 and <= 127 ? "calculator" : "desktop";
+        string step = code switch
+        {
+            >= 121 and <= 127 => "calculator",
+            >= 241 and <= 247 => "Files launch",
+            >= 251 and <= 257 => "Files restore",
+            _ => "desktop"
+        };
         return code switch
         {
             110 => "Start menu", 111 => "calculator launch", 112 => "monitor launch",
             113 => "minimise all", 114 => "calculator restore", 130 => "return button",
             140 => "system app catalogue", 141 => "Start app entry", 142 => "distinct app processes",
             143 => "close app", 144 => "process identity after restore", 145 => "application job",
+            230 => "Files fixture", 231 => "Files Start entry", 232 => "Files window",
+            233 => "Files interaction", 234 => "Files minimise", 235 => "Files restore identity",
+            236 => "Files close", 237 => "Files copy verification", 238 => "Files fixture cleanup",
+            239 => "minimised app after Files",
             9100 => "native launch or identity", 9101 => "app exited before showing its window",
             9102 => "app opened no window", >= 10000 => $"app launch Win32 error {code - 10000}",
             >= 150 and < 230 => $"native window step {code / 10} check {code % 10}",
-            >= 101 and <= 107 or >= 121 and <= 127 => step + " " + ((code % 10) switch
+            >= 101 and <= 107 or >= 121 and <= 127 or >= 241 and <= 247 or >= 251 and <= 257 => step + " " + ((code % 10) switch
             {
                 1 => "input desktop", 2 => "owner", 3 => "minimised", 4 => "bounds",
                 5 => "visibility", 6 => "cloaking", _ => "hit test"

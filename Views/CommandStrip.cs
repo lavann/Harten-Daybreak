@@ -148,7 +148,7 @@ internal sealed class CommandStrip : Grid
                 _badge
             }
         });
-        AddIcon(_top, "explorer", "Open File Explorer",
+        AddIcon(_top, "explorer", "Open Daybreak Files",
             Icon("M4,4 H10 L13,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,10 H22", Theme.BarWarm));
         Divide(_top);
 

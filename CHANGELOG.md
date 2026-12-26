@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.2.0 - 2026-12-26
+
+### Added
+
+- **Daybreak Files** opens from the Command Centre folder button, Start, the tray and the independent shell. Windows File Explorer remains available from the sidebar menu. No Windows defaults change.
+- Browse local folders in tabs or side by side. Save favourites, sort the list, filter names as you type and preview supported text and documents. Start search and Project Centre can reveal a file in Daybreak Files.
+- Create and rename folders, rename files, copy a single file or move one item within a drive. Review the destination before confirming. Existing items are never overwritten.
+- The disposable VM check now exercises Files through the shell’s Start menu and dock and verifies a copy between panes. The shell uses temporary favourites. Filesystem changes can persist beyond a trial.
+
+[Daybreak Files guide](https://github.com/lavann/Harten-Daybreak/blob/v2.2.0/README.md#daybreak-files) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.2.0)
+
 ## 2.1.0 - 2026-12-26
 
 ### Added

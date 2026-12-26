@@ -56,17 +56,33 @@ internal static class FileText
         return true;
     }
 
-    internal static string? Read(SearchFile file, SearchFolders scope, CancellationToken token)
+    internal static string? Read(SearchFile file, SearchFolders scope, CancellationToken token) =>
+        ReadCore(file, scope, null, token);
+
+    internal static string? Preview(FileItem item, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (item.IsFolder || string.IsNullOrEmpty(item.Path)) return null;
+        var file = new SearchFile(Path.GetDirectoryName(item.Path) ?? "", item.Path, item.ModifiedUtc, item.Size)
+            { Volume = item.Volume, FileId = item.FileId };
+        return ReadCore(file, null, item, token);
+    }
+
+    private static string? ReadCore(SearchFile file, SearchFolders? scope, FileItem? selected, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         try
         {
-            if (!Supported(file) || !scope.AllowsContent(file.FullPath)) return null;
+            if (!Supported(file) || (selected == null && (scope == null || !scope.AllowsContent(file.FullPath)))) return null;
             int length = (int)file.Size;
             byte[] buffer = ArrayPool<byte>.Shared.Rent(length);
             try
             {
-                if (!FileInventory.ReadContent(file, scope, buffer.AsSpan(0, length), token)) return null;
+                var destination = buffer.AsSpan(0, length);
+                bool verified = selected != null
+                    ? FileOperations.CheckCurrent(selected, destination, token)
+                    : FileInventory.ReadContent(file, scope!, destination, token);
+                if (!verified) return null;
                 token.ThrowIfCancellationRequested();
                 string ext = Path.GetExtension(file.Name).ToLowerInvariant();
                 string? text = Documents.Contains(ext) ? Document(buffer, length, ext, token) : Decode(buffer.AsSpan(0, length));

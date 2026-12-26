@@ -21,7 +21,7 @@ namespace Daybreak;
 // also attach its catalogue of applications to the same Start menu and dock.
 internal sealed partial class ShellHome : Window
 {
-    private static readonly string[] Keys = ["note", "calc", "monitor"];
+    private static readonly string[] Keys = ["note", "calc", "monitor", "files"];
     private readonly Dictionary<string, Window> _tools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WindowState> _restore = new(StringComparer.Ordinal);
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
@@ -33,6 +33,7 @@ internal sealed partial class ShellHome : Window
     private DateTime _lastDate;
     private bool _closing, _positioning;
     internal bool ReturnRequested { get; private set; }
+    internal string? FilesFolder { get; set; }
 
     internal ShellHome(bool trial)
     {
@@ -133,9 +134,7 @@ internal sealed partial class ShellHome : Window
         Countdown(width);
         Brand.Visibility = width < (_trial ? 674 : 505) ? Visibility.Collapsed : Visibility.Visible;
         Prototype.Visibility = width < 495 ? Visibility.Collapsed : Visibility.Visible;
-        NoteLabel.Visibility = CalcLabel.Visibility = MonitorLabel.Visibility =
-            width < 607 ? Visibility.Collapsed : Visibility.Visible;
-        AdaptApps(width);
+        AdaptDock(width);
         Heading.Height = Math.Clamp(e.NewSize.Height * .074, 31, 78);
         Widgets.Margin = new Thickness(width < 640 ? 18 : 38, 0, width < 640 ? 18 : 38,
             e.NewSize.Height < 490 ? 8 : 25);
@@ -202,7 +201,7 @@ internal sealed partial class ShellHome : Window
         CloseStart();
         if (!_tools.TryGetValue(key, out var window))
         {
-            window = ShellTools.Open(key);
+            window = ShellTools.Open(key, FilesFolder);
             window.Owner = this;
             window.ShowInTaskbar = false;
             _tools.Add(key, window);
@@ -248,28 +247,62 @@ internal sealed partial class ShellHome : Window
     private void PlaceTrialTool(Window window, string key)
     {
         // Leave both the return control and the dock exposed on the VM display.
-        window.ResizeMode = ResizeMode.CanMinimize;
+        bool files = key == "files";
+        window.ResizeMode = files ? ResizeMode.CanResize : ResizeMode.CanMinimize;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
-        double top = (TopBand.ActualHeight > 0 ? TopBand.ActualHeight : 55) + 7;
-        double width = Math.Max(1, (ActualWidth > 0 ? ActualWidth : Width) - 16);
-        double height = Math.Max(1, (Desktop.ActualHeight > 0 ? Desktop.ActualHeight : Height - 160) - 14);
+        double screen = ActualWidth > 0 ? ActualWidth : Width;
+        double desktop = Desktop.ActualHeight > 0 ? Desktop.ActualHeight : Height - 160;
+        double side = files && screen < 746 ? 0 : 8;
+        double gap = files && desktop < 444 ? 0 : 7;
+        double top = (TopBand.ActualHeight > 0 ? TopBand.ActualHeight : 55) + gap;
+        double width = Math.Max(1, screen - 2 * side);
+        double height = Math.Max(1, desktop - 2 * gap);
+        if (files && height < 430)
+        {
+            // On a short console Files may cover the hint above the dock.
+            // The return control, emergency shortcut and dock remain reachable.
+            height += Math.Min(430 - height, Math.Max(0, BottomBand.ActualHeight - DockFrame.ActualHeight));
+        }
         window.MinWidth = Math.Min(width, window.MinWidth);
         window.MinHeight = Math.Min(height, window.MinHeight);
-        window.Width = Math.Min(window.Width, width);
-        window.Height = Math.Min(window.Height, height);
+        if (files)
+        {
+            window.MaxWidth = width;
+            window.MaxHeight = height;
+            window.Width = Math.Min(width, Math.Max(730, width * .88));
+            window.Height = Math.Min(height, Math.Max(430, height * .92));
+        }
+        else
+        {
+            window.Width = Math.Min(window.Width, width);
+            window.Height = Math.Min(window.Height, height);
+        }
         double across = key switch { "note" => .29, "calc" => .71, _ => .5 };
-        window.Left = 8 + (width - window.Width) * across;
+        window.Left = side + (width - window.Width) * across;
         window.Top = top + (height - window.Height) / 2;
-        window.LocationChanged += (_, _) =>
+        void Constrain()
         {
             if (_positioning || _closing || window.WindowState != WindowState.Normal) return;
             _positioning = true;
             try
             {
-                window.Left = Math.Clamp(window.Left, 8, 8 + Math.Max(0, width - window.Width));
+                window.Left = Math.Clamp(window.Left, side, side + Math.Max(0, width - window.Width));
                 window.Top = Math.Clamp(window.Top, top, top + Math.Max(0, height - window.Height));
             }
             finally { _positioning = false; }
+        }
+        window.LocationChanged += (_, _) => Constrain();
+        if (!files) return;
+        window.SizeChanged += (_, _) => Constrain();
+        // Native maximise uses the whole trial desktop. Fit this window to
+        // the space between the shell controls and retain its resize handles.
+        window.StateChanged += (_, _) =>
+        {
+            if (_closing || window.WindowState != WindowState.Maximized) return;
+            window.WindowState = WindowState.Normal;
+            window.Width = width;
+            window.Height = height;
+            Constrain();
         };
     }
 
@@ -313,6 +346,7 @@ internal sealed partial class ShellHome : Window
         Paint(NoteButton, NoteMark, "Scratchpad", 1);
         Paint(CalcButton, CalcMark, "Calculator", 2);
         Paint(MonitorButton, MonitorMark, "System monitor", 3);
+        Paint(FilesButton, FilesMark, "Daybreak Files", 4);
         HomeButton.IsEnabled = _tools.Values.Any(window => window.IsVisible) || HasVisibleApp;
     }
 
@@ -320,6 +354,8 @@ internal sealed partial class ShellHome : Window
     {
         if (_closing || e.Handled) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        // The file browser owns its own tab, search and dismissal keys.
+        if (sender is FilesWindow && key != Key.Space) return;
         int shortcut = (int)key - (int)Key.D1;
         bool home = sender == this || sender == StartPanel;
         if (home && key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
@@ -366,6 +402,12 @@ internal sealed partial class ShellHome : Window
     {
         base.OnClosing(e);
         if (e.Cancel) return;
+        if (!_trial && Tool("files") is FilesWindow { Writing: true } files)
+        {
+            e.Cancel = true;
+            files.ShowNotice("Wait for the file operation to finish before closing the preview.");
+            return;
+        }
         _closing = true;
         _timer.Stop();
         DetachApps();

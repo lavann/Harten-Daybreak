@@ -22,6 +22,7 @@ public partial class App
             var view = new ProjectCentre(() => new ProjectContext(_profile, _activity.Id, _work.Active,
                 _allAgents, _attention), Dispatch, RestoreProject, LinkAgents);
             _projects = view;
+            view.ShowFolder = ShowFiles;
             view.Closed += (_, _) => _projects = null;
             view.Show();
         }

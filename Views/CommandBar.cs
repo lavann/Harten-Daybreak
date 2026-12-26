@@ -167,7 +167,7 @@ internal sealed partial class CommandBar : Window
             else
             {
                 ClosePanel();
-                _dispatch(command);
+                _dispatch(command == "explorer" ? "daybreak-files" : command);
                 DelayHide();
             }
         });
@@ -187,6 +187,8 @@ internal sealed partial class CommandBar : Window
         Add("Switch windows", "switch-windows");
         Add("Switch workspace or work profile", "switch-work");
         Add("Search files", "files");
+        Add("Daybreak Files", "daybreak-files");
+        Add("Windows File Explorer", "windows-explorer");
         Add("Project Centre", "project-centre");
         Add("Daybreak Task Manager", "tasks");
         Add("Control Centre", "controls");

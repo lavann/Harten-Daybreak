@@ -74,7 +74,7 @@
    <DockPanel LastChildFill="True">
     <Button DockPanel.Dock="Right" x:Name="ReturnButton" Style="{StaticResource Pill}"
             Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}"
-            Padding="14,7" Click="ReturnClick" TabIndex="6" FontSize="14">
+            Padding="14,7" Click="ReturnClick" TabIndex="7" FontSize="14">
      <StackPanel Orientation="Horizontal">
       <TextBlock Text="&#xE72B;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="15" VerticalAlignment="Center"/>
       <TextBlock Name="ReturnText" Text="Close preview" VerticalAlignment="Center" Margin="9,0,0,0"/>
@@ -112,7 +112,7 @@
      </StackPanel>
     </Border>
     <Button Grid.Column="1" Style="{StaticResource Tile}" BorderBrush="{DynamicResource DbLine}" Tag="monitor"
-            HorizontalAlignment="Right" Width="205" Height="110" Padding="17,12" TabIndex="5"
+            HorizontalAlignment="Right" Width="205" Height="110" Padding="17,12" TabIndex="6"
             x:Name="MetricsButton" Click="LaunchClick" ToolTip="Open System monitor (Ctrl+3)" AutomationProperties.Name="Open System monitor">
      <StackPanel VerticalAlignment="Center">
       <DockPanel>
@@ -141,8 +141,8 @@
     <TextBlock x:Name="Hint" Text="Closing Scratchpad discards its text." FontSize="12.5" Foreground="White"
                TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
    </Border>
-   <Border Background="{DynamicResource DbDock}" BorderBrush="#47FFFFFF" BorderThickness="1" CornerRadius="17" Padding="6">
-    <StackPanel Orientation="Horizontal">
+   <Border x:Name="DockFrame" Background="{DynamicResource DbDock}" BorderBrush="#47FFFFFF" BorderThickness="1" CornerRadius="17" Padding="6">
+    <StackPanel Name="DockRow" Orientation="Horizontal">
      <Button x:Name="StartButton" Style="{StaticResource DockAction}" TabIndex="0" Click="StartClick"
              ToolTip="Open Start (Ctrl+Space)" AutomationProperties.Name="Start" AutomationProperties.AcceleratorKey="Ctrl+Space">
       <StackPanel Orientation="Horizontal">
@@ -178,11 +178,22 @@
        <Border Name="MonitorMark" Style="{StaticResource BarMark}"/>
       </Grid>
      </Button>
+     <Button x:Name="FilesButton" Tag="files" Style="{StaticResource DockAction}" Click="DockClick"
+             TabIndex="4" AutomationProperties.AcceleratorKey="Ctrl+4">
+      <Grid>
+       <StackPanel Orientation="Horizontal">
+        <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarWarm}"
+              Data="M4,4 H10 L13,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,10 H22"/>
+        <TextBlock Name="FilesLabel" Style="{StaticResource DockText}" Text="Files"/>
+       </StackPanel>
+       <Border Name="FilesMark" Style="{StaticResource BarMark}"/>
+      </Grid>
+     </Button>
      <StackPanel x:Name="AppDockItems" Orientation="Horizontal" Visibility="Collapsed">
       <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
      </StackPanel>
      <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
-     <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="4"
+     <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="5"
              ToolTip="Minimise all Daybreak tools" AutomationProperties.Name="Minimise all Daybreak tools">
       <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarInk}" Data="M2,18 V5 Q2,3 4,3 H20 Q22,3 22,5 V18 Z M8,22 H16 M8,9 L12,13 16,9"/>
      </Button>
@@ -216,6 +227,13 @@
        <TextBlock DockPanel.Dock="Right" Text="Ctrl+3" Style="{StaticResource Muted}"/>
        <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE9D9;"/>
        <StackPanel><TextBlock Text="System monitor" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Read-only performance"/></StackPanel>
+      </DockPanel>
+     </Button>
+     <Button Name="StartFiles" Tag="files" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Daybreak Files" AutomationProperties.AcceleratorKey="Ctrl+4">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="Ctrl+4" Style="{StaticResource Muted}"/>
+       <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8B7;"/>
+       <StackPanel><TextBlock Text="Daybreak Files" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Browse local folders"/></StackPanel>
       </DockPanel>
      </Button>
      <StackPanel Name="AppMenuItems" Visibility="Collapsed">

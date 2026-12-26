@@ -22,7 +22,7 @@ internal sealed record FileInventoryResult(IReadOnlyList<SearchFile> Files, int 
     public int Excluded { get; init; }
 }
 
-internal static class FileInventory
+internal static partial class FileInventory
 {
     internal const int MaxFiles = 100_000, MaxDepth = 24;
     private const int MaxRoots = 32, MaxExclusions = 128, MaxEntries = 300_000, MaxDirectories = 50_000;
@@ -300,13 +300,17 @@ internal static class FileInventory
             0, openExisting, backupSemantics | openReparsePoint | noRecall, 0);
     }
 
-    private static bool Identify(SafeFileHandle handle, string expected, char[] buffer, out FileIdentity identity, out BasicInfo info)
+    private static bool Identify(SafeFileHandle handle, string expected, char[] buffer, out FileIdentity identity, out BasicInfo info,
+        bool driveRoot = false)
     {
         identity = default;
         info = default;
+        // Windows can mark a volume root hidden and system. Only the browser
+        // opts into listing a root. Search always enforces the full exclusion.
+        var ignore = driveRoot && expected.Length == 3 ? FileAttributes.Hidden | FileAttributes.System : 0;
         if (handle.IsInvalid || !ReadIdentity(handle, 18, out identity, Marshal.SizeOf<FileIdentity>()) ||
             identity.Id == Guid.Empty || !ReadBasic(handle, 0, out info, Marshal.SizeOf<BasicInfo>()) ||
-            ExcludedAttributes(info.Attributes)) return false;
+            ExcludedAttributes(info.Attributes & ~ignore)) return false;
         // Detect substituted ancestors and short-name aliases before enumerating or returning a file.
         uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
         return length > 4 && length < buffer.Length && buffer.AsSpan(0, 4).SequenceEqual(@"\\?\") &&

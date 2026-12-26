@@ -248,22 +248,22 @@ internal sealed partial class ProjectCentre : Window
         Reload(source.Key);
     }
 
+    internal Action<string, string?>? ShowFolder { get; set; }
+
     private void OpenFolder(string path, ProjectFile? file = null)
     {
         if (_closed || _context().Settings.PulsePrivate || !_roots.Contains(path, StringComparer.OrdinalIgnoreCase)) return;
         try
         {
-            ProcessStartInfo? start = null;
-            if (file == null && ProjectFolders.SafeDirectory(path))
-                start = new WorkspaceTarget(WorkspaceTarget.Folder, path).StartInfo();
-            else if (file != null && ProjectSource.ResolveFile(file, _roots) is string selected)
-                start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"))
-                    { UseShellExecute = false, Arguments = $"/select,\"{selected}\"" };
-            if (start == null) { Warn("This item is no longer available. Refresh to check the folder."); return; }
-            using var process = Process.Start(start);
+            if (ShowFolder != null && file == null && ProjectFolders.SafeDirectory(path))
+                ShowFolder(path, null);
+            else if (ShowFolder != null && file != null && ProjectSource.ResolveFile(file, _roots) is string selected &&
+                     Path.GetDirectoryName(selected) is string directory)
+                ShowFolder(directory, selected);
+            else Warn("This item is no longer available. Refresh to check the folder.");
         }
         catch (Exception ex) when (DataError(ex) || ex is InvalidOperationException or Win32Exception)
-        { Warn("Couldn’t show this item in File Explorer."); }
+        { Warn("Couldn’t show this item in Daybreak Files."); }
     }
 
     private void RestoreClick(object sender, RoutedEventArgs e)

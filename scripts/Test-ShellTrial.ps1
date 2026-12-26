@@ -30,6 +30,10 @@ foreach ($test in 'return', 'exit', 'stall', 'disconnect') {
 if (@($lines | Where-Object { $_ -clike 'APP winver.exe *' }).Count -ne 1) {
     throw 'About Windows was not verified.'
 }
+if (@($lines | Where-Object { $_ -clike 'FILES return *' }).Count -ne 1 -or
+    @($lines | Where-Object { $_ -clike 'FILES *' }).Count -ne 1) {
+    throw 'Missing or duplicate Daybreak Files exercise evidence.'
+}
 if (@($lines | Where-Object { $_ -clike 'PASS not-ready *' }).Count -ne 1 -or
     @($lines | Where-Object { $_ -ceq 'CLEAN not-ready · launched 0, stopped 0, remaining 0' }).Count -ne 1 -or
     @($lines | Where-Object { $_ -clike 'ENTER not-ready *' }).Count -ne 0) {
