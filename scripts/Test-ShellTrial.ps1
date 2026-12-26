@@ -14,18 +14,24 @@ $work = [IO.Directory]::CreateTempSubdirectory('daybreak-vm-check-').FullName
 $report = Join-Path $work 'shell-vm-check.txt'
 $before = (Get-FileHash -LiteralPath $file.FullName).Hash
 $worker = Start-Process -FilePath $file.FullName -ArgumentList '--shell-vm-check' -WorkingDirectory $work -WindowStyle Hidden -PassThru
-if (!$worker.WaitForExit(145000)) { throw 'VM trial timed out. Discard this runner.' }
+if (!$worker.WaitForExit(205000)) { throw 'VM trial timed out. Discard this runner.' }
 if (!(Test-Path -LiteralPath $report)) { throw "No VM evidence was produced. Exit $($worker.ExitCode)." }
 $lines = Get-Content -LiteralPath $report
 $lines | ForEach-Object { Write-Output $_ }
 if ($worker.ExitCode -ne 0) { throw "VM recovery did not pass. Exit $($worker.ExitCode)." }
 foreach ($test in 'return', 'exit', 'stall', 'disconnect') {
     if (@($lines | Where-Object { $_ -clike "ENTER $test *" }).Count -ne 1 -or
+        @($lines | Where-Object { $_ -clike "APPS $test *" }).Count -ne 1 -or
+        @($lines | Where-Object { $_ -cmatch "^CLEAN $test · launched [1-9][0-9]*, stopped [1-9][0-9]*, remaining 0$" }).Count -ne 1 -or
         @($lines | Where-Object { $_ -clike "PASS $test *" }).Count -ne 1) {
         throw "Missing or duplicate evidence for $test."
     }
 }
+if (@($lines | Where-Object { $_ -clike 'APP winver.exe *' }).Count -ne 1) {
+    throw 'About Windows was not verified.'
+}
 if (@($lines | Where-Object { $_ -clike 'PASS not-ready *' }).Count -ne 1 -or
+    @($lines | Where-Object { $_ -ceq 'CLEAN not-ready · launched 0, stopped 0, remaining 0' }).Count -ne 1 -or
     @($lines | Where-Object { $_ -clike 'ENTER not-ready *' }).Count -ne 0) {
     throw 'The startup timeout did not keep Explorer active.'
 }

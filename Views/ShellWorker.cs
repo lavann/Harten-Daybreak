@@ -40,7 +40,9 @@ internal static class ShellWorker
                 { IsBackground = true, Name = "Explorer recovery" };
             rescue.Start();
             Theme.Apply("Harten");
+            var apps = new TrialApps(id);
             var view = new ShellHome(trial: true);
+            view.AttachApps(apps);
             app.MainWindow = view;
             bool done = false, tested = false;
             int exitCode = 0;
@@ -68,6 +70,7 @@ internal static class ShellWorker
             view.Closed += (_, _) =>
             {
                 timer.Stop();
+                apps.Dispose();
                 app.Shutdown(exitCode);
             };
 
@@ -87,12 +90,13 @@ internal static class ShellWorker
                     return;
                 }
                 signals.Beat.Set();
+                apps.Poll();
                 if (scenario == "trial" || tested) return;
                 tested = true;
                 view.Dispatcher.InvokeAsync(async () =>
                 {
                     if (done || signals.Home.WaitOne(0)) return;
-                    try { await Exercise(view, signals, name, scenario, n => exitCode = n); }
+                    try { await Exercise(view, apps, signals, name, scenario, n => exitCode = n); }
                     catch (Exception)
                     {
                         if (exitCode == 0) exitCode = 100;
@@ -156,7 +160,7 @@ internal static class ShellWorker
 
     // Only in a disposable hosted runner. Drive the real WPF commands on
     // this worker's own windows, with no simulated global input.
-    private static async Task Exercise(ShellHome view, TrialSignals signals, string name, string scenario, Action<int> stage)
+    private static async Task Exercise(ShellHome view, TrialApps apps, TrialSignals signals, string name, string scenario, Action<int> stage)
     {
         static void Press(Button button) => button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         async Task Visible(Window surface, int step)
@@ -195,6 +199,10 @@ internal static class ShellWorker
         Press(view.CalcButton);
         if (!ReferenceEquals(calc, view.Tool("calc")) || !calc.IsVisible) throw new InvalidOperationException();
         await Visible(calc, 120);
+        Press(view.HomeButton);
+        await Task.Delay(120);
+        await ExerciseApps(view, apps, stage, scenario == "return");
+        signals.AppsExercised.Set();
         stage(0);
         switch (scenario)
         {
@@ -221,6 +229,88 @@ internal static class ShellWorker
                 signals.Disconnected.Set();
                 break;
         }
+    }
+
+    private static async Task ExerciseApps(ShellHome view, TrialApps apps, Action<int> stage, bool checkAbout)
+    {
+        static void Press(Button button)
+        {
+            if (!button.IsEnabled || !button.IsVisible) throw new InvalidOperationException();
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        }
+        async Task Verify(string key, int step, bool minimised = false)
+        {
+            for (int pass = 0; pass < 80; pass++)
+            {
+                await Task.Delay(100);
+                apps.Poll();
+                int status = apps.Check(key, minimised);
+                stage(step + status);
+                if (apps.Failure != 0)
+                {
+                    stage(apps.Failure);
+                    throw new InvalidOperationException();
+                }
+                if (status == 0 && apps.State(key) == (minimised ? TrialAppState.Minimised : TrialAppState.Active))
+                    return;
+            }
+            throw new TimeoutException();
+        }
+
+        stage(140);
+        const string editor = "notepad", symbols = "charmap";
+        _ = view.AppStart(editor);
+        _ = view.AppDock(symbols);
+        stage(141);
+        Press(view.StartButton);
+        await Task.Delay(120);
+        Press(view.AppStart(editor));
+        await Verify(editor, 150);
+        int first = apps.ProcessId(editor);
+        Press(view.AppDock(symbols));
+        await Verify(symbols, 160);
+        int second = apps.ProcessId(symbols);
+        stage(142);
+        if (first <= 0 || second <= 0 || first == second || apps.Count != 2)
+            throw new InvalidOperationException();
+        Press(view.AppDock(editor));
+        await Verify(editor, 170);
+        Press(view.AppDock(editor));
+        await Verify(editor, 180, minimised: true);
+        Press(view.AppDock(editor));
+        await Verify(editor, 190);
+        stage(144);
+        if (apps.ProcessId(editor) != first || apps.ProcessId(symbols) != second)
+            throw new InvalidOperationException();
+        Press(view.HomeButton);
+        await Verify(symbols, 200, minimised: true);
+        await Verify(editor, 200, minimised: true);
+        Press(view.AppDock(symbols));
+        await Verify(symbols, 210);
+        async Task Close(string key)
+        {
+            stage(143);
+            view.CloseApp(key);
+            for (int pass = 0; pass < 50 && apps.ProcessId(key) != 0; pass++)
+            {
+                await Task.Delay(100);
+                apps.Poll();
+            }
+            if (apps.ProcessId(key) != 0 || apps.State(key) != TrialAppState.Closed)
+                throw new InvalidOperationException();
+        }
+        await Close(symbols);
+        if (checkAbout)
+        {
+            stage(220);
+            Press(view.AppDock("winver"));
+            await Verify("winver", 220);
+            await Close("winver");
+        }
+        // Deliberately leave the other app running through every recovery path.
+        stage(145);
+        if (apps.Count != 1 || apps.Check(editor, minimised: true) != 0)
+            throw new InvalidOperationException();
     }
 
     [DllImport("user32.dll")] private static extern bool RegisterHotKey(nint hwnd, int id, uint modifiers, uint key);

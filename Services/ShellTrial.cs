@@ -14,7 +14,7 @@ namespace Daybreak;
 internal sealed class TrialSignals : IDisposable
 {
     private readonly List<EventWaitHandle> _events = [];
-    internal readonly EventWaitHandle Ready, Entered, Beat, Return, Home, Exercised, Disconnected, Recovered;
+    internal readonly EventWaitHandle Ready, Entered, Beat, Return, Home, Exercised, AppsExercised, Disconnected, Recovered;
 
     internal TrialSignals(string id, bool create)
     {
@@ -40,6 +40,7 @@ internal sealed class TrialSignals : IDisposable
             Return = Signal("return");
             Home = Signal("home");
             Exercised = Signal("exercised");
+            AppsExercised = Signal("app-check");
             Disconnected = Signal("disconnect");
             Recovered = Signal("recovered");
         }
@@ -72,7 +73,7 @@ internal static class ShellTrial
             using var gate = new Mutex(false, @"Local\Harten.Daybreak.ShellTrial", out bool created);
             if (!created) throw new InvalidOperationException("A trial is already running.");
             if (!check && MessageBox.Show(
-                "Use this trial only in a disposable Windows virtual machine. It switches to a temporary desktop for up to three minutes. Explorer stays open. Scratchpad text is discarded on exit.\n\nUse Return to Explorer or Ctrl+Shift+F11 to leave. Keep the VM console available for recovery.\n\nStart the trial?",
+                "Use only in a disposable Windows VM. Daybreak opens a temporary desktop for up to three minutes. Explorer stays open on the original desktop.\n\nThis trial can run Windows apps. It is not a sandbox. Don’t open personal files. Returning, timing out or recovering from a crash ends trial apps and discards unsaved work.\n\nUse Return to Explorer or Ctrl+Shift+F11 to leave. Keep the VM console available for recovery.\n\nStart the trial?",
                 "Daybreak Shell · VM trial", MessageBoxButton.YesNo, MessageBoxImage.Warning,
                 MessageBoxResult.No) != MessageBoxResult.Yes)
             { app.Shutdown(0); return; }
@@ -110,6 +111,7 @@ internal static class ShellTrial
         string id = Guid.NewGuid().ToString("N"), name = DesktopName(id);
         using var signals = new TrialSignals(id, true);
         using var trial = TrialDesktop.Create(name);
+        using var applications = TrialJob.Create(id);
         if (!TrialDesktop.On(TrialDesktop.Home) || !TrialDesktop.Active(TrialDesktop.Home))
             throw new InvalidOperationException("The starting desktop changed.");
         using var worker = TrialDesktop.StartWorker(name, id, scenario);
@@ -156,11 +158,15 @@ internal static class ShellTrial
             if (back && entered && scenario == "disconnect") signals.Recovered.WaitOne(2000);
             if (back || !switched) signals.Home.Set();
             closed = worker.WaitForExit(8000);
+            int remaining = applications.ActiveCount;
+            if (!applications.Drain(4000))
+                throw new InvalidOperationException("Could not verify cleanup of the trial applications.");
+            log.Add($"CLEAN {scenario} · launched {applications.Launched}, stopped {remaining}, remaining {applications.ActiveCount}");
         }
 
         if (!back || !TrialDesktop.Active(TrialDesktop.Home) || TrialDesktop.Explorer() != explorer)
             throw new InvalidOperationException("Could not confirm the original Explorer window.");
-        if (check && scenario == "not-ready" && !switched && !entered && closed &&
+        if (check && scenario == "not-ready" && !switched && !entered && closed && applications.Launched == 0 &&
             reason == LabSignal.FailedStart && worker.ExitCode == 74)
         {
             log.Add("PASS not-ready · no desktop switch, timed-out worker exited and Explorer verified");
@@ -178,8 +184,11 @@ internal static class ShellTrial
                 "disconnect" => signals.Recovered.WaitOne(0) && worker.ExitCode == 0,
                 _ => false
             };
-            if (!expected || !signals.Exercised.WaitOne(0))
+            if (!expected || !signals.Exercised.WaitOne(0) || !signals.AppsExercised.WaitOne(0) ||
+                applications.Launched < (scenario == "return" ? 3 : 2) || applications.ActiveCount != 0)
                 throw new InvalidOperationException($"Unexpected exercise result for {scenario} ({reason}, exit {worker.ExitCode}, {Failure(worker.ExitCode)}).");
+            log.Add($"APPS {scenario} · notepad.exe and charmap.exe verified on trial desktop, foreground switch, minimise, restore and close passed");
+            if (scenario == "return") log.Add("APP winver.exe · foreground and close verified on trial desktop");
             log.Add($"PASS {scenario} · shell tools exercised, original Explorer desktop and window verified");
         }
     }
@@ -191,6 +200,11 @@ internal static class ShellTrial
         {
             110 => "Start menu", 111 => "calculator launch", 112 => "monitor launch",
             113 => "minimise all", 114 => "calculator restore", 130 => "return button",
+            140 => "system app catalogue", 141 => "Start app entry", 142 => "distinct app processes",
+            143 => "close app", 144 => "process identity after restore", 145 => "application job",
+            9100 => "native launch or identity", 9101 => "app exited before showing its window",
+            9102 => "app opened no window", >= 10000 => $"app launch Win32 error {code - 10000}",
+            >= 150 and < 230 => $"native window step {code / 10} check {code % 10}",
             >= 101 and <= 107 or >= 121 and <= 127 => step + " " + ((code % 10) switch
             {
                 1 => "input desktop", 2 => "owner", 3 => "minimised", 4 => "bounds",

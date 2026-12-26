@@ -17,8 +17,8 @@ using System.Windows.Threading;
 
 namespace Daybreak;
 
-// The prototype only hosts built-in windows. VM supervision and Explorer
-// recovery live outside this surface, including the emergency shortcut.
+// The windowed preview hosts only built-in tools. The supervised VM can
+// also attach its catalogue of applications to the same Start menu and dock.
 internal sealed partial class ShellHome : Window
 {
     private static readonly string[] Keys = ["note", "calc", "monitor"];
@@ -92,6 +92,7 @@ internal sealed partial class ShellHome : Window
         var (cpu, memory) = _meter.SampleCpuMemory();
         Present(DateTime.Now, cpu, memory);
         Countdown(Home.ActualWidth);
+        if (_noticeUntil != 0 && Environment.TickCount64 >= _noticeUntil) RefreshApps();
     }
 
     private void Countdown(double width)
@@ -134,6 +135,7 @@ internal sealed partial class ShellHome : Window
         Prototype.Visibility = width < 495 ? Visibility.Collapsed : Visibility.Visible;
         NoteLabel.Visibility = CalcLabel.Visibility = MonitorLabel.Visibility =
             width < 607 ? Visibility.Collapsed : Visibility.Visible;
+        AdaptApps(width);
         Heading.Height = Math.Clamp(e.NewSize.Height * .074, 31, 78);
         Widgets.Margin = new Thickness(width < 640 ? 18 : 38, 0, width < 640 ? 18 : 38,
             e.NewSize.Height < 490 ? 8 : 25);
@@ -189,7 +191,14 @@ internal sealed partial class ShellHome : Window
 
     internal void OpenTool(string key)
     {
-        if (_closing || !Keys.Contains(key, StringComparer.Ordinal)) return;
+        if (_closing) return;
+        if (_appButtons.ContainsKey(key))
+        {
+            CloseStart();
+            _apps?.Open(key);
+            return;
+        }
+        if (!Keys.Contains(key, StringComparer.Ordinal)) return;
         CloseStart();
         if (!_tools.TryGetValue(key, out var window))
         {
@@ -269,7 +278,9 @@ internal sealed partial class ShellHome : Window
     private void DockClick(object sender, RoutedEventArgs e)
     {
         string key = (string)((Button)sender).Tag;
-        if (_front == key && Tool(key) is { IsVisible: true } current)
+        if (_apps != null && MinimiseOnClick(key))
+            _apps.Minimise(key);
+        else if (_front == key && Tool(key) is { IsVisible: true } current)
             current.WindowState = WindowState.Minimized;
         else OpenTool(key);
     }
@@ -279,6 +290,7 @@ internal sealed partial class ShellHome : Window
         CloseStart();
         foreach (var window in _tools.Values.ToArray())
             if (window.IsVisible) window.WindowState = WindowState.Minimized;
+        _apps?.MinimiseAll();
     }
 
     private void PaintDock()
@@ -301,13 +313,14 @@ internal sealed partial class ShellHome : Window
         Paint(NoteButton, NoteMark, "Scratchpad", 1);
         Paint(CalcButton, CalcMark, "Calculator", 2);
         Paint(MonitorButton, MonitorMark, "System monitor", 3);
-        HomeButton.IsEnabled = _tools.Values.Any(window => window.IsVisible);
+        HomeButton.IsEnabled = _tools.Values.Any(window => window.IsVisible) || HasVisibleApp;
     }
 
     private void HandleKeys(object sender, KeyEventArgs e)
     {
         if (_closing || e.Handled) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        int shortcut = (int)key - (int)Key.D1;
         bool home = sender == this || sender == StartPanel;
         if (home && key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
         {
@@ -321,7 +334,8 @@ internal sealed partial class ShellHome : Window
             e.Handled = true;
             ReturnToExplorer();
         }
-        else if (Keyboard.Modifiers == ModifierKeys.Control && key is Key.D1 or Key.D2 or Key.D3 or Key.Space or Key.Tab)
+        else if (Keyboard.Modifiers == ModifierKeys.Control && (key is Key.Space or Key.Tab ||
+            (shortcut >= 0 && shortcut < Keys.Length + _appButtons.Count)))
         {
             e.Handled = true;
             if (e.IsRepeat) return;
@@ -332,10 +346,10 @@ internal sealed partial class ShellHome : Window
             }
             else if (key == Key.Tab)
             {
-                var open = Keys.Where(_tools.ContainsKey).ToArray();
+                var open = Keys.Where(_tools.ContainsKey).Concat(RunningApps()).ToArray();
                 if (open.Length != 0) OpenTool(open[(Array.IndexOf(open, _front) + 1) % open.Length]);
             }
-            else OpenTool(Keys[(int)key - (int)Key.D1]);
+            else OpenTool(Keys.Concat(_appButtons.Keys).ElementAt(shortcut));
         }
     }
 
@@ -354,6 +368,7 @@ internal sealed partial class ShellHome : Window
         if (e.Cancel) return;
         _closing = true;
         _timer.Stop();
+        DetachApps();
         CloseStart();
         foreach (var window in _tools.Values.ToArray()) window.Close();
     }

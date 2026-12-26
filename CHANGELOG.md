@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.1.0 - 2026-12-26
+
+### Added
+
+- The three-minute **VM shell trial** can open real Windows apps from Start and the dock. Try Character Map, About Windows and, on Windows Server, classic Notepad where installed. Switch between apps, minimise, restore or right-click a dock button to close.
+- Returning to Explorer or timing out ends the trial apps. Unsaved work is lost. Use a disposable VM with test data. The regular desktop and windowed preview are unchanged.
+- Windows release checks now exercise Notepad and Character Map on the trial desktop and verify that no trial processes remain after recovery.
+
+[Shell trial guide](https://github.com/lavann/Harten-Daybreak/blob/v2.1.0/README.md#daybreak-shell) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.1.0)
+
 ## 2.0.2 - 2026-12-22
 
 ### Fixed

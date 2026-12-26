@@ -37,6 +37,7 @@ try
     ControlDevicesChecks.Run(Expect);
     ShellCalculatorChecks.Run(Expect);
     ShellRecoveryChecks.Run(Expect);
+    TrialAppChecks.Run(Expect);
     ProcessMonitorChecks.Run(Expect);
     GpuMonitorChecks.Run(Expect);
     ProcessActionsChecks.Run(Expect);

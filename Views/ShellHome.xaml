@@ -138,7 +138,8 @@
 
   <StackPanel Grid.Row="2" Name="BottomBand" HorizontalAlignment="Center" Margin="10,0,10,13">
    <Border Background="#B310202C" HorizontalAlignment="Center" CornerRadius="9" Padding="11,3" Margin="0,0,0,8">
-    <TextBlock x:Name="Hint" Text="Closing Scratchpad discards its text." FontSize="12.5" Foreground="White"/>
+    <TextBlock x:Name="Hint" Text="Closing Scratchpad discards its text." FontSize="12.5" Foreground="White"
+               TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
    </Border>
    <Border Background="{DynamicResource DbDock}" BorderBrush="#47FFFFFF" BorderThickness="1" CornerRadius="17" Padding="6">
     <StackPanel Orientation="Horizontal">
@@ -146,7 +147,7 @@
              ToolTip="Open Start (Ctrl+Space)" AutomationProperties.Name="Start" AutomationProperties.AcceleratorKey="Ctrl+Space">
       <StackPanel Orientation="Horizontal">
        <Image x:Name="Logo" Width="29" Height="29" RenderOptions.BitmapScalingMode="HighQuality"/>
-       <TextBlock Text="Start" Style="{StaticResource DockText}"/>
+       <TextBlock x:Name="StartLabel" Text="Start" Style="{StaticResource DockText}"/>
       </StackPanel>
      </Button>
      <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
@@ -177,6 +178,9 @@
        <Border Name="MonitorMark" Style="{StaticResource BarMark}"/>
       </Grid>
      </Button>
+     <StackPanel x:Name="AppDockItems" Orientation="Horizontal" Visibility="Collapsed">
+      <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
+     </StackPanel>
      <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
      <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="4"
              ToolTip="Minimise all Daybreak tools" AutomationProperties.Name="Minimise all Daybreak tools">
@@ -214,7 +218,11 @@
        <StackPanel><TextBlock Text="System monitor" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Read-only performance"/></StackPanel>
       </DockPanel>
      </Button>
-     <TextBlock Text="Ctrl+Tab switches open tools" Style="{StaticResource Muted}" Margin="5,10,0,0"/>
+     <StackPanel Name="AppMenuItems" Visibility="Collapsed">
+      <TextBlock Text="Windows apps" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource DbInk}"
+                 Margin="5,12,0,5"/>
+     </StackPanel>
+     <TextBlock Name="SwitchHint" Text="Ctrl+Tab switches open tools" Style="{StaticResource Muted}" Margin="5,10,0,0"/>
     </StackPanel>
    </ScrollViewer>
   </Border>

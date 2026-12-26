@@ -67,12 +67,21 @@ internal static class TrialDesktop
         GetWindowThreadProcessId(hwnd, out int pid) == GetCurrentThreadId() && pid == Environment.ProcessId &&
         FindWindowW("Shell_TrayWnd", null) == 0;
 
+    internal static bool AppSurface(string name, nint hwnd, int processId)
+    {
+        if (hwnd == 0 || processId <= 0 || processId == Environment.ProcessId || !IsWindowVisible(hwnd)) return false;
+        uint thread = GetWindowThreadProcessId(hwnd, out int pid);
+        return thread != 0 && pid == processId &&
+            Name(GetThreadDesktop(thread)).Equals(name, StringComparison.OrdinalIgnoreCase) &&
+            On(name) && FindWindowW("Shell_TrayWnd", null) == 0;
+    }
+
     // The hosted VM can take several dispatcher turns to finish a desktop
     // transition. Require the intended surface to own an actual input point.
-    internal static int SurfaceStatus(string name, nint hwnd)
+    internal static int SurfaceStatus(string name, nint hwnd, int? appPid = null)
     {
         if (!Active(name)) return 1;
-        if (!OwnSurface(name, hwnd)) return 2;
+        if (appPid.HasValue ? !AppSurface(name, hwnd, appPid.Value) : !OwnSurface(name, hwnd)) return 2;
         if (IsIconic(hwnd)) return 3;
         if (!GetWindowRect(hwnd, out var area)) return 4;
         int left = Math.Max(0, area.Left), top = Math.Max(0, area.Top);

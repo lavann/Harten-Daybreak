@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.0.2
+## Shipped through 2.1.0
 
 | Version | What changed |
 | --- | --- |
@@ -44,6 +44,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.0.0 | [Daybreak Shell](README.md#daybreak-shell) adds a windowed preview and a temporary Windows desktop trial with a VM recovery gate. |
 | 2.0.1 | The [Command Centre sidebar](README.md#command-centre) adapts to available space and opens or restores the Windows On-Screen Keyboard. |
 | 2.0.2 | [Open windows](README.md#application-switching) adds clickable arrows, Switch and Close buttons alongside keyboard shortcuts. |
+| 2.1.0 | [Independent shell in a VM](README.md#disposable-vm-trial) runs real Windows applications with its own Start and dock, supervised recovery and verified application cleanup. |
 
 ## Where we’re heading
 
@@ -51,7 +52,7 @@ These are directions for exploration. Version numbers indicate the intended orde
 
 | Target | Direction |
 | --- | --- |
-| Upcoming | Explore file navigation, favourites and split views for project folders |
+| 2.2 | Daybreak Files with file navigation, favourites and split views for project folders |
 | Upcoming | Explore reversible Task Manager integration with a reliable way back to the Windows tool |
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
 | Upcoming | Expand provider support and investigate Claude Code and VS Code integrations |
