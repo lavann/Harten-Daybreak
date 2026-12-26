@@ -48,6 +48,7 @@ internal sealed class DesktopTaskbar : Window
     internal int NativeLiftPixels => _shell.NativeLiftPixels;
     internal event Action? VisualPositionChanged;
     internal string? Device { get; }
+    internal Button StartButton { get; }
 
     internal DesktopTaskbar() : this(null) { }
 
@@ -85,7 +86,8 @@ internal sealed class DesktopTaskbar : Window
         };
         RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
         _brand.Margin = _files.Margin = new Thickness(8, 0, 1, 0);
-        left.Children.Add(ActionButton(Row(logo, _brand), "Daybreak Start", "search"));
+        StartButton = ActionButton(Row(logo, _brand), "Daybreak Start", "search");
+        left.Children.Add(StartButton);
         left.Children.Add(ActionButton(Row(Glyph("\uE8B7", Theme.BarWarm), _files), "Daybreak Files", "daybreak-files"));
         var arrange = ActionButton(Glyph("\uE89F", Theme.BarCool), "Arrange windows", "arrange");
         left.Children.Add(arrange);

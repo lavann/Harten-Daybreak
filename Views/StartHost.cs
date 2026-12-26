@@ -63,15 +63,16 @@ public partial class App
     }
 
     private void ToggleStart(bool saveWorkspace = false, bool switchWork = false, bool workspaces = false,
-        Workspace? restore = null, bool files = false)
+        Workspace? restore = null, bool files = false, DesktopTaskbar? source = null)
     {
+        var bar = _bar;
+        if (!switchWork) source ??= bar?.DefaultStartTaskbar;
         if (_start is { } previous)
         {
-            bool same = previous.SwitchingWork == switchWork;
+            bool same = previous.SwitchingWork == switchWork && previous.StartSource == source;
             previous.Close();
             if (same) return;
         }
-        var bar = _bar;
         bar?.ClosePanel();
         var window = new Launcher(_profile, _allAgents, Dispatch, _registeredShortcut, () => bar?.PointerOverBars == true);
         window.AgentFocus = _focus;
@@ -98,8 +99,9 @@ public partial class App
             if (_bar == bar) bar?.StartVisibility(false);
             if (!_terminating) _projects?.LibraryChanged();
         };
-        bar?.StartVisibility(true);
-        window.Position(bar);
+        bar?.StartVisibility(true, source != null);
+        if (source == null) window.Position(bar);
+        else window.AnchorTo(source);
         window.Show();
         window.Activate();
     }

@@ -85,10 +85,10 @@ internal sealed partial class CommandBar : Window
     internal void UpdateWork(string? workspace, string? workProfile, bool privacy) =>
         _strip.UpdateWork(workspace, workProfile, privacy);
 
-    internal void StartVisibility(bool open)
+    internal void StartVisibility(bool open, bool fromTaskbar = false)
     {
         _startOpen = open;
-        if (open) { _collapse.Stop(); Reveal(true); }
+        if (open) { _collapse.Stop(); Reveal(!fromTaskbar); }
         else DelayHide();
     }
 

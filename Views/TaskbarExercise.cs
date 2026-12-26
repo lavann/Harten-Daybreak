@@ -80,6 +80,8 @@ internal sealed partial class CommandBar
             if (thread.IsEnabled || TaskbarProbe.Find(bar, "Design review · Waiting") != null)
                 throw new InvalidOperationException("A private thread was not retired.");
             bar.Update(profile, snapshot, [], DateTime.Now);
+            DesktopTaskbar? startSource = null;
+            bar.TaskbarStartRequested = source => { startSource = source; commands.Add("search"); };
             foreach (string name in new[] { "Daybreak Start", "Daybreak Files" })
             {
                 stage = name;
@@ -89,8 +91,23 @@ internal sealed partial class CommandBar
                 button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 await bar.Dispatcher.InvokeAsync(() => { });
             }
-            if (commands is not ["search", "daybreak-files"])
+            if (commands is not ["search", "daybreak-files"] || startSource == null || startSource != bar._taskbar)
                 throw new InvalidOperationException("unexpected dispatch");
+
+            // Exercise the launcher anchor without scanning apps or loading a user profile.
+            stage = "Start menu position";
+            var menu = new Window
+            {
+                WindowStyle = WindowStyle.None, WindowStartupLocation = WindowStartupLocation.Manual,
+                ResizeMode = ResizeMode.NoResize, ShowActivated = false, ShowInTaskbar = false, Topmost = true
+            };
+            try
+            {
+                StartAnchor.Attach(menu, startSource);
+                menu.Show();
+                await Settle(stage, () => TaskbarProbe.Anchored(menu, startSource));
+            }
+            finally { menu.Close(); }
 
             stage = "Command Centre tray";
             feed.Post("sample", "Workspace ready", "Switch to your workspace.", "switch-work");
@@ -140,6 +157,18 @@ internal sealed partial class CommandBar
 
         internal static Area Work() => SystemParametersInfoW(0x30, 0, out var area, 0) ? area :
             throw new InvalidOperationException("Could not read the Windows work area.");
+
+        internal static bool Anchored(Window menu, DesktopTaskbar bar)
+        {
+            nint hwnd = new WindowInteropHelper(menu).Handle;
+            if (!GetWindowRect(hwnd, out var bounds) ||
+                !GetWindowRect(new WindowInteropHelper(bar).Handle, out var strip)) return false;
+            var button = bar.StartButton.PointToScreen(new Point());
+            var work = Work();
+            double gap = 8 * GetDpiForWindow(hwnd) / 96d;
+            return bounds.Left >= work.Left && bounds.Top >= work.Top && bounds.Right <= work.Right &&
+                Math.Abs(bounds.Left - button.X) <= 2 && Math.Abs(strip.Top - bounds.Bottom - gap) <= 2;
+        }
 
         internal static string Geometry(Window? window) => window?.IsVisible == true &&
             GetWindowRect(new WindowInteropHelper(window).Handle, out var area) ? area.ToString() : "not visible";

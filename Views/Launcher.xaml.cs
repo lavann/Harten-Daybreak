@@ -137,6 +137,14 @@ internal partial class Launcher : Window
         if (!_closed && !IsActive && !_busy && _menu?.IsOpen != true) Close();
     }
 
+    internal DesktopTaskbar? StartSource { get; private set; }
+
+    internal void AnchorTo(DesktopTaskbar source)
+    {
+        StartSource = source;
+        StartAnchor.Attach(this, source);
+    }
+
     internal void Position(CommandBar? bar)
     {
         var area = SystemParameters.WorkArea;

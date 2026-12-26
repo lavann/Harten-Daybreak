@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.4.1
+## Shipped through 2.4.2
 
 | Version | What changed |
 | --- | --- |
@@ -49,6 +49,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.3.0 | [Taskbar, system tray and notifications](README.md#taskbar-and-notifications) in Command Centre and the independent shell, including VM checks for both modes. |
 | 2.4.0 | [Arrange windows](README.md#arrange-windows) adds snapping, per-window undo, display selection and additional taskbars in both modes. |
 | 2.4.1 | The fixed sidebar and bottom taskbar meet at the corner as the Windows taskbar appears and hides. |
+| 2.4.2 | Daybreak Start follows the clicked taskbar button on its own display. |
 
 ## Where we’re heading
 

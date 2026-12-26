@@ -42,6 +42,7 @@
     <Compile Include="../Services/CodexActivity.cs" Link="CodexActivity.cs" />
     <Compile Include="../Services/ProcessList.cs" Link="ProcessList.cs" />
     <Compile Include="../Services/StartIndex.cs" Link="StartIndex.cs" />
+    <Compile Include="../Services/StartPlacement.cs" Link="StartPlacement.cs" />
     <Compile Include="../Services/FileInventory.cs" Link="FileInventory.cs" />
     <Compile Include="../Services/FileBrowser.cs" Link="FileBrowser.cs" />
     <Compile Include="../Services/FileFavourites.cs" Link="FileFavourites.cs" />

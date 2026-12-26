@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.4.2 - 2026-12-26
+
+### Fixed
+
+- Daybreak Start opens above the Start button on the taskbar you clicked. The menu follows the bar when Windows auto-hide moves it. With the Codex sidebar active, the Start shortcut opens above the primary taskbar.
+
+[Source](https://github.com/lavann/Harten-Daybreak/tree/v2.4.2)
+
 ## 2.4.1 - 2026-12-26
 
 ### Fixed

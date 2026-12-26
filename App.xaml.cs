@@ -290,7 +290,9 @@ public partial class App : Application
         _tray.DoubleClick += (_, _) => Dispatcher.InvokeAsync(() => Dispatch("preview"));
     }
 
-    private async void Dispatch(string key)
+    private void Dispatch(string key) => DispatchCommand(key, null);
+
+    private async void DispatchCommand(string key, DesktopTaskbar? startSource)
     {
         if (_terminating) return;
         // Showing an input device must leave an in-progress edit intact.
@@ -443,7 +445,7 @@ public partial class App : Application
                         Pulse(null, EventArgs.Empty);
                     }
                     break;
-                case "search": ToggleStart(); break;
+                case "search": ToggleStart(source: startSource); break;
                 case "files": ToggleStart(files: true); break;
                 case "daybreak-files": ShowFiles(); break;
                 case "windows-explorer": SystemLinks.Open("explorer"); break;

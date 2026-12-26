@@ -20,6 +20,8 @@ internal sealed partial class CommandBar
     internal bool HasTaskbar => _taskbar?.Reserved == true;
     internal Button? TaskbarTrayAnchor { get; private set; }
     internal Action<string?>? ArrangeRequested { get; set; }
+    internal Action<DesktopTaskbar>? TaskbarStartRequested { get; set; }
+    internal DesktopTaskbar? DefaultStartTaskbar => CodexMode ? _taskbar : null;
     internal event Action? TaskbarFailed;
     internal event Action? ExtraTaskbarFailed;
 
@@ -60,6 +62,19 @@ internal sealed partial class CommandBar
         if (_closing || _taskbar == null) return;
         var source = origin == null ? null : Window.GetWindow(origin) as DesktopTaskbar;
         if (source?.Device is string device && _extras.GetValueOrDefault(device) != source) return;
+        if (command == "search" && source != null)
+        {
+            // Carry this particular click across the dispatcher hop. Two
+            // taskbars can queue commands before either callback has run.
+            Dispatcher.InvokeAsync(() =>
+            {
+                if (_closing || !IsEnabled || !source.IsVisible || !source.Reserved ||
+                    (source.Device == null ? source != _taskbar : _extras.GetValueOrDefault(source.Device) != source)) return;
+                ClosePanel();
+                TaskbarStartRequested?.Invoke(source);
+            });
+            return;
+        }
         if (command == "arrange" && ArrangeRequested is { } arrange)
         {
             if (IsEnabled) arrange(source?.Device ?? _primaryDevice);

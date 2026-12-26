@@ -61,6 +61,7 @@ try
     CodexQueueChecks.Run(folder, Expect);
     FocusChecks.Run(folder, Expect);
     StartChecks.Run(folder, Expect);
+    StartPlacementChecks.Run(Expect);
     FileInventoryChecks.Run(folder, Expect);
     FileBrowserChecks.Run(folder, Expect);
     FileFavouritesChecks.Run(folder, Expect);
