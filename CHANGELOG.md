@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.6.1 - 2026-12-26
+
+### Fixed
+
+- **My Attention** displays and searches filtered questions up to 4,096 characters. The desktop tile keeps its short preview. The full inbox no longer cuts off longer questions after 240 characters.
+- Secret or oversized questions direct you to Codex. Existing pending questions and answer tracking carry over.
+
+[My Attention guide](https://github.com/lavann/Harten-Daybreak/blob/v2.6.1/README.md#my-attention) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.6.1)
+
 ## 2.6.0 - 2026-12-26
 
 ### Added

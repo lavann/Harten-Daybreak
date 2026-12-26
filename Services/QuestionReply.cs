@@ -16,7 +16,7 @@ internal sealed record ReplyTarget(string ThreadId, string Key, DateTimeOffset A
 
 internal static class QuestionReply
 {
-    private const int MaxTitle = 4096, MaxAnswer = 4000;
+    private const int MaxTitle = QuestionEvents.MaxTitle, MaxAnswer = 4000;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
     internal static ReplyTarget? Find(string home, string folder, AttentionItem item, Profile profile)
@@ -55,17 +55,15 @@ internal static class QuestionReply
             if (stream.ReadByte() != '\n' || line.AsSpan().Contains((byte)'\n')) return null;
             var ask = QuestionEvents.Parse(line, false).SingleOrDefault(e => e.Action == QuestionAction.Ask &&
                 !e.Synchronous && e.At == at && QuestionTracker.KeyFor(e.CallId, e.Index) == key);
-            if (ask == null || ask.Text != agent.Summary) return null;
+            if (ask == null || ask.RequiresCodex || ask.Text != agent.Summary) return null;
 
             using var record = JsonDocument.Parse(line);
             string arguments = TurnSample.Field(record.RootElement.GetProperty("payload"), "arguments");
             using var args = JsonDocument.Parse(arguments);
             var question = args.RootElement.GetProperty("questions")[ask.Index];
-            if (question.TryGetProperty("isSecret", out var secret) && secret.ValueKind != JsonValueKind.False ||
-                question.TryGetProperty("is_secret", out var hidden) && hidden.ValueKind != JsonValueKind.False)
-                return null;
+            if (QuestionEvents.IsSecret(question)) return null;
             string title = TurnSample.Field(question, "title");
-            if (!ValidText(title, MaxTitle) || !TurnSample.HasReport(TurnSample.Clean(title, 240))) return null;
+            if (!ValidText(title, MaxTitle)) return null;
             string[] options = Options(question);
             file.Refresh();
             if (!file.Exists || file.Length != end || stream.Length != end ||

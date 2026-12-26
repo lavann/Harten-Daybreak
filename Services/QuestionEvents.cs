@@ -11,6 +11,7 @@ internal sealed record QuestionEvent(QuestionAction Action, string CallId, int I
 {
     // An answers-map result is meaningful only for a matching synchronous call.
     internal bool Synchronous { get; init; }
+    internal bool RequiresCodex { get; init; }
     internal string? FieldId { get; init; }
 }
 
@@ -22,6 +23,7 @@ internal static class QuestionEvents
     private const string Open = "<send_user_message_question_reply>";
     private const string Close = "</send_user_message_question_reply>";
     private const int MaxLineBytes = 512 * 1024, MaxBodyChars = 128 * 1024, MaxQuestions = 64;
+    internal const int MaxTitle = 4096;
     private static readonly JsonDocumentOptions Options = new() { MaxDepth = 16 };
 
     internal static bool IsCandidate(ReadOnlySpan<byte> utf8) =>
@@ -95,14 +97,23 @@ internal static class QuestionEvents
             if (!(sync && question.TryGetProperty("question", out var title)) &&
                 !question.TryGetProperty("title", out title)) continue;
             if (title.ValueKind != JsonValueKind.String) continue;
-            string text = privacy ? "" : TurnSample.Clean(title.GetString() ?? "", 240);
-            if (!privacy && !TurnSample.HasReport(text)) text = "Question awaiting a reply";
+            // The full inbox and reply verifier use the same filtered title.
+            // Only compact surfaces should shorten it to a status excerpt.
+            bool secret = IsSecret(question);
+            string raw = privacy || secret ? "" : title.GetString() ?? "";
+            string text = TurnSample.Clean(raw, MaxTitle);
+            bool requiresCodex = secret || raw.Length > MaxTitle || !TurnSample.HasReport(text) || raw.Contains('\0');
+            if (!privacy && requiresCodex) text = "Open Codex to view this question.";
             string field = sync ? TurnSample.Field(question, "id") : "";
             events.Add(new QuestionEvent(QuestionAction.Ask, call, i, at, text)
-                { Synchronous = sync, FieldId = ValidField(field) ? field : null });
+                { Synchronous = sync, FieldId = ValidField(field) ? field : null, RequiresCodex = requiresCodex });
         }
         return events;
     }
+
+    internal static bool IsSecret(JsonElement question) =>
+        (question.TryGetProperty("isSecret", out var secret) && secret.ValueKind != JsonValueKind.False) ||
+        (question.TryGetProperty("is_secret", out var hidden) && hidden.ValueKind != JsonValueKind.False);
 
     internal static bool IsQueuedReply(string content, string call, int index)
     {

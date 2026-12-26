@@ -116,6 +116,17 @@ internal static class QuestionTrackerChecks
             expect(List().Decisions==1,"truncation is not an answer");
             Append(Output("call_sync","{\"answers\":{\"one\":{\"answers\":[\"Yes\"]}}}"));
             expect(List().Decisions==0,"resolve after truncation");
+            var longer = string.Concat(Enumerable.Repeat("A fictional project update. ", 12)) + "Which folder should we use?";
+            Append(Ask("call_long",longer)+activity);
+            expect(List().Items.Single().Agent.Summary==longer,"long questions keep their final clause");
+            Append(fill+activity);
+            reader=new(home,root);
+            expect(List().Items.Single().Agent.Summary==longer && !File.ReadAllText(saved).Contains("fictional"),
+                "recover the complete question from its checkpoint without saving its text");
+            expect(Read(true).Agents.Single(a=>a.Id==A).Questions.Single().Text=="" &&
+                List().Items.Single().Agent.Summary==longer,"private display clears the longer text and leaving reloads it");
+            Append(Answer("call_long",0));
+            expect(List().Decisions==0,"an exact reply clears the long question");
             File.WriteAllText(saved,"invalid");
             reader=new(home,root);
             Append(Ask("call_recovery","Recovered?")+activity);

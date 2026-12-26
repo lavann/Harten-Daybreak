@@ -147,6 +147,7 @@ internal sealed class PulseTile : Button
         Animate();
         var entries = privacy ? [] : data.Items.Select(i => i.Agent with
         {
+            Summary = i.QuestionKey == null ? i.Agent.Summary : TurnSample.Clean(i.Agent.Summary, 240),
             Status = i.Delivery == ReplyState.Queued ? "Queued" : i.Delivery == ReplyState.Unconfirmed ? "Check" :
                 i.CanAnswer ? "Answer" : i.QuestionKey != null ? "Question" :
                 i is { Kind: "Decision", Agent.Status: "Stale" } ? "Check" : i.Kind

@@ -40,6 +40,12 @@ internal static class QuestionEventChecks
             "only cleaned question titles are exposed");
         var hidden = Parse(call, true);
         expect(hidden.Count == 2 && hidden.All(q => q.Text == ""), "private mode returns no titles");
+        var limit = string.Concat(Enumerable.Repeat("sample question ", 256)).TrimEnd() + "?";
+        var lengths = Parse(Ask(JsonSerializer.Serialize(new { questions = new[]
+            { new { title = limit }, new { title = limit + "!" } } })));
+        expect(lengths is [{ RequiresCodex: false }, { RequiresCodex: true }] &&
+            lengths[0].Text.Length == 4096 && lengths[0].Text == limit && !lengths[1].Text.Contains("sample"),
+            "a complete 4096-character question is available and an oversized one directs the user to Codex");
         expect(Parse(Ask(args, ns: "")).Count == 2 &&
             Parse(Line(new { type = "function_call", name = Async, call_id = Call, arguments = args })).Count == 2,
             "empty and omitted functions namespace");

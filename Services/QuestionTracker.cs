@@ -172,7 +172,7 @@ internal sealed class QuestionTracker(string? folder)
                 return;
             }
             c.Pending.Add(new Marker(call, e.Index, e.Synchronous, field, e.At, offset, length)
-                { Text = _privacy ? null : e.Text });
+                { Text = _privacy || e.RequiresCodex ? null : e.Text });
         }
         else
         {
@@ -193,7 +193,7 @@ internal sealed class QuestionTracker(string? folder)
         byte[] bytes = new byte[marker.Size];
         stream.ReadExactly(bytes);
         return QuestionEvents.Parse(bytes, false).FirstOrDefault(e =>
-            e.Action == QuestionAction.Ask && e.At == marker.At && e.Index == marker.Index &&
+            e.Action == QuestionAction.Ask && !e.RequiresCodex && e.At == marker.At && e.Index == marker.Index &&
             e.Synchronous == marker.Sync && Hash(e.CallId) == marker.Call)?.Text;
     }
 

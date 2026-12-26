@@ -25,6 +25,8 @@ internal static class QuestionReplyChecks
         string alternate = Path.Combine(sessions, $"rollout-other-{Thread}.jsonl");
         string checkpoint = Path.Combine(root, QuestionTracker.FileName);
         var profile = new Profile { PulseThreads = [Thread, Other] };
+        string longTitle = string.Concat(Enumerable.Repeat("The draft is ready for review. ", 10)) +
+            "Should the final version include the appendix?";
         var questions = new object[]
         {
             new { title = "Sibling question", options = new[] { "Unrelated choice" } },
@@ -33,7 +35,9 @@ internal static class QuestionReplyChecks
             new { title = "Too many", options = Enumerable.Range(1, 9).Select(i => i.ToString()) },
             new { title = "Too long", options = new[] { new string('x', 257) } },
             new { title = "Private field", isSecret = true },
-            new { title = "Private field", is_secret = true }
+            new { title = "Private field", is_secret = true },
+            new { title = longTitle },
+            new { title = longTitle + " token=private-example" }
         };
         string logText = Line(new { type = "message", role = "user", content = "Unrelated input" }) +
             Line(new { type = "function_call", name = "request_user_input_async", status = "completed", call_id = Call,
@@ -53,6 +57,16 @@ internal static class QuestionReplyChecks
                 snapshot.Items.Single(i => i.QuestionKey == QuestionTracker.KeyFor(call, index));
             ReplyTarget? Find(AttentionItem row) => QuestionReply.Find(home, root, row, profile);
             var item = Item(1);
+            var longItem = Item(7);
+            expect(longItem.Agent.Summary == longTitle &&
+                new AttentionFilter("Decision", "appendix").Apply(snapshot, false).Items.Count == 2,
+                "My Attention shows and searches the last sentence of a question longer than 240 characters");
+            expect(Find(longItem) is { Index: 7 } longTarget && longTarget.Title == longTitle &&
+                longTarget.Key == longItem.QuestionKey, "the full question still verifies against its original request");
+            expect(!Item(8).Agent.Summary.Contains("private-example") && Item(8).Agent.Summary.Contains("appendix"),
+                "the expanded question retains sensitive text filtering");
+            expect(!Item(5).CanAnswer && !Item(6).CanAnswer && !Item(5).Agent.Summary.Contains("Private field") &&
+                !Item(6).Agent.Summary.Contains("Private field"), "secret questions stay in the source app");
             expect(item.CanAnswer && !Item(0, "call_sync").CanAnswer,
                 "only asynchronous questions expose the answer action");
             expect(!inbox.Build(reader.Read(profile.PulseThreads, true, At), profile with { PulsePrivate = true })

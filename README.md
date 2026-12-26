@@ -535,6 +535,8 @@ If a decision is outside the results, select **Show 1 hidden decision** (or the 
 
 ### Answer from My Attention
 
+The desktop tile shows a short preview. Open **My Attention** to read and search questions up to 4,096 characters. The inbox filters sensitive text and wraps longer questions. Scroll to reach the actions on a small screen. Secret and oversized questions stay in Codex.
+
 1. Click a question labelled **Answer** on the desktop, or open the bell and select **Answer** under the question. Check the agent name, thread and question.
 2. Choose a suggested answer or type your own. Suggestions fill an editable draft. Enter starts a new line. Cancel discards the draft.
 3. Select **Send answer** to queue one message in that conversation. This can resume work with the chat’s permissions and use its model. A busy chat may wait for the next turn, and an unloaded chat may wait until it is reopened.
