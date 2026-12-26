@@ -14,8 +14,8 @@ namespace Daybreak;
 internal sealed partial class CommandBar
 {
     // Hosted VM only, on Explorer's desktop before the separate shell trial.
-    // Exercise the real reservations, but record commands instead of opening
-    // any applications. Never send input or change Windows taskbar preferences.
+    // Isolate menu and preview tests from the timed reservation checks.
+    // Shortcut input is confined to the guarded, disposable VM exercise.
     internal static async Task ExerciseTaskbar()
     {
         if (!ShellTrial.Hosted || !Application.Current.Dispatcher.CheckAccess() ||
@@ -149,6 +149,10 @@ internal sealed partial class CommandBar
             await Settle(stage, () => bar._taskbar != previous && TaskbarProbe.Placed(bar, before, true));
             stage = "arrange windows";
             await ArrangeExercise.Desktop(bar);
+            stage = "app previews";
+            await bar.ExercisePreviews();
+            stage = "jump lists";
+            await bar.ExerciseJumpLists();
             stage = "Daybreak only";
             await bar.ExerciseOnly();
         }

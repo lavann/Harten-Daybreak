@@ -49,11 +49,18 @@ public partial class App
         _health = new DispatcherTimer(TimeSpan.FromMilliseconds(750), DispatcherPriority.Normal,
             CheckOnly, Dispatcher);
         _health.Start();
+        ConfigureDesktopKeys();
     }
 
     private void CheckOnly(object? sender, EventArgs e)
     {
         if (_guard == null || _terminating || sender != _health) return;
+        _bar?.ShortcutHeartbeat();
+        if (_bar is { KeysStopped: true } bar && !_guard.Releasing && _nativeTray?.Running == true)
+        {
+            bar.ReleaseDesktopKeys();
+            TaskbarWarning("Daybreak’s keyboard shortcuts stopped. Windows shortcuts are available. Check your settings.");
+        }
         if (_nativeTray?.Running == true && _bar != null && _guard.Pulse(_bar.ReplacementBars()) &&
             (++_preferenceCheck % 4 != 0 || new WindowsTaskbar().ReadAutoHide() != false)) return;
         FallBack("The Windows taskbar is back. Daybreak only was switched off.");
@@ -61,6 +68,7 @@ public partial class App
 
     private string? StopOnly()
     {
+        _bar?.ReleaseDesktopKeys();
         _health?.Stop();
         _health = null;
         _bar?.SetNativeTray(null);

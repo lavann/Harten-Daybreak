@@ -1,0 +1,87 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+ <!-- Only the taskbar's app menus use these templates. Retain WPF menu
+      navigation and invocation, including high-contrast keyboard focus. -->
+ <Style x:Key="JumpMenu" TargetType="ContextMenu">
+  <Setter Property="Background" Value="{DynamicResource DbCard}"/>
+  <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+  <Setter Property="BorderBrush" Value="{DynamicResource DbLine}"/>
+  <Setter Property="BorderThickness" Value="1"/>
+  <Setter Property="Padding" Value="5"/>
+  <Setter Property="MinWidth" Value="234"/>
+  <Setter Property="FontFamily" Value="Segoe UI"/>
+  <Setter Property="FontSize" Value="14"/>
+  <Setter Property="UseLayoutRounding" Value="True"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="ContextMenu">
+     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+             BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" Padding="{TemplateBinding Padding}">
+      <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
+       <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/>
+      </ScrollViewer>
+     </Border>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+
+ <Style x:Key="JumpCommand" TargetType="MenuItem">
+  <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+  <Setter Property="Background" Value="Transparent"/>
+  <Setter Property="BorderBrush" Value="Transparent"/>
+  <Setter Property="Padding" Value="8,6,12,6"/>
+  <Setter Property="MinHeight" Value="35"/>
+  <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="MenuItem">
+     <Border x:Name="Row" Background="{TemplateBinding Background}" BorderThickness="1"
+             BorderBrush="{TemplateBinding BorderBrush}" CornerRadius="6" Padding="{TemplateBinding Padding}">
+      <Grid>
+       <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="18"/>
+        <ColumnDefinition Width="*"/>
+       </Grid.ColumnDefinitions>
+       <ContentPresenter ContentSource="Icon" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+       <ContentPresenter ContentSource="Header" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                         RecognizesAccessKey="True"/>
+      </Grid>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsHighlighted" Value="True">
+       <Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/>
+      </Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True">
+       <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource DbAccent}"/>
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True">
+       <Setter TargetName="Row" Property="Background" Value="{DynamicResource DbSoft}"/>
+      </Trigger>
+      <Trigger Property="IsEnabled" Value="False">
+       <Setter TargetName="Row" Property="Opacity" Value="0.55"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+
+ <Style x:Key="JumpHeading" TargetType="MenuItem">
+  <Setter Property="IsEnabled" Value="False"/>
+  <Setter Property="Focusable" Value="False"/>
+  <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+  <Setter Property="FontWeight" Value="SemiBold"/>
+  <Setter Property="FontSize" Value="12"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="MenuItem">
+     <Border BorderBrush="{DynamicResource DbLine}" BorderThickness="0,1,0,0" Margin="8,5,8,0" Padding="1,8,1,3">
+      <ContentPresenter ContentSource="Header"/>
+     </Border>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+</ResourceDictionary>

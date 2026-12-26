@@ -63,6 +63,9 @@
     <Compile Include="../Services/Workspace.cs" Link="Workspace.cs" />
     <Compile Include="../Services/WorkspaceWindows.cs" Link="WorkspaceWindows.cs" />
     <Compile Include="../Services/SwitchList.cs" Link="SwitchList.cs" />
+    <Compile Include="../Services/DaybreakKeys*.cs" />
+    <Compile Include="../Services/AltTabOrder.cs" Link="AltTabOrder.cs" />
+    <Compile Include="../Services/Jump*.cs" />
     <Compile Include="../Services/SidebarLayout.cs" Link="SidebarLayout.cs" />
     <Compile Include="../Services/OnScreenKeyboard.cs" Link="OnScreenKeyboard.cs" />
     <Compile Include="../Services/WorkspaceTarget.cs" Link="WorkspaceTarget.cs" />

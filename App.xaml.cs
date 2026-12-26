@@ -58,7 +58,8 @@ public partial class App : Application
     private System.Drawing.Icon? _icon;
     private CancellationTokenSource? _weather;
     private DateTimeOffset _nextForecast = DateTimeOffset.MinValue;
-    private bool _sampling, _dialogOpen;
+    private bool _sampling;
+    private volatile bool _dialogOpen;
     private Mutex? _instance;
     private Rect _area;
     private bool Desktop => _hosts.Count > 0;
@@ -518,6 +519,8 @@ public partial class App : Application
         bool resetAgents = next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads);
         bool repaint = next.ThemeName != _profile.ThemeName;
         bool changeMode = next.DaybreakOnly != _profile.DaybreakOnly;
+        bool changeKeys = next.WindowsKeyStart != _profile.WindowsKeyStart ||
+            next.AltTabSwitcher != _profile.AltTabSwitcher || next.ShowRunningApps != _profile.ShowRunningApps;
         if (changeMode && !next.DaybreakOnly) StopOnly();
         if (resetAgents || repaint)
         {
@@ -559,6 +562,7 @@ public partial class App : Application
         RefreshAttention(force: true);
         _bar?.Update(_profile, _snapshot, _readings, DateTime.Now);
         if (changeMode && !repaint && Desktop && _bar != null) SyncWindowsTaskbar();
+        else if (changeKeys && !repaint && Desktop) ConfigureDesktopKeys();
         return true;
     }
 

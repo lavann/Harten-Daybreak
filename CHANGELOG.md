@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.6.0 - 2026-12-26
+
+### Added
+
+- In **Daybreak only**, opt into tapping either Windows key for Daybreak Start and using Daybreak for **Alt+Tab**. Hold Alt to cycle, use Shift to reverse and Esc to cancel. Returning to Companion gives the shortcuts back to Windows.
+- Hover over a running app on a Daybreak taskbar to preview its windows and select one. Live thumbnails use the Windows compositor. Minimized or unavailable windows have an icon fallback.
+- Right-click an app for jump lists with open windows, supported launch actions and up to six recent or frequent local items when Windows provides them. **Pin** and **Unpin** stay available with jump lists off.
+- Private display and numbered windows suppress live previews and recent destinations. Keyboard replacements start off on upgrades.
+
+[Shortcut and preview guide](https://github.com/lavann/Harten-Daybreak/blob/v2.6.0/README.md#daybreak-shortcuts-and-previews) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.6.0)
+
 ## 2.5.0 - 2026-12-26
 
 ### Added

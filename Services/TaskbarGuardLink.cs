@@ -53,12 +53,18 @@ internal sealed class TaskbarGuardLink : IDisposable
 
     internal nint[] ReadBars()
     {
-        int seq = _view.ReadInt32(Generation), start = Offset(seq);
-        int count = _view.ReadInt32(start);
-        if (count is < 1 or > MaxDisplays) return [];
-        var bars = new nint[count];
-        for (int i = 0; i < count; i++) bars[i] = (nint)_view.ReadInt64(start + (i + 1) * 8);
-        return seq == _view.ReadInt32(Generation) && ValidBars(bars) ? bars : [];
+        // If an ordinary heartbeat lands mid-read, sample the completed
+        // buffer again before concluding that the replacement bar was lost.
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            int seq = _view.ReadInt32(Generation), start = Offset(seq);
+            int count = _view.ReadInt32(start);
+            if (count is < 1 or > MaxDisplays) return [];
+            var bars = new nint[count];
+            for (int i = 0; i < count; i++) bars[i] = (nint)_view.ReadInt64(start + (i + 1) * 8);
+            if (seq == _view.ReadInt32(Generation)) return ValidBars(bars) ? bars : [];
+        }
+        return [];
     }
 
     // Retain the exact native windows we hid, so if the helper itself dies

@@ -84,6 +84,7 @@ internal static class ShellTrial
             if (check)
             {
                 await CommandBar.ExerciseTaskbar();
+                log.Add("DESKTOP controls · Windows key, chord pass-through, Alt+Tab, reverse, cancel, external app activation, previews and jump lists verified");
                 log.Add("ONLY taskbar · pin and unpin, hidden Explorer bar, tray registration, update, click, menu, removal and heartbeat recovery verified");
                 log.Add("CODEX sidebar · selected conversation, privacy, bottom keyboard and full sidebar fallback verified");
                 log.Add("ARRANGE Command Centre · real test window snapped, moved between two regions on one monitor, minimised, restored, maximised and returned");

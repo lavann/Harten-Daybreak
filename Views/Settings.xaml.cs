@@ -39,6 +39,10 @@ internal partial class Settings : Window
         ConfigureTaskbar(state, taskbar ?? new TaskbarStatus(false, TaskbarEdge.Unknown));
         (state.BarRight ? BarRight : BarLeft).IsChecked = true;
         RunningApps.IsChecked = state.ShowRunningApps;
+        WindowsKey.IsChecked = state.WindowsKeyStart;
+        AltTab.IsChecked = state.AltTabSwitcher;
+        Previews.IsChecked = state.TaskbarPreviews;
+        JumpLists.IsChecked = state.TaskbarJumpLists;
         OtherDisplays.IsChecked = state.ExtraTaskbars;
         ShiftSnap.IsChecked = state.ShiftSnap;
         QuietAlerts.IsChecked = state.QuietNotifications;
@@ -226,6 +230,8 @@ internal partial class Settings : Window
             AutoHideWindowsTaskbar = !daybreakOnly && HideWindowsTaskbar.IsChecked == true,
             ShowRunningApps = RunningApps.IsChecked == true, WindowShortcut = WindowKey.IsChecked == true,
             ShowTaskbar = WindowsMode.IsChecked != true, DaybreakOnly = daybreakOnly,
+            WindowsKeyStart = WindowsKey.IsChecked == true, AltTabSwitcher = AltTab.IsChecked == true,
+            TaskbarPreviews = Previews.IsChecked == true, TaskbarJumpLists = JumpLists.IsChecked == true,
             QuietNotifications = QuietAlerts.IsChecked == true,
             ExtraTaskbars = OtherDisplays.IsChecked == true, ShiftSnap = ShiftSnap.IsChecked == true,
             HideWindowTitles = HideTitles.IsChecked == true,

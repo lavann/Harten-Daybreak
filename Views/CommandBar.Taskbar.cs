@@ -33,6 +33,7 @@ internal sealed partial class CommandBar
         {
             var bar = new DesktopTaskbar { IsDaybreakOnly = () => _profile.DaybreakOnly };
             _taskbar = bar;
+            SetupPreviews(bar);
             bar.Selected += ChoosePrimaryApp;
             bar.Command += TaskbarCommand;
             bar.PlacementChanged += TaskbarMoved;
@@ -188,6 +189,7 @@ internal sealed partial class CommandBar
             try
             {
                 var extra = new DesktopTaskbar(device);
+                SetupPreviews(extra);
                 _extras.Add(device, extra);
                 extra.Selected += group => ChooseApp(group, device);
                 extra.Command += TaskbarCommand;

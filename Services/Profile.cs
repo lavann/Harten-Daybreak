@@ -53,6 +53,10 @@ internal sealed record Profile
     public bool ShowRunningApps { get; init; } = true;
     public bool ShowTaskbar { get; init; }
     public bool DaybreakOnly { get; init; }
+    public bool WindowsKeyStart { get; init; }
+    public bool AltTabSwitcher { get; init; }
+    public bool TaskbarPreviews { get; init; } = true;
+    public bool TaskbarJumpLists { get; init; } = true;
     public bool ExtraTaskbars { get; init; }
     public bool ShiftSnap { get; init; }
     public bool QuietNotifications { get; init; }

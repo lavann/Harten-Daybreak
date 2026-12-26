@@ -13,13 +13,13 @@ using System.Windows.Media.Imaging;
 
 namespace Daybreak;
 
-// A second view of Command Centre's window list. No catalog, timer, shortcut
-// registration or native window scans are owned by the horizontal strip.
+// Reuse Command Centre's window scan for the strip and its hover previews.
 internal sealed class DesktopTaskbar : Window
 {
     internal const int HeightDip = 52;
     private const int Slot = 48;
     private readonly ShellBar _shell;
+    private readonly WindowPreviewHover _previews;
     private readonly Dictionary<string, RunningApps.AppButton> _buttons = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Button> _launchers = new(StringComparer.Ordinal);
     private readonly StackPanel _items = Row();
@@ -52,10 +52,31 @@ internal sealed class DesktopTaskbar : Window
     internal string? Device { get; }
     internal Button StartButton { get; }
 
+    internal void ShowDesktopKeys(bool windowsKey, bool altTab)
+    {
+        StartButton.ToolTip = windowsKey ? "Daybreak Start · Win" : "Daybreak Start";
+        AutomationProperties.SetAcceleratorKey(StartButton, windowsKey ? "Win" : "");
+        AutomationProperties.SetHelpText(_picker, altTab ? "Hold Alt and tap Tab to switch windows." : "");
+    }
+    internal Action<LiveWindow>? PreviewSelected { get; set; }
+    internal bool PreviewsEnabled
+    {
+        get => _previews.Enabled;
+        set
+        {
+            if (_previews.Enabled == value) return;
+            HidePreview();
+            _previews.Enabled = value;
+            foreach (var button in _buttons.Values) ToolTipService.SetIsEnabled(button.Control, !value);
+        }
+    }
+    internal void HidePreview() => _previews.Hide();
+
     internal DesktopTaskbar() : this(null) { }
 
     internal DesktopTaskbar(string? device)
     {
+        _previews = new WindowPreviewHover(this);
         Device = device;
         Title = "Taskbar · Harten Daybreak";
         WindowStyle = WindowStyle.None;
@@ -113,8 +134,9 @@ internal sealed class DesktopTaskbar : Window
             _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset - Math.Sign(e.Delta) * Slot);
             e.Handled = true;
         };
-        _scroll.ScrollChanged += (_, _) =>
+        _scroll.ScrollChanged += (_, e) =>
         {
+            if (e.HorizontalChange != 0) HidePreview();
             _back.IsEnabled = _scroll.HorizontalOffset > .5;
             _forward.IsEnabled = _scroll.ScrollableWidth - _scroll.HorizontalOffset > .5;
         };
@@ -211,6 +233,7 @@ internal sealed class DesktopTaskbar : Window
     {
         if (_released) return;
         _released = true;
+        HidePreview();
         if (ContextMenu != null) ContextMenu.IsOpen = false;
         _shell.Dispose();
         foreach (string key in _buttons.Keys.ToArray()) Retire(key);
@@ -293,6 +316,7 @@ internal sealed class DesktopTaskbar : Window
                 button = new RunningApps.AppButton(g => Selected?.Invoke(g));
                 button.Control.Margin = new Thickness(1, 0, 1, 0);
                 pins?.Attach(button.Control, key, group.Windows[0], image);
+                _previews.Watch(key, button.Control);
                 _buttons.Add(key, button);
             }
             Place(i++, button.Control);
@@ -304,11 +328,13 @@ internal sealed class DesktopTaskbar : Window
         if (active != null && _active != active && !IsMouseOver && !IsKeyboardFocusWithin)
             _buttons[active].Control.BringIntoView();
         _active = active;
+        _previews.Update(groups);
     }
 
     private void Retire(string key)
     {
         var button = _buttons[key];
+        _previews.Retire(button.Control);
         Disable(button.Control);
         button.Retire();
         _items.Children.Remove(button.Control);

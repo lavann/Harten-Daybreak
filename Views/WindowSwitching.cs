@@ -29,6 +29,7 @@ internal sealed partial class CommandBar
 
     private void PresentRunningApps()
     {
+        _cycleReady = _profile.ShowRunningApps && !_unavailable && (_groups.Count != 0 || LocalTools().Any());
         if (!CodexMode) _strip.Apps.Update(_groups, _images.Get, Right, _switchKeyRegistered, _unavailable);
         _taskbar?.UpdateApps(_profile.ShowRunningApps, GroupsFor(""), _images.Get, _switchKeyRegistered, _unavailable, ActivePins);
         foreach (var (device, bar) in _extras)
@@ -103,6 +104,7 @@ internal sealed partial class CommandBar
 
     private void StopSwitching()
     {
+        CancelCycle();
         _generation++;
         _appTimer.Stop();
         _appTimer.Tick -= CheckWindows;
@@ -286,7 +288,7 @@ internal sealed partial class CommandBar
             if (_switcher == null && (WorkspaceWindows.Foreground == _source?.Handle || _taskbar?.IsActive == true ||
                 _extras.Values.Any(bar => bar.IsActive)))
                 ShowSwitcher(null);
-            _switcher?.Notice("Windows couldn’t bring this window forward. Try Alt+Tab.");
+            _switcher?.Notice("Windows couldn’t bring this window forward. Check the app or choose another window.");
         }
         RefreshRunningApps();
     }

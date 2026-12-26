@@ -1,0 +1,77 @@
+using System;
+using static Daybreak.DaybreakKeysState;
+using static Daybreak.ShortcutModifiers;
+
+namespace Daybreak;
+
+internal static class DaybreakKeysChecks
+{
+    internal static void Run(Action<bool,string> expect)
+    {
+        const ShortcutModifiers alt = ShortcutModifiers.Alt;
+        const ShortcutModifiers shift = ShortcutModifiers.Shift;
+        var state = new DaybreakKeysState(true, true);
+        foreach (int key in new[] { LeftWin, RightWin })
+        {
+            expect(state.Step(key, true, None) is { Mask: true, Consume: false, Action: null },
+                "allow native Win down while asking to suppress the stock menu");
+            state.MaskApplied();
+            expect(state.Step(key, true, Windows) == default &&
+                state.Step(key, false, Windows) is { Action: DaybreakKeyAction.Start, Consume: false } &&
+                state.Step(key, false, None) == default, "one Start action per Win tap, including autorepeat");
+            state.Step(key, true, None);
+            expect(state.Step(key, false, Windows) == default, "unavailable mask leaves the Win tap native");
+            expect(state.Step(key, true, None, canStart: false) == default &&
+                state.Step(key, false, Windows) == default, "a modal dialog leaves Win with Windows");
+            state.Step(key, true, None);
+            state.MaskApplied();
+            expect(state.Step(key, false, Windows, canStart: false) == default,
+                "do not open Start after losing UI availability");
+            foreach (int next in new[] { 0x45, 0x52, 0x44, 0x4c, 0x53, Tab, LeftShift, RightShift, LeftAlt })
+            {
+                state.Step(key, true, None);
+                state.MaskApplied();
+                expect(state.Step(next, true, Windows) == default && state.Step(next, false, Windows) == default &&
+                    state.Step(key, true, Windows) == default && state.Step(key, false, Windows) == default,
+                    "Win chord stays native even if Win repeats after the other key was released");
+            }
+            expect(state.Step(key, true, Control) == default && state.Step(key, false, Windows) == default,
+                "a held modifier disqualifies a Win tap");
+        }
+        state.Step(LeftWin, true, None);
+        state.MaskApplied();
+        expect(state.Step(RightWin, true, Windows) == default && state.Step(LeftWin, false, Windows) == default &&
+            state.Step(RightWin, false, Windows) == default, "pressing both Win keys is not a tap");
+        foreach (var held in new[] { None, shift, Control, alt | Control, alt | Windows, alt | Control | shift })
+            expect(state.Step(Tab, true, held) == default && state.Step(Tab, false, held) == default,
+                "plain Tab, Shift+Tab, Ctrl+Tab, AltGr and Windows shortcuts remain native");
+        expect(state.Step(Tab, true, alt, false) == default && !state.Switching, "no window candidates or a modal dialog");
+        expect(state.Step(Tab, true, alt) is { Consume: true, Mask: true, Action: DaybreakKeyAction.Next } &&
+            state.Step(Tab, false, alt).Consume && state.Switching, "hold Alt to cycle the switcher");
+        expect(state.Step(LeftShift, true, alt) == default &&
+            state.Step(Tab, true, alt | shift) is { Consume: true, Mask: false, Action: DaybreakKeyAction.Previous } &&
+            state.Step(Tab, true, alt | shift).Action == DaybreakKeyAction.Previous, "reverse and repeated Tab");
+        expect(state.Step(LeftAlt, false, alt | shift) is { Action: DaybreakKeyAction.Accept, Consume: false } &&
+            state.Step(Tab, false, shift).Consume && !state.Tracking, "release Alt first without a stray Tab key-up");
+        expect(state.Step(Tab, true, alt | shift).Action == DaybreakKeyAction.Previous &&
+            state.Step(Tab, false, alt).Consume &&
+            state.Step(Escape, true, alt) is { Consume: true, Action: DaybreakKeyAction.Cancel } &&
+            state.Step(Escape, true, alt) is { Consume: true, Action: null } &&
+            state.Step(Escape, false, alt).Consume && state.Step(RightAlt, false, alt) == default,
+            "Escape cancels exactly once, preserving Alt release");
+        state.Step(Tab, true, alt);
+        state.CancelSwitch();
+        expect(state.Step(Tab, false, alt).Consume && state.Step(LeftAlt, false, alt) == default,
+            "overlay dismissal cannot trigger a second selection");
+        state.Step(Tab, true, alt);
+        expect(state.Step(0x7a, true, alt | shift | Control) is { Action: DaybreakKeyAction.Cancel, Consume: false },
+            "emergency restore always passes through");
+        state.Reset();
+        expect(state.Step(LeftAlt, false, alt) == default && !state.Tracking, "loss of availability clears pending input");
+        expect(new DaybreakKeysState(true, false).Step(Tab, true, alt) == default &&
+            new DaybreakKeysState(false, true).Step(LeftWin, true, None) == default,
+            "Start and switching are independently optional");
+        expect(DaybreakKeys.Start(false, false, () => true, _ => { }) == null,
+            "disabled shortcuts never install an input handler");
+    }
+}

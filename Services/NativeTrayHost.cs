@@ -55,7 +55,9 @@ internal sealed class NativeTrayHost : IDisposable
     internal string SampleResult { get; private set; } = "no sample";
     private int _claims;
     private int _getState, _getPosition;
-    internal string OrderStatus => $"ticks {_tick}, placements {_claims}, primary {FindWindowW(Class, null) == _window}, state {_getState}, position {_getPosition}";
+    private int _settling;
+    private string _stopReason = "";
+    internal string OrderStatus => $"ticks {_tick}, placements {_claims}, primary {FindWindowW(Class, null) == _window}, state {_getState}, position {_getPosition}, stop {_stopReason}";
     internal TrayApp[] Snapshot()
     {
         lock (_apps) return _apps.Where(a => !a.Hidden).ToArray();
@@ -123,15 +125,24 @@ internal sealed class NativeTrayHost : IDisposable
         if (_closing || _recovering()) { _closing = true; return; }
         // Explorer can reassert its window order several times while it
         // processes the change to auto-hide. Recheck promptly during handoff.
-        if (++_tick > 16 && _tick % 4 != 0) return;
+        if (++_tick > 16 && _tick % 4 != 0 && _settling == 0) return;
         nint explorer = WindowsTaskbar.ShellTaskbar();
-        if (explorer == 0 || explorer != _explorer) { _closing = true; return; }
+        if (explorer == 0 || explorer != _explorer) { _stopReason = "Explorer replaced"; _closing = true; return; }
         nint first = FindWindowW(Class, null);
         if (first != _window)
         {
-            if (first != _explorer || !Claim()) { _closing = true; return; }
+            // Activation of Start can reorder Explorer's own window between
+            // SetWindowPos and FindWindow. Allow only that specific owner a
+            // bounded settling period. Never contend with a third-party shell.
+            if (first != _explorer) { _stopReason = "another tray"; _closing = true; return; }
+            if (!Claim())
+            {
+                if (++_settling >= 8) { _stopReason = "Explorer retained priority"; _closing = true; }
+                return;
+            }
             if (_tick <= 16 && !_reannounced) { _reannounced = true; Announce(); }
         }
+        _settling = 0;
         lock (_apps)
         {
             if (_apps.RemoveAll(app => !Alive(app)) != 0) _revision++;

@@ -61,6 +61,25 @@ With application switching enabled, **right-click a running app → Pin to taskb
 
 Daybreak stores up to 40 pins in `%LOCALAPPDATA%\Harten\Daybreak\taskbar-pins.json`. It saves app names and identifiers, including distinct Chrome profile identities when available. For an app outside the Windows catalogue, it can save a local executable path and file hash. A changed executable needs a fresh pin. Pins never replay a command line or capture open documents. Unverifiable targets are declined.
 
+### Daybreak shortcuts and previews
+
+Open **Settings → Command Centre → Taskbar and notifications → Daybreak only**. The two keyboard options are independent and start off. Enable either and save. Application switching needs to be on for Alt+Tab, previews and jump lists.
+
+| Gesture | What happens |
+| --- | --- |
+| Tap either **Windows key** | Toggle Daybreak Start over the primary taskbar, ready to search. Windows shortcuts such as Win+E and Win+R keep their usual actions. |
+| **Alt+Tab** | Switch to the previous window. Hold Alt for the window picker. Tap Tab to move forward, or Shift+Tab to move back. Release Alt to switch or press Esc to cancel. |
+| Hover over a running app | Preview its windows. Select a card to switch. Use the wheel or arrows for more than four windows. |
+| **Right-click** or **Shift+F10** on an app | Pin or unpin, launch supported apps, choose a specific window or open a recent item. |
+
+**Previews and jump lists** are available on primary and additional Daybreak taskbars, including in Companion. Turn either off under **Application switching**. Private display and numbered windows suppress live thumbnails and document lookups. Minimized, protected or unavailable windows can show a fallback instead of a live image. Windows [composes thumbnails](https://learn.microsoft.com/en-us/windows/win32/api/dwmapi/nf-dwmapi-dwmregisterthumbnail) directly. Daybreak saves no screenshots.
+
+![Fictional taskbar jump list in the Harten theme](docs/jump-list.png)
+
+Windows [provides automatic lists](https://learn.microsoft.com/en-us/windows/win32/api/shobjidl_core/nn-shobjidl_core-iapplicationdocumentlists) for some apps. Daybreak can show up to six verified local documents, media files or folders from Recent or Frequent. They open with the default Windows association. App-specific tasks, pinned destinations and browser history are excluded. The menu still offers **Pin** or **Unpin** when you turn jump lists off.
+
+The two keyboard options use a [local Windows shortcut handler](https://learn.microsoft.com/en-us/windows/win32/winmsg/lowlevelkeyboardproc) while the guarded taskbar is running. It tracks shortcut gestures and passes actions to Daybreak. It never translates keystrokes into text or records a key history. Elevated apps and secure desktops can restrict shortcuts and switching. Return to **Companion**, quit or press **Ctrl+Alt+Shift+F11** to release the shortcuts to Windows. Existing Start and open-window shortcuts remain available.
+
 ### Restore Windows
 
 Press **Ctrl+Alt+Shift+F11** to leave Daybreak only, even if the main interface is stuck. The recovery process must claim this shortcut before it hides anything. A separate instance of Daybreak watches the main process, its UI heartbeat and its replacement bars. On exit, a lost bar or about eight seconds without a heartbeat it brings Explorer’s taskbar back. Normal exit preserves your selected mode for next time. After a crash the next launch uses Companion. Windows auto-hide stays enabled if you already had it on. Move to the usual edge to reveal the restored bar.
@@ -326,7 +345,7 @@ Workspace links are saved as IDs in `workspaces.json`. Activity text stays out o
 
 ## Daybreak Start
 
-Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key still opens Windows Start.
+Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key opens Windows Start unless you enable [Daybreak’s Windows key option](#daybreak-shortcuts-and-previews).
 
 - **Files** searches the local folders you choose by name and, optionally, [inside files](#search-inside-files).
 - **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Press **F5** to refresh. Type part of a name, initials or an approximate spelling, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
@@ -486,7 +505,7 @@ In Command Centre, look for the **overlapping windows** button above the running
 
 The long coloured marker follows the active app. A short dim marker means all its windows are minimised. Hover for details or use the mouse wheel over the icons to reach more apps. The list covers the current Windows virtual desktop across displays. Tool windows, hidden or inaccessible windows and Daybreak itself are excluded. Windows can [decline foreground activation](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setforegroundwindow). If a window has closed, choose a different one.
 
-**Settings → Command Centre → Application switching** lets you turn off the shortcut, hide window titles or disable the whole feature. **Private display** always substitutes numbered labels for titles. The switcher keeps its list and search in memory, takes no screenshots and saves no window titles. Scanning pauses when neither bar is visible. Switching to Classic or quitting releases the shortcut. Windows Alt+Tab remains available in every mode.
+**Settings → Command Centre → Application switching** lets you turn off the shortcut, hide window titles or disable the whole feature. **Private display** always substitutes numbered labels for titles. The switcher keeps its list and search in memory, takes no screenshots and saves no window titles. Scanning pauses when neither bar is visible. Switching to Classic or quitting releases the shortcut. [Daybreak Alt+Tab](#daybreak-shortcuts-and-previews) is optional in Daybreak only.
 
 ## My Attention
 

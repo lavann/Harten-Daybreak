@@ -18,7 +18,7 @@ namespace Daybreak;
 
 // One controller per Command Centre. Every monitor shares the same pin order.
 // No extra polling or title capture. Only a click can launch a program.
-internal sealed class TaskbarPinController(
+internal sealed partial class TaskbarPinController(
     string folder, Action refresh, Func<string, bool> switchExisting,
     Func<LiveWindow, Task<TaskbarPin?>>? capture = null)
 {
@@ -30,8 +30,8 @@ internal sealed class TaskbarPinController(
     {
         // Keep the exact command the user saw while a popup is open. A
         // delayed click must never toggle a replacement pin.
-        var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink };
-        var item = new MenuItem { MinHeight = 36 };
+        var menu = new ContextMenu { Style = (Style)MenuStyles["JumpMenu"] };
+        var item = new MenuItem { Style = (Style)MenuStyles["JumpCommand"] };
         TaskbarPin? selected = null;
         void Present()
         {
@@ -42,7 +42,12 @@ internal sealed class TaskbarPinController(
             AutomationProperties.SetName(item, (string)item.Header);
         }
         Present();
-        menu.Opened += (_, _) => Present();
+        menu.Opened += (_, _) =>
+        {
+            Present();
+            PopulateJumpList(menu, button, key, window, selected);
+        };
+        menu.Closed += (_, _) => ClearJumpList(menu);
         item.Click += async (_, _) =>
         {
             if (!button.IsEnabled || !button.IsVisible || Store.Find(key) != selected || !_busy.Add(key)) return;
@@ -77,7 +82,7 @@ internal sealed class TaskbarPinController(
         };
         menu.Items.Add(item);
         button.ContextMenu = menu;
-        AutomationProperties.SetHelpText(button, "Right-click or press Shift+F10 to pin or unpin this app.");
+        AutomationProperties.SetHelpText(button, "Right-click or press Shift+F10 to pin or unpin this app and see available actions.");
     }
 
     private static TextBlock PinGlyph(bool pinned) => new()
@@ -112,30 +117,36 @@ internal sealed class TaskbarPinController(
         try
         {
             if (switchExisting(pin.Key)) return;
-            bool launched;
-            if (pin.Executable is { } path)
-            {
-                using var image = await Task.Run(() => VerifyImage(pin));
-                if (!button.IsVisible || !button.IsEnabled || Store.Find(pin.Key) != pin || switchExisting(pin.Key)) return;
-                if (image == null) { OpenError(); return; }
-                using var process = Process.Start(new ProcessStartInfo(path)
-                {
-                    UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path)!
-                });
-                launched = process != null;
-            }
-            else
-            {
-                await AppCatalog.GetAsync(CancellationToken.None, refresh: true);
-                if (!button.IsVisible || !button.IsEnabled || Store.Find(pin.Key) != pin || switchExisting(pin.Key)) return;
-                launched = pin.ChromeProfile ? ChromeProfiles.Open(pin.Key, AppCatalog.ChromeModels()) :
-                    AppCatalog.ForWindow(pin.Key) is { } app && app.Id == pin.CatalogId && AppCatalog.Launch(app);
-            }
-            if (!launched) OpenError();
-            else await Task.Delay(900);
+            await Launch(pin, () => button.IsVisible && button.IsEnabled && Store.Find(pin.Key) == pin &&
+                !switchExisting(pin.Key));
         }
         catch (Exception e) when (Unavailable(e)) { OpenError(); }
         finally { _busy.Remove(pin.Key); }
+    }
+
+    private static async Task Launch(TaskbarPin pin, Func<bool> current)
+    {
+        bool launched;
+        if (pin.Executable is { } path)
+        {
+            using var image = await Task.Run(() => VerifyImage(pin));
+            if (!current()) return;
+            if (image == null) { OpenError(); return; }
+            using var process = Process.Start(new ProcessStartInfo(path)
+            {
+                UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(path)!
+            });
+            launched = process != null;
+        }
+        else
+        {
+            await AppCatalog.GetAsync(CancellationToken.None, refresh: true);
+            if (!current()) return;
+            launched = pin.ChromeProfile ? ChromeProfiles.Open(pin.Key, AppCatalog.ChromeModels()) :
+                AppCatalog.ForWindow(pin.Key) is { } app && app.Id == pin.CatalogId && AppCatalog.Launch(app);
+        }
+        if (!launched) OpenError();
+        else await Task.Delay(900);
     }
 
     private static FileStream? VerifyImage(TaskbarPin pin)
@@ -227,5 +238,15 @@ internal sealed partial class CommandBar
             if (group == null) return false;
             ChooseApp(group);
             return true;
-        });
+        })
+        {
+            Jumps = new(() => !_closing && _profile.TaskbarJumpLists && _profile.ShowRunningApps &&
+                              HasTaskbar && !_unavailable && IsEnabled && !_activating,
+                () => _profile.PrivateWindows || _profile.PulsePrivate,
+                key => _groups.FirstOrDefault(g => g.Key == key),
+                target =>
+                {
+                    if (AllowPanelOpening?.Invoke() != false) ActivateWindow(target);
+                })
+        };
 }

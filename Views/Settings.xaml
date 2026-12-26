@@ -248,6 +248,13 @@
         <TextBlock Style="{StaticResource Hint}" Foreground="{DynamicResource DbAccent}" FontWeight="SemiBold" Margin="0,5,0,0">
          Press Ctrl+Alt+Shift+F11 to restore the Windows taskbar.
         </TextBlock>
+        <CheckBox x:Name="WindowsKey" Margin="0,10,0,4">
+         <TextBlock TextWrapping="Wrap">Open Daybreak Start with the Windows key</TextBlock>
+        </CheckBox>
+        <CheckBox x:Name="AltTab" Margin="0,3,0,4" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
+         <TextBlock TextWrapping="Wrap">Use Daybreak for Alt+Tab</TextBlock>
+        </CheckBox>
+        <TextBlock Style="{StaticResource Hint}">Win shortcuts stay available. Hold Alt and tap Tab to cycle, add Shift to go back, or press Esc to cancel.</TextBlock>
        </StackPanel>
        <CheckBox x:Name="OtherDisplays" Margin="0,9,0,3">Show taskbars on additional displays</CheckBox>
        <StackPanel x:Name="WindowsOptions">
@@ -262,13 +269,17 @@
       <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,5">Keep unread counts and history without pop-up banners.</TextBlock>
       <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">Application switching</TextBlock>
       <CheckBox x:Name="RunningApps">Show running apps on the sidebar and taskbar</CheckBox>
-      <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,5">Right-click an app on the Daybreak taskbar to pin or unpin it. Shift+F10 opens the same menu.</TextBlock>
+      <StackPanel Margin="20,2,0,5" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
+       <CheckBox x:Name="Previews" Margin="0,3,0,3"><TextBlock TextWrapping="Wrap">Show live previews on the taskbar and in Alt+Tab</TextBlock></CheckBox>
+       <CheckBox x:Name="JumpLists" Margin="0,3,0,3"><TextBlock TextWrapping="Wrap">Show app actions and recent items in jump lists</TextBlock></CheckBox>
+       <TextBlock Style="{StaticResource Hint}">Right-click an app or press Shift+F10. Pin and Unpin remain available with jump lists off.</TextBlock>
+      </StackPanel>
       <CheckBox x:Name="ShiftSnap" Margin="0,4,0,5"><TextBlock TextWrapping="Wrap">Hold Shift and drag a title bar to snap at an edge or corner</TextBlock></CheckBox>
      <StackPanel Margin="20,0,0,0" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
       <CheckBox x:Name="WindowKey">Use Ctrl+Alt+W to switch windows when available</CheckBox>
       <CheckBox x:Name="HideTitles">Use window numbers instead of titles</CheckBox>
      </StackPanel>
-     <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Private display always hides window titles. Alt+Tab stays available in all taskbar modes.</TextBlock>
+     <TextBlock Style="{StaticResource Hint}" Margin="0,3,0,0">Private display and numbered windows hide titles, previews and recent items. Windows handles Alt+Tab outside Daybreak only.</TextBlock>
      <TextBlock FontWeight="SemiBold" Margin="0,16,0,3">My Attention on the desktop</TextBlock>
      <TextBlock Style="{StaticResource Hint}" Margin="0,2,0,6">The bell lists decisions, errors and fresh reports across all selected agents. Classic keeps the full Agent Pulse widget.</TextBlock>
      <WrapPanel KeyboardNavigation.TabNavigation="Once">

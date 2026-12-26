@@ -17,6 +17,9 @@ try
     TaskbarGuardChecks.Run(Expect);
     TaskbarPinsChecks.Run(folder, Expect);
     TrayProtocolChecks.Run(Expect);
+    AltTabChecks.Run(Expect);
+    DaybreakKeysChecks.Run(Expect);
+    JumpListChecks.Run(folder, Expect);
     CheckWidgetPositions();
     WorkspaceLayoutChecks.Run(Expect);
     SnapLayoutChecks.Run(Expect);
@@ -170,6 +173,12 @@ void CheckProfiles()
     Expect(!classic.AutoHideWindowsTaskbar, "existing profiles leave the Windows taskbar alone");
     Expect(!classic.ShowTaskbar && !classic.QuietNotifications, "old profiles preserve the existing layout and allow banners");
     Expect(!classic.ExtraTaskbars && !classic.ShiftSnap, "existing profiles opt in separately to Shift snapping and secondary taskbars");
+    Expect(!classic.WindowsKeyStart && !classic.AltTabSwitcher && classic.TaskbarPreviews && classic.TaskbarJumpLists,
+        "legacy layout keeps system keys and enables taskbar controls");
+    (classic with { CommandCentre = true, ShowTaskbar = true, DaybreakOnly = true, WindowsKeyStart = true,
+        AltTabSwitcher = true, TaskbarPreviews = false, TaskbarJumpLists = false }).Save(folder);
+    Expect(Profile.Load(folder) is { WindowsKeyStart: true, AltTabSwitcher: true, TaskbarPreviews: false, TaskbarJumpLists: false },
+        "independent keyboard, thumbnail and jump list preferences persist");
     (classic with { CommandCentre = true, ShowTaskbar = true, ExtraTaskbars = true, ShiftSnap = true }).Save(folder);
     Expect(Profile.Load(folder) is { ExtraTaskbars: true, ShiftSnap: true, ShowTaskbar: true },
         "snap and secondary taskbar preferences survive a restart");

@@ -91,6 +91,7 @@ internal sealed partial class CommandBar
             if (client.ExitCode != 0) throw new InvalidOperationException("Tray client failed to exit.");
             if (host.Invoke(app, 20, 20, false)) throw new InvalidOperationException("Stale tray target.");
             _deskTray.Close();
+            await ExerciseDesktopKeys(guard, host);
             guard.SimulateDisconnect();
             for (int n = 0; n < 100 && !guard.Exited; n++) await Task.Delay(80);
             if (!guard.Exited || host.Running || !NativeVisible(explorer) || windows.ReadAutoHide() != original)

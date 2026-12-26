@@ -331,10 +331,15 @@ internal sealed partial class CommandBar : Window
             profile.PrivateWindows != _profile.PrivateWindows || profile.WindowShortcut != _profile.WindowShortcut;
         bool resize = profile.ShowTaskbar != _profile.ShowTaskbar || profile.ExtraTaskbars != _profile.ExtraTaskbars;
         bool snap = profile.ShiftSnap != _profile.ShiftSnap;
+        if (profile.TaskbarJumpLists != _profile.TaskbarJumpLists || profile.PrivateWindows != _profile.PrivateWindows ||
+            profile.PulsePrivate != _profile.PulsePrivate) _pins?.CloseJumpList();
+        bool previews = profile.TaskbarPreviews != _profile.TaskbarPreviews || profile.PrivateWindows != _profile.PrivateWindows;
+        if (previews || profile.AltTabSwitcher != _profile.AltTabSwitcher || reconfigure) CancelCycle();
         bool refreshRail = !ReferenceEquals(_profile, profile) || !ReferenceEquals(_snapshot, snapshot);
         _profile = profile;
         _snapshot = snapshot;
         _strip.Update(profile, snapshot, readings, now);
+        if (previews || reconfigure) ConfigurePreviews();
         if (refreshRail) _codexRail?.Update(profile, snapshot);
         ShowKeyboardState();
         _panel?.Update(snapshot);
@@ -431,6 +436,8 @@ internal sealed partial class CommandBar : Window
 
     internal void ClosePanel()
     {
+        HidePreviews();
+        CancelCycle();
         _deskTray?.Close();
         _panel?.Close();
         _switcher?.Close();
@@ -446,6 +453,7 @@ internal sealed partial class CommandBar : Window
     private void Cleanup()
     {
         _closing = true;
+        ReleaseDesktopKeys();
         _collapse.Stop();
         _reveal.Stop();
         if (ContextMenu != null) ContextMenu.IsOpen = false;
