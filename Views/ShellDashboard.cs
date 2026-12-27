@@ -92,7 +92,7 @@ internal sealed partial class ShellHome
     {
         if (_tiles==null || _tiles.Count!=8 || _closing) return;
         double w=WidgetStage.ActualWidth,h=WidgetStage.ActualHeight;
-        if(w<1||h<1)return;
+        if(w<=24||h<1||!double.IsFinite(w)||!double.IsFinite(h))return;
         var prefs=DesktopPreferences.Shell;
         double inset=Math.Clamp(w*.054,10,105);
         double scale=Math.Min(1.12,Math.Min((w-2*inset-12)/632, h/535));

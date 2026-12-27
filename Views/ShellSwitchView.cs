@@ -128,8 +128,14 @@ internal sealed class ShellSwitchView : Window
         _list.SelectionChanged += (_,_) => Present();
         _list.SelectedIndex = selected;
         Loaded += (_,_) => { if (!passive) _list.Focus(); Present(); };
-        Closed += (_,_) => { _closed=true; _thumbnail?.Dispose(); };
-        if (!passive) Deactivated += (_,_) => { if (!_closed) Close(); };
+        // Accept, Escape and a pointer click can all close an active window.
+        // WM_ACTIVATE may then arrive inside Close, before Closed is raised.
+        Closing += (_,_) => _closed=true;
+        Closed += (_,_) => _thumbnail?.Dispose();
+        if (!passive) Deactivated += (_,_) => Dispatcher.InvokeAsync(() =>
+        {
+            if (!_closed && IsVisible && !IsActive) Close();
+        }, System.Windows.Threading.DispatcherPriority.Background);
         PreviewKeyDown += (_,e) =>
         {
             if (e.Key == Key.Escape) Close();

@@ -14,6 +14,10 @@ Historical entries were backfilled from the source history. Each date is the UTC
 - Save separate shell projects and a notebook explicitly. Shell session appearance can include widget positions, sidebar and pins. Existing Command Centre sign-in choices are unchanged.
 - VM checks cover independent shell tools, accessibility and recovery. Test reports identify the last worker stage. The manual workflow also tests the full three-minute timeout. The independent desktop remains a supervised trial with a restricted Windows app catalogue.
 
+### Fixed
+
+- Switching to a selected window no longer closes the switcher twice during focus changes. The shell also keeps its previous widget layout while the display is temporarily too narrow to measure.
+
 [Shell guide and limits](https://github.com/lavann/Harten-Daybreak/blob/v2.12.0/docs/shell-readiness.md) · [Project Centre](https://github.com/lavann/Harten-Daybreak/blob/v2.12.0/docs/shell-projects.md) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.12.0)
 
 ## 2.11.0 - 2026-12-27
