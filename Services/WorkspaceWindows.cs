@@ -53,7 +53,7 @@ internal static partial class WorkspaceWindows
     internal static IReadOnlyList<LiveWindow> CaptureForSwitching(bool privacy) =>
         Capture(readTitle: !privacy, switching: true);
 
-    private static IReadOnlyList<LiveWindow> Capture(bool readTitle, bool switching)
+    private static IReadOnlyList<LiveWindow> Capture(bool readTitle, bool switching, bool independent = false)
     {
         using var pixels = new PixelScope();
         var windows = new List<LiveWindow>();
@@ -61,8 +61,9 @@ internal static partial class WorkspaceWindows
         // Keep COM calls out of the native enumeration callback.
         if (!EnumWindows((hwnd, _) => { handles.Add(hwnd); return true; }, 0))
             throw new InvalidOperationException("Windows could not enumerate the desktop.");
-        var desktops = DesktopManager();
-        if (desktops == null) throw new InvalidOperationException("Windows could not identify the current desktop.");
+        var desktops = independent ? null : DesktopManager();
+        if (!independent && desktops == null)
+            throw new InvalidOperationException("Windows could not identify the current desktop.");
         try
         {
             // Reuse a small buffer across this scan. No process or window data
@@ -80,24 +81,29 @@ internal static partial class WorkspaceWindows
                 }
             }
         }
-        finally { Marshal.ReleaseComObject(desktops); }
+        finally { if (desktops != null) Marshal.ReleaseComObject(desktops); }
         return windows;
     }
 
     // Only called on an explicit selection. Do not place, resize, or change
     // the topmost state of an already visible (possibly snapped) window.
-    internal static async Task<bool> ActivateAsync(LiveWindow window)
+    internal static Task<bool> ActivateAsync(LiveWindow window) => ActivateAsync(window, null);
+
+    private static async Task<bool> ActivateAsync(LiveWindow window, Func<bool>? independent)
     {
+        bool Current() => (independent == null || independent()) &&
+            StillMatches(window, switching: true, independent: independent != null);
         try
         {
             nint owner = window.Handle;
-            if (!StillMatches(window, switching: true)) return false;
+            if (!Current()) return false;
             nint before = Foreground;
             if (IsIconic(owner))
             {
                 const int restore = 9; // SW_RESTORE preserves the previous maximized state.
                 if (!ShowWindowAsync(owner, restore))
                 {
+                    if (independent != null) return false;
                     // Windows can deny a normal process the right to restore Task Manager.
                     // Ask the system app to show itself, once, only for the original live selection.
                     string? command = RestoreCommand(window.ImagePath, Marshal.GetLastPInvokeError());
@@ -107,10 +113,10 @@ internal static partial class WorkspaceWindows
                 }
                 // A successful request is not evidence that the selected window actually came back.
                 for (int i = 0; i < 60 && IsIconic(owner); i++) await Task.Delay(25);
-                if (IsIconic(owner) || !StillMatches(window, switching: true)) return false;
+                if (IsIconic(owner) || !Current()) return false;
             }
 
-            nint target = ActivationTarget(window);
+            nint target = ActivationTarget(window, independent != null);
             if (target == 0) return false;
             nint active = Foreground;
             if (active != target)
@@ -125,8 +131,8 @@ internal static partial class WorkspaceWindows
             {
                 active = Foreground;
                 if (active != 0 && (active == owner || active == GetLastActivePopup(owner)) &&
-                    !IsIconic(owner) && StillMatches(window, switching: true) &&
-                    active == ActivationTarget(window) && active == Foreground) return true;
+                    !IsIconic(owner) && Current() &&
+                    active == ActivationTarget(window, independent != null) && active == Foreground) return true;
                 await Task.Delay(25);
             }
             return false;
@@ -142,7 +148,7 @@ internal static partial class WorkspaceWindows
         return string.Equals(imagePath, command, StringComparison.OrdinalIgnoreCase) ? command : null;
     }
 
-    private static nint ActivationTarget(LiveWindow window)
+    private static nint ActivationTarget(LiveWindow window, bool independent)
     {
         nint owner = window.Handle;
         nint popup = GetLastActivePopup(owner);
@@ -155,6 +161,7 @@ internal static partial class WorkspaceWindows
             for (int i = 0; i < 16 && ancestor != 0 && ancestor != owner; i++)
                 ancestor = GetWindow(ancestor, 4); // GW_OWNER
             if (ancestor != owner || !Responsive(window, popup)) return 0;
+            if (independent) return VisibleHere(popup, null) && GetLastActivePopup(owner) == popup ? popup : 0;
             var desktops = DesktopManager();
             if (desktops == null) return 0;
             try { return VisibleHere(popup, desktops) && GetLastActivePopup(owner) == popup ? popup : 0; }
@@ -169,14 +176,16 @@ internal static partial class WorkspaceWindows
 
     // Re-read the same session, app and process on the current virtual desktop.
     // A disabled owner awaiting a modal dialog must be left alone.
-    internal static bool CanArrange(LiveWindow row)
+    internal static bool CanArrange(LiveWindow row) => CanArrange(row, independent: false);
+
+    private static bool CanArrange(LiveWindow row, bool independent)
     {
         try
         {
             using var pixels = new PixelScope();
             return row.Handle != 0 && row.ProcessId != 0 && row.ProcessId != Environment.ProcessId &&
                 row.ProcessStarted > 0 && !string.IsNullOrEmpty(row.ImagePath) &&
-                StillMatches(row, switching: true) && Responsive(row, row.Handle);
+                StillMatches(row, switching: true, independent: independent) && Responsive(row, row.Handle);
         }
         catch (Exception ex) when (Unavailable(ex)) { return false; }
     }
@@ -222,11 +231,11 @@ internal static partial class WorkspaceWindows
             SetForegroundWindow(hwnd));
     }
 
-    private static bool StillMatches(LiveWindow window, bool switching = false)
+    private static bool StillMatches(LiveWindow window, bool switching = false, bool independent = false)
     {
         if (window.Handle == 0 || window.ProcessId == 0) return false;
-        var desktops = DesktopManager();
-        if (desktops == null) return false;
+        var desktops = independent ? null : DesktopManager();
+        if (!independent && desktops == null) return false;
         try
         {
             // A recycled HWND or a change of virtual desktop invalidates a previously
@@ -236,14 +245,17 @@ internal static partial class WorkspaceWindows
                 (!switching || string.Equals(current.ImagePath, window.ImagePath, StringComparison.OrdinalIgnoreCase)) &&
                 current.Info.SessionKey == window.Info.SessionKey && current.Info.AppKey == window.Info.AppKey;
         }
-        finally { Marshal.ReleaseComObject(desktops); }
+        finally { if (desktops != null) Marshal.ReleaseComObject(desktops); }
     }
 
-    private static bool VisibleHere(nint hwnd, IVirtualDesktopManager desktops) =>
+    // A null manager is explicitly requested only by the independent shell.
+    // Explorer mode still fails closed if its virtual desktop query is unavailable.
+    private static bool VisibleHere(nint hwnd, IVirtualDesktopManager? desktops) =>
         DwmGetWindowAttribute(hwnd, 14, out uint cloaked, sizeof(uint)) == 0 && cloaked == 0 &&
-        desktops.IsWindowOnCurrentVirtualDesktop(hwnd, out int here) == 0 && here != 0;
+        (desktops == null ? OnShellDesktop(hwnd) :
+            desktops.IsWindowOnCurrentVirtualDesktop(hwnd, out int here) == 0 && here != 0);
 
-    private static LiveWindow? Inspect(nint hwnd, IVirtualDesktopManager desktops, bool readTitle,
+    private static LiveWindow? Inspect(nint hwnd, IVirtualDesktopManager? desktops, bool readTitle,
         StringBuilder buffer, bool switching)
     {
         if (!IsWindowVisible(hwnd) || hwnd == GetShellWindow()) return null;
@@ -262,7 +274,8 @@ internal static partial class WorkspaceWindows
         if (kind is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or
             "tooltips_class32" or "DV2ControlHost" or "XamlExplorerHostIslandWindow" or
             "CEF-OSC-WIDGET" or "#32768") return null;
-        if (kind == "#32770" && (style & 0x20000) == 0 && (extra & appWindow) == 0) return null;
+        if (kind == "#32770" && (style & 0x20000) == 0 && (extra & appWindow) == 0 &&
+            (desktops != null || GetWindow(hwnd, 4) != 0)) return null;
 
         using var process = OpenProcess(0x1000, false, pid); // PROCESS_QUERY_LIMITED_INFORMATION
         if (process.IsInvalid) return null;
@@ -279,7 +292,7 @@ internal static partial class WorkspaceWindows
         if (string.IsNullOrWhiteSpace(name) || exe is "HARTEN.DAYBREAK" or "DAYBREAK" or
             "STARTMENUEXPERIENCEHOST" or "SHELLEXPERIENCEHOST" or "SEARCHHOST" or "SEARCHAPP" or
             "TEXTINPUTHOST" or "WIDGETS" or "LOCKAPP" or "SYSTEMSETTINGSBROKER" ||
-            (exe == "EXPLORER" && kind is not ("CabinetWClass" or "ExploreWClass"))) return null;
+            (exe == "EXPLORER" && (desktops == null || kind is not ("CabinetWClass" or "ExploreWClass")))) return null;
 
         var placement = new Placement { Size = (uint)Marshal.SizeOf<Placement>() };
         if (!GetWindowPlacement(hwnd, ref placement) || placement.Normal.Width <= 0 || placement.Normal.Height <= 0 ||
@@ -289,7 +302,13 @@ internal static partial class WorkspaceWindows
         var bounds = placement.Normal.Offset(display.InsetX, display.InsetY).Bounds;
         string state = placement.Show switch { 2 => "Minimized", 3 => "Maximized", _ => "Normal" };
 
-        string? model = WindowModel(hwnd) ?? ProcessModel(process, buffer);
+        // The per-window property store is separate from virtual desktops.
+        // Keep app identities for packaged apps and browser profiles, while
+        // allowing ordinary Win32 windows without a registered property store.
+        string? model;
+        try { model = WindowModel(hwnd); }
+        catch (Exception ex) when (desktops == null && Unavailable(ex)) { model = null; }
+        model ??= ProcessModel(process, buffer);
         if (exe == "APPLICATIONFRAMEHOST" && model == null) return null;
         string appKey = Digest(model == null ? "exe:" + path.ToUpperInvariant() : "id:" + model.ToUpperInvariant());
         if (!GetProcessTimes(process, out long created, out _, out _, out _) && switching) return null;
@@ -317,6 +336,7 @@ internal static partial class WorkspaceWindows
         "FIREFOX" => "Firefox", "CODE" => "Visual Studio Code", "DEVENV" => "Visual Studio",
         "CHATGPT" => "ChatGPT", "CODEX" => "Codex", "NOTEPAD" => "Notepad",
         "WINDOWSTERMINAL" => "Windows Terminal", "TASKMGR" => "Task Manager",
+        "CHARMAP" => "Character Map", "MSINFO32" => "System Information",
         "SYSTEMSETTINGS" => "Settings", "CALCULATORAPP" => "Calculator",
         "APPLICATIONFRAMEHOST" when model != null => model.Split('_', '!')[0].Split('.')[^1],
         _ => name

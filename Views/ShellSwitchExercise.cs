@@ -2,11 +2,98 @@ using System;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace Daybreak;
 
 internal sealed partial class ShellHome
 {
+    // Hosted replacement exercise. The caller owns a fresh Character Map
+    // process. Drive WPF controls directly, without sending global input.
+    private async Task ExerciseReplacementSwitchAsync(LiveWindow row)
+    {
+        if (!ShellTrial.Hosted || !ReplacementActive || !TrialDesktop.ConsoleAvailable() ||
+            WindowsTaskbar.ShellTaskbar() != 0 || !CanUseShellShortcuts || _taskbar == null ||
+            !StringComparer.OrdinalIgnoreCase.Equals(row.ImagePath, InstalledShell.UtilityPath("charmap")) ||
+            !IsInstalledTarget(row))
+            throw new InvalidOperationException("The VM app switch test requires supervised Character Map.");
+
+        async Task WaitFor(string step, Func<bool> condition)
+        {
+            for (int n = 0; n < 60 && ReplacementActive; n++)
+            {
+                if (condition()) return;
+                await Task.Delay(50);
+            }
+            throw new InvalidOperationException($"Replacement switch test failed at {step}.");
+        }
+
+        var bar = _windowStrips.Single(pair => pair.Value == null).Key;
+        string key = InstalledKey(row);
+        Button? FindButton() => bar.Children.OfType<Button>().FirstOrDefault(button => (string)button.Tag == key);
+        bool previous = ShellShortcuts;
+        bool opened = Tool("calc") == null;
+        try
+        {
+            ShellShortcuts = true;
+            if (!ShellShortcuts) throw new InvalidOperationException("Could not register replacement shortcuts.");
+            _primaryReveal?.Reveal();
+            await WaitFor("taskbar hit testing", () => FindButton() is { } button &&
+                CommandBar.TaskbarProbe.Reachable(button, _taskbar));
+            foreach (bool pin in new[] { true, false })
+            {
+                var button = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
+                var menu = button.ContextMenu;
+                menu.PlacementTarget = button;
+                try
+                {
+                    menu.IsOpen = true;
+                    var choice = menu.Items.OfType<MenuItem>().Single(item => item.Tag as string == "pin");
+                    await WaitFor("window pin context menu", () => choice.IsVisible && choice.IsEnabled);
+                    choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+                    if (_installedPins.Contains("system:charmap") != pin || FindButton() != button ||
+                        _windowPins.TryGetValue("system:charmap", out var entry) && entry.Launcher.Parent != null)
+                        throw new InvalidOperationException("The running app and its taskbar pin diverged.");
+                }
+                finally { menu.IsOpen = false; }
+            }
+            OpenTool("calc");
+            await WaitFor("calculator activation", () => Tool("calc")?.IsActive == true);
+            FindButton()!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            await WaitFor("taskbar activation", () => WorkspaceWindows.Foreground == row.Handle);
+
+            OpenTool("calc");
+            await WaitFor("second calculator activation", () => Tool("calc")?.IsActive == true);
+            ShellKey(DaybreakKeyAction.Next);
+            if (_switchView is not { Cycle: true, Count: >= 2 } view)
+                throw new InvalidOperationException("Alt+Tab did not include the installed app and a shell tool.");
+            for (int i = 0; i < view.Count && view.Target?.Key != key; i++) ShellKey(DaybreakKeyAction.Next);
+            if (view.Target?.Key != key || !StillHere(view.Target))
+                throw new InvalidOperationException("The Alt+Tab selection did not identify Character Map.");
+            ShellKey(DaybreakKeyAction.Accept);
+            await WaitFor("Alt+Tab activation", () => WorkspaceWindows.Foreground == row.Handle);
+
+            using var session = new SnapSession(Arrangeable, ArrangeScreens, _ => { }, trial:true);
+            var item = session.Windows().FirstOrDefault(item => item.Identity == key);
+            if (item == null || item.Inspect() is not { State: "Normal" } before)
+                throw new InvalidOperationException("Character Map missing from Arrange windows.");
+            var screen = session.Screens().Single(display => display.Primary);
+            // Character Map has a fixed-size dialog on some Windows builds.
+            string result = await session.Apply(item, screen, "snap", before.Resizable ? SnapZone.Fill : SnapZone.Centre);
+            if (!result.StartsWith("Snapped to ", StringComparison.Ordinal))
+                throw new InvalidOperationException("Character Map placement failed. " + result);
+            if (session.CanUndo(item)) await session.Apply(item, screen, "undo");
+            if (item.Inspect() is not { } after || !WindowPlacement.Matches(after, before.Bounds, before.State))
+                throw new InvalidOperationException("Character Map placement undo failed.");
+        }
+        finally
+        {
+            DismissSwitch();
+            if (opened) Tool("calc")?.Close();
+            ShellShortcuts = previous;
+        }
+    }
+
     // No synthetic keyboard input. The disposable worker alone verifies
     // registration, snapshot cycling and activation on its own desktop.
     internal async Task ExerciseSwitchAsync()

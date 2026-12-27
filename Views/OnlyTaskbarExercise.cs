@@ -56,11 +56,29 @@ internal sealed partial class CommandBar
                 _taskbar is { Reserved: true, IsVisible: true } && IsReserved);
             await WaitFor("notification area order", () => HostsTray(Environment.ProcessId));
             await WaitFor("Explorer preference", () => windows.ReadAutoHide() == true);
-            string id = Guid.NewGuid().ToString("N");
+            await ExerciseTrayClient(_deskTray, host, WaitFor);
+            await ExerciseDesktopKeys(guard, host);
+            guard.SimulateDisconnect();
+            for (int n = 0; n < 100 && !guard.Exited; n++) await Task.Delay(80);
+            if (!guard.Exited || host.Running || !NativeVisible(explorer) || windows.ReadAutoHide() != original)
+                throw new InvalidOperationException("Missing UI heartbeat did not restore Explorer and its original preference.");
+        }
+        finally { SetNativeTray(null); }
+    }
+
+    internal static async Task ExerciseTrayClient(TraySession session, NativeTrayHost host,
+        Func<string, Func<bool>, Task> waitFor)
+    {
+        if (!ShellTrial.Hosted || !HostsTray(Environment.ProcessId) || session.NativeIcons != host)
+            throw new InvalidOperationException("Expected a hosted tray.");
+        string id = Guid.NewGuid().ToString("N");
+        using var remove = TestSignal(id, "remove");
+        try
+        {
             using var change = TestSignal(id, "change");
             using var clicked = TestSignal(id, "left");
             using var menu = TestSignal(id, "right");
-            using var remove = TestSignal(id, "remove");
+            using var notice = TestSignal(id, "notice");
             using var client = Process.Start(new ProcessStartInfo(Environment.ProcessPath!)
             {
                 UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
@@ -71,33 +89,39 @@ internal sealed partial class CommandBar
                 if (client.HasExited && !remove.WaitOne(0)) throw new InvalidOperationException($"Tray client exited {client.ExitCode}.");
                 return host.Snapshot().FirstOrDefault(a => a.Process == client.Id && a.Name == name);
             }
-            await WaitFor("registration", () => Sample("Daybreak sample") != null);
-            await WaitFor("icon image", () => Sample("Daybreak sample")?.Image != null);
+            await waitFor("registration", () => Sample("Daybreak sample") != null);
+            await waitFor("icon image", () => Sample("Daybreak sample")?.Image != null);
             change.Set();
-            await WaitFor("modification", () => Sample("Daybreak updated") != null && Sample("Daybreak sample") == null);
-            _deskTray.Toggle(false);
-            await WaitFor("tray panel", () => _deskTray.Panel is { IsVisible: true } p &&
+            await waitFor("modification", () => Sample("Daybreak updated") != null && Sample("Daybreak sample") == null);
+            session.Toggle(false);
+            await waitFor("tray panel", () => session.Panel is { IsVisible: true } p &&
                 p.ExplorerLinks.Visibility == Visibility.Collapsed &&
+                p.RestoreTaskbar.IsVisible == !session.Shell &&
                 p.HostedIcons.Children.OfType<Button>().Any(b => AutomationProperties.GetName(b) == "Daybreak updated"));
-            var button = _deskTray.Panel!.HostedIcons.Children.OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Daybreak updated");
+            var button = session.Panel!.HostedIcons.Children.OfType<Button>().Single(b => AutomationProperties.GetName(b) == "Daybreak updated");
             button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await WaitFor("icon click", () => clicked.WaitOne(0));
+            await waitFor("icon click", () => clicked.WaitOne(0));
             var app = Sample("Daybreak updated")!;
             if (!host.Invoke(app, 20, 20, menu: true)) throw new InvalidOperationException("No tray context callback.");
-            await WaitFor("icon context menu", () => menu.WaitOne(0));
+            await waitFor("icon context menu", () => menu.WaitOne(0));
+            if (session.Shell)
+            {
+                notice.Set();
+                await waitFor("legacy tray notification", () => session.Feed.Items.Any(n =>
+                    n.Key == "tray-activity" && n.Action == "controls" && !n.Message.Contains("Example message")));
+                session.Panel!.ReloadIcons.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                await waitFor("tray refresh", () => Sample("Daybreak updated") is { } fresh &&
+                    fresh.Registration != app.Registration);
+                if (host.Invoke(app, 20, 20, false)) throw new InvalidOperationException("Replaced icon still worked.");
+                app = Sample("Daybreak updated")!;
+            }
             remove.Set();
-            await WaitFor("icon removal", () => Sample("Daybreak updated") == null);
+            await waitFor("icon removal", () => Sample("Daybreak updated") == null);
             await client.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(3));
             if (client.ExitCode != 0) throw new InvalidOperationException("Tray client failed to exit.");
             if (host.Invoke(app, 20, 20, false)) throw new InvalidOperationException("Stale tray target.");
-            _deskTray.Close();
-            await ExerciseDesktopKeys(guard, host);
-            guard.SimulateDisconnect();
-            for (int n = 0; n < 100 && !guard.Exited; n++) await Task.Delay(80);
-            if (!guard.Exited || host.Running || !NativeVisible(explorer) || windows.ReadAutoHide() != original)
-                throw new InvalidOperationException("Missing UI heartbeat did not restore Explorer and its original preference.");
         }
-        finally { SetNativeTray(null); }
+        finally { remove.Set(); session.Close(); }
     }
 
     private static EventWaitHandle TestSignal(string id, string name) =>
@@ -116,6 +140,7 @@ internal sealed partial class CommandBar
             using var clicked = TestSignal(id, "left");
             using var menu = TestSignal(id, "right");
             using var remove = TestSignal(id, "remove");
+            using var notice = TestSignal(id, "notice");
             using var resource = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
             using var image = new System.Drawing.Icon(resource, 32, 32);
             using var icon = new Forms.NotifyIcon { Icon = image, Text = "Daybreak sample" };
@@ -131,6 +156,11 @@ internal sealed partial class CommandBar
             for (int n = 0; n < 360 && !owner.HasExited && !remove.WaitOne(0); n++)
             {
                 if (change.WaitOne(0)) icon.Text = "Daybreak updated";
+                if (notice.WaitOne(0))
+                {
+                    notice.Reset();
+                    icon.ShowBalloonTip(1000, "Example", "Example message", Forms.ToolTipIcon.Info);
+                }
                 await Task.Delay(50);
             }
             icon.Visible = false;

@@ -18,7 +18,7 @@ internal static class AppCatalog
 {
     // Keep launch material in this process. Only opaque, stable IDs belong in a profile.
     private sealed record Entry(InstalledApp App, byte[]? ShellId, string? Path, string? WindowKey = null,
-        string? ChromeModel = null);
+        string? ChromeModel = null, bool ShellAllowed = true);
     private sealed record Catalog(Dictionary<string, Entry> Entries, IReadOnlyList<InstalledApp> Apps, long Created);
     private static readonly object Gate = new();
     private static Catalog? _current;
@@ -153,7 +153,7 @@ internal static class AppCatalog
             var app = new InstalledApp(id, name, "Start", Glyph(name));
             var windowKey = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes("id:" + identity.ToUpperInvariant())));
             entries.Add(id, new Entry(app, bytes, null, windowKey,
-                ChromeProfiles.IsBrowserId(identity) ? identity : null));
+                ChromeProfiles.IsBrowserId(identity) ? identity : null, InstalledShell.AllowedIdentity(identity)));
         }
         finally { Marshal.FreeCoTaskMem(list); }
     }
@@ -213,13 +213,23 @@ internal static class AppCatalog
                 e.WindowKey == appKey && e.App.Id == catalogId)?.ShellId?.ToArray();
     }
 
-    internal static bool Launch(InstalledApp app)
+    private static Entry? ShellEntry(InstalledApp app)
+    {
+        lock (Gate)
+            return _current != null && _current.Entries.TryGetValue(app.Id, out var entry) &&
+                entry.App == app && entry.ShellAllowed && InstalledShell.AllowedApp(app) ? entry : null;
+    }
+
+    internal static bool AvailableInShell(InstalledApp app) => ShellEntry(app) != null;
+    internal static string? WindowKey(InstalledApp app) => ShellEntry(app)?.WindowKey;
+
+    internal static bool Launch(InstalledApp app, bool independent = false)
     {
         Entry? entry;
         lock (Gate)
         {
             if (app?.Id == null || _current == null || !_current.Entries.TryGetValue(app.Id, out entry) ||
-                entry.App != app) return false;
+                entry.App != app || independent && (!entry.ShellAllowed || !InstalledShell.AllowedApp(app))) return false;
         }
 
         try
@@ -245,7 +255,8 @@ internal static class AppCatalog
                 var link = new FileInfo(entry.Path);
                 if (!LocalDirectory(link.Directory) || !link.Exists ||
                     !link.Extension.Equals(".lnk", StringComparison.OrdinalIgnoreCase) ||
-                    (link.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+                    (link.Attributes & FileAttributes.ReparsePoint) != 0 ||
+                    (independent && !InstalledShell.AppShortcut(link.FullName))) return false;
             }
             using var process = Process.Start(new ProcessStartInfo(entry.Path)
                 { UseShellExecute = shortcut || entry.App.Id == "builtin:settings" });

@@ -41,6 +41,13 @@ internal sealed partial class ShellHome
             DockFrame.LayoutTransform = new ScaleTransform(scale, scale);
         Hint.MaxWidth = Math.Max(1, width - 50);
         width /= scale;
+        if (_replacement)
+        {
+            // Collapse labels before forcing running windows into the switcher.
+            var strip = _windowStrips.FirstOrDefault(pair => pair.Value == null).Key;
+            double buttons = Math.Min(strip?.Children.Count ?? 0, 6) * WindowButtonWidth;
+            width -= Math.Clamp(width - 460, 0, buttons);
+        }
         double extra = FitShellButtons(width);
         width -= extra;
         // Keep both tray actions, the clock and every 40 DIP target available

@@ -19,6 +19,8 @@ internal sealed partial class ShellHome
     private DaybreakKeys? _trialKeys;
     private volatile bool _canCycle;
     private volatile bool _keysAvailable;
+    private volatile bool _shortcutDesktopLost;
+    private bool _resumeShortcuts;
     private long _shellKeyBeat;
     private bool _showShellPreviews = true;
     internal string? SwitchDesktop { get; set; }
@@ -30,25 +32,34 @@ internal sealed partial class ShellHome
     }
 
     private bool PreviewsAllowed => ShowShellPreviews && !_shellEvents.Private;
-    internal bool CanUseShellShortcuts => _trial && !_closing && _apps != null &&
-        _taskbar?.IsVisible == true && SwitchDesktop is { } name &&
-        name.StartsWith("DaybreakTrial-",StringComparison.Ordinal) &&
-        Guid.TryParseExact(name["DaybreakTrial-".Length..],"N",out _) &&
-        TrialDesktop.On(name) && TrialDesktop.Active(name);
+    internal bool CanUseShellShortcuts => _trial && !_closing && _taskbar?.IsVisible == true &&
+        (_replacement ? ReplacementActive :
+            _apps != null && SwitchDesktop is { } name && name.StartsWith("DaybreakTrial-", StringComparison.Ordinal) &&
+            Guid.TryParseExact(name["DaybreakTrial-".Length..], "N", out _) &&
+            TrialDesktop.On(name) && TrialDesktop.Active(name));
 
-    // Never install on the preview or the Explorer desktop. The dedicated
-    // thread belongs to the same temporary Win32 desktop as its trial worker.
+    // A trial name can never unlock shortcuts on Default. The supervised
+    // replacement requires its own authority and a live, visible taskbar.
     internal bool ShellShortcuts
     {
         get => _trialKeys?.Running == true;
         set
         {
+            _resumeShortcuts = false;
             if (value == ShellShortcuts && (_trialKeys == null || value)) return;
             StopShellKeys();
-            if (!value || !CanUseShellShortcuts || SwitchDesktop is not string desktop) return;
+            if (!value || !CanUseShellShortcuts) return;
+            string? desktop = SwitchDesktop;
             ShellSwitchTick();
             DaybreakKeys? keys = null;
-            bool Active() => TrialDesktop.On(desktop) && TrialDesktop.Active(desktop);
+            _shortcutDesktopLost = false;
+            bool Active()
+            {
+                if (!_replacement) return desktop != null && TrialDesktop.On(desktop) && TrialDesktop.Active(desktop);
+                if (ReplacementActive) return true;
+                _shortcutDesktopLost = true;
+                return false;
+            }
             bool Ready() => _keysAvailable && Environment.TickCount64 - Interlocked.Read(ref _shellKeyBeat) < 3000;
             keys = DaybreakKeys.Start(true,true,Active,action =>
             {
@@ -79,15 +90,21 @@ internal sealed partial class ShellHome
         if (_trialKeys is { Running:false })
         {
             StopShellKeys();
-            if (!_closing) ShowAppNotice("Shell shortcuts stopped. Re-enable them in this session if needed.");
+            // A lock or UAC prompt changes the input desktop. Resume only an
+            // already enabled set after the same supervisor confirms Default.
+            _resumeShortcuts = _replacement && _shortcutDesktopLost;
+            if (!_closing && !_resumeShortcuts) ShowAppNotice("Shell shortcuts stopped. Re-enable them in this session if needed.");
         }
-        _keysAvailable = IsEnabled && !_closing;
-        if (_keysAvailable) _canCycle = _tools.Count != 0 || HasVisibleApp || RunningApps().Any();
+        if (_resumeShortcuts && CanUseShellShortcuts) ShellShortcuts = true;
+        _keysAvailable = IsEnabled && !_closing && (!_replacement || CanUseShellShortcuts);
+        if (_keysAvailable) _canCycle = CanCycle;
         else _canCycle = false;
         if (!PreviewsAllowed && (_hover != null || _switchView?.HasPreviews == true)) DismissSwitch();
         if (_hover?.Target is { } item && !StillHere(item)) HideHover();
         if (_switchView?.Target is { } target && !StillHere(target)) DismissSwitch();
     }
+
+    private bool CanCycle => _tools.Count != 0 || (_replacement ? InstalledWindows.Count != 0 : RunningApps().Any());
 
     private void ShellKey(DaybreakKeyAction action)
     {
@@ -130,7 +147,9 @@ internal sealed partial class ShellHome
                 window.IsActive ? "Active" : window.WindowState == WindowState.Maximized ? "Maximised" : "Open";
             rows.Add(new(key,ToolName(key),state,handle,(uint)Environment.ProcessId,window));
         }
-        if (_trial && _apps != null)
+        if (_replacement && ReplacementActive)
+            rows.AddRange(InstalledTargets());
+        else if (_trial && _apps != null)
             foreach (var app in _apps.Arrangeable())
             {
                 string state = _apps.State(app.Key) switch
@@ -149,6 +168,7 @@ internal sealed partial class ShellHome
         if (target.Tool is { } window)
             return Tool(target.Key) == window && window.IsEnabled && window.IsLoaded &&
                 new WindowInteropHelper(window).Handle == target.Handle;
+        if (_replacement) return ReplacementActive && IsInstalledTarget(target);
         return _trial && _apps?.CanArrange(target.Key,target.Handle,(int)target.Pid) == true;
     }
 
@@ -156,6 +176,7 @@ internal sealed partial class ShellHome
     {
         if (!StillHere(target)) return;
         if (target.Tool != null) OpenTool(target.Key);
+        else if (_replacement) _ = ActivateInstalled(target);
         else _apps!.ActivateExisting(target.Key,target.Handle,(int)target.Pid);
     }
 
@@ -166,6 +187,7 @@ internal sealed partial class ShellHome
             MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No) != MessageBoxResult.Yes ||
             !StillHere(target)) return;
         if (target.Tool != null) target.Tool.Close();
+        else if (_replacement) CloseInstalled(target);
         else CloseApp(target.Key);
     }
 

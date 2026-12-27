@@ -152,6 +152,7 @@ internal sealed partial class ShellHome
     private void ShellPrivacyChanged(bool privacy)
     {
         ClearKeyboardTarget();
+        if (_replacement) RefreshInstalledApps();
         ShellSwitchTick();
         if (privacy)
         {

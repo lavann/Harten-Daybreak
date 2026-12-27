@@ -19,15 +19,18 @@ internal sealed record TrayApp(nint Owner, uint Process, uint Thread, uint Id, G
     public override string ToString() => "Tray app";
 }
 
-// An opt-in notification area on the user's interactive desktop. Explorer
-// still owns appbars and desktop settings. Keep native messages off the WPF
-// thread so a stalled UI cannot strand the tray during watchdog recovery.
+// Keep native messages off the WPF thread so a stalled UI cannot strand
+// the tray during watchdog recovery. Command Centre cooperates with Explorer.
+// An independent shell may only start and remain on a vacant default desktop.
 internal sealed class NativeTrayHost : IDisposable
 {
     private const string Class = "Shell_TrayWnd";
     private const uint CopyData = 0x4a, Timer = 0x113, NotifyState = 0x4ef;
     private readonly Thread _thread;
     private readonly Func<bool> _recovering;
+    private readonly bool _replacement;
+    private readonly Action? _notify;
+    private long _nextNotice;
     private readonly ManualResetEventSlim _ready = new();
     private readonly List<TrayApp> _apps = [];
     private readonly WindowProc _proc;
@@ -38,22 +41,38 @@ internal sealed class NativeTrayHost : IDisposable
     internal static bool Hosting => Volatile.Read(ref _attached) != 0;
     private (TrayApp? App, int X, int Y) _last;
 
-    private NativeTrayHost(Func<bool> recovering)
+    private NativeTrayHost(Func<bool> recovering, bool replacement, Action? notify)
     {
         _recovering = recovering;
+        _replacement = replacement;
+        _notify = notify;
         _proc = Receive;
         _thread = new Thread(Run) { Name = "Daybreak notification area", IsBackground = true };
         _thread.SetApartmentState(ApartmentState.STA);
     }
 
-    internal static NativeTrayHost? Start(Func<bool> recovering)
+    internal static NativeTrayHost? Start(Func<bool> recovering) => Launch(new(recovering, false, null));
+
+    internal static NativeTrayHost? StartReplacement(Action notify)
     {
-        var host = new NativeTrayHost(recovering);
+        // Verify the caller's desktop too. A fresh thread can be assigned a
+        // different desktop from the UI thread that asked for a tray.
+        if (Hosting || !TrialDesktop.ConsoleAvailable() || !VacantExcept(0)) return null;
+        return Launch(new(static () => false, true, notify));
+    }
+
+    private static NativeTrayHost? Launch(NativeTrayHost host)
+    {
         host._thread.Start();
         if (host._ready.Wait(3000) && host.Running) return host;
         host.Dispose();
         return null;
     }
+
+    private static bool VacantExcept(nint ourTray) =>
+        ReplacementTray.CanHost(TrialDesktop.On(TrialDesktop.Home), GetShellWindow(), FindWindowW(Class, null),
+            ourTray == 0 ? 0 : FindWindowExW(0, ourTray, Class, null), ourTray) &&
+        FindWindowW("Shell_SecondaryTrayWnd", null) == 0;
 
     internal bool Running => !_closing && _thread.IsAlive && Volatile.Read(ref _window) != 0;
     internal int Revision => Volatile.Read(ref _revision);
@@ -78,15 +97,23 @@ internal sealed class NativeTrayHost : IDisposable
         bool registered = false;
         try
         {
-            _explorer = WindowsTaskbar.ShellTaskbar();
-            // Do not take the tray from another replacement shell.
-            if (_explorer == 0 || FindWindowW(Class, null) != _explorer) return;
+            if (_replacement)
+            {
+                if (!TrialDesktop.ConsoleAvailable() || !VacantExcept(0)) return;
+            }
+            else
+            {
+                _explorer = WindowsTaskbar.ShellTaskbar();
+                // Do not take the tray from another replacement shell.
+                if (_explorer == 0 || FindWindowW(Class, null) != _explorer) return;
+            }
             var wc = new WindowClass { Instance = module, Procedure = Marshal.GetFunctionPointerForDelegate(_proc), Name = Class };
             if (RegisterClassW(ref wc) == 0) return;
             registered = true;
             _signal = RegisterWindowMessageW("TaskbarCreated");
             if (_signal == 0) return;
-            nint hwnd = CreateWindowExW(0x08000088, Class, "", 0x80000000, 0, 0, 0, 0, 0, 0, module, 0);
+            nint hwnd = CreateWindowExW(_replacement ? 0x08000080u : 0x08000088u, Class, "", 0x80000000,
+                0, 0, 0, 0, 0, 0, module, 0);
             if (hwnd == 0) return;
             _window = hwnd;
             if (SetTimer(hwnd, 1, 250, 0) == 0) return;
@@ -108,7 +135,7 @@ internal sealed class NativeTrayHost : IDisposable
             if (_announced)
             {
                 Volatile.Write(ref _attached, 0);
-                Announce();
+                if (!_replacement || WindowsTaskbar.ShellTaskbar() != 0) Announce();
             }
             _ready.Set();
         }
@@ -153,31 +180,14 @@ internal sealed class NativeTrayHost : IDisposable
         long now = Environment.TickCount64;
         if (!_handoff.Due(now)) return;
         if (Interlocked.Exchange(ref _refreshRequested, 0) == 1) _handoff.Request(now);
-        nint explorer = WindowsTaskbar.ShellTaskbar();
-        if (explorer == 0 || explorer != _explorer) { _stopReason = "Explorer replaced"; _closing = true; return; }
-        nint first = FindWindowW(Class, null);
-        if (!_announced || first != _window)
+        if (_replacement)
         {
-            // Activation of Start can reorder Explorer's own window between
-            // SetWindowPos and FindWindow. Allow only that specific owner a
-            // bounded settling period. Never contend with a third-party shell.
-            if (first != _explorer && first != _window) { _stopReason = "another tray"; _closing = true; return; }
-            if (!Claim())
-            {
-                if (FindWindowW(Class, null) != _explorer || WindowsTaskbar.ShellTaskbar() != _explorer ||
-                    !_handoff.Retry(now)) { _stopReason = "Explorer retained priority"; _closing = true; }
-                return;
-            }
-            if (!_announced)
-            {
-                if (_closing || _recovering()) { _closing = true; return; }
-                Volatile.Write(ref _attached, _window);
-                _announced = true;
-                Announce();
-                _ready.Set();
-            }
-            else _handoff.Request(now);
+            // Never enter the Explorer handoff path or compete for priority.
+            // Locking the workstation can change the input desktop temporarily.
+            if (!VacantExcept(_window)) { _stopReason = "shell returned"; _closing = true; return; }
+            if (!_announced) Ready();
         }
+        else if (!CheckExplorer(now)) return;
         if (_handoff.Stable(now) && !_closing && !_recovering() && FindWindowW(Class, null) == _window)
             Announce();
         lock (_apps)
@@ -185,6 +195,38 @@ internal sealed class NativeTrayHost : IDisposable
             if (_apps.RemoveAll(app => !Alive(app)) != 0) _revision++;
             if (_last.App is { } item && !Alive(item)) _last = default;
         }
+    }
+
+    private void Ready()
+    {
+        if (_closing || _recovering()) { _closing = true; return; }
+        Volatile.Write(ref _attached, _window);
+        _announced = true;
+        Announce();
+        _ready.Set();
+    }
+
+    private bool CheckExplorer(long now)
+    {
+        nint explorer = WindowsTaskbar.ShellTaskbar();
+        if (explorer == 0 || explorer != _explorer) { _stopReason = "Explorer replaced"; _closing = true; return false; }
+        nint first = FindWindowW(Class, null);
+        if (!_announced || first != _window)
+        {
+            // Activation of Start can reorder Explorer's own window between
+            // SetWindowPos and FindWindow. Allow only that specific owner a
+            // bounded settling period. Never contend with a third-party shell.
+            if (first != _explorer && first != _window) { _stopReason = "another tray"; _closing = true; return false; }
+            if (!Claim())
+            {
+                if (FindWindowW(Class, null) != _explorer || WindowsTaskbar.ShellTaskbar() != _explorer ||
+                    !_handoff.Retry(now)) { _stopReason = "Explorer retained priority"; _closing = true; }
+                return false;
+            }
+            if (!_announced) Ready();
+            else _handoff.Request(now);
+        }
+        return !_closing;
     }
 
     private nint Receive(nint hwnd, uint message, nint w, nint l)
@@ -201,6 +243,7 @@ internal sealed class NativeTrayHost : IDisposable
             if (message == 2) { _closing = true; return 0; } // WM_DESTROY
             if (message == NotifyState) return Relay(message, w, l);
             if (message != CopyData || l == 0) return DefWindowProcW(hwnd, message, w, l);
+            if (_replacement && (!_announced || _closing || !VacantExcept(hwnd))) return 0;
             var data = Marshal.PtrToStructure<Copy>(l);
             if (data.Tag == 1) LastPacketSize = data.Length;
             if (data.Bytes == 0 || data.Length is <= 0 or > 4096) return 0;
@@ -231,6 +274,17 @@ internal sealed class NativeTrayHost : IDisposable
             if (sample) SampleResult = $"op={packet.Operation} flags={packet.Flags} callback={packet.Callback} tip={packet.Tip.Length} icon={packet.Icon != 0}";
             bool accepted = Apply(packet);
             if (sample) SampleResult += $" accepted={accepted}";
+            if (_replacement)
+            {
+                // Coalesce before queueing anything on the UI thread. No
+                // caller-supplied labels, message text or actions are relayed.
+                if (accepted && packet.HasBalloon && Environment.TickCount64 >= _nextNotice)
+                {
+                    _nextNotice = Environment.TickCount64 + 5000;
+                    _notify?.Invoke();
+                }
+                return accepted ? 1 : 0;
+            }
             // Keep Explorer's copy current for an immediate hand-back. Its
             // notification area may be hidden; Daybreak renders its own icons.
             var result = Relay(message, w, l);
@@ -347,6 +401,7 @@ internal sealed class NativeTrayHost : IDisposable
         lock (_apps)
         {
             if (!Running || _recovering() || item.Hidden || item.Callback < 0x400 || !Alive(item)) return false;
+            if (_replacement && (!TrialDesktop.Active(TrialDesktop.Home) || !VacantExcept(_window))) return false;
             var current = _apps.Find(a => a.Registration == item.Registration);
             if (current == null || current.Hidden || item.Owner != current.Owner || item.Id != current.Id ||
                 item.Process != current.Process || item.Thread != current.Thread || item.Callback != current.Callback ||
@@ -393,6 +448,9 @@ internal sealed class NativeTrayHost : IDisposable
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint CreateWindowExW(uint ex, string cls,
         string name, uint style, int x, int y, int width, int height, nint parent, nint menu, nint instance, nint param);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint FindWindowW(string cls, string? title);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint FindWindowExW(nint parent, nint after, string cls, string? title);
+    [DllImport("user32.dll")] private static extern nint GetShellWindow();
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern nint GetPropW(nint window, string key);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern bool SetPropW(nint window, string key, nint value);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int RegisterWindowMessageW(string message);

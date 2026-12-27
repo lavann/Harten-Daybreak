@@ -24,15 +24,35 @@ internal sealed partial class ShellHome
 
     internal Button AppStart(string key) => _appButtons[key].Start;
     internal Button AppDock(string key) => _appButtons[key].Dock;
-    private bool HasVisibleApp => _apps != null && _appButtons.Keys.Any(key =>
-        _apps.State(key) is TrialAppState.Active or TrialAppState.Open);
+    private bool HasVisibleApp => _replacement
+        ? InstalledWindows.Any(row => row.Info.State != "Minimized")
+        : _apps != null && _appButtons.Keys.Any(key =>
+            _apps.State(key) is TrialAppState.Active or TrialAppState.Open);
 
     private IEnumerable<string> RunningApps() => _appButtons.Keys.Where(key =>
         _apps?.State(key) is TrialAppState.Active or TrialAppState.Open or TrialAppState.Minimised);
 
+    private void CycleTools()
+    {
+        var apps = _replacement ? InstalledTargets().ToArray() : [];
+        var open = Keys.Concat(ExtraKeys).Where(_tools.ContainsKey).Concat(RunningApps())
+            .Concat(apps.Select(row => row.Key)).ToArray();
+        if (open.Length == 0) return;
+        string next = open[(Array.IndexOf(open, _front) + 1) % open.Length];
+        if (apps.FirstOrDefault(row => row.Key == next) is { } target) SwitchTo(target);
+        else OpenTool(next);
+    }
+
+    private void MinimiseInstalledWindows()
+    {
+        if (!_replacement || !ReplacementActive) return;
+        foreach (var row in InstalledTargets().Where(row => row.State != "Minimised").ToArray())
+            if (StillHere(row)) MinimiseInstalled(row);
+    }
+
     internal void AttachApps(TrialApps apps)
     {
-        if (!_trial || _apps != null || _closing) throw new InvalidOperationException();
+        if (!_trial || _replacement || _apps != null || _closing) throw new InvalidOperationException();
         _apps = apps;
         foreach (var app in apps.Catalogue)
         {
@@ -59,10 +79,10 @@ internal sealed partial class ShellHome
 
     private void DetachApps()
     {
+        Activated -= LowerDesktop;
         if (_apps == null) return;
         _apps.Changed -= RefreshApps;
         _apps.Notice -= ShowAppNotice;
-        Activated -= LowerDesktop;
         _apps = null;
     }
 
@@ -70,7 +90,9 @@ internal sealed partial class ShellHome
     // application. Move only our own backdrop, without claiming input focus.
     private void LowerDesktop(object? sender, EventArgs args)
     {
-        if (_closing || !HasVisibleApp) return;
+        // The installed shell can gain focus before its first scan or while
+        // a new app is starting. Never let its desktop obscure another app.
+        if (_closing || (!_replacement && !HasVisibleApp)) return;
         SetWindowPos(new WindowInteropHelper(this).Handle, 1, 0, 0, 0, 0, 0x13); // HWND_BOTTOM, NOSIZE | NOMOVE | NOACTIVATE
         if (TaskbarHandle != 0)
             SetWindowPos(TaskbarHandle, -1, 0, 0, 0, 0, 0x213); // HWND_TOPMOST, also NOOWNERZORDER
@@ -148,6 +170,14 @@ internal sealed partial class ShellHome
 
     private void RefreshApps()
     {
+        if (_replacement && !_closing)
+        {
+            _noticeUntil = 0;
+            Hint.Text = "Ctrl+Space for Start   ·   Ctrl+, for shell settings";
+            Hint.ToolTip = null;
+            Hint.Foreground = Brushes.White;
+            return;
+        }
         if (_apps == null || _closing) return;
         var selected = _appButtons.Keys.FirstOrDefault(key => _apps.State(key) == TrialAppState.Active);
         if (selected != null) _front = selected;

@@ -53,6 +53,9 @@ Copy-Item -LiteralPath $exe -Destination (Join-Path $assets "$base.exe")
 $portable = Join-Path $stage 'portable'
 $null = New-Item -ItemType Directory -Path $portable
 Copy-Item -LiteralPath $exe -Destination $portable
+& (Join-Path $src 'scripts/Build-ShellLauncher.ps1') -OutputPath (Join-Path $portable 'Daybreak.Shell.exe')
+Copy-Item -LiteralPath (Join-Path $src 'scripts/Set-DaybreakShell.ps1') -Destination $portable
+Copy-Item -LiteralPath (Join-Path $src 'docs/replacement.md') -Destination $portable
 & (Join-Path $src 'extensions/vscode/Pack.ps1') -OutputPath (Join-Path $portable 'Harten.Daybreak.Code.vsix')
 Copy-Item -LiteralPath (Join-Path $src 'LICENSE') -Destination (Join-Path $portable 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $src 'Assets/README.md') -Destination (Join-Path $portable 'Artwork.md')
@@ -64,6 +67,10 @@ Install the .NET 10 Desktop Runtime for Windows x64, then run Harten.Daybreak.ex
 The app is unsigned. No installation of Daybreak is required.
 Optional VS Code activity: install Harten.Daybreak.Code.vsix using Extensions > Install from VSIX.
 Open Agent Activity in Daybreak and choose your sources.
+
+Optional Explorer replacement is for a separate Windows 11 VM test account.
+Read replacement.md first. Keep the extracted folder in place and disable
+the per-user policy before moving it. The regular app leaves sign-in alone.
 
 Exit Daybreak before switching versions. Before a downgrade, back up
 %LOCALAPPDATA%\Harten\Daybreak privately. Older versions may drop newer settings.

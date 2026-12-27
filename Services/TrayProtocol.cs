@@ -14,6 +14,7 @@ internal readonly record struct TrayPacket(uint Operation, nint Owner, uint Id, 
     internal bool HasCallback => (Flags & 1) != 0;
     internal bool HasIcon => (Flags & 2) != 0;
     internal bool HasTip => (Flags & 4) != 0;
+    internal bool HasBalloon { get; private init; }
 
     internal static bool TryRead(ReadOnlySpan<byte> bytes, out TrayPacket packet)
     {
@@ -42,7 +43,13 @@ internal readonly record struct TrayPacket(uint Operation, nint Owner, uint Id, 
             tip = tip.ReplaceLineEndings(" ").Trim();
         }
         packet = new(operation, owner, UInt(bytes, 16), flags, UInt(bytes, 24),
-            unchecked((int)UInt(bytes, 28)), tip, hidden, operation == 4 ? UInt(bytes, 808) : 0, guid);
+            unchecked((int)UInt(bytes, 28)), tip, hidden, operation == 4 ? UInt(bytes, 808) : 0, guid)
+        {
+            // NIF_INFO with empty szInfo cancels a balloon. Read only its
+            // first code unit so untrusted notification text never reaches UI.
+            HasBalloon = operation <= 1 && size >= 936 && (flags & 16) != 0 &&
+                BinaryPrimitives.ReadUInt16LittleEndian(bytes[296..]) != 0
+        };
         return true;
     }
 
@@ -53,6 +60,14 @@ internal readonly record struct TrayPacket(uint Operation, nint Owner, uint Id, 
 
     internal static (nint W, nint L) CallbackArgs(uint version, uint id, int code, int x, int y) =>
         version == 4 ? (Pack(x, y), Pack(code, (int)id)) : ((nint)id, code);
+}
+
+internal static class ReplacementTray
+{
+    // Before creation ours is zero. After creation, the only acceptable
+    // Shell_TrayWnd is our own, even when another tray ranks behind it.
+    internal static bool CanHost(bool home, nint shell, nint firstTray, nint nextTray, nint ours) =>
+        home && shell == 0 && firstTray == ours && nextTray == 0;
 }
 
 // Count wall-clock time, not messages. A burst of queued timers must not

@@ -22,7 +22,7 @@ namespace Daybreak;
 internal sealed partial class ShellHome : Window
 {
     private static readonly string[] Keys = ["note", "calc", "monitor", "files"];
-    private static readonly string[] ExtraKeys = ["controls", "tasks", "activity", "sessions", "pulse",
+    private readonly string[] ExtraKeys = ["controls", "tasks", "activity", "sessions", "pulse",
         "attention", "projects", "settings", "search", "calendar", "notes", "reminders", "weather", "keyboard"];
     private readonly Dictionary<string, Window> _tools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WindowState> _restore = new(StringComparer.Ordinal);
@@ -30,6 +30,10 @@ internal sealed partial class ShellHome : Window
     private readonly MachineMeter _meter = new();
     private readonly Stopwatch _elapsed = new();
     private readonly bool _trial;
+    private readonly bool _replacement;
+    private readonly Func<bool>? _supervised;
+    internal bool ReplacementActive => _replacement && !_closing && _supervised?.Invoke()==true &&
+        TrialDesktop.On(TrialDesktop.Home) && TrialDesktop.Active(TrialDesktop.Home);
     private Popup? _start;
     private string? _front;
     private DateTime _lastDate;
@@ -37,11 +41,14 @@ internal sealed partial class ShellHome : Window
     internal bool ReturnRequested { get; private set; }
     internal string? FilesFolder { get; set; }
 
-    internal ShellHome(bool trial)
+    internal ShellHome(bool trial, Func<bool>? supervised = null)
     {
+        _replacement = trial && supervised != null;
+        _supervised = supervised;
+        if (_replacement) ExtraKeys = [.. ExtraKeys, "apps"];
         InitializeComponent();
         _trial = trial;
-        DesktopPreferences.Shell = new() { Enabled = true, Icons = false };
+        DesktopPreferences.Shell = new() { Enabled = true, Icons = _replacement };
         ApplyShellBarStyle();
         InitTray();
         using var icon = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
@@ -63,6 +70,15 @@ internal sealed partial class ShellHome : Window
             RecoveryKey.Text = "Ctrl+Shift+F11";
             RecoveryKey.Visibility = Visibility.Visible;
             AutomationProperties.SetAcceleratorKey(ReturnButton, RecoveryKey.Text);
+            if (_replacement)
+            {
+                Title = "Harten Daybreak · Desktop";
+                ShowInTaskbar = false;
+                Mode.Text = "Independent desktop";
+                Mode.ToolTip = "Daybreak is your Windows shell. Return to Explorer to suspend it for future sign-ins.";
+                Prototype.Visibility = Visibility.Collapsed;
+                QueryHint.Text = "Search tools and installed apps";
+            }
         }
         else
         {
@@ -73,7 +89,7 @@ internal sealed partial class ShellHome : Window
             Height = Math.Min(Height, Math.Max(MinHeight, area.Height * .92));
         }
         AutomationProperties.SetName(ReturnButton, ReturnText.Text);
-        ReturnButton.ToolTip = ReturnText.Text + " (Esc)";
+        ReturnButton.ToolTip = ReturnText.Text + (_replacement ? " (Ctrl+Shift+F11)" : " (Esc)");
         PaintDock();
         InitSwitcher();
         InitShellStart();
@@ -88,6 +104,7 @@ internal sealed partial class ShellHome : Window
             {
                 ShowTaskbar();
                 StartDisplays();
+                if (_replacement) InitInstalledApps();
             }
             _elapsed.Start();
             Tick();
@@ -113,7 +130,7 @@ internal sealed partial class ShellHome : Window
 
     private void Countdown(double width)
     {
-        if (!_trial) return;
+        if (!_trial || _replacement) return;
         int left = Math.Max(0, 180 - (int)_elapsed.Elapsed.TotalSeconds);
         string label = width >= 735 ? "VM lab · Explorer in" : "VM lab ·";
         Mode.Text = $"{label} {left / 60}:{left % 60:00}";
@@ -150,7 +167,7 @@ internal sealed partial class ShellHome : Window
         Countdown(width);
         PersonaliseLabel.Visibility = width < (_trial ? 870 : 660) ? Visibility.Collapsed : Visibility.Visible;
         Brand.Visibility = width < (_trial ? 762 : 560) ? Visibility.Collapsed : Visibility.Visible;
-        Prototype.Visibility = width < (_trial ? 710 : 540) ? Visibility.Collapsed : Visibility.Visible;
+        Prototype.Visibility = _replacement || width < (_trial ? 710 : 540) ? Visibility.Collapsed : Visibility.Visible;
         AdaptDock(width);
         PositionTaskbar();
         LayoutShellWidgets();
@@ -191,8 +208,9 @@ internal sealed partial class ShellHome : Window
         }, DispatcherPriority.Input);
     }
 
-    private void CloseStart()
+    private void CloseStart([System.Runtime.CompilerServices.CallerMemberName] string caller="")
     {
+        if (_replacement && ShellTrial.Hosted && _start?.IsOpen==true) ReplacementWorker.Trace("Start closed by "+caller);
         if (_start?.PlacementTarget is Button anchor) anchor.ClearValue(BackgroundProperty);
         if (_start != null) _start.IsOpen = false;
         StartPanel.Visibility = Visibility.Collapsed;
@@ -241,6 +259,7 @@ internal sealed partial class ShellHome : Window
             return;
         }
         if (!Keys.Contains(key, StringComparer.Ordinal) && !ExtraKeys.Contains(key, StringComparer.Ordinal)) return;
+        if (key=="apps" && !ReplacementActive) return;
         RememberShellTool(key);
         CloseStart();
         bool opening = false;
@@ -249,6 +268,7 @@ internal sealed partial class ShellHome : Window
             opening = true;
             window = key switch
             {
+                "apps" => CreateInstalledWindow(),
                 "monitor" => new PerformanceWindow(true, () => OpenTool("tasks"), () => OpenTool("controls"),
                     index: () => _shellSearch?.Stats),
                 "controls" => new ControlCentre(true) { OpenPerformance = () => OpenTool("monitor") },
@@ -266,7 +286,10 @@ internal sealed partial class ShellHome : Window
                 _ => ShellTools.Open(key, folder, selection)
             };
             if (window is FilesWindow browser)
+            {
+                if (_replacement) browser.DesktopActive = () => ReplacementActive;
                 browser.OperationFinished += (eventKey, message) => PostShellNotice(eventKey, "Daybreak Files", message, "files");
+            }
             // A native owner rises with its activated tool. Keep the trial
             // backdrop independent so it cannot cover other snapped apps.
             if (!_trial) window.Owner = this;
@@ -321,7 +344,7 @@ internal sealed partial class ShellHome : Window
     private void PlaceTrialTool(Window window, string key)
     {
         // Leave both the return control and the taskbar exposed on the VM display.
-        bool files = key is "files" or "monitor" or "controls" or "tasks" or "activity" or "sessions";
+        bool files = key is "files" or "monitor" or "controls" or "tasks" or "activity" or "sessions" or "apps";
         window.ResizeMode = ResizeMode.CanResize;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         double screen = Math.Max(1,(ActualWidth > 0 ? ActualWidth : Width) - AgentInset);
@@ -384,6 +407,7 @@ internal sealed partial class ShellHome : Window
         foreach (var window in _tools.Values.ToArray())
             if (window.IsVisible) window.WindowState = WindowState.Minimized;
         _apps?.MinimiseAll();
+        MinimiseInstalledWindows();
     }
 
     private static string ToolName(string key) => key switch
@@ -392,6 +416,7 @@ internal sealed partial class ShellHome : Window
         "tasks" => "Task Manager", "controls" => "Control Centre",
         "activity" => "Agent Activity",
         "sessions" => "Sessions",
+        "apps" => "Installed apps",
         "projects" => "Project Centre", "pulse" => "Agent Pulse", "attention" => "My Attention",
         "settings" => "Shell settings", "search" => "File search", "calendar" => "Calendar",
         "notes" => "Notes", "reminders" => "Reminders", "weather" => "Weather", "keyboard" => "On-screen keyboard",
@@ -457,7 +482,7 @@ internal sealed partial class ShellHome : Window
             e.Handled = true;
             if (e.IsRepeat) return;
             if (StartPanel.Visibility == Visibility.Visible) { CloseStart(); StartButton.Focus(); }
-            else ReturnToExplorer();
+            else if (!_replacement) ReturnToExplorer();
         }
         else if (home && key == Key.F4 && Keyboard.Modifiers == ModifierKeys.Alt)
         {
@@ -474,11 +499,7 @@ internal sealed partial class ShellHome : Window
                 if (StartPanel.Visibility == Visibility.Visible) { CloseStart(); StartButton.Focus(); }
                 else ShowStart();
             }
-            else if (key == Key.Tab)
-            {
-                var open = Keys.Concat(ExtraKeys).Where(_tools.ContainsKey).Concat(RunningApps()).ToArray();
-                if (open.Length != 0) OpenTool(open[(Array.IndexOf(open, _front) + 1) % open.Length]);
-            }
+            else if (key == Key.Tab) CycleTools();
             else OpenTool(Keys.Concat(_appButtons.Keys).ElementAt(shortcut));
         }
     }
@@ -488,6 +509,20 @@ internal sealed partial class ShellHome : Window
     internal void ReturnToExplorer()
     {
         if (_closing) return;
+        if (_replacement && Tool("files") is FilesWindow { Writing: true } files)
+        {
+            OpenTool("files");
+            files.ShowNotice("Wait for the file operation to finish before returning to Explorer.");
+            return;
+        }
+        if (_replacement && MessageBox.Show(this,
+            "Close Daybreak and use Explorer now and at future sign-ins? Save your work in Daybreak first. Other applications stay open.",
+            "Return to Explorer", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        RequestDesktopReturn();
+    }
+
+    internal void RequestDesktopReturn()
+    {
         ReturnRequested = _trial;
         Close();
     }
@@ -499,10 +534,12 @@ internal sealed partial class ShellHome : Window
         if (!_trial && Tool("files") is FilesWindow { Writing: true } files)
         {
             e.Cancel = true;
-            files.ShowNotice("Wait for the file operation to finish before closing the preview.");
+            files.ShowNotice("Wait for the file operation to finish before closing Daybreak.");
+            ReturnRequested = false;
             return;
         }
         _closing = true;
+        if (_replacement) DisposeInstalledApps();
         DisposeSwitcher();
         DisposeShellAgents();
         DisposeDashboard();

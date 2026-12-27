@@ -113,7 +113,8 @@ internal sealed partial class ShellHome
     private void InitTray()
     {
         _traySession = new TraySession(_feed, true, TrayArea, TrayLinks, TrayAction, SetTrayUnread,
-            () => !_trial && !IsActive && !_tools.Values.Any(tool => tool.IsActive));
+            () => _replacement ? ShellAgentProfile.PulsePrivate || ShellAgentProfile.PrivateWindows :
+                !_trial && !IsActive && !_tools.Values.Any(tool => tool.IsActive));
         Loaded += (_, _) => _traySession?.Start();
         LocationChanged += (_, _) => _traySession?.Reposition();
         SizeChanged += (_, _) => _traySession?.Reposition();
@@ -122,6 +123,34 @@ internal sealed partial class ShellHome
             if (WindowState == WindowState.Minimized) _traySession?.Pause();
             else if (IsLoaded && !_closing) _traySession?.Start();
         };
+    }
+
+    internal bool ReplacementTrayRunning => _replacement && _traySession?.NativeIcons is { Running: true };
+
+    internal bool StartReplacementTray()
+    {
+        if (!_replacement || !_trial || _apps != null || _closing || !ReplacementActive || _traySession == null)
+            return false;
+        if (_traySession.NativeIcons != null) return ReplacementTrayRunning;
+        _traySession.Close();
+        var session = _traySession;
+        session.NativeIcons = NativeTrayHost.StartReplacement(() => Dispatcher.InvokeAsync(() =>
+        {
+            if (_closing || _traySession != session || !ReplacementTrayRunning || !ReplacementActive || session.Private())
+                return;
+            // The fixed controls action opens the local tray. Never follow
+            // an app-supplied link or execute a notification payload.
+            _feed.Post("tray-activity", "Tray app activity", "An app sent a notification. Open the system tray.", "controls");
+        }));
+        return ReplacementTrayRunning;
+    }
+
+    internal void StopReplacementTray()
+    {
+        if (_traySession?.NativeIcons is not { } host) return;
+        _traySession.NativeIcons = null;
+        host.Dispose();
+        _traySession.Close();
     }
 
     private Rect TrayArea()
@@ -176,7 +205,12 @@ internal sealed partial class ShellHome
     private void ToggleTray(bool notifications) => _traySession?.Toggle(notifications,
         notifications ? NotificationsButton : TrayButton);
     private void CloseTray() => _traySession?.Close();
-    private void DisposeTray() { _traySession?.Dispose(); _traySession = null; }
+    private void DisposeTray()
+    {
+        StopReplacementTray();
+        _traySession?.Dispose();
+        _traySession = null;
+    }
     private void PostShellNotice(string key, string title, string message, string? action = null)
     {
         if (!_closing) _feed.Post(key, title, message, action);

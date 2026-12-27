@@ -102,6 +102,14 @@ internal sealed partial class ShellHome
                     () => !_closing && apps.CanArrange(row.Key, row.Handle, row.Pid)));
             }
         }
+        if (_replacement && ReplacementActive)
+        {
+            var rows = InstalledWindows.ToDictionary(InstalledKey);
+            foreach (var target in InstalledTargets())
+                if (rows.TryGetValue(target.Key, out var row))
+                    result.Add(new ArrangeItem(target.Key, target.Name, target.State, row.Handle,
+                        () => !_closing && ReplacementActive && IsInstalledTarget(row)));
+        }
         foreach (var (key, tool) in _tools)
             result.Add(ArrangeItem.Owned(tool, ToolName(key),
                 () => !_closing && ReferenceEquals(Tool(key), tool), () => OpenTool(key)));
@@ -120,6 +128,7 @@ internal sealed partial class ShellHome
         {
             if (Tool(_front) is { } tool) preferred = new WindowInteropHelper(tool).Handle;
             else if (_apps != null) preferred = _apps.Arrangeable().FirstOrDefault(a => a.Key == _front).Handle;
+            else if (_replacement) preferred = InstalledWindows.FirstOrDefault(row => InstalledKey(row) == _front)?.Handle ?? preferred;
         }
         _arrange.Show(preferred, device);
     }

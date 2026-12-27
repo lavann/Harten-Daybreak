@@ -6,8 +6,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 
-// Only windows owned by the shell and the trial job can make this list.
-// No document names, desktop-wide scans or captured preview bitmaps.
+// The host supplies a snapshot of eligible windows. Revalidate the exact
+// selection before attaching a DWM preview or acting on a window.
 namespace Daybreak;
 
 internal sealed record ShellTarget(string Key, string Name, string State, nint Handle, uint Pid, Window? Tool);

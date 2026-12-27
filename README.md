@@ -1,6 +1,6 @@
 # Harten Daybreak
 
-A Windows 11 desktop with [application switching](#application-switching), [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Choose the original desktop or a [Command Centre](#command-centre) toolbar that stays accessible beside maximised apps. Built with C# and WPF. Runs as a normal user and keeps Explorer, Windows Start and the Windows taskbar in place.
+A Windows 11 desktop with [application switching](#application-switching), [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Classic and [Command Centre](#command-centre) run alongside Explorer. The portable ZIP also includes an [opt-in independent shell](docs/replacement.md) for a separate Windows 11 VM account. Built with C# and WPF.
 
 [Download for Windows](https://github.com/lavann/Harten-Daybreak/releases/latest) · [Changelog](CHANGELOG.md) · [Project Workspaces](#project-workspaces) · [My Attention](#my-attention) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
 
@@ -263,20 +263,22 @@ Open **Network → Open share** or use **Ctrl+L** to enter a trusted path such a
 
 ## Daybreak Shell
 
-**Daybreak 2.12** brings searchable Start, Agent Pulse, My Attention, [Project Centre and work profiles](docs/shell-projects.md), window switching, draggable widgets and file content search to the independent desktop. It also includes [Sessions](#sessions), [Agent Activity](#agent-activity), [Performance](#performance), [Control Centre](docs/devices.md) and [Daybreak Files](#daybreak-files).
+**Daybreak 3.0** can serve as the Windows desktop on a dedicated VM account. The [setup and recovery guide](docs/replacement.md) explains the opt-in sign-in policy, app compatibility and how to get Explorer back. A regular upgrade keeps your existing shell and session settings.
+
+The independent desktop includes Start, Agent Pulse, My Attention, [Project Centre and work profiles](docs/shell-projects.md), window switching, draggable widgets, file search, [Sessions](#sessions), [Agent Activity](#agent-activity), [Performance](#performance), [Control Centre](docs/devices.md) and [Daybreak Files](#daybreak-files). Replacement mode adds installed applications, native windows, a separate tray and a recovery launcher. The preview and timed trial retain their own limits.
 
 Open **Daybreak Start → Tools → Daybreak Shell preview** or run `Harten.Daybreak.exe --shell-preview Harten` using the name of your executable. This opens a regular window. Normal startup still uses your existing Classic or Command Centre settings. Press **Ctrl+,** inside the preview for shell settings. See the [shell guide, current limits and VM checks](docs/shell-readiness.md).
 
 ![Daybreak Shell 2.12 Start menu in the windowed preview with fictional data](docs/start-212.png)
 
-Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+2** for Calculator, **Ctrl+3** for Performance, **Ctrl+4** for Files, **Ctrl+8** for Control Centre and **Ctrl+9** for Task Manager. **Ctrl+Tab** cycles the open tools while the shell has focus. Dock buttons switch, minimise and restore them. **Esc** dismisses Start or closes the home screen. Scratchpad text is discarded on close or recovery.
+Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+2** for Calculator, **Ctrl+3** for Performance, **Ctrl+4** for Files, **Ctrl+8** for Control Centre and **Ctrl+9** for Task Manager. **Ctrl+Tab** cycles the open tools while the shell has focus. Dock buttons switch, minimise and restore them. **Esc** dismisses Start and can exit the preview or trial. In replacement mode use **Return to Explorer**. Scratchpad text is discarded on close or recovery.
 
 ### Disposable VM trial
 
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v2.12.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.0.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.

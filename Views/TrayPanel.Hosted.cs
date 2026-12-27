@@ -14,13 +14,17 @@ internal sealed partial class TrayPanel
     private int _revision = -1;
     private bool _subscribed;
 
-    private void RestoreClick(object sender, RoutedEventArgs e) => _session.Run("restore-windows-taskbar");
+    private void RestoreClick(object sender, RoutedEventArgs e)
+    {
+        if (!_session.Shell) _session.Run("restore-windows-taskbar");
+    }
 
     private void ReloadClick(object sender, RoutedEventArgs e)
     {
         if (_closed || _session.Private() || _session.NativeIcons is not { Running: true } host) return;
         host.RequestRefresh();
-        Feedback.Text = "Requesting tray icons. If one stays missing, restore the Windows taskbar.";
+        Feedback.Text = _session.Shell ? "Requesting tray icons. If one stays missing, reopen that app." :
+            "Requesting tray icons. If one stays missing, restore the Windows taskbar.";
     }
 
     private void RefreshHosted()
@@ -28,6 +32,7 @@ internal sealed partial class TrayPanel
         if (_closed || _session.NativeIcons is not { } host || ShowingAlerts) return;
         if (!_subscribed)
         {
+            RestoreTaskbar.Visibility = _session.Shell ? Visibility.Collapsed : Visibility.Visible;
             _iconTimer.Tick += (_, _) => RefreshHosted();
             _subscribed = true;
         }
@@ -38,6 +43,7 @@ internal sealed partial class TrayPanel
         SyncIcons(host, revision == -2 ? [] : host.Snapshot());
         TrayCount.Text = HostedIcons.Children.Count == 0 ? "Tray apps" : $"Tray apps  ·  {HostedIcons.Children.Count}";
         TrayHint.Text = revision == -2 ? "Tray apps are hidden in private display." :
+            _session.Shell ? "No tray apps have registered yet. Refresh the icons or reopen the app." :
             "No apps have registered yet. Refresh the icons or choose Restore taskbar to use Windows.";
         TrayHint.Visibility = HostedIcons.Children.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
     }

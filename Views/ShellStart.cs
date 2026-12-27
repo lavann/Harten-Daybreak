@@ -36,6 +36,7 @@ internal sealed partial class ShellHome
             _categoriesByKey[key]=group;
             MenuRows.Children.Add(choice);
         }
+        if (_replacement) Add("apps","Installed apps","Search Windows apps","\uECAA","Apps");
         Add("search","File search","Names and contents","\uE721","Tools");
         Add("pulse","Agent Pulse","Ctrl+Alt+P","\uE9D9","Agents");
         Add("attention","My Attention","Decisions and reports","\uEA8F","Agents");
@@ -58,7 +59,8 @@ internal sealed partial class ShellHome
             b.Margin=new Thickness(2);
             if (b.Tag is string key && (Keys.Contains(key)||ExtraKeys.Contains(key))) AttachPin(b,key);
         }
-        foreach (string key in new[]{"All","Pinned","Recent","Agents","Tools"})
+        foreach (string key in _replacement ? new[]{"All","Apps","Pinned","Recent","Agents","Tools"} :
+            new[]{"All","Pinned","Recent","Agents","Tools"})
         {
             var button=new Button {Content=key,Style=(Style)FindResource("Pill"),FontSize=13,
                 Margin=new Thickness(0,0,4,2),Padding=new Thickness(10,6,10,6)};
@@ -120,6 +122,7 @@ internal sealed partial class ShellHome
             };
             if (!ok) return -1;
             if (query.Length==0) return _category=="Recent"?100-_recentTools.IndexOf(key):1;
+            if (key=="apps" && _category is "All" or "Apps") return _category=="Apps" ? int.MaxValue : 1;
             string label=AutomationProperties.GetName(b);
             if (label.StartsWith("Open ",StringComparison.Ordinal)) label=label[5..];
             if (label.Equals(query,StringComparison.OrdinalIgnoreCase)) return int.MaxValue;
@@ -141,6 +144,7 @@ internal sealed partial class ShellHome
 
     private void LaunchShellChoice(string key)
     {
+        if (key=="apps" && ReplacementActive) { OpenInstalled(ShellQuery.Text.Trim()); return; }
         if (key=="search" && _start?.IsOpen==true) _initialSearch=ShellQuery.Text.Trim();
         OpenTool(key);
         if (key=="search" && Tool(key) is ShellSearch search) search.Find(_initialSearch);

@@ -13,7 +13,8 @@ internal sealed partial class ShellHome
     private Window CreateShellSettings()
     {
         var window=ShellPanel("Shell settings",650,724,out var root);
-        var intro=Help(_trial ? "This temporary desktop returns to Explorer automatically. Use Ctrl+Shift+F11 to leave at any time." :
+        var intro=Help(_replacement ? "Daybreak is your desktop. Return to Explorer suspends replacement for future sign-ins. Press Ctrl+Shift+F11 for emergency recovery." :
+            _trial ? "This temporary desktop returns to Explorer automatically. Use Ctrl+Shift+F11 to leave at any time." :
             "Windowed preview · Windows keeps its desktop and system shortcuts. Changes here apply to this preview.");
         root.Children.Add(intro);
         StackPanel Section(string title)
@@ -73,7 +74,7 @@ internal sealed partial class ShellHome
         sidebar.Click+=(_,_)=>{ if((sidebar.IsChecked==true)!=AgentSidebarVisible)ToggleAgentSidebar(); };
         var previews=Switch(tools,"Show live previews in the switcher and on hover",ShowShellPreviews);
         previews.Click+=(_,_)=>ShowShellPreviews=previews.IsChecked==true;
-        var hotkeys=Switch(tools,"Use the Windows key, Win+E, Ctrl+Shift+Esc and Alt+Tab on the trial desktop",ShellShortcuts);
+        var hotkeys=Switch(tools,"Use the Windows key, Win+E, Ctrl+Shift+Esc and Alt+Tab on this desktop",ShellShortcuts);
         hotkeys.IsEnabled=CanUseShellShortcuts;
         hotkeys.Click+=(_,_)=>{ ShellShortcuts=hotkeys.IsChecked==true; hotkeys.IsChecked=ShellShortcuts; };
         window.Activated+=(_,_)=>{

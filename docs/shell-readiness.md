@@ -1,6 +1,6 @@
 # Independent shell readiness
 
-Daybreak 2.12 is a supervised test desktop for Windows x64. Run the **windowed preview** for everyday exploration. Use the independent desktop only in a disposable VM. Explorer remains available on the original desktop.
+Daybreak 3.0 adds an [opt-in Explorer replacement for a Windows 11 VM account](replacement.md). This page covers the windowed preview and the separate three-minute trial. Both keep Explorer on the original desktop.
 
 ## Start here
 
@@ -44,12 +44,12 @@ Turn on the optional Windows shortcuts only inside the supervised trial. That de
 | Projects and agents | Project folders expose recent files and branch labels. Git subprocesses, external conversation launches and direct answer delivery stay outside the trial. |
 | Sign-in | Command Centre keeps its own sign-in recovery. The independent shell does not register itself as the Windows sign-in shell or load the Command Centre session. |
 
-## Evidence for a 3.0 decision
+## Trial verification
 
 The [Windows workflow](../.github/workflows/windows.yml) tests the packaged executable on a disposable hosted Windows runner. Its external UI Automation check locates named, focusable controls, searches Start, opens Calculator and verifies exit. The separate desktop test runs real applications and built-in tools, checks placement, keyboard registration, selection and cancellation, agent privacy, sessions, file content search and application cleanup. Failure exercises cover worker exit, heartbeat loss, simulated supervisor loss and withheld readiness.
 
 A manual **Windows checks** workflow also runs the full 180-second timeout. It keeps a real app open through 36 tool cycles, 12 visits to Start and six sidebar cycles, then verifies the original Explorer window and an empty application job. The hosted tests require their own VM. Do not run the automated desktop-switch tests on your daily PC.
 
-Before offering a persistent sign-in shell, test Windows 11 client builds, physical monitor removal and mixed DPI, Narrator and keyboard-only workflows, longer unattended sessions, sleep and resume, native app and tray compatibility, and recovery during sign-in and updates. A passed three-minute rehearsal does not establish those outcomes.
+The [Windows 11 replacement checks](replacement.md#verification-boundary) exercise the portable sign-in package independently. Use a VM until sign-in, recovery, accessibility and hardware compatibility are proven on your Windows build.
 
 [Back to the shell guide](../README.md#daybreak-shell)

@@ -74,6 +74,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         if (e.Args is ["--taskbar-guard", ..]) { Shutdown(TaskbarGuard.Run(e.Args)); return; }
+        if (e.Args is ["--shell-session", ..]) { ReplacementWorker.Start(this, e.Args); return; }
         // A prototype session never enters the regular sidebar, tray,
         // personal settings, search, weather or agent startup path.
         if (e.Args is ["--shell-preview"] or ["--shell-preview", _])
@@ -125,6 +126,7 @@ public partial class App : Application
             return;
         }
 
+        if (ReplacementWorker.Running) { Shutdown(); return; }
         _instance = new Mutex(false, @"Local\Harten.Daybreak.448a3004", out var created);
         if (!created)
         {

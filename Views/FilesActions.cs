@@ -23,6 +23,8 @@ internal sealed partial class FilesWindow
     private readonly FileBatch _history = new();
     private Transfer? _pending;
     internal event Action<string, string>? OperationFinished;
+    internal Func<bool>? DesktopActive { get; set; }
+    private bool PreviewOnly => _shell && DesktopActive?.Invoke()!=true;
 
     private bool CanExtract(FileItem row) =>
         FileArchive.CanExtract(row) && (!_shell || !FileArchive.RequiresHelper(row));
@@ -37,13 +39,14 @@ internal sealed partial class FilesWindow
         if (_closed || _writing || Current.Loading || Current.SelectedCount != 1 || Current.Selected is not { } row) return;
         if (row.IsFolder) { await Current.Navigate(row.Path); return; }
         var file = Entry(row);
-        if (_shell || CanExtract(row) || !FileResults.CanOpen(file)) { await PreviewFile(row); return; }
+        if (PreviewOnly || CanExtract(row) || !FileResults.CanOpen(file)) { await PreviewFile(row); return; }
         var pane = Current;
         try
         {
             bool current = await Task.Run(() => FileBrowser.IsCurrent(row)).WaitAsync(TimeSpan.FromSeconds(15));
             if (_closed || _writing || pane != Current || pane.SelectedCount != 1 || pane.Selected != row || pane.Loading || Overlay.IsVisible) return;
             if (!current) { ShowNotice("File changed or unavailable for opening. Refresh and try again."); return; }
+            if (PreviewOnly) return;
             using var process = Process.Start(new ProcessStartInfo(file.FullPath) { UseShellExecute = true, Verb = "open" });
         }
         catch (Exception e) when (Expected(e)) { ShowNotice("Couldn’t open this file with its default application."); }
@@ -254,9 +257,9 @@ internal sealed partial class FilesWindow
         {
             if (count == 1)
             {
-                AddAction(menu, _shell && !row.IsFolder ? "Preview" : "Open", OpenSelected, shortcut: "Enter");
+                AddAction(menu, PreviewOnly && !row.IsFolder ? "Preview" : "Open", OpenSelected, shortcut: "Enter");
                 if (row.IsFolder) AddAction(menu, "Open in new tab", () => NewPage(row.Path));
-                else if (!_shell) AddAction(menu, "Quick preview", () => _ = PreviewFile(row), shortcut: "Space");
+                else if (!PreviewOnly) AddAction(menu, "Quick preview", () => _ = PreviewFile(row), shortcut: "Space");
             }
             AddAction(menu, count > 1 ? "Rename selection…" : "Rename…", () => RenameClick(this, new()), Rename.IsEnabled, "F2");
             if (Other is { Folder: string target, Loading: false } && !Same(target, Current.Folder))

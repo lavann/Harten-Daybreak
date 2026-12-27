@@ -20,6 +20,8 @@ try
     TaskbarGuardChecks.Run(Expect);
     TaskbarPinsChecks.Run(folder, Expect);
     TrayProtocolChecks.Run(Expect);
+    InstalledShellChecks.Run(Expect);
+    ReplacementChecks.Run(Expect);
     AltTabChecks.Run(Expect);
     DaybreakKeysChecks.Run(Expect);
     JumpListChecks.Run(folder, Expect);

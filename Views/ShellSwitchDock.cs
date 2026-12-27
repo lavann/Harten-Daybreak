@@ -23,7 +23,8 @@ internal sealed partial class ShellHome
     internal bool IsPinned(string key) => _pinned.Contains(key);
     private bool SwitchBarBusy => _hover!=null || _switchView!=null ||
         DockRow.Children.OfType<Button>().Any(b=>b.ContextMenu?.IsOpen==true) ||
-        _extraTools.Values.Any(b=>b.ContextMenu?.IsOpen==true);
+        _extraTools.Values.Any(b=>b.ContextMenu?.IsOpen==true) ||
+        _windowStrips.Keys.Any(strip=>strip.Children.OfType<Button>().Any(button=>button.ContextMenu?.IsOpen==true));
 
     private void InitSwitcher()
     {
@@ -37,6 +38,14 @@ internal sealed partial class ShellHome
         _switchButton.Click += (_,_) => OpenSwitcher();
         DockRow.Children.Insert(DockRow.Children.IndexOf(ArrangeButton),_switchButton);
         DockRow.Children.Insert(DockRow.Children.IndexOf(_switchButton),_overflowTools);
+        if (_replacement)
+        {
+            Activated += LowerDesktop;
+            HomeButton.ToolTip = "Minimise all tools and apps";
+            AutomationProperties.SetName(HomeButton, "Minimise all tools and apps");
+            SwitchHint.Text = "Ctrl+Tab in Daybreak switches tools and apps";
+            ((DockPanel)DockFrame.Child).Children.Add(WindowStrip(null));
+        }
         foreach(var button in new[]{NoteButton,CalcButton,MonitorButton,FilesButton})
         {
             string key=(string)button.Tag;
@@ -49,7 +58,7 @@ internal sealed partial class ShellHome
         LocationChanged += (_,_)=>DismissSwitch();
         IsEnabledChanged += (_,_) =>
         {
-            _keysAvailable=IsEnabled && !_closing;
+            _keysAvailable=IsEnabled && !_closing && (!_replacement || CanUseShellShortcuts);
             if (!_keysAvailable) DismissSwitch();
         };
         RefreshSwitcher();
@@ -72,8 +81,9 @@ internal sealed partial class ShellHome
     private void RefreshSwitcher()
     {
         if (_closing || _switchButton==null) return;
-        _canCycle = _tools.Count!=0 || RunningApps().Any();
-        _switchOrder.RemoveAll(k=>!_tools.ContainsKey(k) && !_appButtons.ContainsKey(k));
+        _canCycle = CanCycle;
+        _switchOrder.RemoveAll(k=>!_tools.ContainsKey(k) && !_appButtons.ContainsKey(k) &&
+            (!_replacement || !InstalledWindows.Any(row=>InstalledKey(row)==k)));
         if (_front is string current)
         {
             _switchOrder.Remove(current);
@@ -146,8 +156,9 @@ internal sealed partial class ShellHome
         return (show ? 40:0) + 42*Math.Min(index,available);
     }
 
-    private void WireSwitchButton(Button button,string key,string name)
+    private void WireSwitchButton(Button button,string key,string? name)
     {
+        bool installed = name == null;
         var menu = new ContextMenu {Background=Theme.Card,Foreground=Theme.Ink};
         var open = new MenuItem{Header="Open "+name,MinHeight=36};
         var minimise = new MenuItem{Header="Minimise",MinHeight=36};
@@ -155,7 +166,10 @@ internal sealed partial class ShellHome
         var pin = new MenuItem{Header="Pin to taskbar",MinHeight=36};
         var windows = new MenuItem{Header="Switch windows",MinHeight=36};
         menu.Items.Add(open); menu.Items.Add(minimise); menu.Items.Add(close);
-        menu.Items.Add(new Separator()); menu.Items.Add(pin); menu.Items.Add(windows);
+        menu.Items.Add(new Separator());
+        if (installed) AddWindowPinChoice(menu, key);
+        else menu.Items.Add(pin);
+        menu.Items.Add(windows);
         ShellTarget? selected=null;
         bool pinned=false;
         menu.Opened += (_,_) =>
@@ -164,28 +178,30 @@ internal sealed partial class ShellHome
             pinned=IsPinned(key);
             pin.Header=pinned ? "Unpin from taskbar" : "Pin to taskbar";
             selected=Targets().FirstOrDefault(t=>t.Key==key);
-            open.Header=(selected==null ? "Open " : selected.State=="Minimised" ? "Restore ":"Switch to ")+name;
+            open.IsEnabled=!installed || selected!=null;
+            open.Header=(selected==null ? "Open " : selected.State=="Minimised" ? "Restore ":"Switch to ")+(name ?? "window");
             minimise.IsEnabled=selected!=null && selected.State!="Minimised";
             close.IsEnabled=selected!=null;
         };
-        open.Click += (_,_)=>{ if (selected==null) OpenTool(key); else SwitchTo(selected); };
+        open.Click += (_,_)=>{ if (selected!=null) SwitchTo(selected); else if (!installed) OpenTool(key); };
         minimise.Click += (_,_) =>
         {
             if (selected==null || !StillHere(selected)) return;
             if (selected.Tool!=null) selected.Tool.WindowState=WindowState.Minimized;
+            else if (installed) MinimiseInstalled(selected);
             else _apps?.Minimise(key);
         };
         close.Click += (_,_)=>{ if (selected!=null) ConfirmClose(selected); };
         pin.Click += (_,_)=>{ if (pinned==IsPinned(key)) TogglePin(key); };
         windows.Click += (_,_)=>Dispatcher.InvokeAsync(OpenSwitcher);
         button.ContextMenu=menu;
-        AutomationProperties.SetHelpText(button,"Right-click or press Shift+F10 for window actions and pinning.");
+        AutomationProperties.SetHelpText(button,"Right-click or press Shift+F10 for window actions and available pins.");
         button.MouseEnter += (_,_) =>
         {
             if (_closing || !PreviewsAllowed || _switchView!=null || !button.IsEnabled || menu.IsOpen) return;
             if (_hoverButton==button && _hover!=null) { _hoverTimer.Stop(); return; }
             HideHover();
-            if (Tool(key)==null && !_appButtons.ContainsKey(key)) return;
+            if (!installed && Tool(key)==null && !_appButtons.ContainsKey(key)) return;
             _hoverButton=button;
             WaitHover(360);
         };
@@ -203,7 +219,7 @@ internal sealed partial class ShellHome
         var preview = new MenuItem { Header="Live previews",IsCheckable=true };
         preview.Click += (_,_)=>ShowShellPreviews=preview.IsChecked;
         var shortcuts = new MenuItem { Header="Shell keyboard shortcuts",IsCheckable=true,
-            ToolTip="Use Win, Win+E, Alt+Tab and Ctrl+Shift+Esc on this temporary desktop." };
+            ToolTip="Use Win, Win+E, Alt+Tab and Ctrl+Shift+Esc on this Daybreak desktop." };
         shortcuts.Click += (_,_)=>ShellShortcuts=shortcuts.IsChecked;
         menu.Opened += (_,_) =>
         {
@@ -239,7 +255,7 @@ internal sealed partial class ShellHome
         if (row==null) { HideHover(); return; }
         try
         {
-            var area=TrayArea();
+            var area=PreviewArea(target);
             double width=Math.Min(254,area.Width-12), height=Math.Min(185,area.Height-12);
             if (width<120 || height<100) { HideHover();return; }
             var x=target.PointToScreen(new Point(target.ActualWidth/2,0)).X/VisualTreeHelper.GetDpi(target).DpiScaleX;

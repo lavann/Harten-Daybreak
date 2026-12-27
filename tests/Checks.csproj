@@ -47,12 +47,15 @@
     <Compile Include="../Services/TaskbarGuard*.cs" />
     <Compile Include="../Services/TaskbarPins.cs" Link="TaskbarPins.cs" />
     <Compile Include="../Services/TrayProtocol.cs" Link="TrayProtocol.cs" />
+    <Compile Include="../Services/InstalledShell*.cs" />
+    <Compile Include="../Services/AppCatalog.cs" Link="AppCatalog.cs" />
     <Compile Include="../Services/PulseSize.cs" Link="PulseSize.cs" />
     <Compile Include="../Services/Signals.cs" Link="Signals.cs" />
     <Compile Include="../Services/ControlSystem.cs" Link="ControlSystem.cs" />
     <Compile Include="../Services/DaybreakNotifications.cs" Link="DaybreakNotifications.cs" />
     <Compile Include="../Services/ShellCalculator.cs" Link="ShellCalculator.cs" />
     <Compile Include="../Services/ShellRecovery.cs" Link="ShellRecovery.cs" />
+    <Compile Include="../Services/ReplacementRules.cs" Link="ReplacementRules.cs" />
     <Compile Include="../Services/TrialApp.cs" Link="TrialApp.cs" />
     <Compile Include="../Services/ControlDevices.cs" Link="ControlDevices.cs" />
     <Compile Include="../Services/ControlMixer.cs" Link="ControlMixer.cs" />

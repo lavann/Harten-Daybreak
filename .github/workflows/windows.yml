@@ -86,7 +86,7 @@ jobs:
         timeout-minutes: 2
         run: ./scripts/Test-ShellAccessibility.ps1 -Executable "$env:RUNNER_TEMP/daybreak-bundle/assets/Harten.Daybreak-v$env:VERSION-win-x64.exe"
       - name: Exercise shell startup and Explorer recovery in the disposable VM
-        if: env.PACKAGE == 'true' && startsWith(env.VERSION, '2.')
+        if: env.PACKAGE == 'true'
         shell: pwsh
         timeout-minutes: 5
         run: |
@@ -106,9 +106,36 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  windows11:
+    name: Windows 11 independent desktop
+    needs: [changelog, build-and-test]
+    if: needs.changelog.outputs.bumped == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: windows-11-arm
+    timeout-minutes: 8
+    env:
+      VERSION: ${{ needs.changelog.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build-and-test.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/daybreak-bundle
+      - name: Verify the portable package, app switching, tray and Explorer recovery
+        shell: pwsh
+        run: |
+          $assets = "$env:RUNNER_TEMP/daybreak-bundle/assets"
+          ./scripts/Test-ReleaseAssets.ps1 -AssetDirectory $assets -Version $env:VERSION -Commit $env:GITHUB_SHA
+          $package = "$env:RUNNER_TEMP/Daybreak shell"
+          [IO.Compression.ZipFile]::ExtractToDirectory("$assets/Harten.Daybreak-v$env:VERSION-win-x64.zip",$package)
+          ./scripts/Test-Windows11Shell.ps1 -Package $package
+
   publish:
     name: Publish GitHub Release
-    needs: [changelog, build-and-test]
+    needs: [changelog, build-and-test, windows11]
     if: >-
       github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       !github.event.created && !github.event.deleted && !github.event.forced &&

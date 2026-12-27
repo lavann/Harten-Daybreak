@@ -64,6 +64,29 @@ internal static class TrayProtocolChecks
         Put(12, 45); Put(8, uint.MaxValue);
         expect(!TrayPacket.TryRead(bytes, out _), "reject implausible declared sizes");
 
+        Put(8, 936); Put(20, 16); Put(4, 1);
+        Encoding.Unicode.GetBytes("Example update\0").CopyTo(bytes, 296);
+        expect(TrayPacket.TryRead(bytes.AsSpan(0, 944), out var notice) && notice.HasBalloon &&
+            !notice.ToString().Contains("Example update"), "a legacy notification is a signal only");
+        Put(4, 2);
+        expect(TrayPacket.TryRead(bytes, out var removed) && !removed.HasBalloon,
+            "deletion cannot post old notification data");
+        Put(4, 0); Put(20, 0);
+        expect(TrayPacket.TryRead(bytes, out var absent) && !absent.HasBalloon, "unrequested balloon is ignored");
+        Put(8, 152); Put(20, 16);
+        expect(TrayPacket.TryRead(bytes.AsSpan(0, 160), out var compact) && !compact.HasBalloon,
+            "a short legacy packet never reads the balloon field");
+        Put(8, 956); Put(296, 0);
+        expect(TrayPacket.TryRead(bytes, out var cancelled) && !cancelled.HasBalloon, "balloon cancellation is silent");
+
+        expect(ReplacementTray.CanHost(true, 0, 0, 0, 0) && ReplacementTray.CanHost(true, 0, 9, 0, 9),
+            "a replacement can start on a vacant desktop and retain its sole tray");
+        expect(!ReplacementTray.CanHost(false, 0, 0, 0, 0) && !ReplacementTray.CanHost(true, 1, 0, 0, 0) &&
+            !ReplacementTray.CanHost(true, 0, 1, 0, 0), "reject another desktop, shell or taskbar at start");
+        expect(!ReplacementTray.CanHost(true, 1, 9, 0, 9) && !ReplacementTray.CanHost(true, 0, 9, 7, 9) &&
+            !ReplacementTray.CanHost(true, 0, 7, 9, 9) && !ReplacementTray.CanHost(true, 0, 0, 0, 9),
+            "relinquish on Explorer return, another tray in either order or our own missing window");
+
         var handoff = new TrayHandoff();
         handoff.Begin(80);
         expect(handoff.Due(100) && !handoff.Due(100) && !handoff.Due(349) && handoff.Due(350),

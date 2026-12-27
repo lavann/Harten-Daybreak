@@ -19,7 +19,9 @@ internal sealed partial class DesktopIcons
         Source = new Uri("pack://application:,,,/Views/JumpStyles.xaml")
     };
 
-    private string OpenLabel(FileItem row) => DesktopItems.ActionFor(row, _shell) switch
+    private bool Restricted => _shell && Window.GetWindow(this) is not ShellHome { ReplacementActive: true };
+
+    private string OpenLabel(FileItem row) => DesktopItems.ActionFor(row, Restricted) switch
     {
         DesktopAction.Folder => "Open in Daybreak Files",
         DesktopAction.Document => "Open",
@@ -38,7 +40,7 @@ internal sealed partial class DesktopIcons
         _opening = true;
         try
         {
-            var action = reveal ? DesktopAction.Select : DesktopItems.ActionFor(row, _shell);
+            var action = reveal ? DesktopAction.Select : DesktopItems.ActionFor(row, Restricted);
             if (action == DesktopAction.ConfirmShortcut &&
                 MessageBox.Show($"Open the Windows shortcut “{row.Name}”?\n\nShortcuts can run programs with arguments or connect to a network location. Only open shortcuts you trust.",
                     "Daybreak desktop", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
@@ -55,8 +57,8 @@ internal sealed partial class DesktopIcons
             }
             if (action == DesktopAction.Folder) _openFiles(row.Path, null);
             else if (action == DesktopAction.Select) _openFiles(Path.GetDirectoryName(row.Path)!, row.Path);
-            else if (!_shell && action == DesktopAction.ConfirmShortcut) FileOperations.WithDesktopShortcut(row, Launch);
-            else if (!_shell && action == DesktopAction.Document) Launch(row.Path);
+            else if (!Restricted && action == DesktopAction.ConfirmShortcut) FileOperations.WithDesktopShortcut(row, Launch);
+            else if (!Restricted && action == DesktopAction.Document) Launch(row.Path);
 
             static void Launch(string path)
             {
@@ -131,7 +133,7 @@ internal sealed partial class DesktopIcons
         if (row != null)
         {
             Add(OpenLabel(row), "\uE8A7", () => _ = OpenAsync(row));
-            if (DesktopItems.ActionFor(row, _shell) != DesktopAction.Select)
+            if (DesktopItems.ActionFor(row, Restricted) != DesktopAction.Select)
                 Add("Show in Daybreak Files", "\uE8B7", () => _ = OpenAsync(row, reveal: true));
         }
         else

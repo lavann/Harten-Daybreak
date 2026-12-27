@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.0.0 - 2026-12-27
+
+### Added
+
+- **Independent desktop** in the portable ZIP. A separate Windows 11 VM test account can opt into Daybreak as its shell using the per-user Custom User Interface policy. Classic, Command Centre and existing sign-in recovery stay unchanged on upgrade.
+- Open **Installed apps** from Start, switch and arrange native windows, right-click eligible apps to pin them for the session and use the independent tray. Open supported files and confirm desktop shortcuts. The preview and three-minute trial retain their restrictions.
+- **Return to Explorer** suspends replacement for future sign-ins. A separate launcher handles emergency **Ctrl+Shift+F11**, a failed start, a crash or an unresponsive desktop. Disable the policy before moving or deleting the portable folder.
+- The release workflow checks the packaged desktop and recovery on Windows 11 Arm64 using x64 emulation. The guest stays signed in. Real sign-in, reboot and long-term use still need validation. Keep a VM checkpoint.
+
+[Setup, limits and recovery](https://github.com/lavann/Harten-Daybreak/blob/v3.0.0/docs/replacement.md) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v3.0.0)
+
 ## 2.12.0 - 2026-12-27
 
 ### Added

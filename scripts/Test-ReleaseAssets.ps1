@@ -45,6 +45,9 @@ if ($info.FileVersion -cne "$Version.0" -or $info.ProductVersion -cne "$Version+
 $expected = [Collections.Generic.HashSet[string]]::new(
     [string[]]@('Harten.Daybreak.exe', 'Readme.txt', 'LICENSE.txt', 'Artwork.md'), [StringComparer]::Ordinal)
 if ([version]$Version -ge [version]'2.10.0') { $null = $expected.Add('Harten.Daybreak.Code.vsix') }
+if ([version]$Version -ge [version]'3.0.0') {
+    $expected.UnionWith([string[]]@('Daybreak.Shell.exe','Set-DaybreakShell.ps1','replacement.md'))
+}
 $archive = [IO.Compression.ZipFile]::OpenRead($zip)
 try {
     foreach ($entry in $archive.Entries) {
@@ -60,6 +63,18 @@ try {
                 if ($entry.Length -ne [IO.FileInfo]::new($exe).Length -or
                     [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) -ne $exeHash) {
                     throw 'The packaged executable differs from the standalone download.'
+                }
+            } elseif ($name -ceq 'Daybreak.Shell.exe') {
+                if ($entry.Length -lt 4096 -or $entry.Length -gt 1MB -or $stream.ReadByte() -ne 77 -or $stream.ReadByte() -ne 90) {
+                    throw 'Invalid shell launcher.'
+                }
+            } elseif ($name -in 'Set-DaybreakShell.ps1','replacement.md') {
+                $source = if ($name -eq 'replacement.md') { "$PSScriptRoot/../docs/replacement.md" } else { "$PSScriptRoot/$name" }
+                if ($entry.Length -gt 128KB) { throw 'Oversized shell setup file.' }
+                $reader = [IO.StreamReader]::new($stream)
+                try { $body = $reader.ReadToEnd() } finally { $reader.Dispose() }
+                if ($body.Replace("`r`n","`n") -cne [IO.File]::ReadAllText($source).Replace("`r`n","`n")) {
+                    throw "Shell setup file mismatch $name."
                 }
             } elseif ($name -ceq 'Harten.Daybreak.Code.vsix') {
                 if ($entry.Length -gt 1MB) { throw 'Unexpected extension size.' }

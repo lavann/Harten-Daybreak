@@ -25,7 +25,7 @@ internal sealed partial class ShellHome
             windows.Add(new(key, screen.Device, screen.Area, pose.Bounds, pose.State, maximized));
         }
         // Explicit slots exclude the session picker and every modal surface.
-        foreach (string key in Keys.Concat(ExtraKeys.Where(k=>k!="sessions")))
+        foreach (string key in Keys.Concat(ExtraKeys.Where(k=>k is not ("sessions" or "apps"))))
         {
             if (Tool(key) is not { } tool || SessionTool(key, tool).Inspect() is not { } pose) continue;
             if (tool is FilesWindow browser)
@@ -46,7 +46,7 @@ internal sealed partial class ShellHome
         var snapshot = new ShellSession(windows.OrderByDescending(w => w.Key == _front).ToArray(), files)
         {
             Look = includeLook ? new(DesktopPreferences.Shell, _shellWorkspace)
-                { Pins=_pinned.ToArray(),Sidebar=AgentSidebarVisible } : null
+                { Pins=_pinned.Where(k=>k!="apps").ToArray(),Sidebar=AgentSidebarVisible } : null
         };
         return snapshot.Valid ? snapshot : null;
     }

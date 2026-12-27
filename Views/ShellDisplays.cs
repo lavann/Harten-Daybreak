@@ -18,6 +18,7 @@ internal sealed partial class ShellHome
     private readonly Dictionary<string, Companion> _companions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _displayScale = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<Window, (WorkspaceBounds Screen, double Scale)> _barScreens = [];
+    private readonly Dictionary<string, WorkspaceBounds> _maximised = [];
     private IReadOnlyList<WorkspaceScreen> _usable = [];
     private HwndSource? _displaySource;
     private DispatcherTimer? _displayTimer;
@@ -57,6 +58,8 @@ internal sealed partial class ShellHome
         _displaySource = null;
         foreach (var name in _companions.Keys.ToArray()) RetireDisplay(name);
         _barScreens.Clear();
+        _windowStrips.Clear();
+        _maximised.Clear();
     }
 
     private void RetireDisplay(string device)
@@ -67,6 +70,12 @@ internal sealed partial class ShellHome
         {
             pair.Reveal.Dispose();
             _barScreens.Remove(pair.Bar);
+            foreach (var (strip, name) in _windowStrips.ToArray())
+                if (StringComparer.OrdinalIgnoreCase.Equals(device, name))
+                {
+                    if (_hoverButton?.Parent == strip) HideHover();
+                    _windowStrips.Remove(strip);
+                }
             pair.Bar.Close();
             pair.Background.Close();
         }
@@ -131,6 +140,11 @@ internal sealed partial class ShellHome
             bool initial = _usable.Count == 0;
             if (_usable.SequenceEqual(areas)) return;
             _usable = areas;
+            if (_replacement)
+            {
+                RefreshWindowButtons(InstalledTargets());
+                FitMaximisedApps();
+            }
             if (initial) return;
             foreach (var tool in _tools.Values.ToArray()) FitTool(tool);
             RecoverDetachedApps();
@@ -141,6 +155,40 @@ internal sealed partial class ShellHome
             // supervisor restore Explorer before allowing the worker to close.
             Dispatcher.InvokeAsync(ReturnToExplorer);
         }
+    }
+
+    // There is no Explorer work area in the replacement. Keep the native
+    // maximised state and the app's saved restore rectangle. Never modify the
+    // system work area, resize borderless full-screen apps or continually
+    // fight a window which declines the requested rectangle.
+    private void FitMaximisedApps()
+    {
+        if (_closing || !_replacement || !ReplacementActive || _usable.Count == 0) return;
+        var remaining = new HashSet<string>(_maximised.Keys);
+        foreach (var row in InstalledWindows)
+        {
+            if (row.Info.State != "Maximized") continue;
+            string key = InstalledKey(row);
+            var display = _usable.FirstOrDefault(screen =>
+                StringComparer.OrdinalIgnoreCase.Equals(row.Info.Device, screen.Device));
+            if (display == null) continue;
+            var area = display.Area;
+            remaining.Remove(key);
+            if (_maximised.TryGetValue(key, out var previous) && previous == area) continue;
+            const int style = -16, required = 0x01000000 | 0x00C00000 | 0x00040000; // MAXIMIZE | CAPTION | THICKFRAME
+            if (!area.Valid || !IsInstalledTarget(row) || (GetWindowLongW(row.Handle, style) & required) != required)
+                continue;
+            nint old = SetThreadDpiAwarenessContext(-4);
+            if (old == 0) continue;
+            try
+            {
+                _maximised[key] = area;
+                SetWindowPos(row.Handle, 0, area.Left, area.Top, area.Width, area.Height,
+                    0x4214); // ASYNCWINDOWPOS | NOOWNERZORDER | NOACTIVATE | NOZORDER
+            }
+            finally { SetThreadDpiAwarenessContext(old); }
+        }
+        foreach (string stale in remaining) _maximised.Remove(stale);
     }
 
     internal void RefreshSecondaryWallpapers()
@@ -220,9 +268,12 @@ internal sealed partial class ShellHome
         DockPanel.SetDock(back, Dock.Right);
         frame.Children.Add(back);
         row.Children.Add(start);
+        if (_replacement)
+            row.Children.Add(Add(SwitchIcon("\uE7C4"), "Switch windows", 780, (_, _) => OpenSwitcher()));
         row.Children.Add(arrange);
         row.Children.Add(home);
         frame.Children.Add(row);
+        if (_replacement) frame.Children.Add(WindowStrip(device));
         return new Border { Background = Theme.Bar, Padding = new Thickness(10, 7, 10, 7), Child = frame,
             ContextMenu = PersonaliseMenu() };
     }
