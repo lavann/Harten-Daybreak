@@ -44,7 +44,7 @@ internal sealed class DesktopTaskbar : Window
     private readonly StackPanel _sensors = Row();
     private string? _active;
     private bool _released;
-    private nint _activatingFrom, _pressedFrom;
+    private nint _lastForeground, _activatingFrom, _pressedFrom;
 
     // Windows activates the bar before WPF raises Click. Only associate
     // the previous foreground with this particular left-button gesture.
@@ -53,7 +53,8 @@ internal sealed class DesktopTaskbar : Window
         get
         {
             nint current = WorkspaceWindows.Foreground;
-            return _pressedFrom != 0 && current == new WindowInteropHelper(this).Handle ? _pressedFrom : current;
+            return _pressedFrom != 0 && (current == 0 || current == new WindowInteropHelper(this).Handle)
+                ? _pressedFrom : current;
         }
     }
 
@@ -276,24 +277,34 @@ internal sealed class DesktopTaskbar : Window
     private nint TaskbarMouse(nint hwnd, int message, nint w, nint l, ref bool handled)
     {
         const int activate = 0x21, down = 0x201, up = 0x202, twice = 0x203;
-        if (message == activate)
+        // GetForegroundWindow can briefly return NULL while Windows
+        // deactivates another input queue, even in WM_MOUSEACTIVATE.
+        // Keep the last real foreground seen during hit testing as backup.
+        if (message == 0x84) // WM_NCHITTEST
         {
-            _activatingFrom = ((int)l >> 16) is down or twice ? WorkspaceWindows.Foreground : 0;
-            if (_keyboard.IsMouseOver)
+            nint current = WorkspaceWindows.Foreground;
+            if (current != 0) _lastForeground = current;
+        }
+        else if (message == activate)
+        {
+            _activatingFrom = WorkspaceWindows.Foreground;
+            if (_activatingFrom == 0) _activatingFrom = _lastForeground;
+            if (_keyboard.IsMouseOver || _items.IsMouseOver || FilesButton.IsMouseOver)
             {
                 handled = true;
-                return 3; // MA_NOACTIVATE keeps keyboard input in the current app.
+                return 3; // MA_NOACTIVATE. Leave foreground with the app until Click.
             }
         }
         else if (message is down or twice)
         {
-            _pressedFrom = _activatingFrom;
+            _pressedFrom = _activatingFrom != 0 ? _activatingFrom : WorkspaceWindows.Foreground;
             _activatingFrom = 0;
         }
-        else if (message is up or 0x215 or 0x1f && _pressedFrom != 0) // capture changed / cancel
+        else if (message is up or 0x215 or 0x1f or 0x204 or 0x207) // release, cancel or other button
         {
+            _activatingFrom = 0;
             // ButtonBase releases capture before invoking Click on this same message.
-            Dispatcher.InvokeAsync(() => _pressedFrom = 0);
+            if (_pressedFrom != 0) Dispatcher.InvokeAsync(() => _pressedFrom = 0);
         }
         return 0;
     }
@@ -363,6 +374,8 @@ internal sealed class DesktopTaskbar : Window
         bool shortcut, bool unavailable, TaskbarPinController? pins = null)
     {
         if (_released) return;
+        nint foreground = WorkspaceWindows.Foreground;
+        if (foreground != 0) _lastForeground = foreground;
         // Menus, pending icon reads and launch callbacks capture the old
         // controller. Retire those controls even if the new store has the
         // same keys, so a delayed click can't affect the previous workspace.

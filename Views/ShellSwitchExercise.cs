@@ -33,11 +33,19 @@ internal sealed partial class ShellHome
         Button? FindButton() => bar.Children.OfType<Button>().FirstOrDefault(button => (string)button.Tag == key);
         async Task Click(Button button, string step, Func<bool> before, Func<bool> after)
         {
-            if (!CommandBar.TaskbarProbe.ClickGuestButton(button, _taskbar, () =>
-                ReplacementActive && ReplacementTrayRunning && IsInstalledTarget(row) &&
-                (button == CalcButton || button == FindButton()) && before()))
-                throw new InvalidOperationException($"Replacement taskbar click blocked at {step}.");
-            await WaitFor(step, after);
+            bool clicked = false;
+            void Invoked(object sender, RoutedEventArgs args) => clicked = true;
+            button.Click += Invoked;
+            try
+            {
+                await WaitFor(step + " focus", before);
+                if (!CommandBar.TaskbarProbe.ClickGuestButton(button, _taskbar, () =>
+                    ReplacementActive && ReplacementTrayRunning && IsInstalledTarget(row) &&
+                    (button == CalcButton || button == FindButton()) && before()))
+                    throw new InvalidOperationException($"Replacement taskbar click blocked at {step}.");
+                await WaitFor(step, () => clicked && after());
+            }
+            finally { button.Click -= Invoked; }
         }
         bool previous = ShellShortcuts;
         bool opened = Tool("calc") == null;
@@ -65,13 +73,15 @@ internal sealed partial class ShellHome
                 }
                 finally { menu.IsOpen = false; }
             }
-            OpenTool("calc");
-            bool CalculatorActive() => Tool("calc") is { IsVisible: true, IsActive: true };
+            bool CalculatorActive() => Tool("calc") is { IsVisible: true, IsActive: true } calculator &&
+                new System.Windows.Interop.WindowInteropHelper(calculator).Handle == WorkspaceWindows.Foreground;
             bool CalculatorMinimised() => Tool("calc") is { IsVisible: false, WindowState: WindowState.Minimized };
             bool CharacterMapActive() => WorkspaceWindows.Foreground == row.Handle && !IsIconic(row.Handle);
-            bool CharacterMapMinimised() => IsIconic(row.Handle);
-            await WaitFor("calculator activation", CalculatorActive);
+            bool CharacterMapMinimised() => IsIconic(row.Handle) && WorkspaceWindows.Foreground != row.Handle;
             var native = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
+            // A background process cannot reliably claim foreground by calling
+            // Activate. Start the test with the user's actual calculator click.
+            await Click(CalcButton, "calculator launch", () => Tool("calc") == null, CalculatorActive);
             await Click(native, "taskbar activation", CalculatorActive, CharacterMapActive);
             await Click(native, "taskbar minimise", CharacterMapActive, CharacterMapMinimised);
             await Click(native, "taskbar restore", CharacterMapMinimised, CharacterMapActive);

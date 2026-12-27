@@ -191,6 +191,7 @@ internal sealed partial class CommandBar
                 await Wait("external selection", () => _cycle?.Target.Handle == window.Handle);
                 await Key(alt, false);
                 await Wait("external activation", () => _cycle == null && WorkspaceWindows.Foreground == window.Handle);
+                await Task.Delay(350);
 
                 // A routed Click alone skips Windows' mouse activation. Send
                 // real clicks only over this guest's own live Notepad button.
@@ -217,8 +218,16 @@ internal sealed partial class CommandBar
                     await Wait(minimised ? "taskbar Restore button" : "taskbar Minimise button",
                         () => Target(minimised) is { } b && TaskbarProbe.Reachable(b, bar));
                     var button = Target(minimised) ?? throw new InvalidOperationException("Taskbar target changed.");
-                    if (!TaskbarProbe.ClickGuestButton(button, bar, () => Target(minimised) == button))
-                        throw new InvalidOperationException("The guest taskbar did not receive a click.");
+                    bool clicked = false;
+                    void Invoked(object sender, RoutedEventArgs args) => clicked = true;
+                    button.Click += Invoked;
+                    try
+                    {
+                        if (!TaskbarProbe.ClickGuestButton(button, bar, () => Target(minimised) == button))
+                            throw new InvalidOperationException("The guest taskbar did not receive a click.");
+                        await Wait("taskbar click delivery", () => clicked);
+                    }
+                    finally { button.Click -= Invoked; }
                 }
                 await Click(false);
                 await Wait("taskbar click minimises the active window", () => Current(true) && !_activating && !_capturing);
