@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 3.1.0
+## Shipped through 3.1.1
 
 | Version | What changed |
 | --- | --- |
@@ -67,6 +67,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.0.0 | [Opt-in Explorer replacement](docs/replacement.md) for a VM account with installed apps, window management, independent tray, supervised recovery and a Windows 11 release check. |
 | 3.0.1 | Taskbar clicks minimise the active app and restore its window on the next click. |
 | 3.1.0 | [Daily briefing](README.md#daily-briefing) shows overnight progress, decisions, errors and reports with links back to the work. |
+| 3.1.1 | [Arrange taskbar apps](README.md#organise-taskbar-apps) by dragging, using the context menu or pressing Ctrl+Shift+Left or Right. |
 
 ## Where we’re heading
 

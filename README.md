@@ -162,9 +162,17 @@ Right-click the sidebar or empty space on the primary taskbar for **Use Daybreak
 
 ### Pin to taskbar
 
-With application switching enabled, **right-click a running app → Pin to taskbar**. This also works on a row in **Open windows** while the Daybreak taskbar is on. Use **Shift+F10** on a focused app for the same menu. Pins stay at the front after the app closes or Daybreak restarts. A click switches to an open instance, offers a choice of windows or reopens the app. Right-click again for **Unpin from taskbar**. Start favourites are separate.
+With application switching enabled, **right-click a running app → Pin to taskbar**. This also works on a row in **Open windows** while the Daybreak taskbar is on. Use **Shift+F10** on a focused app for the same menu. Pins stay on the bar after the app closes or Daybreak restarts. A click switches to an open instance, minimises the active window, offers a choice of windows or reopens the app. Right-click again for **Unpin from taskbar**. Start favourites are separate.
 
 Daybreak stores up to 40 pins in `%LOCALAPPDATA%\Harten\Daybreak\taskbar-pins.json`. It saves app names and identifiers, including distinct Chrome profile identities when available. For an app outside the Windows catalogue, it can save a local executable path and file hash. A changed executable needs a fresh pin. Pins never replay a command line or capture open documents. Unverifiable targets are declined.
+
+### Organise taskbar apps
+
+Hold the left mouse button on an app icon, drag along the bar and release at the highlighted insertion line. Hover near either end of a crowded row to scroll. Press **Esc** or drop outside the app row to cancel. For a single step, right-click the icon and choose **Move left** or **Move right**, or focus it and press **Ctrl+Shift+Left** or **Ctrl+Shift+Right**. Start and the system controls stay fixed.
+
+In Command Centre, a group moves as one button. Pinned and running apps can sit beside each other in any order. Unpinned positions last while the app is running in the current layout. Pin an app to keep its place among your pins after restarting. Displays share the order and each shows its own running apps. Workspaces with separate pins save their own order.
+
+In Daybreak Shell, drag built-in tools and running windows in the same row. Save a session with **Shell appearance** to keep the order of pinned built-in tools. Installed application pins and their positions last for the current shell session.
 
 ### Daybreak shortcuts and previews
 
@@ -294,7 +302,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.1.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.1.1-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.

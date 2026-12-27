@@ -43,10 +43,13 @@
        <Grid.ColumnDefinitions>
         <ColumnDefinition Width="18"/>
         <ColumnDefinition Width="*"/>
+        <ColumnDefinition Width="Auto"/>
        </Grid.ColumnDefinitions>
        <ContentPresenter ContentSource="Icon" HorizontalAlignment="Center" VerticalAlignment="Center"/>
        <ContentPresenter ContentSource="Header" Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
                          RecognizesAccessKey="True"/>
+       <TextBlock Grid.Column="2" Text="{TemplateBinding InputGestureText}" Margin="9,0,0,0"
+                  FontSize="12" Foreground="{DynamicResource DbMuted}" VerticalAlignment="Center"/>
       </Grid>
      </Border>
      <ControlTemplate.Triggers>

@@ -14,7 +14,6 @@ internal sealed partial class ShellHome
 {
     private readonly List<string> _pinned = new(Keys);
     private readonly Dictionary<string,Button> _extraTools = new();
-    private readonly StackPanel _overflowTools = new() { Orientation=Orientation.Horizontal };
     private readonly DispatcherTimer _hoverTimer = new(DispatcherPriority.Background);
     private ShellSwitchView? _hover;
     private Button? _hoverButton;
@@ -23,8 +22,7 @@ internal sealed partial class ShellHome
     internal event Action? PinsChanged;
     internal bool IsPinned(string key) => _pinned.Contains(key);
     private bool SwitchBarBusy => _hover!=null || _switchView!=null ||
-        DockRow.Children.OfType<Button>().Any(b=>b.ContextMenu?.IsOpen==true) ||
-        _extraTools.Values.Any(b=>b.ContextMenu?.IsOpen==true) ||
+        _reorders.Values.Any(reorder=>reorder.Busy) ||
         _windowStrips.Keys.Any(strip=>strip.Children.OfType<Button>().Any(button=>button.ContextMenu?.IsOpen==true));
 
     private void InitSwitcher()
@@ -38,14 +36,13 @@ internal sealed partial class ShellHome
         AutomationProperties.SetAcceleratorKey(_switchButton,"Ctrl+Shift+Tab");
         _switchButton.Click += (_,_) => OpenSwitcher();
         DockRow.Children.Insert(DockRow.Children.IndexOf(ArrangeButton),_switchButton);
-        DockRow.Children.Insert(DockRow.Children.IndexOf(_switchButton),_overflowTools);
+        WireStrip(AppDockItems, AppDockScroll, null);
         if (_replacement)
         {
             Activated += LowerDesktop;
             HomeButton.ToolTip = "Minimise all tools and apps";
             AutomationProperties.SetName(HomeButton, "Minimise all tools and apps");
             SwitchHint.Text = "Ctrl+Tab in Daybreak switches tools and apps";
-            ((DockPanel)DockFrame.Child).Children.Add(WindowStrip(null));
         }
         foreach(var button in new[]{NoteButton,CalcButton,MonitorButton,FilesButton})
         {
@@ -94,17 +91,15 @@ internal sealed partial class ShellHome
             button.Visibility=IsPinned((string)button.Tag) || Tool((string)button.Tag)!=null ? Visibility.Visible:Visibility.Collapsed;
         foreach (var (key,app) in _appButtons)
             app.Dock.Visibility=IsPinned(key) || _apps?.State(key)!=TrialAppState.Closed ? Visibility.Visible : Visibility.Collapsed;
-        // Keep the main dock keyboard order stable. Extra tools are pinned to
-        // the right of the fixed slots, with running tools behind them.
+        // New tools join the same strip as running apps and existing pins.
         string[] show=_pinned.Concat(_tools.Keys).Where(k=>ExtraKeys.Contains(k)).Distinct().ToArray();
         foreach (var old in _extraTools.Keys.Except(show).ToArray())
         {
             var b=_extraTools[old];
             if (_hoverButton==b) HideHover();
-            _overflowTools.Children.Remove(b);
+            AppDockItems.Children.Remove(b);
             _extraTools.Remove(old);
         }
-        int order=0;
         foreach (string key in show)
         {
             if (!_extraTools.TryGetValue(key,out var button))
@@ -122,13 +117,8 @@ internal sealed partial class ShellHome
                 WireSwitchButton(button,key,ToolName(key));
                 button.Click += DockClick;
                 _extraTools.Add(key,button);
+                AppDockItems.Children.Add(button);
             }
-            if (_overflowTools.Children.IndexOf(button)!=order)
-            {
-                _overflowTools.Children.Remove(button);
-                _overflowTools.Children.Insert(order,button);
-            }
-            order++;
             var marker=(Border)((Grid)button.Content).Children[1];
             var tool=Tool(key);
             bool active=DockToolActive(key,tool);
@@ -140,6 +130,7 @@ internal sealed partial class ShellHome
             AutomationProperties.SetName(button,(string)button.ToolTip);
         }
         if (_hover?.Target is { } hovered && !StillHere(hovered)) HideHover();
+        SyncDockOrder();
         AdaptDock(Home.ActualWidth>0 ? Home.ActualWidth : Width);
     }
 
@@ -148,13 +139,9 @@ internal sealed partial class ShellHome
     private double FitShellButtons(double width)
     {
         if (_switchButton==null) return 0;
-        int available=(int)Math.Max(0,Math.Floor((width-640)/42));
-        int index=0;
-        foreach (Button child in _overflowTools.Children)
-            child.Visibility=index++<available ? Visibility.Visible:Visibility.Collapsed;
         bool show=width>=540 || _appButtons.Count<3;
         _switchButton.Visibility=show ? Visibility.Visible:Visibility.Collapsed;
-        return (show ? 40:0) + 42*Math.Min(index,available);
+        return (show ? 40:0) + Math.Min(_extraTools.Count*42,Math.Max(0,width-520));
     }
 
     private bool DockToolActive(string key, Window? tool) =>
@@ -192,6 +179,7 @@ internal sealed partial class ShellHome
         menu.Items.Add(new Separator());
         if (installed) AddWindowPinChoice(menu, key);
         else menu.Items.Add(pin);
+        AddMoveChoices(button,menu);
         menu.Items.Add(windows);
         ShellTarget? selected=null;
         bool pinned=false;
@@ -218,10 +206,11 @@ internal sealed partial class ShellHome
         pin.Click += (_,_)=>{ if (pinned==IsPinned(key)) TogglePin(key); };
         windows.Click += (_,_)=>Dispatcher.InvokeAsync(OpenSwitcher);
         button.ContextMenu=menu;
-        AutomationProperties.SetHelpText(button,"Right-click or press Shift+F10 for window actions and available pins.");
+        AutomationProperties.SetHelpText(button,"Drag or use Ctrl+Shift+Left/Right to reorder. Right-click or press Shift+F10 for window actions.");
         button.MouseEnter += (_,_) =>
         {
-            if (_closing || !PreviewsAllowed || _switchView!=null || !button.IsEnabled || menu.IsOpen) return;
+            if (_closing || !PreviewsAllowed || _switchView!=null || !button.IsEnabled || menu.IsOpen ||
+                Mouse.LeftButton==MouseButtonState.Pressed) return;
             if (_hoverButton==button && _hover!=null) { _hoverTimer.Stop(); return; }
             HideHover();
             if (!installed && Tool(key)==null && !_appButtons.ContainsKey(key)) return;

@@ -59,7 +59,7 @@ internal sealed partial class ShellHome
             int index = Keys.Length + _appButtons.Count + 1;
             _appButtons.Add(app.Key, AddApp(app, index));
         }
-        AppDockItems.Visibility = AppMenuItems.Visibility = _appButtons.Count > 0
+        AppMenuItems.Visibility = _appButtons.Count > 0
             ? Visibility.Visible : Visibility.Collapsed;
         ArrangeButton.TabIndex = Keys.Length + _appButtons.Count + 1;
         HomeButton.TabIndex = ArrangeButton.TabIndex + 1;

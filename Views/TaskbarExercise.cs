@@ -62,7 +62,6 @@ internal sealed partial class CommandBar
             bar.AttachTray(feed, value => feed.Quiet = value);
             bar.Start([]);
             await Settle("reserve right and bottom", () => TaskbarProbe.Placed(bar, before, true));
-            bar.ExercisePins();
             stage = "Codex sidebar";
             const string selected = "00000000-0000-4000-8000-000000000104";
             var example = profile with { PulseThreads = [selected] };
@@ -147,6 +146,10 @@ internal sealed partial class CommandBar
             stage = "restore taskbar";
             bar.Update(profile, snapshot, [], DateTime.Now);
             await Settle(stage, () => bar._taskbar != previous && TaskbarProbe.Placed(bar, before, true));
+            // Input and persistence have their own checks outside the timed
+            // work-area reservation tests.
+            stage = "pin and reorder apps";
+            await bar.ExercisePins();
             stage = "arrange windows";
             await ArrangeExercise.Desktop(bar);
             stage = "app previews";
@@ -256,6 +259,52 @@ internal sealed partial class CommandBar
             var point = button.PointToScreen(centre);
             return SetTestCursor((int)point.X, (int)point.Y) && Safe() && button.PointToScreen(centre) == point &&
                 SendTestInput(2, [new() { MouseFlags = 2 }, new() { MouseFlags = 4 }], Marshal.SizeOf<TestKey>()) == 2;
+        }
+
+        internal static async Task DragGuestButtonAsync(Button source, Button target, Window bar,
+            Func<bool> stillValid, Action? beforeRelease = null)
+        {
+            static bool Guest() => ShellTrial.Hosted && TrialDesktop.ConsoleAvailable();
+            if (!Guest() || !bar.Dispatcher.CheckAccess() || source == target)
+                throw new InvalidOperationException("Expected two buttons on a hosted taskbar.");
+            nint hwnd = new WindowInteropHelper(bar).Handle;
+            bool Safe() => Guest() && bar.IsVisible && Window.GetWindow(source) == bar &&
+                Window.GetWindow(target) == bar && TestOwner(hwnd, out int pid) != 0 &&
+                pid == Environment.ProcessId && stillValid();
+            static Point At(Button b, double fraction) =>
+                b.PointToScreen(new Point(b.ActualWidth * fraction, b.ActualHeight / 2));
+            static bool Mouse(uint flags) =>
+                SendTestInput(1, [new() { MouseFlags = flags }], Marshal.SizeOf<TestKey>()) == 1;
+            void Move(Point point)
+            {
+                var pixel = new Pixel((int)point.X, (int)point.Y);
+                if (!Safe() || GetAncestor(WindowFromPoint(pixel), 2) != hwnd || !SetTestCursor(pixel.X, pixel.Y))
+                    throw new InvalidOperationException("The taskbar drag left its guest surface.");
+            }
+            if (!Safe() || !Reachable(source, bar) || !Reachable(target, bar))
+                throw new InvalidOperationException("Guest drag buttons are not reachable.");
+            var start = At(source, .5);
+            var end = At(target, At(target, .5).X > start.X ? .75 : .25);
+            Move(start);
+            await Task.Delay(50);
+            if (!Safe() || !Reachable(source, bar) || At(source, .5) != start || !Mouse(2))
+                throw new InvalidOperationException("Could not press the guest app button.");
+            try
+            {
+                // Pump input on each move so WPF observes a held drag, not a click.
+                await Task.Delay(50);
+                Move(start + (end - start) * .45);
+                await Task.Delay(50);
+                Move(end);
+                await Task.Delay(65);
+                if (!Safe()) throw new InvalidOperationException("Guest buttons changed before drop.");
+                beforeRelease?.Invoke();
+            }
+            finally
+            {
+                if (!Guest() || !Mouse(4)) throw new InvalidOperationException("Could not release the guest drag.");
+            }
+            await Task.Delay(80);
         }
 
         [DllImport("user32.dll", ExactSpelling = true)]

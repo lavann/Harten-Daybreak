@@ -47,6 +47,10 @@ internal sealed class TaskbarPins
     internal const string FileName = "taskbar-pins.json";
     private readonly string _file;
     private readonly bool _readOnly;
+    // Only pins persist. Unpinned groups hold a slot until their last window
+    // disappears from the combined scan, even when it moves to another display.
+    private readonly HashSet<string> _running = new(StringComparer.Ordinal);
+    private List<string> _order = [];
     internal IReadOnlyList<TaskbarPin> Items { get; private set; } = [];
 
     internal TaskbarPins(string folder)
@@ -65,6 +69,7 @@ internal sealed class TaskbarPins
                 pins.Select(item => item.Key).Distinct(StringComparer.Ordinal).Count() != pins.Length)
                 throw new InvalidDataException();
             Items = pins;
+            _order.AddRange(pins.Select(pin => pin.Key));
         }
         catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException or
             JsonException or System.Security.SecurityException)
@@ -82,16 +87,80 @@ internal sealed class TaskbarPins
             var original = new TaskbarPins(defaults);
             if (original._readOnly || !pins.Save(original.Items.ToArray(), createOnly: true))
                 throw new InvalidDataException();
+            pins._order.AddRange(pins.Items.Select(pin => pin.Key));
         }
         return pins;
     }
 
     internal TaskbarPin? Find(string key) => Items.FirstOrDefault(p => p.Key == key);
 
-    internal bool Add(TaskbarPin pin) => pin.Valid && Items.Count < Limit && Find(pin.Key) == null &&
-        Save(Items.Append(pin).ToArray());
+    internal bool Add(TaskbarPin pin)
+    {
+        if (!pin.Valid || Items.Count >= Limit || Find(pin.Key) != null) return false;
+        var order = new List<string>(_order);
+        if (!order.Contains(pin.Key)) order.Add(pin.Key);
+        return Commit(order, Items.Append(pin));
+    }
 
-    internal bool Remove(TaskbarPin pin) => Items.Contains(pin) && Save(Items.Where(p => p != pin).ToArray());
+    internal bool Remove(TaskbarPin pin)
+    {
+        if (!Items.Contains(pin)) return false;
+        var order = new List<string>(_order);
+        if (!_running.Contains(pin.Key)) order.Remove(pin.Key);
+        return Commit(order, Items.Where(p => p != pin));
+    }
+
+    // Refresh the global order once. Local projections must never evict
+    // another monitor's running apps or change their relative order.
+    internal void Reconcile(IEnumerable<string> runningKeys)
+    {
+        var live = runningKeys.ToArray();
+        _running.IntersectWith(live);
+        _order.RemoveAll(key => !_running.Contains(key) && Find(key) == null);
+        Include(live);
+    }
+
+    private void Include(IEnumerable<string> runningKeys)
+    {
+        foreach (string key in runningKeys)
+            if (!string.IsNullOrWhiteSpace(key) && _running.Add(key) && Find(key) == null)
+                _order.Add(key);
+    }
+
+    internal IEnumerable<string> Arrange(IReadOnlyList<SwitchGroup> local)
+    {
+        Include(local.Select(g => g.Key));
+        var visible = Order(Items, local).ToHashSet(StringComparer.Ordinal);
+        return _order.Where(visible.Contains).ToArray();
+    }
+
+    internal static string[]? MoveKey(IEnumerable<string> keys, string source, string target, bool after)
+    {
+        var order = keys.ToList();
+        if (order.Any(string.IsNullOrWhiteSpace) || order.Distinct(StringComparer.Ordinal).Count() != order.Count ||
+            !order.Contains(source) || !order.Contains(target)) return null;
+        if (source != target)
+        {
+            order.Remove(source);
+            order.Insert(order.IndexOf(target) + (after ? 1 : 0), source);
+        }
+        return order.ToArray();
+    }
+
+    internal bool Move(string source, string target, bool after)
+    {
+        var next = MoveKey(_order, source, target, after);
+        return next != null && (_order.SequenceEqual(next) || Commit(next.ToList(), Items));
+    }
+
+    private bool Commit(List<string> order, IEnumerable<TaskbarPin> pins)
+    {
+        var byKey = pins.ToDictionary(pin => pin.Key, StringComparer.Ordinal);
+        var next = order.Where(byKey.ContainsKey).Select(key => byKey[key]).ToArray();
+        if (next.Length != byKey.Count || (!Items.SequenceEqual(next) && !Save(next))) return false;
+        _order = order;
+        return true;
+    }
 
     private bool Save(TaskbarPin[] next, bool createOnly = false)
     {

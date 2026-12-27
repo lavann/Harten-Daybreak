@@ -74,6 +74,7 @@ internal sealed partial class ShellHome
                 if (StringComparer.OrdinalIgnoreCase.Equals(device, name))
                 {
                     if (_hoverButton?.Parent == strip) HideHover();
+                    if (_reorders.Remove(strip,out var order)) order.Dispose();
                     _windowStrips.Remove(strip);
                 }
             pair.Bar.Close();

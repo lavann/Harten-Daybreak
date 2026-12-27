@@ -24,6 +24,7 @@ internal sealed class DesktopTaskbar : Window
     private TaskbarStyle _style;
     private bool _startVisible;
     private readonly WindowPreviewHover _previews;
+    private readonly TaskbarReorder _reorder;
     private readonly Dictionary<string, RunningApps.AppButton> _buttons = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Button> _launchers = new(StringComparer.Ordinal);
     private TaskbarPinController? _buttonOwner;
@@ -99,6 +100,7 @@ internal sealed class DesktopTaskbar : Window
     internal DesktopTaskbar(string? device)
     {
         _previews = new WindowPreviewHover(this);
+        _reorder = new TaskbarReorder(_items,b => b.CommandParameter as string,MoveApp,HidePreview,_scroll);
         Device = device;
         Title = "Taskbar · Harten Daybreak";
         WindowStyle = WindowStyle.None;
@@ -223,10 +225,10 @@ internal sealed class DesktopTaskbar : Window
         _shell.PlacementChanged += () => PlacementChanged?.Invoke();
         _shell.VisualPositionChanged += () => VisualPositionChanged?.Invoke();
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(TaskbarMouse);
-        _reveal = new TaskbarReveal(this, () => _startVisible || _previews.Open ||
+        _reveal = new TaskbarReveal(this, () => _startVisible || _previews.Open || _reorder.Busy ||
             HoldOpen?.Invoke() == true || ContextMenu?.IsOpen == true ||
             _items.Children.OfType<Button>().Any(b => b.ContextMenu?.IsOpen == true), ShowBar);
-        Closed += (_, _) => { _reveal.Dispose(); _shell.Dispose(); };
+        Closed += (_, _) => { _reorder.Dispose(); _reveal.Dispose(); _shell.Dispose(); };
         ApplyTaskbarStyle();
     }
 
@@ -235,6 +237,7 @@ internal sealed class DesktopTaskbar : Window
         var p = DesktopPreferences.Current;
         var style = new TaskbarStyle(p.BarTop, p.BarSize, p.BarAutoHide);
         if (_released || _style == style) return;
+        _reorder.Cancel();
         _style = style;
         HidePreview();
         double scale = style.Height(false) / (double)HeightDip;
@@ -327,6 +330,7 @@ internal sealed class DesktopTaskbar : Window
     {
         if (_released) return;
         _released = true;
+        _reorder.Dispose();
         _reveal.Dispose();
         HidePreview();
         if (ContextMenu != null) ContextMenu.IsOpen = false;
@@ -370,6 +374,12 @@ internal sealed class DesktopTaskbar : Window
         Describe(_bell, $"Notifications · {count} unread");
     }
 
+    private bool MoveApp(string source,string target,bool after)
+    {
+        if (_released || !IsEnabled || !Reserved || _buttonOwner==null) return false;
+        return _buttonOwner.Move(source,target,after);
+    }
+
     internal void UpdateApps(bool enabled, IReadOnlyList<SwitchGroup> groups, Func<LiveWindow, ImageSource?> icon,
         bool shortcut, bool unavailable, TaskbarPinController? pins = null)
     {
@@ -381,6 +391,7 @@ internal sealed class DesktopTaskbar : Window
         // same keys, so a delayed click can't affect the previous workspace.
         if (!ReferenceEquals(_buttonOwner, pins))
         {
+            _reorder.Cancel();
             foreach (string key in _buttons.Keys.ToArray()) Retire(key);
             foreach (var button in _launchers.Values)
             {
@@ -410,7 +421,8 @@ internal sealed class DesktopTaskbar : Window
         }
         string? active = null;
         int i = 0;
-        foreach (string key in TaskbarPins.Order(pinned, groups))
+        var order = enabled && pins != null ? pins.Store.Arrange(groups) : TaskbarPins.Order(pinned, groups);
+        foreach (string key in order)
         {
             var pin = pins?.Store.Find(key);
             if (!local.TryGetValue(key, out var group))
@@ -427,7 +439,8 @@ internal sealed class DesktopTaskbar : Window
             {
                 button = new RunningApps.AppButton(g => Selected?.Invoke(g));
                 button.Control.Margin = new Thickness(1, 0, 1, 0);
-                pins?.Attach(button.Control, key, group.Windows[0], image);
+                button.Control.CommandParameter = key;
+                pins?.Attach(button.Control, key, group.Windows[0], image, _reorder);
                 _previews.Watch(key, button.Control);
                 _buttons.Add(key, button);
             }
@@ -437,7 +450,7 @@ internal sealed class DesktopTaskbar : Window
             if (group.Active) active = group.Key;
         }
         ArrangeLane();
-        if (active != null && _active != active && !IsMouseOver && !IsKeyboardFocusWithin)
+        if (active != null && _active != active && !_reorder.Busy && !IsMouseOver && !IsKeyboardFocusWithin)
             _buttons[active].Control.BringIntoView();
         _active = active;
         _previews.Update(groups);
@@ -476,7 +489,8 @@ internal sealed class DesktopTaskbar : Window
         button.Padding = new Thickness(0);
         button.Margin = new Thickness(1, 0, 1, 0);
         button.Click += (_, _) => pins.Open(button, pin);
-        pins.Attach(button, pin.Key, null, null);
+        button.CommandParameter = pin.Key;
+        pins.Attach(button, pin.Key, null, null, _reorder);
         pins.SetIcon(button, pin, icon, fallback);
         ShowPin(button, true);
         return button;

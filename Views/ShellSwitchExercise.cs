@@ -56,6 +56,15 @@ internal sealed partial class ShellHome
             _primaryReveal?.Reveal();
             await WaitFor("taskbar hit testing", () => FindButton() is { } button &&
                 CommandBar.TaskbarProbe.Reachable(button, _taskbar));
+            var native = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
+            bool Reordered() => bar.Children.IndexOf(native)+1==bar.Children.IndexOf(CalcButton);
+            if (bar.Children.IndexOf(native)<=bar.Children.IndexOf(CalcButton))
+                throw new InvalidOperationException("Unexpected initial shell order.");
+            await CommandBar.TaskbarProbe.DragGuestButtonAsync(native, CalcButton, _taskbar, () =>
+                ReplacementActive && ReplacementTrayRunning && IsInstalledTarget(row) && FindButton()==native);
+            RefreshWindowButtons(InstalledTargets());
+            if (!Reordered() || IsIconic(row.Handle) || Tool("calc")!=null)
+                throw new InvalidOperationException("Dragging an app did not preserve its visible window and new position.");
             foreach (bool pin in new[] { true, false })
             {
                 var button = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
@@ -67,7 +76,7 @@ internal sealed partial class ShellHome
                     var choice = menu.Items.OfType<MenuItem>().Single(item => item.Tag as string == "pin");
                     await WaitFor("window pin context menu", () => choice.IsVisible && choice.IsEnabled);
                     choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
-                    if (_installedPins.Contains("system:charmap") != pin || FindButton() != button ||
+                    if (_installedPins.Contains("system:charmap") != pin || FindButton() != button || !Reordered() ||
                         _windowPins.TryGetValue("system:charmap", out var entry) && entry.Launcher.Parent != null)
                         throw new InvalidOperationException("The running app and its taskbar pin diverged.");
                 }
@@ -78,7 +87,6 @@ internal sealed partial class ShellHome
             bool CalculatorMinimised() => Tool("calc") is { IsVisible: false, WindowState: WindowState.Minimized };
             bool CharacterMapActive() => WorkspaceWindows.Foreground == row.Handle && !IsIconic(row.Handle);
             bool CharacterMapMinimised() => IsIconic(row.Handle) && WorkspaceWindows.Foreground != row.Handle;
-            var native = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
             // A background process cannot reliably claim foreground by calling
             // Activate. Start the test with the user's actual calculator click.
             await Click(CalcButton, "calculator launch", () => Tool("calc") == null, CalculatorActive);

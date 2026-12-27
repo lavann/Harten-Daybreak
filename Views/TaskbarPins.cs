@@ -26,7 +26,14 @@ internal sealed partial class TaskbarPinController(
     private readonly Dictionary<string, ImageSource> _icons = new();
     private readonly HashSet<string> _busy = [];
 
-    internal void Attach(Button button, string key, LiveWindow? window, ImageSource? image)
+    internal bool Move(string source,string target,bool after)
+    {
+        if (!Store.Move(source,target,after)) { SaveError(); return false; }
+        refresh();
+        return true;
+    }
+
+    internal void Attach(Button button, string key, LiveWindow? window, ImageSource? image, TaskbarReorder? reorder=null)
     {
         // Keep the exact command the user saw while a popup is open. A
         // delayed click must never toggle a replacement pin.
@@ -46,6 +53,18 @@ internal sealed partial class TaskbarPinController(
         {
             Present();
             PopulateJumpList(menu, button, key, window, selected);
+            if (reorder==null) return;
+            int index=1;
+            void AddMove(string name,string glyph,int delta)
+            {
+                if (!reorder.CanMove(button,delta)) return;
+                var choice=Entry(name,glyph);
+                choice.InputGestureText=delta<0 ? "Ctrl+Shift+Left" : "Ctrl+Shift+Right";
+                choice.Click+=(_,_)=>reorder.Move(button,delta);
+                menu.Items.Insert(index++,choice);
+            }
+            AddMove("Move left","\uE72B",-1);
+            AddMove("Move right","\uE72A",1);
         };
         menu.Closed += (_, _) => ClearJumpList(menu);
         item.Click += async (_, _) =>
@@ -82,7 +101,9 @@ internal sealed partial class TaskbarPinController(
         };
         menu.Items.Add(item);
         button.ContextMenu = menu;
-        AutomationProperties.SetHelpText(button, "Right-click or press Shift+F10 to pin or unpin this app and see available actions.");
+        AutomationProperties.SetHelpText(button, reorder==null ?
+            "Right-click or press Shift+F10 to pin or unpin this app and see available actions." :
+            "Drag or use Ctrl+Shift+Left or Right to reorder. Right-click or press Shift+F10 for more actions.");
     }
 
     private static TextBlock PinGlyph(bool pinned) => new()

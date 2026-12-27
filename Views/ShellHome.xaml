@@ -185,7 +185,18 @@
         </StackPanel>
        </Button>
       </StackPanel>
-      <StackPanel Name="DockRow" Orientation="Horizontal" HorizontalAlignment="Left">
+      <StackPanel Name="DockRow" Orientation="Horizontal" DockPanel.Dock="Right">
+     <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
+     <Button Name="ArrangeButton" Style="{StaticResource DockAction}" Click="ArrangeClick" TabIndex="5"
+             ToolTip="Arrange windows (Ctrl+Shift+A)" AutomationProperties.Name="Arrange windows" AutomationProperties.AcceleratorKey="Ctrl+Shift+A">
+      <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarCool}" Data="M3,4 H21 V20 H3 Z M11,4 V20 M11,12 H21"/>
+     </Button>
+     <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="6"
+             ToolTip="Minimise all Daybreak tools" AutomationProperties.Name="Minimise all Daybreak tools">
+      <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarInk}" Data="M2,18 V5 Q2,3 4,3 H20 Q22,3 22,5 V18 Z M8,22 H16 M8,9 L12,13 16,9"/>
+     </Button>
+      </StackPanel>
+      <StackPanel Name="DockStart" Orientation="Horizontal" DockPanel.Dock="Left">
      <Button x:Name="StartButton" Style="{StaticResource DockAction}" TabIndex="0" Click="StartClick"
              ToolTip="Open Start (Ctrl+Space)" AutomationProperties.Name="Start" AutomationProperties.AcceleratorKey="Ctrl+Space">
       <StackPanel Orientation="Horizontal">
@@ -194,6 +205,10 @@
       </StackPanel>
      </Button>
      <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
+      </StackPanel>
+      <ScrollViewer Name="AppDockScroll" CanContentScroll="False" Focusable="False" HorizontalScrollBarVisibility="Hidden"
+                    VerticalScrollBarVisibility="Disabled" PanningMode="HorizontalOnly" AutomationProperties.Name="Taskbar applications">
+       <StackPanel x:Name="AppDockItems" Orientation="Horizontal" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
      <Button x:Name="NoteButton" Tag="note" Style="{StaticResource DockAction}" Click="DockClick" TabIndex="1">
       <Grid>
        <StackPanel Orientation="Horizontal">
@@ -232,19 +247,8 @@
        <Border Name="FilesMark" Style="{StaticResource BarMark}"/>
       </Grid>
      </Button>
-     <StackPanel x:Name="AppDockItems" Orientation="Horizontal" Visibility="Collapsed">
-      <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
-     </StackPanel>
-     <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
-     <Button Name="ArrangeButton" Style="{StaticResource DockAction}" Click="ArrangeClick" TabIndex="5"
-             ToolTip="Arrange windows (Ctrl+Shift+A)" AutomationProperties.Name="Arrange windows" AutomationProperties.AcceleratorKey="Ctrl+Shift+A">
-      <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarCool}" Data="M3,4 H21 V20 H3 Z M11,4 V20 M11,12 H21"/>
-     </Button>
-     <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="6"
-             ToolTip="Minimise all Daybreak tools" AutomationProperties.Name="Minimise all Daybreak tools">
-      <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarInk}" Data="M2,18 V5 Q2,3 4,3 H20 Q22,3 22,5 V18 Z M8,22 H16 M8,9 L12,13 16,9"/>
-     </Button>
-      </StackPanel>
+       </StackPanel>
+      </ScrollViewer>
      </DockPanel>
     </Border>
    </Border>

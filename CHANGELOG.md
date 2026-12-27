@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.1.1 - 2026-12-27
+
+### Added
+
+- Drag an app left or right on the Daybreak taskbar. Drop it at the highlighted line, or press **Esc** to cancel. You can also right-click an app to move it or use **Ctrl+Shift+Left/Right** while its button has focus.
+- Mix pinned and running apps in any order. Command Centre saves the relative order of pins across restarts, including separate workspace layouts. Moving an unpinned app never pins it.
+- In the independent shell, arrange built-in tools and native app buttons together. Saved shell looks retain the order of built-in pins. Installed app pins remain session-only.
+
+[Taskbar guide](https://github.com/lavann/Harten-Daybreak/blob/v3.1.1/README.md#organise-taskbar-apps) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v3.1.1)
+
 ## 3.1.0 - 2026-12-27
 
 ### Added

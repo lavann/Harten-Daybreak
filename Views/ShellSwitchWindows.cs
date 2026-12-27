@@ -15,29 +15,20 @@ internal sealed partial class ShellHome
     private readonly Dictionary<StackPanel, string?> _windowStrips = [];
     private const double WindowButtonWidth = 44;
 
-    private Canvas WindowStrip(string? device)
+    private ScrollViewer WindowStrip(string device)
     {
-        // Canvas measures independently of its children. Its final width
-        // always reflects the room left after Start, pinned tools and tray.
         var strip = new StackPanel { Orientation = Orientation.Horizontal };
-        var slot = new Canvas { ClipToBounds = true, Children = { strip } };
-        _windowStrips.Add(strip, device);
-        slot.SizeChanged += (_, _) => FitWindowButtons(strip);
-        return slot;
+        var scroll = new ScrollViewer
+        {
+            CanContentScroll = false, Focusable = false, Content = strip, PanningMode = PanningMode.HorizontalOnly,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
+        };
+        WireStrip(strip,scroll,device);
+        return scroll;
     }
 
-    private void FitWindowButtons(StackPanel strip)
-    {
-        int count = (int)Math.Floor(((Canvas)strip.Parent).ActualWidth / WindowButtonWidth);
-        // Reserve one spot for a foreground window beyond the visible row.
-        // The full list stays available via the switcher at every density.
-        bool overflowActive = strip.Children.OfType<Button>().Skip(count).Any(b => (string)b.Tag == _front);
-        if (overflowActive) count--;
-        int index = 0;
-        foreach (Button button in strip.Children)
-            button.Visibility = index++ < count || (count >= 0 && (string)button.Tag == _front)
-                ? Visibility.Visible : Visibility.Collapsed;
-    }
+    private static bool IsNativeButton(Button button) => button.Tag is string key &&
+        (key.StartsWith("window:",StringComparison.Ordinal) || key.StartsWith("pin:",StringComparison.Ordinal));
 
     partial void InstalledWindowsChanged()
     {
@@ -63,7 +54,7 @@ internal sealed partial class ShellHome
         var targets = rows.Where(row => apps.ContainsKey(row.Key)).ToArray();
         foreach (var (strip, device) in _windowStrips)
         {
-            var existing = strip.Children.OfType<Button>().ToDictionary(button => (string)button.Tag);
+            var existing = strip.Children.OfType<Button>().Where(IsNativeButton).ToDictionary(button => (string)button.Tag);
             foreach (var row in targets)
             {
                 var app = apps[row.Key];
@@ -105,8 +96,8 @@ internal sealed partial class ShellHome
                 if (stale.ContextMenu != null) stale.ContextMenu.IsOpen = false;
                 strip.Children.Remove(stale);
             }
-            FitWindowButtons(strip);
         }
+        SyncDockOrder();
     }
 
     private void InstalledWindowClick(object sender, RoutedEventArgs e)

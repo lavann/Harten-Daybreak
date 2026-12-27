@@ -44,8 +44,8 @@ internal sealed partial class ShellHome
         if (_replacement)
         {
             // Collapse labels before forcing running windows into the switcher.
-            var strip = _windowStrips.FirstOrDefault(pair => pair.Value == null).Key;
-            double buttons = Math.Min(strip?.Children.Count ?? 0, 6) * WindowButtonWidth;
+            int native=AppDockItems.Children.OfType<Button>().Count(IsNativeButton);
+            double buttons = Math.Min(native, 6) * WindowButtonWidth;
             width -= Math.Clamp(width - 460, 0, buttons);
         }
         double extra = FitShellButtons(width);
@@ -66,9 +66,10 @@ internal sealed partial class ShellHome
         bool compact = space < 435 + 55 * count;
         int margin = edgeToEdge ? 0 : compact ? 6 : 12;
         DockFrame.Padding = new Thickness(margin, 7, margin, 7);
-        foreach (var separator in DockRow.Children.OfType<Border>().Concat(AppDockItems.Children.OfType<Border>()))
+        foreach (var separator in DockRow.Children.OfType<Border>().Concat(DockStart.Children.OfType<Border>()))
             separator.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var button in DockRow.Children.OfType<Button>().Concat(_appButtons.Values.Select(item => item.Dock)))
+        foreach (var button in DockRow.Children.OfType<Button>().Append(StartButton)
+                     .Concat(new[]{NoteButton,CalcButton,MonitorButton,FilesButton}).Concat(_appButtons.Values.Select(item => item.Dock)))
         {
             int inset = compact ? (button == StartButton ? 5 : 8) : 13;
             button.Padding = new Thickness(inset, 0, inset, 0);

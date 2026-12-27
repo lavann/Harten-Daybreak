@@ -25,8 +25,10 @@ internal static class TaskbarPinsChecks
         var chrome = new TaskbarPin(new string('C', 64), "Browser 2", ChromeProfile: true);
         var pins = new TaskbarPins(root);
         expect(!File.Exists(file) && pins.Items.Count == 0, "taskbar pins require explicit opt-in");
+        VerifyRunning(pins, file, expect);
         expect(pins.Add(app) && !pins.Add(app with { Name = "Renamed" }) && pins.Add(chrome) &&
             new TaskbarPins(root).Items.SequenceEqual([app, chrome]), "pin order persists without duplicate app keys");
+        VerifyOrdering(root, pins, app, chrome, expect);
         VerifyWorkspacePins(root,pins,app,chrome,expect);
         var open = new SwitchGroup[] { new("Other", "Other", [], false), new(app.Key, "Sample", [], true) };
         expect(TaskbarPins.Order(pins.Items, open).SequenceEqual([app.Key, chrome.Key, "Other"]) &&
@@ -56,6 +58,66 @@ internal static class TaskbarPinsChecks
         expect(!damaged.Add(app) && File.ReadAllText(file) == "{", "never overwrite a damaged taskbar pin store");
     }
 
+    private static void VerifyRunning(TaskbarPins pins, string file, Action<bool,string> expect)
+    {
+        SwitchGroup a = new("a","Same label",[],false), b = new("b","Same label",[],true);
+        expect(pins.Arrange([a,b]).SequenceEqual(["a","b"]) && pins.Move("a","b",true) &&
+            pins.Arrange([a,b]).SequenceEqual(["b","a"]) && pins.Items.Count==0 && !File.Exists(file),
+            "moving running apps uses stable keys and creates no pins or files");
+        expect(pins.Move("a","a",false) && pins.Move("a","b",true) &&
+            pins.Arrange([b,a]).SequenceEqual(["b","a"]) && !pins.Move("missing","a",true) &&
+            !pins.Move("b","missing",false) && !pins.Move("missing","missing",true),
+            "self and adjacent drops succeed, unknown keys are rejected");
+        expect(TaskbarPins.MoveKey(["a","b","a"],"a","b",true)==null &&
+            TaskbarPins.MoveKey(["a"," "],"a"," ",false)==null &&
+            TaskbarPins.MoveKey(["a","b","c","d"],"a","d",false)!.SequenceEqual(["b","c","a","d"]) &&
+            TaskbarPins.MoveKey(["a","b","c","d"],"d","a",true)!.SequenceEqual(["a","d","b","c"]),
+            "insertion resolves the target after removal and rejects ambiguous keys");
+        pins.Reconcile([]);
+        expect(!pins.Move("a","b",false) && !File.Exists(file), "closed unpinned apps cannot be moved");
+    }
+
+    private static void VerifyOrdering(string root, TaskbarPins pins, TaskbarPin app, TaskbarPin chrome,
+        Action<bool,string> expect)
+    {
+        string file = Path.Combine(root, TaskbarPins.FileName);
+        var a = new SwitchGroup(app.Key,app.Name,[],true);
+        var c = new SwitchGroup(chrome.Key,chrome.Name,[],false);
+        var d = new SwitchGroup(new string('D',64),"Private display label",[],false);
+        var e = new SwitchGroup(new string('E',64),"Private display label",[],false);
+        pins.Reconcile([a.Key,d.Key,e.Key,d.Key]);
+        using (File.Open(file,FileMode.Open,FileAccess.Read,FileShare.Read))
+        {
+            expect(pins.Move(e.Key,a.Key,false) && pins.Move(d.Key,c.Key,false) &&
+                pins.Arrange([a,d,e]).SequenceEqual([e.Key,a.Key,d.Key,c.Key]),
+                "running apps can cross pins without writing to the pinned store");
+            expect(!pins.Move(c.Key,a.Key,false) && pins.Items.SequenceEqual([app,chrome]) &&
+                pins.Arrange([a,d,e]).SequenceEqual([e.Key,a.Key,d.Key,c.Key]),
+                "when Windows refuses the pin write neither order changes");
+        }
+        pins.Reconcile([e.Key,c.Key,d.Key]);
+        expect(pins.Arrange([c,d]).SequenceEqual([a.Key,d.Key,c.Key]) &&
+            pins.Arrange([e]).SequenceEqual([e.Key,a.Key,c.Key]) &&
+            pins.Arrange([d,e,c]).SequenceEqual([e.Key,a.Key,d.Key,c.Key]),
+            "monitor projections preserve other monitors' order and closed pins retain their slots");
+        expect(pins.Move(c.Key,a.Key,false) && pins.Arrange([e,c,d]).SequenceEqual([e.Key,c.Key,a.Key,d.Key]) &&
+            new TaskbarPins(root).Items.SequenceEqual([chrome,app]),
+            "only the relative order of pins survives restart");
+        string data = File.ReadAllText(file);
+        expect(!data.Contains(d.Key) && !data.Contains(e.Key) && !data.Contains(d.Name),
+            "moving pins never serializes temporary groups or display labels");
+        var extra = app with { Key=e.Key,Name="Studio" };
+        expect(pins.Add(extra) && new TaskbarPins(root).Items.SequenceEqual([extra,chrome,app]) &&
+            pins.Remove(extra) && pins.Arrange([d,e]).SequenceEqual([e.Key,c.Key,a.Key,d.Key]),
+            "pin and unpin a running group without moving it");
+        pins.Reconcile([c.Key,d.Key]);
+        expect(!pins.Move(e.Key,c.Key,false) && pins.Arrange([d,e]).SequenceEqual([c.Key,a.Key,d.Key,e.Key]),
+            "after the final window closes its unpinned group reopens at the end");
+        expect(pins.Move(a.Key,c.Key,false) && pins.Items.SequenceEqual([app,chrome]),
+            "restore the original pin order");
+        pins.Reconcile([]);
+    }
+
     private static void VerifyWorkspacePins(string root, TaskbarPins defaults, TaskbarPin app, TaskbarPin chrome,
         Action<bool,string> expect)
     {
@@ -80,6 +142,10 @@ internal static class TaskbarPinsChecks
             var first = WorkspaceLibraries.Open(root,id);
             expect(first.Id==id && first.Pins.Items.SequenceEqual(defaults.Items) &&
                 first.Gallery.Slots.SequenceEqual(global.Slots), "seed only validated global pins and gallery");
+            expect(first.Pins.Move(app.Key,chrome.Key,true) &&
+                WorkspaceLibraries.Open(root,id).Pins.Items.SequenceEqual([chrome,app]) &&
+                new TaskbarPins(root).Items.SequenceEqual([app,chrome]),
+                "workspace pin order survives reopening independently of the default store");
             expect(first.Pins.Remove(app) && defaults.Items.SequenceEqual([app,chrome]),
                 "workspace unpin leaves standard taskbar untouched");
             first.Gallery.Move("clock",.6,.7);

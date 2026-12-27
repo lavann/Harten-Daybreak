@@ -73,6 +73,8 @@ internal sealed partial class ShellHome
                 {
                     _pinned.Clear();
                     _pinned.AddRange(look.Pins.Where(k=>Keys.Contains(k)||ExtraKeys.Contains(k)||_appButtons.ContainsKey(k)));
+                    _dockOrder.Clear();
+                    _dockOrder.AddRange(_pinned);
                     RefreshSwitcher();
                 }
                 if(look.Sidebar!=AgentSidebarVisible)ToggleAgentSidebar();

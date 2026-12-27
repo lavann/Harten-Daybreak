@@ -31,6 +31,7 @@ internal sealed partial class CommandBar
     {
         _cycleReady = _profile.ShowRunningApps && !_unavailable && (_groups.Count != 0 || LocalTools().Any());
         if (!CodexMode) _strip.Apps.Update(_groups, _images.Get, Right, _switchKeyRegistered, _unavailable);
+        if (_taskbar!=null && !_unavailable) ActivePins?.Store.Reconcile(_groups.Select(group=>group.Key));
         _taskbar?.UpdateApps(_profile.ShowRunningApps, GroupsFor(""), _images.Get, _switchKeyRegistered, _unavailable, ActivePins);
         foreach (var (device, bar) in _extras)
             bar.UpdateApps(_profile.ShowRunningApps, GroupsFor(device), _images.Get, _switchKeyRegistered, _unavailable, ActivePins);
