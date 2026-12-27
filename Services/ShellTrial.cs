@@ -64,6 +64,7 @@ internal static class ShellTrial
         Environment.GetEnvironmentVariable("RUNNER_OS") == "Windows";
 
     internal static string DesktopName(string id) => "DaybreakTrial-" + id;
+    internal static string TracePath(string id) => Path.Combine(Path.GetTempPath(),"Daybreak-vm-"+id+".txt");
     internal static bool TestCase(string name) => name is "return" or "exit" or "stall" or "disconnect" or "not-ready" or "timed";
 
     internal static async void Start(Application app, bool check, bool endurance = false)
@@ -184,6 +185,13 @@ internal static class ShellTrial
             if (back && entered && scenario == "disconnect") signals.Recovered.WaitOne(2000);
             if (back || !switched) signals.Home.Set();
             closed = worker.WaitForExit(8000);
+            if (check && closed && File.Exists(TracePath(id)))
+            {
+                string line=File.ReadAllText(TracePath(id));
+                if (line.Length<3200 && line.StartsWith("Stage ",StringComparison.Ordinal))
+                    log.Add($"WORKER {scenario} · "+line.ReplaceLineEndings(" "));
+                File.Delete(TracePath(id));
+            }
             int remaining = applications.ActiveCount;
             if (!applications.Drain(4000))
                 throw new InvalidOperationException("Could not verify cleanup of the trial applications.");

@@ -50,6 +50,25 @@ internal static class ShellWorker
             app.MainWindow = view;
             bool done = false, tested = false;
             int exitCode = 0;
+            // Diagnostic breadcrumbs only for the disposable VM. Keep paths,
+            // message text and user data out of the report.
+            void Trace(Exception? error=null)
+            {
+                if (scenario=="trial" || !ShellTrial.Hosted) return;
+                try
+                {
+                    string detail=error==null ? "" : error.GetType().Name+" "+
+                        string.Join(" > ",new StackTrace(error,false).GetFrames().Take(24)
+                            .Select(f=>f.GetMethod()?.DeclaringType?.Name+"."+f.GetMethod()?.Name));
+                    File.WriteAllText(ShellTrial.TracePath(id),$"Stage {exitCode} {detail}");
+                }
+                catch (Exception) { }
+            }
+            if (scenario!="trial")
+            {
+                app.DispatcherUnhandledException+=(_,e)=>Trace(e.Exception);
+                AppDomain.CurrentDomain.UnhandledException+=(_,e)=>Trace(e.ExceptionObject as Exception);
+            }
             var timer = new DispatcherTimer(DispatcherPriority.Normal) { Interval = TimeSpan.FromMilliseconds(250) };
             var starting = Stopwatch.StartNew();
             nint handle = 0;
@@ -100,9 +119,10 @@ internal static class ShellWorker
                 view.Dispatcher.InvokeAsync(async () =>
                 {
                     if (done || signals.Home.WaitOne(0)) return;
-                    try { await Exercise(view, apps, signals, name, scenario, n => exitCode = n); }
-                    catch (Exception)
+                    try { await Exercise(view, apps, signals, name, scenario, n => {exitCode = n;Trace();}); }
+                    catch (Exception ex)
                     {
+                        Trace(ex);
                         if (exitCode == 0) exitCode = 100;
                         signals.Return.Set();
                     }
