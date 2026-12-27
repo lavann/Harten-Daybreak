@@ -10,6 +10,10 @@ internal sealed record SwitchGroup(string Key, string Name, IReadOnlyList<LiveWi
     // serve as activation keys and don't require keeping any previous titles.
     internal int Number { get; init; }
     internal IReadOnlyList<int> WindowNumbers { get; init; } = [];
+
+    // The poll can lag a focus change. Group buttons always open the chooser.
+    internal bool ShouldMinimise(nint foreground) =>
+        foreground != 0 && Windows.Count == 1 && Windows[0].Handle == foreground;
 }
 
 internal static class SwitchList

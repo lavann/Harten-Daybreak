@@ -243,6 +243,21 @@ internal sealed partial class CommandBar
                 (hit == button || button.IsAncestorOf(hit));
         }
 
+        // The two desktop fixtures exercise WM_MOUSEACTIVATE with real mouse
+        // input. Never click if the fixture, button or desktop has changed.
+        internal static bool ClickGuestButton(Button button, Window bar, Func<bool> stillValid)
+        {
+            bool Safe() => ShellTrial.Hosted && TrialDesktop.On(TrialDesktop.Home) &&
+                TrialDesktop.Active(TrialDesktop.Home) && bar.IsVisible && Window.GetWindow(button) == bar &&
+                TestOwner(new WindowInteropHelper(bar).Handle, out int pid) != 0 && pid == Environment.ProcessId &&
+                stillValid() && Reachable(button, bar);
+            if (!Safe()) return false;
+            var centre = new Point(button.ActualWidth / 2, button.ActualHeight / 2);
+            var point = button.PointToScreen(centre);
+            return SetTestCursor((int)point.X, (int)point.Y) && Safe() && button.PointToScreen(centre) == point &&
+                SendTestInput(2, [new() { MouseFlags = 2 }, new() { MouseFlags = 4 }], Marshal.SizeOf<TestKey>()) == 2;
+        }
+
         [DllImport("user32.dll", ExactSpelling = true)]
         private static extern bool SystemParametersInfoW(uint action, uint param, out Area area, uint flags);
         [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out Area area);

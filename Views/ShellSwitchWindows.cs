@@ -111,14 +111,15 @@ internal sealed partial class ShellHome
 
     private void InstalledWindowClick(object sender, RoutedEventArgs e)
     {
-        if (_closing || !_replacement || !ReplacementActive || sender is not Button { Tag: string key }) return;
+        if (_closing || !_replacement || !ReplacementActive || sender is not Button { Tag: string key } button) return;
+        nint foreground = DockForeground(button);
         CloseStart();
         CloseTray();
         DismissSwitch();
         // Resolve at click time, not from a previous poll or the caption.
         var target = InstalledTargets().FirstOrDefault(row => row.Key == key);
         if (target == null || !StillHere(target)) return;
-        if (target.State == "Active") MinimiseInstalled(target);
+        if (foreground == target.Handle && !IsIconic(target.Handle)) MinimiseInstalled(target);
         else SwitchTo(target);
     }
 

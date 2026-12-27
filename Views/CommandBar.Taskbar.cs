@@ -21,6 +21,7 @@ internal sealed partial class CommandBar
     internal Button? TaskbarTrayAnchor { get; private set; }
     internal Action<string?>? ArrangeRequested { get; set; }
     internal Action<DesktopTaskbar>? TaskbarStartRequested { get; set; }
+    internal Func<FilesWindow?>? CurrentFiles { get; set; }
     internal DesktopTaskbar? DefaultStartTaskbar => CodexMode ? _taskbar : null;
     internal event Action? TaskbarFailed;
     internal event Action? ExtraTaskbarFailed;
@@ -71,6 +72,20 @@ internal sealed partial class CommandBar
         if (_closing || _taskbar == null) return;
         var source = origin == null ? null : Window.GetWindow(origin) as DesktopTaskbar;
         if (source?.Device is string device && _extras.GetValueOrDefault(device) != source) return;
+        if (command == "daybreak-files" && source != null && IsEnabled &&
+            CurrentFiles?.Invoke() is { IsVisible: true, IsEnabled: true } files)
+        {
+            if (files.WindowState == WindowState.Minimized)
+            {
+                SystemCommands.RestoreWindow(files);
+                return;
+            }
+            if (source.ClickForeground == new System.Windows.Interop.WindowInteropHelper(files).Handle)
+            {
+                files.WindowState = WindowState.Minimized;
+                return;
+            }
+        }
         if (command == "search" && source != null)
         {
             // Carry this particular click across the dispatcher hop. Two
@@ -199,7 +214,7 @@ internal sealed partial class CommandBar
                 var extra = new DesktopTaskbar(device) { HoldOpen = TaskbarInUse };
                 SetupPreviews(extra);
                 _extras.Add(device, extra);
-                extra.Selected += group => ChooseApp(group, device);
+                extra.Selected += group => ChooseApp(group, device, extra.ClickForeground);
                 extra.Command += TaskbarCommand;
                 extra.PlacementChanged += () => { if (_trayDevice == device) _deskTray?.Reposition(); };
                 extra.Failed += () => Dispatcher.InvokeAsync(() =>

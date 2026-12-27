@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.0.1 - 2026-12-27
+
+### Fixed
+
+- Click the active app on the Daybreak taskbar to minimise its window. Click again to restore it. An inactive app comes forward, and a numbered group still lets you choose a window.
+- The Files button and independent shell tools follow the same behaviour. Selecting a window through a preview, jump list or Alt+Tab still brings it forward.
+
 ## 3.0.0 - 2026-12-27
 
 ### Added

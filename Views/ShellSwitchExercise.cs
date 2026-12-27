@@ -9,7 +9,7 @@ namespace Daybreak;
 internal sealed partial class ShellHome
 {
     // Hosted replacement exercise. The caller owns a fresh Character Map
-    // process. Drive WPF controls directly, without sending global input.
+    // process. Real taskbar clicks also exercise mouse activation and focus.
     private async Task ExerciseReplacementSwitchAsync(LiveWindow row)
     {
         if (!ShellTrial.Hosted || !ReplacementActive || !TrialDesktop.ConsoleAvailable() ||
@@ -31,6 +31,14 @@ internal sealed partial class ShellHome
         var bar = _windowStrips.Single(pair => pair.Value == null).Key;
         string key = InstalledKey(row);
         Button? FindButton() => bar.Children.OfType<Button>().FirstOrDefault(button => (string)button.Tag == key);
+        async Task Click(Button button, string step, Func<bool> before, Func<bool> after)
+        {
+            if (!CommandBar.TaskbarProbe.ClickGuestButton(button, _taskbar, () =>
+                ReplacementActive && ReplacementTrayRunning && IsInstalledTarget(row) &&
+                (button == CalcButton || button == FindButton()) && before()))
+                throw new InvalidOperationException($"Replacement taskbar click blocked at {step}.");
+            await WaitFor(step, after);
+        }
         bool previous = ShellShortcuts;
         bool opened = Tool("calc") == null;
         try
@@ -58,12 +66,18 @@ internal sealed partial class ShellHome
                 finally { menu.IsOpen = false; }
             }
             OpenTool("calc");
-            await WaitFor("calculator activation", () => Tool("calc")?.IsActive == true);
-            FindButton()!.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            await WaitFor("taskbar activation", () => WorkspaceWindows.Foreground == row.Handle);
-
-            OpenTool("calc");
-            await WaitFor("second calculator activation", () => Tool("calc")?.IsActive == true);
+            bool CalculatorActive() => Tool("calc") is { IsVisible: true, IsActive: true };
+            bool CalculatorMinimised() => Tool("calc") is { IsVisible: false, WindowState: WindowState.Minimized };
+            bool CharacterMapActive() => WorkspaceWindows.Foreground == row.Handle && !IsIconic(row.Handle);
+            bool CharacterMapMinimised() => IsIconic(row.Handle);
+            await WaitFor("calculator activation", CalculatorActive);
+            var native = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
+            await Click(native, "taskbar activation", CalculatorActive, CharacterMapActive);
+            await Click(native, "taskbar minimise", CharacterMapActive, CharacterMapMinimised);
+            await Click(native, "taskbar restore", CharacterMapMinimised, CharacterMapActive);
+            await Click(CalcButton, "tool activation", CharacterMapActive, CalculatorActive);
+            await Click(CalcButton, "tool minimise", CalculatorActive, CalculatorMinimised);
+            await Click(CalcButton, "tool restore", CalculatorMinimised, CalculatorActive);
             ShellKey(DaybreakKeyAction.Next);
             if (_switchView is not { Cycle: true, Count: >= 2 } view)
                 throw new InvalidOperationException("Alt+Tab did not include the installed app and a shell tool.");

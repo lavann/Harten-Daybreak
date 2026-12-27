@@ -19,6 +19,7 @@ internal sealed partial class ShellHome
     private ShellSwitchView? _hover;
     private Button? _hoverButton;
     private Button? _switchButton;
+    private (Button Button, nint Foreground)? _dockPress;
     internal event Action? PinsChanged;
     internal bool IsPinned(string key) => _pinned.Contains(key);
     private bool SwitchBarBusy => _hover!=null || _switchView!=null ||
@@ -130,7 +131,7 @@ internal sealed partial class ShellHome
             order++;
             var marker=(Border)((Grid)button.Content).Children[1];
             var tool=Tool(key);
-            bool active=_front==key && tool?.IsVisible==true;
+            bool active=DockToolActive(key,tool);
             button.Background=active ? Theme.BarAlt: Brushes.Transparent;
             marker.Visibility=tool==null ? Visibility.Hidden:Visibility.Visible;
             marker.Width=active ? 18 : 7;
@@ -156,8 +157,30 @@ internal sealed partial class ShellHome
         return (show ? 40:0) + 42*Math.Min(index,available);
     }
 
+    private bool DockToolActive(string key, Window? tool) =>
+        tool?.IsVisible == true && (_replacement ? tool.IsActive : _front == key);
+
+    private nint DockForeground(Button button)
+    {
+        var press = _dockPress;
+        _dockPress = null;
+        return press is { } down && down.Button == button ? down.Foreground : WorkspaceWindows.Foreground;
+    }
+
     private void WireSwitchButton(Button button,string key,string? name)
     {
+        if (_replacement)
+        {
+            // The bar declines WM_MOUSEACTIVATE, but WPF can still focus the
+            // button before Click. Remember only this press, never a poll.
+            button.PreviewMouseLeftButtonDown += (_,_) => _dockPress = (button, WorkspaceWindows.Foreground);
+            // ButtonBase releases capture before raising Click. Discard a
+            // cancelled drag after the current routed event has finished.
+            button.LostMouseCapture += (_,_) => Dispatcher.InvokeAsync(() =>
+            {
+                if (_dockPress?.Button == button) _dockPress = null;
+            }, DispatcherPriority.Send);
+        }
         bool installed = name == null;
         var menu = new ContextMenu {Background=Theme.Card,Foreground=Theme.Ink};
         var open = new MenuItem{Header="Open "+name,MinHeight=36};

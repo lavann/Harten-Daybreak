@@ -94,7 +94,7 @@ internal static class ShellTrial
                 log.Add("SESSIONS Command Centre · editor reopened, placed, reused and cleaned up");
                 DesktopHost.ExerciseOrder();
                 log.Add("DESKTOP layers · mouse activation and weekday ordering verified");
-                log.Add("DESKTOP controls · Win+E Files, Ctrl+Shift+Esc, Windows key, chord pass-through, Alt+Tab, reverse, cancel, external app activation, previews and jump lists verified");
+                log.Add("DESKTOP controls · Win+E Files, Ctrl+Shift+Esc, Windows key, chord pass-through, Alt+Tab, reverse, cancel, external app activation, Files and Notepad taskbar click minimise and restore, previews and jump lists verified");
                 log.Add("ONLY taskbar · pin and unpin, hidden Explorer bar, tray registration, update, click, menu, removal and heartbeat recovery verified");
                 log.Add("CODEX sidebar · selected conversation, privacy, bottom keyboard and full sidebar fallback verified");
                 log.Add("ARRANGE Command Centre · real test window snapped, moved between two regions on one monitor, minimised, restored, maximised and returned");

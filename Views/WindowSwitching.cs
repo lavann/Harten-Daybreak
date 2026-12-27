@@ -181,10 +181,11 @@ internal sealed partial class CommandBar
         PresentRunningApps();
     }
 
-    private void ChoosePrimaryApp(SwitchGroup? group) => ChooseApp(group, _extras.Count == 0 ? null : "");
+    private void ChoosePrimaryApp(SwitchGroup? group) =>
+        ChooseApp(group, _extras.Count == 0 ? null : "", _taskbar?.ClickForeground ?? 0);
     private void ChooseApp(SwitchGroup? group) => ChooseApp(group, null);
 
-    private void ChooseApp(SwitchGroup? group, string? device)
+    private void ChooseApp(SwitchGroup? group, string? device, nint taskbarForeground = 0)
     {
         if (_closing || !_profile.ShowRunningApps || !IsEnabled || _activating ||
             AllowPanelOpening?.Invoke() == false) return;
@@ -192,7 +193,7 @@ internal sealed partial class CommandBar
         _panel?.Close();
         if (group?.Windows.Count == 1)
         {
-            ActivateWindow(group.Windows[0]);
+            SelectWindow(group.Windows[0], group.ShouldMinimise(taskbarForeground));
             return;
         }
         string? key = group?.Key;
@@ -273,17 +274,23 @@ internal sealed partial class CommandBar
         panel.Left = Right ? area.Right - overlay - gap - panel.Width : area.Left + overlay + gap;
     }
 
-    private async void ActivateWindow(LiveWindow window)
+    private void ActivateWindow(LiveWindow window) => SelectWindow(window, false);
+
+    private async void SelectWindow(LiveWindow window, bool minimise)
     {
         int generation = _generation;
         _activating = true;
         bool switched;
-        try { switched = await WorkspaceWindows.ActivateAsync(window); }
+        try
+        {
+            switched = minimise ? await WorkspaceWindows.MinimiseAsync(window) :
+                await WorkspaceWindows.ActivateAsync(window);
+        }
         finally { _activating = false; }
         if (_closing || generation != _generation) return;
         if (switched)
         {
-            _lastExternal = window.Handle;
+            _lastExternal = minimise ? 0 : window.Handle;
             _switcher?.Close();
             DelayHide();
         }
@@ -293,7 +300,8 @@ internal sealed partial class CommandBar
             if (_switcher == null && (WorkspaceWindows.Foreground == _source?.Handle || _taskbar?.IsActive == true ||
                 _extras.Values.Any(bar => bar.IsActive)))
                 ShowSwitcher(null);
-            _switcher?.Notice("Windows couldn’t bring this window forward. Check the app or choose another window.");
+            _switcher?.Notice(minimise ? "Windows couldn’t minimise this window. Check for an open dialog." :
+                "Windows couldn’t bring this window forward. Check the app or choose another window.");
         }
         RefreshRunningApps();
     }

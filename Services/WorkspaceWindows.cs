@@ -85,6 +85,17 @@ internal static partial class WorkspaceWindows
         return windows;
     }
 
+    // SW_MINIMIZE preserves the restore rectangle, including a snapped or
+    // maximised window. Confirm the asynchronous request actually took effect.
+    internal static async Task<bool> MinimiseAsync(LiveWindow window)
+    {
+        if (!CanArrange(window)) return false;
+        if (IsIconic(window.Handle)) return await ActivateAsync(window);
+        if (!ShowWindowAsync(window.Handle, 6)) return false;
+        for (int i = 0; i < 30 && !IsIconic(window.Handle); i++) await Task.Delay(25);
+        return IsIconic(window.Handle) && CanArrange(window);
+    }
+
     // Only called on an explicit selection. Do not place, resize, or change
     // the topmost state of an already visible (possibly snapped) window.
     internal static Task<bool> ActivateAsync(LiveWindow window) => ActivateAsync(window, null);

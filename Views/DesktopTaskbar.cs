@@ -44,6 +44,18 @@ internal sealed class DesktopTaskbar : Window
     private readonly StackPanel _sensors = Row();
     private string? _active;
     private bool _released;
+    private nint _activatingFrom, _pressedFrom;
+
+    // Windows activates the bar before WPF raises Click. Only associate
+    // the previous foreground with this particular left-button gesture.
+    internal nint ClickForeground
+    {
+        get
+        {
+            nint current = WorkspaceWindows.Foreground;
+            return _pressedFrom != 0 && current == new WindowInteropHelper(this).Handle ? _pressedFrom : current;
+        }
+    }
 
     internal event Action<string, Button?>? Command;
     internal event Action<SwitchGroup?>? Selected;
@@ -209,7 +221,7 @@ internal sealed class DesktopTaskbar : Window
         _shell.Failed += () => Failed?.Invoke();
         _shell.PlacementChanged += () => PlacementChanged?.Invoke();
         _shell.VisualPositionChanged += () => VisualPositionChanged?.Invoke();
-        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(KeyboardMouseActivate);
+        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(TaskbarMouse);
         _reveal = new TaskbarReveal(this, () => _startVisible || _previews.Open ||
             HoldOpen?.Invoke() == true || ContextMenu?.IsOpen == true ||
             _items.Children.OfType<Button>().Any(b => b.ContextMenu?.IsOpen == true), ShowBar);
@@ -261,11 +273,29 @@ internal sealed class DesktopTaskbar : Window
         Describe(_keyboard, visible ? "Windows On-Screen Keyboard is visible" : "Show Windows On-Screen Keyboard");
     }
 
-    private nint KeyboardMouseActivate(nint hwnd, int message, nint w, nint l, ref bool handled)
+    private nint TaskbarMouse(nint hwnd, int message, nint w, nint l, ref bool handled)
     {
-        if (message != 0x21 || !_keyboard.IsMouseOver) return 0;
-        handled = true;
-        return 3; // MA_NOACTIVATE keeps keyboard input in the current app.
+        const int activate = 0x21, down = 0x201, up = 0x202, twice = 0x203;
+        if (message == activate)
+        {
+            _activatingFrom = ((int)l >> 16) is down or twice ? WorkspaceWindows.Foreground : 0;
+            if (_keyboard.IsMouseOver)
+            {
+                handled = true;
+                return 3; // MA_NOACTIVATE keeps keyboard input in the current app.
+            }
+        }
+        else if (message is down or twice)
+        {
+            _pressedFrom = _activatingFrom;
+            _activatingFrom = 0;
+        }
+        else if (message is up or 0x215 or 0x1f && _pressedFrom != 0) // capture changed / cancel
+        {
+            // ButtonBase releases capture before invoking Click on this same message.
+            Dispatcher.InvokeAsync(() => _pressedFrom = 0);
+        }
+        return 0;
     }
 
     internal void Start()

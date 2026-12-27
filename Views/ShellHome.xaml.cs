@@ -391,11 +391,14 @@ internal sealed partial class ShellHome : Window
 
     private void DockClick(object sender, RoutedEventArgs e)
     {
+        var button = (Button)sender;
+        nint foreground = _replacement ? DockForeground(button) : 0;
         CloseTray();
-        string key = (string)((Button)sender).Tag;
+        string key = (string)button.Tag;
         if (_apps != null && MinimiseOnClick(key))
             _apps.Minimise(key);
-        else if (_front == key && Tool(key) is { IsVisible: true } current)
+        else if (Tool(key) is { IsVisible: true, IsEnabled: true } current &&
+            (_replacement ? new WindowInteropHelper(current).Handle == foreground : _front == key))
             current.WindowState = WindowState.Minimized;
         else OpenTool(key);
     }
@@ -430,7 +433,7 @@ internal sealed partial class ShellHome : Window
             string key = (string)button.Tag;
             string title = ToolName(key);
             var window = Tool(key);
-            bool current = _front == key && window?.IsVisible == true;
+            bool current = DockToolActive(key, window);
             string verb = window == null ? "Open" : current ? "Minimise" : window.IsVisible ? "Switch to" : "Restore";
             button.Background = current ? Theme.BarAlt : Brushes.Transparent;
             mark.Visibility = window != null ? Visibility.Visible : Visibility.Hidden;

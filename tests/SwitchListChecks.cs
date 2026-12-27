@@ -17,6 +17,13 @@ internal static class SwitchListChecks
 
     internal static void Run(Action<bool, string> expect)
     {
+        var single = new SwitchGroup("editor","Editor",[Window(21, "editor", "Editor","Draft")], false);
+        expect(single.ShouldMinimise(21), "live taskbar target overrides stale inactive polling state");
+        expect(!(single with { Active = true }).ShouldMinimise(22), "inactive taskbar window comes forward");
+        expect(!single.ShouldMinimise(0), "ordinary switch, preview and jump requests cannot minimise");
+        var groupButton = single with { Windows = [single.Windows[0], Window(22,"editor","Editor","Other")] };
+        expect(!groupButton.ShouldMinimise(21), "grouped taskbar icon still selects between windows");
+
         expect(SwitchList.MoveSelection(0, -1, 1) == -1 && SwitchList.MoveSelection(0, 0, -1) == -1,
             "empty switcher has no selection");
         expect(SwitchList.MoveSelection(5, -1, 1) == 0 && SwitchList.MoveSelection(5, -1, -1) == 4 &&

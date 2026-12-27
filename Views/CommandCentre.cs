@@ -97,6 +97,7 @@ public partial class App
             var bar = new CommandBar(_profile, _snapshot, Dispatch);
             _bar = bar;
             bar.TaskbarStartRequested = source => DispatchCommand("search", source);
+            bar.CurrentFiles = () => _files;
             UpdateWorkIndicator();
             bar.ReadTaskbar = () => _taskbarSession.Status;
             bar.AttachTray(_notices, SaveQuiet);

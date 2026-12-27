@@ -193,7 +193,7 @@ internal sealed class RunningApps : DockPanel
             _number.Text = group.Windows.Count.ToString();
             _badge.Visibility = multiple ? Visibility.Visible : Visibility.Collapsed;
             string action = multiple ? $"Choose from {group.Windows.Count} windows" :
-                minimized ? "Restore window" : group.Active ? "Active window" : "Switch to window";
+                minimized ? "Restore window" : group.Active ? (horizontal ? "Minimise window" : "Active window") : "Switch to window";
             string title = !multiple && first.Title != group.Name ? "\n" + first.Title : "";
             Describe(Control, $"{group.Name} · {action}{title}");
         }

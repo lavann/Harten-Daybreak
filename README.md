@@ -278,7 +278,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.0.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.0.1-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -620,7 +620,7 @@ Each action needs confirmation. Daybreak rechecks identity, permissions and wind
 
 In Command Centre, look for the **overlapping windows** button above the running apps. Its number is the total number of available windows. On displays too short to fit a full row, use this button to switch windows. This works with the sidebar on either side, fixed or set to auto-hide.
 
-- **One window** — click its app icon to bring the window forward. Daybreak restores a minimised window and leaves a visible window’s size and position alone.
+- **One window** — click its taskbar icon to bring it forward, click the active icon to minimise it and click again to restore it. This also works with the taskbar’s Files button. Selecting an app from the sidebar or a preview brings it forward.
 - **Several windows** — click the numbered app icon and choose the window you want. **All apps** returns to the full list. Windows may group separate browser profiles under different icons.
 - **Open windows** — select the overlapping windows button, right-click the sidebar and choose **Switch windows**, or press **Ctrl+Alt+W**. Search by app name or title.
 - **Choose a window** — click **↑** or **↓** in the footer to move the highlight. Click **Switch** to bring that window forward or **Close** to dismiss the list. You can also click a row to switch directly. If the highlighted window disappears, select another before switching.

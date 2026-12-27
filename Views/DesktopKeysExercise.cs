@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
 
@@ -122,6 +123,20 @@ internal sealed partial class CommandBar
             await Key(win, false);
             await Wait("Win+E opens Daybreak Files", () => files is { IsVisible: true, IsActive: true } &&
                 fileOpens == 1 && opens == 4 && menu == null);
+            var filesButton = TaskbarProbe.Find(_taskbar, "Daybreak Files") ??
+                throw new InvalidOperationException("Missing Files button.");
+            CurrentFiles = () => files;
+            try
+            {
+                if (!TaskbarProbe.ClickGuestButton(filesButton, _taskbar, () => InVm() && !guard.Releasing && files!.IsActive))
+                    throw new InvalidOperationException("Files minimise click unavailable.");
+                await Wait("Files taskbar minimise", () => files!.WindowState == WindowState.Minimized);
+                if (!TaskbarProbe.ClickGuestButton(filesButton, _taskbar, () => InVm() && !guard.Releasing &&
+                    files!.WindowState == WindowState.Minimized))
+                    throw new InvalidOperationException("Files restore click unavailable.");
+                await Wait("Files taskbar restore", () => files is { IsActive: true, WindowState: WindowState.Normal });
+            }
+            finally { CurrentFiles = null; }
             files!.Close();
             files = null;
             await Key(0xa2, true);
@@ -176,6 +191,41 @@ internal sealed partial class CommandBar
                 await Wait("external selection", () => _cycle?.Target.Handle == window.Handle);
                 await Key(alt, false);
                 await Wait("external activation", () => _cycle == null && WorkspaceWindows.Foreground == window.Handle);
+
+                // A routed Click alone skips Windows' mouse activation. Send
+                // real clicks only over this guest's own live Notepad button.
+                var bar = _taskbar ?? throw new InvalidOperationException("Missing guest taskbar.");
+                bool Current(bool minimised) => InVm() && !guard.Releasing && tray.Running &&
+                    !editor.HasExited && window.ProcessStarted == editor.StartTime.ToFileTimeUtc() &&
+                    TestOwner(window.Handle, out int pid) != 0 && pid == editor.Id &&
+                    IsTestIconic(window.Handle) == minimised &&
+                    (WorkspaceWindows.Foreground == window.Handle) != minimised;
+                Button? Target(bool minimised)
+                {
+                    if (_activating || _capturing || !Current(minimised) || _taskbar != bar) return null;
+                    var group = _groups.FirstOrDefault(g => g.Key == window.Info.AppKey);
+                    if (group == null || group.Windows is not [var row] ||
+                        row.Handle != window.Handle || row.ProcessId != editor.Id ||
+                        row.Info.SessionKey != window.Info.SessionKey ||
+                        (row.Info.State == "Minimized") != minimised) return null;
+                    string action = minimised ? "Restore window" : "Minimise window";
+                    string title = row.Title == group.Name ? "" : "\n" + row.Title;
+                    return TaskbarProbe.Find(bar, $"{group.Name} · {action}{title}");
+                }
+                async Task Click(bool minimised)
+                {
+                    await Wait(minimised ? "taskbar Restore button" : "taskbar Minimise button",
+                        () => Target(minimised) is { } b && TaskbarProbe.Reachable(b, bar));
+                    var button = Target(minimised) ?? throw new InvalidOperationException("Taskbar target changed.");
+                    if (!TaskbarProbe.ClickGuestButton(button, bar, () => Target(minimised) == button))
+                        throw new InvalidOperationException("The guest taskbar did not receive a click.");
+                }
+                await Click(false);
+                await Wait("taskbar click minimises the active window", () => Current(true) && !_activating && !_capturing);
+                // This fixture keeps the normal window polling timer off.
+                RefreshRunningApps();
+                await Click(true);
+                await Wait("taskbar click restores the same window", () => Target(false) != null);
             }
             finally
             {
@@ -208,6 +258,7 @@ internal sealed partial class CommandBar
         [FieldOffset(0)] public uint Type;
         [FieldOffset(8)] public ushort Code;
         [FieldOffset(12)] public uint Flags;
+        [FieldOffset(20)] public uint MouseFlags;
     }
 
     private static bool SendTestKey(ushort key, bool down)
@@ -218,4 +269,8 @@ internal sealed partial class CommandBar
 
     [DllImport("user32.dll", EntryPoint = "SendInput")]
     private static extern uint SendTestInput(uint count, [In] TestKey[] input, int size);
+    [DllImport("user32.dll", EntryPoint = "SetCursorPos")]
+    private static extern bool SetTestCursor(int x, int y);
+    [DllImport("user32.dll", EntryPoint = "IsIconic")]
+    private static extern bool IsTestIconic(nint window);
 }
