@@ -151,7 +151,7 @@ internal static partial class FileInventory
 
         using var handle = Open(folder, directory: true);
         if (!Identify(handle, folder, new char[folder.Length + 5], out var volume, out var info,
-                driveRoot: folder.Length == 3) || !info.Attributes.HasFlag(FileAttributes.Directory))
+                listing: true) || !info.Attributes.HasFlag(FileAttributes.Directory))
             throw new IOException("This folder is unavailable. Choose an accessible local folder with file ID support.");
 
         var items = new List<FileItem>();

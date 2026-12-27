@@ -8,6 +8,13 @@ internal static class DesktopIconsChecks
 {
     internal static void Run(string folder, Action<bool, string> expect)
     {
+        const string known = @"C:\Public\Desktop";
+        var ignore = FileInventory.ListingIgnore(known.ToUpperInvariant(), known);
+        expect(ignore == FileAttributes.Hidden &&
+            FileInventory.ListingIgnore(known + @"\Private", known) == 0 &&
+            FileInventory.ListingIgnore(@"C:\Other\Desktop", known) == 0 &&
+            FileInventory.ExcludedAttributes((FileAttributes.Hidden | FileAttributes.ReparsePoint) & ~ignore),
+            "only the exact Public Desktop has a hidden-folder exception, never links or its children");
         var home = Directory.CreateDirectory(Path.Join(folder, "desktop-fixture")).FullName;
         var settings = Path.Join(folder, "icon-settings");
         string project = FileOperations.CreateFolder(home, "Project");

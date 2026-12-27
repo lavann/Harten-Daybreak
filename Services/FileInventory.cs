@@ -296,17 +296,28 @@ internal static partial class FileInventory
             0, openExisting, backupSemantics | openReparsePoint | noRecall, 0);
     }
 
+    // Windows marks the Public Desktop folder itself hidden. Only direct
+    // browsing of that known folder ignores the bit. Its children are
+    // filtered normally, and indexing never opts into these exceptions.
+    internal static FileAttributes ListingIgnore(string expected, string publicDesktop) =>
+        expected.Length == 3 ? FileAttributes.Hidden | FileAttributes.System :
+        publicDesktop.Length > 3 && string.Equals(expected, publicDesktop, StringComparison.OrdinalIgnoreCase)
+            ? FileAttributes.Hidden : 0;
+
     private static bool Identify(SafeFileHandle handle, string expected, char[] buffer, out LocalFileId identity, out BasicInfo info,
-        bool driveRoot = false)
+        bool listing = false)
     {
         identity = default;
         info = default;
-        // Windows can mark a volume root hidden and system. Only the browser
-        // opts into listing a root. Search always enforces the full exclusion.
-        var ignore = driveRoot && expected.Length == 3 ? FileAttributes.Hidden | FileAttributes.System : 0;
-        if (!LocalFileId.TryRead(handle, out identity, driveRoot && expected.Length == 3) ||
-            !ReadBasic(handle, 0, out info, Marshal.SizeOf<BasicInfo>()) ||
-            ExcludedAttributes(info.Attributes & ~ignore)) return false;
+        if (!LocalFileId.TryRead(handle, out identity, listing && expected.Length == 3) ||
+            !ReadBasic(handle, 0, out info, Marshal.SizeOf<BasicInfo>())) return false;
+        if (ExcludedAttributes(info.Attributes))
+        {
+            if (!listing) return false;
+            var ignore = ListingIgnore(expected, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory,
+                Environment.SpecialFolderOption.DoNotVerify));
+            if (ExcludedAttributes(info.Attributes & ~ignore)) return false;
+        }
         // Detect substituted ancestors and short-name aliases before enumerating or returning a file.
         uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
         return length > 4 && length < buffer.Length && buffer.AsSpan(0, 4).SequenceEqual(@"\\?\") &&
