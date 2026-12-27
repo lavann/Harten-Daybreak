@@ -26,6 +26,7 @@ internal sealed partial class ShellHome
         bool changedPrivacy = privacy != _shellEvents.Private;
         _selection = selection;
         if (!_shellEvents.Configure(selection,privacy)) return;
+        _shellBriefing.Configure(selection,privacy);
 
         // A private window has no row controls. Destroy any open or minimised
         // non-private views before displaying a new selection or its counts.
@@ -55,6 +56,7 @@ internal sealed partial class ShellHome
 
     private void ObserveShellAgents(PulseSnapshot snapshot)
     {
+        _shellBriefing.Observe(snapshot);
         ActivityDelivery.Accept(_shellEvents,snapshot,_feed,Tool("activity") as ActivityWindow);
         // The registry also redacts questions. Use those markers to preserve
         // the decision count, even if the agent has continued to work.
@@ -67,6 +69,7 @@ internal sealed partial class ShellHome
         var profile = ShellAgentProfile;
         var snapshot = ShellPulseSnapshot;
         ShellAttentionSnapshot = _shellInbox.Build(snapshot,profile);
+        RefreshShellBriefing();
         _feed.Observe(ShellAttentionSnapshot,profile,snapshot);
         (Tool("pulse") as PulseDetails)?.Update(snapshot);
         if (Tool("attention") is AttentionDetails inbox)
@@ -178,7 +181,7 @@ internal sealed partial class ShellHome
             if (key == "agent-sidebar") ToggleAgentSidebar();
             else if (key == "choose") PickAgents(this);
             else if (key == "project-centre") OpenTool("projects");
-            else if (key is "pulse" or "attention" or "activity") OpenTool(key);
+            else if (key is "pulse" or "attention" or "briefing" or "activity") OpenTool(key);
             else if (key.StartsWith("agent:",StringComparison.Ordinal) && !_shellEvents.Private)
             {
                 string id = key[6..];

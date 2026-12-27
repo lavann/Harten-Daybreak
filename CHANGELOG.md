@@ -4,6 +4,21 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.1.0 - 2026-12-27
+
+### Added
+
+- **Daily briefing** brings outstanding decisions, errors, reports and recent progress together. Click the desktop summary, **Brief** on the agent sidebar or **Daily briefing** in Start. The full view opens on demand.
+- **Overnight** shows activity from the latest local 6 pm. **Mark caught up** advances the progress checkpoint. It leaves questions, errors and reports in My Attention. **Reset** restores the 24-hour default.
+- **Resume** returns to a recent source. Command Centre opens verified Codex conversations or locates other sources in Activity. The independent shell keeps navigation inside Daybreak.
+- Classic and Command Centre keep up to 512 observations for seven days in local `briefing.json`. Only source IDs, states and times are saved. Private display pauses collection. The independent shell keeps briefing history in memory for its session.
+
+### Fixed
+
+- The sidebar menu shows the Start and Switch windows shortcuts on the correct commands. Turning off window switching leaves Agent Activity available.
+
+[Briefing guide](https://github.com/lavann/Harten-Daybreak/blob/v3.1.0/README.md#daily-briefing) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v3.1.0)
+
 ## 3.0.1 - 2026-12-27
 
 ### Fixed

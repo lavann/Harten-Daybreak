@@ -17,6 +17,8 @@ internal sealed partial class ShellHome
     private readonly TextBlock _attentionSummary=new() { Foreground=Theme.Muted,TextTrimming=TextTrimming.CharacterEllipsis };
     private readonly TextBlock _attentionValue=new() { FontSize=21,FontWeight=FontWeights.SemiBold,Foreground=Theme.Accent };
     private readonly TextBlock _attentionHeading=new() { Text="My Attention",Foreground=Theme.Ink,FontWeight=FontWeights.SemiBold };
+    private BriefingLink _briefingLink=null!;
+    private string? _briefingSummary;
     private Profile _organiser=new() { CommandCentre=true };
     private long _nextProbe, _nextWeather;
     private bool _probing;
@@ -49,13 +51,23 @@ internal sealed partial class ShellHome
         top.Children.Add(_attentionValue);
         top.Children.Add(_attentionHeading);
         _attentionHeading.VerticalAlignment=VerticalAlignment.Center;
-        _attentionSummary.Margin=new Thickness(0,6,0,0);
+        _attentionSummary.Margin=new Thickness(0,1,0,3);
+        _briefingLink=new BriefingLink(Theme.Accent,Theme.Muted,Theme.Line,()=>OpenTool("briefing"));
+        _briefingLink.Update(_briefingSummary);
         var card=new Button { Width=316,Height=94,Style=(Style)FindResource("Tile"),Background=Theme.Glass,BorderBrush=Theme.Line,
-            Content=new StackPanel{ VerticalAlignment=VerticalAlignment.Center, Children={top,_attentionSummary} } };
+            Padding=new Thickness(14,4,14,4),
+            Content=new StackPanel{ VerticalAlignment=VerticalAlignment.Center, Children={top,_attentionSummary,_briefingLink} } };
         card.Click+=(_,_)=> OpenTool("attention");
         AutomationProperties.SetName(card,"Open My Attention");
         AddTile("ShellAttention",card);
         RefreshOrganiser();
+    }
+
+    internal void UpdateBriefingCard(string? summary)
+    {
+        // Keep the value when a theme change recreates the widget.
+        _briefingSummary=summary;
+        _briefingLink.Update(summary);
     }
 
     private void AddTile(string name,FrameworkElement child)

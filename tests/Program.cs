@@ -22,6 +22,8 @@ try
     TrayProtocolChecks.Run(Expect);
     InstalledShellChecks.Run(Expect);
     ReplacementChecks.Run(Expect);
+    BriefingHistoryChecks.Run(Expect);
+    DailyBriefingChecks.Run(Expect);
     AltTabChecks.Run(Expect);
     DaybreakKeysChecks.Run(Expect);
     JumpListChecks.Run(folder, Expect);

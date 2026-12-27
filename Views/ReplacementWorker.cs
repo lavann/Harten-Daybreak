@@ -166,5 +166,10 @@ internal sealed partial class ShellHome
         await Task.Delay(400);
         if (Tool("files") is not FilesWindow { IsVisible:true } files) throw new InvalidOperationException("Files.");
         files.Close();
+        OpenTool("briefing");
+        if (Tool("briefing") is not BriefingWindow { IsVisible:true, Report.Selected:0 } empty ||
+            !empty.Connect.IsVisible || empty.Mark.IsEnabled) throw new InvalidOperationException("Briefing onboarding.");
+        empty.Close();
+        ReplacementWorker.Trace("briefing-ready");
     }
 }

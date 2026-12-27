@@ -55,6 +55,23 @@ internal sealed partial class ShellHome
             if (Tool("pulse") is not PulseDetails { IsVisible:true } pulse ||
                 ShellAttentionCount!=2 || !_feed.Items.Any(n=>n.Action=="attention"))
                 throw new InvalidOperationException("No live attention update.");
+            OpenTool("briefing");
+            if (Tool("briefing") is not BriefingWindow { IsVisible:true } brief ||
+                brief.Report is not { Changed:2, Finished:1, Decisions:1, Reviews:1, Active:1 } ||
+                !brief.Mark.IsEnabled || _briefingSummary!=brief.Report.Glance)
+                throw new InvalidOperationException("The desktop and briefing disagree.");
+            brief.UpdateLayout();
+            Click(brief,"Mark caught up");
+            if (brief.Report.Changed!=0 || brief.Report.Pending.Length!=2 || ShellAttentionCount!=2 ||
+                brief.Mark.IsEnabled || _briefingSummary!="No new updates")
+                throw new InvalidOperationException("A checkpoint changed pending work.");
+            Click(brief,"Reset");
+            if (brief.Report.Changed!=2) throw new InvalidOperationException("Briefing reset failed.");
+            brief.UpdateLayout();
+            Click(brief,"View question");
+            if (Tool("attention") is not AttentionDetails { IsVisible:true } question)
+                throw new InvalidOperationException("Could not follow a decision.");
+            question.Close();
             pulse.UpdateLayout();
             Click(pulse,"My Attention");
             await Task.Delay(80);
@@ -80,6 +97,9 @@ internal sealed partial class ShellHome
                 Name="", Summary="", Questions=a.Questions.Select(q=>q with { Text="" }).ToArray()
             }).ToArray();
             ObserveShellAgents(new(redacted,now.AddSeconds(1),null));
+            if (!brief.Report.Private || brief.Feed.Items.Count!=0 || brief.Mark.IsEnabled ||
+                brief.Report.Decisions!=1 || _briefingSummary!="Private")
+                throw new InvalidOperationException("Private briefing leaked a source or lost a decision.");
             if (ShellAttentionCount!=2 || ShellAttentionSnapshot.Items.Any(i=>i.Agent.Name!="" || i.Agent.Summary!="") ||
                 _feed.Items.Any(n=>n.Action=="attention") || _shellProviders!=null)
                 throw new InvalidOperationException("Private display did not clear agent details.");
@@ -87,6 +107,7 @@ internal sealed partial class ShellHome
         finally
         {
             Tool("attention")?.Close();
+            Tool("briefing")?.Close();
             Tool("pulse")?.Close();
             if (AgentSidebarVisible) ToggleAgentSidebar();
             ConfigureShellAgents([],false);

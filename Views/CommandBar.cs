@@ -246,11 +246,12 @@ internal sealed partial class CommandBar : Window
             menu.Items.Add(item);
             return item;
         }
-        Add("Agent Pulse", "pulse");
+        var pulse = Add("Agent Pulse", "pulse");
+        Add("Daily briefing", "briefing");
         Add("Agent Activity", "activity");
         Add("Local automation", "automation");
-        Add("Daybreak Start", "search");
-        Add("Switch windows", "switch-windows");
+        var start = Add("Daybreak Start", "search");
+        var windows = Add("Switch windows", "switch-windows");
         Add("Arrange windows", "arrange");
         Add("Daybreak tray", "daybreak-tray");
         Add("Notifications", "notifications");
@@ -309,9 +310,8 @@ internal sealed partial class CommandBar : Window
                 taskbar.IsEnabled = status.CanChange(taskbar.IsChecked);
                 taskbar.ToolTip = status.Description(taskbar.IsChecked);
             }
-            ((MenuItem)menu.Items[0]).InputGestureText = ShortcutAvailable ? "Ctrl+Alt+P" : "";
-            ((MenuItem)menu.Items[1]).InputGestureText = _strip.StartShortcut;
-            var windows = (MenuItem)menu.Items[2];
+            pulse.InputGestureText = ShortcutAvailable ? "Ctrl+Alt+P" : "";
+            start.InputGestureText = _strip.StartShortcut;
             windows.Visibility = _profile.ShowRunningApps ? Visibility.Visible : Visibility.Collapsed;
             windows.InputGestureText = _switchKeyRegistered ? "Ctrl+Alt+W" : "";
             _collapse.Stop();

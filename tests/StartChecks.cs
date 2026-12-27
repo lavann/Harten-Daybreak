@@ -33,6 +33,9 @@ internal static class StartChecks
             "the file manager and the scoped search keep distinct Start actions");
         expect(StartIndex.Find(tools, library, "Control Centre", "Tools").First().Key == "cmd:controls",
             "Control Centre is directly searchable in Start");
+        expect(StartIndex.Find(tools, library, "Daily briefing", "Tools").First().Key == "cmd:briefing" &&
+            StartIndex.Find(centre, library, "overnight", "All").First().Key == "cmd:briefing",
+            "Daily briefing is searchable before any sources are selected");
         expect(StartIndex.Find(tools, library, "osk", "Tools").First().Key == "cmd:osk" &&
             StartIndex.Find(tools, library, "keyboard", "All").Any(e => e.Key == "cmd:osk"),
             "Windows On-Screen Keyboard is searchable by abbreviation and name");
@@ -86,6 +89,8 @@ internal static class StartChecks
         foreach (var restricted in new[] { profile with { PulsePrivate = true }, profile with { PulseThreads = [] } })
         {
             var visible = StartIndex.Core(restricted, snapshot, library).ToArray();
+            expect(StartIndex.Find(visible, library, "briefing", "All").First().Key == "cmd:briefing",
+                "briefing remains available during private display and with no selected sources");
             foreach (string section in new[] { "All", "Pinned", "Recent" })
             {
                 var results = StartIndex.Find(visible, library, "", section);

@@ -45,6 +45,10 @@ internal sealed class PulseTile : Button
     private readonly StackPanel _message = new() { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _notice = Label("", 15, Ink, true);
     private readonly TextBlock _hint = Label("", 13, Muted);
+    private readonly DockPanel _body = new();
+    private readonly DockPanel _header = new();
+    private readonly Viewbox _counts = new() { StretchDirection = StretchDirection.DownOnly, HorizontalAlignment = HorizontalAlignment.Left };
+    private readonly BriefingLink _briefing;
     private bool _hasActivity, _breathing;
 
     internal event Action? ResizeStarted;
@@ -52,6 +56,7 @@ internal sealed class PulseTile : Button
     internal event Action? ResizeEnded;
     internal event Action? ResetSize;
     internal event Action<string, string>? AnswerRequested;
+    internal event Action? BriefingRequested;
 
     public PulseTile()
     {
@@ -61,17 +66,15 @@ internal sealed class PulseTile : Button
         Tag = "pulse";
         SetResourceReference(StyleProperty, "Tile");
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Continue);
-        var root = new DockPanel { Margin = new Thickness(14, 10, 14, 10) };
         Content = new Grid
         {
-            Children = { root, CreateGrip(Edge.Left), CreateGrip(Edge.Top), CreateGrip(Edge.Corner) }
+            Children = { _body, CreateGrip(Edge.Left), CreateGrip(Edge.Top), CreateGrip(Edge.Corner) }
         };
 
         var fixedHeader = new StackPanel();
         DockPanel.SetDock(fixedHeader, Dock.Top);
-        root.Children.Add(fixedHeader);
-        var header = new DockPanel { Height = 34 };
-        header.Children.Add(new Border
+        _body.Children.Add(fixedHeader);
+        _header.Children.Add(new Border
         {
             Width = 32, Height = 32, CornerRadius = new CornerRadius(16), Margin = new Thickness(0, 0, 9, 0),
             Background = Theme.IsDaybreak
@@ -80,8 +83,8 @@ internal sealed class PulseTile : Button
             Child = _symbol
         });
         _heading.MaxWidth = 118;
-        header.Children.Add(_heading);
-        header.Children.Add(new Border
+        _header.Children.Add(_heading);
+        _header.Children.Add(new Border
         {
             Background = Theme.IsDaybreak ? new SolidColorBrush(Color.FromArgb(105, 255, 255, 255)) : Theme.Soft,
             CornerRadius = new CornerRadius(12), Padding = new Thickness(8, 0, 8, 1),
@@ -90,13 +93,17 @@ internal sealed class PulseTile : Button
         var arrow = Stroke("M2,2 L7,7 2,12", 9, 14, Accent);
         arrow.Margin = new Thickness(6, 0, 1, 0);
         var open = Label("Open", 13, Accent, true);
-        SizeChanged += (_, e) => open.Visibility = e.NewSize.Width < 284 ? Visibility.Collapsed : Visibility.Visible;
-        header.Children.Add(new StackPanel
+        SizeChanged += (_, e) =>
+        {
+            open.Visibility = e.NewSize.Width < 284 ? Visibility.Collapsed : Visibility.Visible;
+            FitBriefing();
+        };
+        _header.Children.Add(new StackPanel
         {
             Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Children = { open, arrow }
         });
-        fixedHeader.Children.Add(header);
+        fixedHeader.Children.Add(_header);
 
         var counts = new StackPanel { Orientation = Orientation.Horizontal, Children = { _dot, _active } };
         foreach (var count in new[] { _waiting, _idle, _other })
@@ -104,19 +111,37 @@ internal sealed class PulseTile : Button
             count.Margin = new Thickness(17, 0, 0, 0);
             counts.Children.Add(count);
         }
-        fixedHeader.Children.Add(new Viewbox
-        {
-            Height = 32, StretchDirection = StretchDirection.DownOnly,
-            HorizontalAlignment = HorizontalAlignment.Left, Child = counts
-        });
+        _counts.Child = counts;
+        fixedHeader.Children.Add(_counts);
         fixedHeader.Children.Add(new Border { Height = 1, Background = Line });
+        _briefing = new BriefingLink(Accent, Muted, Line, () => BriefingRequested?.Invoke());
+        DockPanel.SetDock(_briefing, Dock.Bottom);
+        _body.Children.Add(_briefing);
+        FitBriefing();
         _scroll.Content = _rows;
         _hint.Margin = new Thickness(0, 4, 0, 0);
         _message.Children.Add(_notice);
         _message.Children.Add(_hint);
-        root.Children.Add(new Grid { Children = { _scroll, _message } });
+        _body.Children.Add(new Grid { Children = { _scroll, _message } });
         IsVisibleChanged += (_, _) => Animate();
         Update(new PulseSnapshot([], DateTimeOffset.MinValue, null), true);
+    }
+
+    internal void UpdateBriefing(string? summary)
+    {
+        _briefing.Update(summary);
+        FitBriefing();
+    }
+
+    private void FitBriefing()
+    {
+        // Keep a full 47-DIP agent row at minimum height and two at the
+        // default height. The link stays reachable when the list scrolls.
+        bool compact = _briefing.Visibility == Visibility.Visible && ActualHeight < 211;
+        _body.Margin = compact ? new Thickness(14, 7, 14, 2) : new Thickness(14, 10, 14, 10);
+        _header.Height = compact ? 32 : 34;
+        _counts.Height = compact ? 20 : 32;
+        _briefing.Height = compact ? 26 : 30;
     }
 
     private void SetMode(bool attention)
@@ -431,4 +456,59 @@ internal sealed class PulseTile : Button
         StrokeLineJoin = PenLineJoin.Round, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
         HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center
     };
+}
+
+// A separate click target inside the tile. Keep the surrounding tile's
+// action, resize grips and drag recogniser intact.
+internal sealed class BriefingLink : Button
+{
+    private readonly TextBlock _summary;
+
+    internal BriefingLink(Brush accent, Brush muted, Brush line, Action open)
+    {
+        SetResourceReference(StyleProperty, "Flat");
+        Padding = new Thickness(0);
+        Height = 26;
+        Visibility = Visibility.Collapsed;
+        var label = new TextBlock
+        {
+            Text = "Daily briefing", Foreground = accent, FontSize = 13, FontWeight = FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0)
+        };
+        SizeChanged += (_, e) => label.Text = e.NewSize.Width < 245 ? "Briefing" : "Daily briefing";
+        var arrow = new Path
+        {
+            Data = Geometry.Parse("M1,1 L5,5 1,9"), Stroke = accent, StrokeThickness = 1.7,
+            StrokeLineJoin = PenLineJoin.Round, VerticalAlignment = VerticalAlignment.Center,
+            Width = 7, Height = 11, Margin = new Thickness(6, 0, 1, 0)
+        };
+        DockPanel.SetDock(arrow, Dock.Right);
+        _summary = new TextBlock
+        {
+            Foreground = muted, FontSize = 12.5, TextAlignment = TextAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis
+        };
+        Content = new Border
+        {
+            BorderBrush = line, BorderThickness = new Thickness(0, 1, 0, 0),
+            Child = new DockPanel { Children = { label, arrow, _summary } }
+        };
+        Click += (_, e) =>
+        {
+            e.Handled = true;
+            if (IsVisible) open();
+        };
+    }
+
+    internal void Update(string? summary)
+    {
+        string value = summary?.Trim() ?? "";
+        if (_summary.Text == value) return;
+        _summary.Text = value;
+        bool show = value.Length > 0;
+        ToolTip = show ? $"Open daily briefing · {value}" : null;
+        AutomationProperties.SetName(this, show ? "Open daily briefing" : "");
+        AutomationProperties.SetItemStatus(this, value);
+        Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+    }
 }

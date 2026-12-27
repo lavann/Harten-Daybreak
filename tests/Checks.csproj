@@ -19,6 +19,8 @@
     <Compile Include="../Services/ClaudeCodeProvider.cs" Link="ClaudeCodeProvider.cs" />
     <Compile Include="../Services/VsCodeProvider.cs" Link="VsCodeProvider.cs" />
     <Compile Include="../Services/ActivityTimeline.cs" Link="ActivityTimeline.cs" />
+    <Compile Include="../Services/BriefingHistory.cs" Link="BriefingHistory.cs" />
+    <Compile Include="../Services/DailyBriefing.cs" Link="DailyBriefing.cs" />
     <Compile Include="../Services/ActivityRules.cs" Link="ActivityRules.cs" />
     <Compile Include="../Services/SessionBook.cs" Link="SessionBook.cs" />
     <Compile Include="../Services/SessionStartup.cs" Link="SessionStartup.cs" />

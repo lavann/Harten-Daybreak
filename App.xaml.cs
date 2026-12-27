@@ -119,7 +119,8 @@ public partial class App : Application
             try
             {
                 Theme.Apply(e.Args.Length > 2 ? e.Args[2] : "Daybreak");
-                RenderExample(path, e.Args is [_, _, _, "attention"]);
+                if (e.Args is [_, _, _, "briefing"]) BriefingWindow.RenderSample(path);
+                else RenderExample(path, e.Args is [_, _, _, "attention"]);
                 Shutdown(0);
             }
             catch (Exception error) { Console.Error.WriteLine(error); Shutdown(1); }
@@ -145,6 +146,7 @@ public partial class App : Application
 
         LoadPersonalisation();
         StartActivity();
+        _briefingHistory.Configure(_profile.PulseThreads,_profile.PulsePrivate);
         CreateBoard();
         _notices.Quiet = _profile.QuietNotifications;
         _work.Changed = WorkChanged;
@@ -198,6 +200,7 @@ public partial class App : Application
         _board.AgentTile.ResizeEnded += EndPulseResize;
         _board.AgentTile.ResetSize += () => SavePulseSize(new PulseSize(1, 1));
         _board.AgentTile.AnswerRequested += OpenQuestion;
+        _board.AgentTile.BriefingRequested += () => Dispatch("briefing");
     }
 
     private static Board NewBoard()
@@ -290,6 +293,7 @@ public partial class App : Application
         Add("Notifications", "notifications");
         Add("Daybreak Shell preview", "shell-preview");
         Add("Project Centre", "project-centre");
+        Add("Daily briefing", "briefing");
         Add("Search files", "files");
         Add("Daybreak Files", "daybreak-files");
         Add("Save current workspace…", "save-workspace");
@@ -352,6 +356,7 @@ public partial class App : Application
                 case "activity": case "automation":
                     ShowActivity(key == "automation");
                     break;
+                case "briefing": ShowBriefing(); break;
                 case "performance":
                     if (_performance == null)
                     {
@@ -575,9 +580,10 @@ public partial class App : Application
         if (repaint || next.PulsePrivate != _profile.PulsePrivate)
             foreach (var files in Windows.OfType<FilesWindow>().ToArray()) files.Close();
         if (resetAgents) _lastSend = null;
-        if (repaint) _activityWindow?.Close();
+        if (repaint) { _activityWindow?.Close(); _briefing?.Close(); }
         if (resetAgents)
         {
+            _briefingHistory.Configure(next.PulseThreads,next.PulsePrivate);
             _timeline.Configure(next.PulseThreads, next.PulsePrivate);
             _notices.ClearActivity();
             _activityWindow?.Update(true);
@@ -732,6 +738,7 @@ public partial class App : Application
         finally { _readingPulse = false; }
         if (_reader != reader || Dispatcher.HasShutdownStarted) return;
         _allAgents = snapshot;
+        _briefingHistory.Observe(snapshot);
         ActivityDelivery.Accept(_timeline,snapshot,_notices,_activityWindow);
         PresentAgents();
     }

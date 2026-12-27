@@ -178,6 +178,20 @@ internal sealed partial class ActivityWindow : Window
         menu.IsOpen = true;
     }
 
+    internal bool RevealSource(string id)
+    {
+        if (_closed || _timeline.Private || !_timeline.Latest.Agents.Any(a=>a.Id==id)) return false;
+        _provider="All";
+        Query.Clear();
+        Select("Now");
+        var row=Feed.Items.OfType<Row>().FirstOrDefault(r=>r.Item.Id==id);
+        if (row==null) return false;
+        Feed.SelectedItem=row;
+        Feed.ScrollIntoView(row);
+        Feed.Focus();
+        return true;
+    }
+
     private void Select(string view)
     {
         _view = view;

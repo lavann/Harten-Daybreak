@@ -237,7 +237,7 @@ internal static class ShellTrial
                 log.Add("ACTIVITY shell · multi-provider timeline, search, commands, automatic bookmark, notification and privacy verified");
                 log.Add("SESSIONS shell · trial app, built-in tool and split Files tabs restored");
                 log.Add("PARITY shell · Start search, notebook, reminders, calendar, settings and content search verified");
-                log.Add("AGENTS shell · Pulse, My Attention, private display, sidebar reservation and workspace profile verified");
+                log.Add("AGENTS shell · Pulse, My Attention, daily briefing, checkpoint, question link, privacy, sidebar and workspace profile verified");
                 log.Add("SWITCH shell · taskbar pinning, keyboard handler registration, reverse and cancel, restore and stale target verified");
                 log.Add("ACCESS shell · keyboard editing and accessible controls verified");
                 log.Add("TRAY return · taskbar above maximised Notepad, system tray, unread count, banner, quiet mode, dismiss and clear verified");

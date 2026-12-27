@@ -183,6 +183,17 @@ internal sealed partial class AttentionDetails
     }
 
     // A click on the desktop can target a question outside the current filter.
+    internal bool RevealBriefingItem(AttentionItem item)
+    {
+        if (_privacy || _closed || !_source.Items.Contains(item)) return false;
+        if (!_visible.Any(row=>row.Item==item)) SelectKind("All",clearQuery:true);
+        if (_visible.FirstOrDefault(row=>row.Item==item) is not { } target) return false;
+        target.View.UpdateLayout();
+        target.View.BringIntoView();
+        (target.Answer ?? target.Open ?? target.Review)?.Focus();
+        return true;
+    }
+
     internal bool RevealQuestion(AttentionItem item)
     {
         if (_privacy || _closed || !item.CanAnswer || !_source.Items.Contains(item)) return false;

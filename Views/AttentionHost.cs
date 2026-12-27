@@ -23,6 +23,7 @@ public partial class App
             next.RestoreQuestion != _attention.RestoreQuestion ||
             next.Unavailable != _attention.Unavailable || !_attention.Items.SequenceEqual(next.Items);
         _attention = next;
+        RefreshBriefing();
         _attentionDetails?.Update(next);
         if (changed)
         {

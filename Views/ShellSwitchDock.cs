@@ -114,7 +114,7 @@ internal sealed partial class ShellHome
                     "activity"=>"\uE9D2","settings"=>"\uE713","attention"=>"\uEA8F","controls"=>"\uE9E9",
                     "pulse"=>"\uE9D9","projects"=>"\uE821","search"=>"\uE721","calendar"=>"\uE787",
                     "sessions"=>"\uE81C","reminders"=>"\uE73A","notes"=>"\uE70B","weather"=>"\uE706",
-                    "keyboard"=>"\uE765",_=>"\uE950"
+                    "keyboard"=>"\uE765","briefing"=>"\uE8A1",_=>"\uE950"
                 });
                 var mark=new Border{Style=(Style)FindResource("BarMark")};
                 button=new Button{Content=new Grid{Children={glyph,mark}},Tag=key,Width=42,

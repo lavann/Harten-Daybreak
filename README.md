@@ -8,6 +8,22 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Daily briefing
+
+Click **Daily briefing** beneath the agent widget, **Brief** on the agent sidebar, or **Start → Tools → Daily briefing**. In the independent shell choose **Start → Agents → Daily briefing**. The desktop shows the number of sources with updates and the number of observed completions. The full window opens when you choose it.
+
+![Daily briefing showing a fictional question, a build error, a report and running work](docs/briefing.png)
+
+1. Select **Sources** to follow local Codex conversations, Claude Code, VS Code or status feeds. All selected sources are included, even while a workspace filters Agent Pulse.
+2. Read the oldest unanswered question first. **View question**, **View error** and **Review report** locate the corresponding item in My Attention. An open question stays visible even if its agent keeps working. A queued answer has its own delivery label.
+3. Choose **Overnight** for changes since the most recent 18:00 local time, **24 hours** or **7 days**. Decisions, errors, reviews and running work always reflect current status. **Updated** groups progress by source. A source may complete multiple tasks. Stale and incomplete sources show a warning.
+4. Use **Resume** to return to the most recently updated active source, or a recent idle source when none is running. Command Centre opens a verified Codex thread or highlights a source in Agent Activity. The independent shell locates the agent in Pulse. Use **Project Centre** or **Sessions** to review a workspace or saved layout before restoring it.
+5. **Mark caught up** on the latest Overview saves the displayed reading time. It never answers, reviews or dismisses pending work. **Reset** clears the checkpoint. **F5** refreshes the reading. **Esc** closes the briefing.
+
+The first visit covers the past 24 hours. Classic and Command Centre retain up to 512 observations over seven days in `%LOCALAPPDATA%\Harten\Daybreak\briefing.json`. This file contains source identifiers, states and timestamps, including the checkpoint. Treat it as private. Removing a source drops its history on the next non-private configuration. Private display shows counts, hides links and pauses collection. The preview and independent shell use separate in-memory history. To clear all saved progress, exit Daybreak and remove only `briefing.json`.
+
+The briefing uses local readings and the existing inbox. It makes no model requests. It can pick up a source’s latest update after Daybreak has been closed, but cannot reconstruct every intermediate change. An earlier completion may have a timestamp without a summary because the history stores no message text.
+
 ## Sessions
 
 Open **Sessions** in Daybreak Start, the sidebar menu or the system tray. Arrange your apps, open the folders you need in Daybreak Files and select **Save current**. Enter a name, choose which apps and tabs to include and select **Save**. Use the session name to switch between saved layouts. **Restore selected** brings the checked items back. Untick **Reopen missing apps** to arrange only apps that are already running.
@@ -278,7 +294,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.0.1-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.1.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.

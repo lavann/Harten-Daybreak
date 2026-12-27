@@ -17,6 +17,7 @@ namespace Daybreak;
 internal sealed class CodexRail : Grid
 {
     private const int Row = 44;
+    private const int BriefHeight = 46;
     private readonly Grid _body = new();
     private readonly StackPanel _list = new();
     private readonly ScrollViewer _scroll = Scroller();
@@ -69,9 +70,18 @@ internal sealed class CodexRail : Grid
             Orientation = Orientation.Horizontal, Children = { _bell, _count }
         }), 40);
         _attention.Margin = new Thickness(0, 5, 0, 0);
+        var briefing = Command("briefing", "Daily briefing", new StackPanel
+        {
+            Children =
+            {
+                Glyph("M2,17 H22 M6,17 A6,6 0 0 1 18,17 M12,3 V6 M3,8 L5,10 M21,8 L19,10 M6,21 H18", Theme.BarWarm),
+                Text("Brief", 11, Theme.BarInk)
+            }
+        }, BriefHeight);
+        AutomationProperties.SetHelpText(briefing, "Review progress, blockers and decisions, then resume work.");
         _body.Children.Add(new StackPanel
         {
-            Margin = new Thickness(0, 6, 0, 0), Children = { PulseButton, _attention, Rule() }
+            Margin = new Thickness(0, 6, 0, 0), Children = { PulseButton, _attention, briefing, Rule() }
         });
 
         _scroll.Content = _list;
@@ -125,7 +135,7 @@ internal sealed class CodexRail : Grid
     {
         // At very short work heights the entire rail can scroll, retaining
         // the full-size buttons. Typically only the agent list scrolls.
-        double minimum = _shell ? 388 : 350;
+        double minimum = (_shell ? 388 : 350) + BriefHeight;
         _body.Height = double.IsFinite(availableSize.Height) ? Math.Max(minimum, availableSize.Height) : minimum;
         return base.MeasureOverride(availableSize);
     }
