@@ -88,16 +88,28 @@ internal sealed partial class ShellHome
             "performance" => "monitor", "daybreak-files" => "files", _ => command
         }), ReadShellActivity);
 
-    private async Task ChooseShellSources(Window owner)
+    private Task ChooseShellSources(Window owner) => SelectShellSources(owner, true);
+
+    private async Task SelectShellSources(Window owner, bool sources)
+    {
+        if (_choosingAgents || _closing) return;
+        _choosingAgents = true;
+        try
+        {
+            await SelectShellSourcesCore(owner,sources);
+        }
+        finally { _choosingAgents = false; }
+    }
+
+    private async Task SelectShellSourcesCore(Window owner, bool sources)
     {
         var choices = await Task.Run(new AgentProviders(shell:true).Choices);
         if (_closing || !owner.IsVisible) return;
-        var picker = new PulseSetup(owner,choices,_selection,_shellEvents.Private,sources:true);
+        var picker = new PulseSetup(owner,choices,_selection,_shellEvents.Private,sources:sources,shell:true);
         if (picker.ShowDialog()!=true || _closing) return;
-        _selection = picker.Selected.ToArray();
-        if (_shellEvents.Configure(_selection,picker.Privacy)) _feed.ClearActivity();
+        ConfigureShellAgents(picker.Selected.ToArray(),picker.Privacy);
         _shellProviders = _selection.Length == 0 ? null : new AgentProviders(shell:true);
-        _activityTimer ??= new(TimeSpan.FromSeconds(5), DispatcherPriority.Background,
+        _activityTimer ??= new(TimeSpan.FromSeconds(ShellPulseSeconds), DispatcherPriority.Background,
             (_,_) => ReadShellActivity(), Dispatcher);
         _activityTimer.IsEnabled = _shellProviders != null;
         ReadShellActivity();
@@ -114,8 +126,12 @@ internal sealed partial class ShellHome
         {
             var snapshot = await Task.Run(() => source.Read(ids,privacy,DateTimeOffset.UtcNow));
             if (_closing || source != _shellProviders) return;
-            ActivityDelivery.Accept(_shellEvents,snapshot,_feed,Tool("activity") as ActivityWindow);
+            ObserveShellAgents(snapshot);
         }
-        finally { _samplingActivity = false; }
+        finally
+        {
+            _samplingActivity = false;
+            if (!_closing && source != _shellProviders && _shellProviders != null) ReadShellActivity();
+        }
     }
 }

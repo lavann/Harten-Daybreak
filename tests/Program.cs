@@ -70,6 +70,8 @@ try
     ActivityTimelineChecks.Run(Expect);
     FilesSessionChecks.Run(folder, Expect);
     ShellSessionChecks.Run(Expect);
+    ShellProjectsChecks.Run(folder, Expect);
+    ShellNotebookChecks.Run(folder, Expect);
     AppSessionChecks.Run(folder, Expect);
     SessionBookChecks.Run(folder, Expect);
     AttentionSourceChecks.Run(folder, Expect);

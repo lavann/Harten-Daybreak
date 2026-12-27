@@ -33,12 +33,14 @@ internal sealed class CodexRail : Grid
     private readonly TextBlock _empty = Text("No\nagents", 11, Theme.BarMuted);
     private readonly Dictionary<string, ThreadButton> _buttons = new(StringComparer.Ordinal);
     private readonly Button _attention;
+    private readonly bool _shell;
     private readonly Path _bell = Glyph("M4,17 H20 L18,14 V10 C18,2 6,2 6,10 V14 Z M10,20 Q12,23 14,20 M12,2 V4", Theme.BarMuted);
     internal Button PulseButton { get; }
     internal event Action<string>? InvokeCommand;
 
-    internal CodexRail()
+    internal CodexRail(bool shell = false)
     {
+        _shell = shell;
         Width = 54;
         Background = Theme.Bar;
         TextElement.SetFontFamily(this, new FontFamily("Segoe UI"));
@@ -112,6 +114,9 @@ internal sealed class CodexRail : Grid
                 Text("Activity",11,Theme.BarInk) }
         }, 46);
         var footer = new StackPanel { Margin = new Thickness(0, 0, 0, 4), Children = { Rule(), activity, choose, projects } };
+        if (_shell)
+            footer.Children.Add(Command("agent-sidebar", "Hide agent sidebar", Glyph(
+                "M4,3 H20 V21 H4 Z M14,3 V21 M7,8 L11,12 L7,16",Theme.BarMuted),38));
         SetRow(footer, 2);
         _body.Children.Add(footer);
     }
@@ -120,7 +125,8 @@ internal sealed class CodexRail : Grid
     {
         // At very short work heights the entire rail can scroll, retaining
         // the full-size buttons. Typically only the agent list scrolls.
-        _body.Height = double.IsFinite(availableSize.Height) ? Math.Max(350, availableSize.Height) : 350;
+        double minimum = _shell ? 388 : 350;
+        _body.Height = double.IsFinite(availableSize.Height) ? Math.Max(minimum, availableSize.Height) : minimum;
         return base.MeasureOverride(availableSize);
     }
 
@@ -169,7 +175,7 @@ internal sealed class CodexRail : Grid
         {
             if (!_buttons.TryGetValue(agent.Id, out var row))
             {
-                row = new ThreadButton { Tag = agent.Id };
+                row = new ThreadButton(_shell) { Tag = agent.Id };
                 row.Click += ThreadClick;
                 _buttons.Add(agent.Id, row);
             }
@@ -204,7 +210,7 @@ internal sealed class CodexRail : Grid
     {
         if (sender is not ThreadButton { Tag: string id, IsEnabled: true } button ||
             button.Parent != _list || _buttons.GetValueOrDefault(id) != button) return;
-        InvokeCommand?.Invoke(button.CanOpen ? "thread:" + id : "pulse");
+        InvokeCommand?.Invoke(_shell ? "agent:" + id : button.CanOpen ? "thread:" + id : "pulse");
     }
 
     private static int Rank(string status) => status switch
@@ -256,9 +262,11 @@ internal sealed class CodexRail : Grid
         };
         private readonly ToolTip _tip = new();
         internal bool CanOpen { get; private set; }
+        private readonly bool _shell;
 
-        internal ThreadButton()
+        internal ThreadButton(bool shell)
         {
+            _shell = shell;
             Style = TryFindResource("Flat") as Style;
             Width = 46;
             Height = Row - 4;
@@ -284,7 +292,7 @@ internal sealed class CodexRail : Grid
 
         internal void Present(string label, AgentEntry agent)
         {
-            CanOpen = agent.CanOpen;
+            CanOpen = !_shell && agent.CanOpen;
             string state = agent.Status is "Active" or "Waiting" or "Error" or "Stale" or "Idle" ? agent.Status : "Unknown";
             string title = string.IsNullOrWhiteSpace(agent.Name) ? "Agent" : agent.Name.ReplaceLineEndings(" ").Trim();
             string description = $"{title} · {state}";

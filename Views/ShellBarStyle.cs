@@ -44,12 +44,14 @@ internal sealed partial class ShellHome
     {
         var item = new MenuItem { Header = "Personalise desktop…" };
         item.Click += (_, _) => OpenPersonalise();
-        return new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { item } };
+        var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { item } };
+        AddSwitchOptions(menu);
+        return menu;
     }
 
     private TaskbarReveal WatchShellBar(UIElement surface) =>
         new(surface, () => _start?.IsOpen == true || _traySession?.Visible == true ||
-                DockFrame.ContextMenu?.IsOpen == true ||
+                DockFrame.ContextMenu?.IsOpen == true || SwitchBarBusy ||
                 (surface is Window { Content: FrameworkElement { ContextMenu.IsOpen: true } }) ||
                 _appButtons.Values.Any(item => item.Dock.ContextMenu?.IsOpen == true),
             shown =>

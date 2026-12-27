@@ -25,6 +25,8 @@
     <Compile Include="../Services/AppSession.cs" Link="AppSession.cs" />
     <Compile Include="../Services/FilesSession.cs" Link="FilesSession.cs" />
     <Compile Include="../Services/ShellSession.cs" Link="ShellSession.cs" />
+    <Compile Include="../Services/ShellProjects.cs" Link="ShellProjects.cs" />
+    <Compile Include="../Services/ShellNotebook.cs" Link="ShellNotebook.cs" />
     <Compile Include="../Services/Attention.cs" Link="Attention.cs" />
     <Compile Include="../Services/AnsweredQuestions.cs" Link="AnsweredQuestions.cs" />
     <Compile Include="../Services/AttentionFilter.cs" Link="AttentionFilter.cs" />

@@ -263,9 +263,11 @@ Open **Network → Open share** or use **Ctrl+L** to enter a trusted path such a
 
 ## Daybreak Shell
 
-**Daybreak 2.11** includes [Sessions](#sessions), [Agent Activity](#agent-activity), [Performance](#performance), [Control Centre](docs/devices.md), [Desktop and personalisation](#desktop-and-personalisation), [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with eight built-in tools.
+**Daybreak 2.12** brings searchable Start, Agent Pulse, My Attention, [Project Centre and work profiles](docs/shell-projects.md), window switching, draggable widgets and file content search to the independent desktop. It also includes [Sessions](#sessions), [Agent Activity](#agent-activity), [Performance](#performance), [Control Centre](docs/devices.md) and [Daybreak Files](#daybreak-files).
 
-![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
+Open **Daybreak Start → Tools → Daybreak Shell preview** or run `Harten.Daybreak.exe --shell-preview Harten` using the name of your executable. This opens a regular window. Normal startup still uses your existing Classic or Command Centre settings. Press **Ctrl+,** inside the preview for shell settings. See the [shell guide, current limits and VM checks](docs/shell-readiness.md).
+
+![Daybreak Shell 2.12 Start menu in the windowed preview with fictional data](docs/start-212.png)
 
 Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+2** for Calculator, **Ctrl+3** for Performance, **Ctrl+4** for Files, **Ctrl+8** for Control Centre and **Ctrl+9** for Task Manager. **Ctrl+Tab** cycles the open tools while the shell has focus. Dock buttons switch, minimise and restore them. **Esc** dismisses Start or closes the home screen. Scratchpad text is discarded on close or recovery.
 
@@ -274,7 +276,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v2.11.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v2.12.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.

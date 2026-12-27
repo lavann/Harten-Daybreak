@@ -15,6 +15,9 @@ internal static class ShellSessionChecks
         var look = new ShellLook(new DesktopPreferences { Enabled = true, Icons = false, BarTop = true,
             Hidden = ["Clock"], BarSize = "Compact" }.WithPicture("main", "", "Ocean"), "");
         var saved = new ShellSession([tool, app], null) { Look = look };
+        expect((look with { Pins=["sessions","keyboard","calc"], Sidebar=true }).Valid &&
+            !(look with { Pins=["sessions","sessions"] }).Valid && !(look with { Pins=["external.exe"] }).Valid,
+            "shell pins are distinct approved keys only");
         expect(saved.Valid && saved.Count == 2 && tool.Name == "Scratchpad" && !tool.External && app.External,
             "identify shell slots by built-in keys");
         expect(tool.Allowed(false, false) && !app.Allowed(false,true) && !app.Allowed(true,false) &&

@@ -4,6 +4,18 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.12.0 - 2026-12-27
+
+### Added
+
+- **Daybreak Shell** gains a searchable Start menu, recent tools, taskbar pins, live previews, window switching and an optional agent sidebar. In a supervised trial you can opt into Win, Win+E, Ctrl+Shift+Esc and Alt+Tab.
+- Use **Agent Pulse**, **My Attention**, **Project Centre** and work profiles in the shell. Drafts can be copied for review. Direct replies and host process controls remain in Command Centre.
+- **File search** supports local folder selection and optional content search. The desktop gains draggable widgets, Calendar, Notes, Reminders, weather and an on-screen keyboard for Daybreak fields.
+- Save separate shell projects and a notebook explicitly. Shell session appearance can include widget positions, sidebar and pins. Existing Command Centre sign-in choices are unchanged.
+- VM checks cover independent shell tools, accessibility and recovery. The manual workflow also tests the full three-minute timeout. The independent desktop remains a supervised trial with a restricted Windows app catalogue.
+
+[Shell guide and limits](https://github.com/lavann/Harten-Daybreak/blob/v2.12.0/docs/shell-readiness.md) · [Project Centre](https://github.com/lavann/Harten-Daybreak/blob/v2.12.0/docs/shell-projects.md) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.12.0)
+
 ## 2.11.0 - 2026-12-27
 
 ### Added

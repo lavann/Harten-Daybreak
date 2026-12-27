@@ -118,7 +118,15 @@ internal sealed partial class ShellHome
                 int header = screen.Primary ? (int)Math.Ceiling(TopBand.ActualHeight * scale) : 0;
                 bool shown = screen.Primary ? _primaryReveal?.Shown != false : _companions[screen.Device].Reveal.Shown;
                 PlaceTrialBar(bar, shown);
-                areas.Add(screen with { Area = _barStyle.Work(screen.Area, header, barHeight) });
+                var space = _barStyle.Work(screen.Area, header, barHeight);
+                if (screen.Primary && _agentWindow != null)
+                {
+                    int inset = Math.Max(1, (int)Math.Round(AgentInset * scale));
+                    if (space.Width <= inset) throw new InvalidOperationException();
+                    PlaceSurface(_agentWindow, space with {Left=space.Right-inset,Width=inset},taskbar:true);
+                    space = space with { Width=space.Width-inset };
+                }
+                areas.Add(screen with { Area = space });
             }
             bool initial = _usable.Count == 0;
             if (_usable.SequenceEqual(areas)) return;

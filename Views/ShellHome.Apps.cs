@@ -13,7 +13,7 @@ namespace Daybreak;
 internal sealed partial class ShellHome
 {
     private sealed record AppControls(Button Start, Button Dock, TextBlock Label, TextBlock Status,
-        Border Mark, MenuItem Close, string Description)
+        Border Mark, string Description)
     {
         internal bool Ready;
     }
@@ -120,12 +120,9 @@ internal sealed partial class ShellHome
             TextAlignment = TextAlignment.Center, Foreground = colour
         };
         var mark = new Border { Style = (Style)FindResource("BarMark") };
-        var close = new MenuItem { Header = $"Close {app.Name}", MinHeight = 40 };
-        close.Click += (_, _) => CloseApp(app.Key);
         var dock = new Button
         {
             Tag = app.Key, TabIndex = index, Style = (Style)FindResource("DockAction"),
-            ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { close } },
             Content = new Grid
             {
                 Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { glyph, label } }, mark }
@@ -133,7 +130,10 @@ internal sealed partial class ShellHome
         };
         dock.Click += DockClick;
         AppDockItems.Children.Add(dock);
-        return new(start, dock, label, status, mark, close, description);
+        WireSwitchButton(dock, app.Key, app.Name);
+        start.ContextMenu = dock.ContextMenu;
+        _pinned.Add(app.Key);
+        return new(start, dock, label, status, mark, description);
     }
 
     internal void CloseApp(string key)
@@ -187,7 +187,6 @@ internal sealed partial class ShellHome
             if (busy || active) hint = $"{app.Name} · {status}";
             buttons.Status.Text = open ? status : buttons.Description;
             buttons.Dock.IsEnabled = buttons.Start.IsEnabled = !busy;
-            buttons.Close.IsEnabled = open && !busy;
             buttons.Dock.Background = active ? Theme.BarAlt : Brushes.Transparent;
             buttons.Mark.Visibility = open ? Visibility.Visible : Visibility.Hidden;
             buttons.Mark.Width = active ? 20 : 7;

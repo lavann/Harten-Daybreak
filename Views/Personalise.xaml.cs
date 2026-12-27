@@ -151,11 +151,16 @@ internal sealed partial class Personalise : Window
         var grid = new UniformGrid { Columns = 2, Margin = new(0,8,0,0) };
         widgets.Children.Add(grid);
         var titles = new Dictionary<string,string> { ["Heading"]="Day heading", ["MeterTile"]="System meters" };
-        if (shell) titles["Clock"]="Clock and date";
-        else { titles["CalendarTile"]="Calendar"; titles["WeatherPanel"]="Weather"; titles["NoteTile"]="Notes"; titles["ReminderTile"]="Reminders"; }
+        titles["CalendarTile"]="Calendar"; titles["WeatherPanel"]="Weather"; titles["NoteTile"]="Notes"; titles["ReminderTile"]="Reminders";
+        if (shell) { titles["Clock"]="Clock and date"; titles["ShellAttention"]="My Attention"; }
         foreach (var (name,title) in titles)
             Toggle(grid, title, !Draft.Hidden.Contains(name), v => Draft = Draft with
             { Hidden = v ? Draft.Hidden.Where(h => h != name).ToArray() : [..Draft.Hidden, name] });
+        if (shell) widgets.Children.Add(Command("Reset widget positions", () =>
+        {
+            Draft=Draft with { ShellTiles=null };
+            Message("Apply to reset desktop widget positions.");
+        }));
         var extra = Card(WidgetSection, "Widget gallery");
         extra.Children.Add(Hint("Add a focus timer, clock or local JSON widget. The gallery saves its own changes."));
         var open = Command("Open widget gallery", _gallery);
@@ -171,7 +176,8 @@ internal sealed partial class Personalise : Window
             "Custom keys work while Command Centre is running. Keys already in use stay with their current app."));
         var actions = new Dictionary<string,string> { ["search"]="Start", ["daybreak-files"]="Daybreak Files", ["activity"]="Agent Activity", ["sessions"]="Sessions",
             ["note"]=_shell ? "Scratchpad" : "Notes", ["personalise"]="Personalise", ["gallery"]="Widget gallery" };
-        if (_shell) { actions["calc"]="Calculator"; actions["monitor"]="Performance"; actions["controls"]="Control Centre"; }
+        if (_shell) { actions["calc"]="Calculator"; actions["monitor"]="Performance"; actions["controls"]="Control Centre";
+            actions["attention"]="My Attention"; actions["project-centre"]="Project Centre"; }
         else { actions["attention"]="My Attention"; actions["project-centre"]="Project Centre"; actions["controls"]="Control Centre"; }
         var options = new Dictionary<string,string> { [""]="Off" };
         foreach (char key in DesktopPreferences.Letters) options[key.ToString()] = "Ctrl+Alt+" + key;

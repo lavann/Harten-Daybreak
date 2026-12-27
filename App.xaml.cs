@@ -85,9 +85,9 @@ public partial class App : Application
             preview.Show();
             return;
         }
-        if (e.Args is ["--shell-lab"] or ["--shell-vm-check"])
+        if (e.Args is ["--shell-lab"] or ["--shell-vm-check"] or ["--shell-vm-endurance"])
         {
-            ShellTrial.Start(this, check: e.Args[0] == "--shell-vm-check");
+            ShellTrial.Start(this, check: e.Args[0] != "--shell-lab", endurance:e.Args[0]=="--shell-vm-endurance");
             return;
         }
         if (e.Args is ["--shell-display", ..]) { ShellWorker.Start(this, e.Args); return; }

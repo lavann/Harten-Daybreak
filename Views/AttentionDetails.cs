@@ -15,6 +15,7 @@ internal sealed partial class AttentionDetails : Window
     private sealed record Row(AttentionItem Item, string Name, Border View, Button? Open, Button? Review, Button? Answer);
 
     private readonly bool _privacy;
+    private readonly bool _shell;
     private readonly TextBlock _status = Label("", Theme.Muted, 13);
     private readonly TextBlock _notice = Label("", Theme.Warning, 13);
     private readonly TextBlock _replyStatus = Label("", Theme.Accent, 13, true);
@@ -46,8 +47,9 @@ internal sealed partial class AttentionDetails : Window
         _replyStatus.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    internal AttentionDetails(Window? owner, bool privacy)
+    internal AttentionDetails(Window? owner, bool privacy, bool shell = false)
     {
+        _shell = shell;
         _privacy = privacy;
         Title = "My Attention · Harten Daybreak";
         if (owner?.IsVisible == true) Owner = owner;
@@ -65,7 +67,7 @@ internal sealed partial class AttentionDetails : Window
         Background = Theme.Surface;
         Foreground = Theme.Ink;
 
-        var root = new DockPanel();
+        var root = new DockPanel { Background = Background };
         Content = root;
         var header = new DockPanel { Margin = new Thickness(22, 16, 22, 10) };
         _status.Text = privacy ? "Private display" : "";
@@ -253,7 +255,8 @@ internal sealed partial class AttentionDetails : Window
         var time = Label(agent.Updated?.ToLocalTime().ToString("g") ?? "Time unavailable", Theme.Muted, 12);
         time.Margin = new Thickness(10, 0, 0, 0);
         Place(meta, time, Dock.Right);
-        string label = agent.CanOpen ? item.Label : $"{item.Label}  ·  Activity only";
+        string label = _shell ? $"{item.Label}  ·  {AgentProviders.Source(agent.Id)}" :
+            agent.CanOpen ? item.Label : $"{item.Label}  ·  Activity only";
         meta.Children.Add(Label(label, CategoryColour(item.Kind), 13, true));
         content.Children.Add(meta);
         var heading = Label(name, Theme.Ink, 16, true);
@@ -273,8 +276,9 @@ internal sealed partial class AttentionDetails : Window
         if (item.CanAnswer && agent.CanOpen && item.QuestionKey != null && item.Kind == "Decision")
         {
             bool sent = item.Delivery != ReplyState.None;
-            answer = ActionButton(sent ? "Check queue" : "Answer", primary: !sent, compact: true);
-            answer.ToolTip = sent ? "Check whether Codex still has this answer queued" : "Answer here in My Attention";
+            answer = ActionButton(_shell ? "Draft reply…" : sent ? "Check queue" : "Answer", primary: !sent, compact: true);
+            answer.ToolTip = _shell ? "Prepare a reply to copy yourself. This does not send anything." :
+                sent ? "Check whether Codex still has this answer queued" : "Answer here in My Attention";
             AutomationProperties.SetName(answer, $"{answer.Content} · {name}");
             AutomationProperties.SetHelpText(answer, agent.Summary);
             answer.Click += (_, _) =>
@@ -283,7 +287,7 @@ internal sealed partial class AttentionDetails : Window
             };
             actions.Children.Add(answer);
         }
-        if (agent.CanOpen)
+        if (!_shell && agent.CanOpen)
         {
             open = ActionButton("Open in Codex ↗", compact: true);
             open.Foreground = Theme.Accent;

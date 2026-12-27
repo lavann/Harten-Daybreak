@@ -28,7 +28,7 @@ internal static class ProjectFolders
     internal static bool SafeDirectory(string path) => path is { Length: > 3 } &&
         Path.TrimEndingDirectorySeparator(path).Length > 3 && WorkspaceTarget.AvailableFolder(path);
 
-    internal static Task<FolderOverview> ReadAsync(IReadOnlyList<string> folders, CancellationToken token)
+    internal static Task<FolderOverview> ReadAsync(IReadOnlyList<string> folders, CancellationToken token, bool allowGit = true)
     {
         var roots = folders.Take(RootLimit).ToArray();
         bool truncated = folders.Count > roots.Length;
@@ -40,7 +40,7 @@ internal static class ProjectFolders
             using var budget = CancellationTokenSource.CreateLinkedTokenSource(token);
             budget.CancelAfter(TimeSpan.FromSeconds(7));
             bool partial = truncated;
-            string? git = TrustedGit();
+            string? git = allowGit ? TrustedGit() : null;
             foreach (string path in roots)
             {
                 try
@@ -50,7 +50,7 @@ internal static class ProjectFolders
                     string root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
                     if (!seen.Add(root)) continue;
                     partial |= !Recent(root, recent, budget.Token);
-                    var repo = await Inspect(root, git, budget.Token).ConfigureAwait(false);
+                    var repo = await Inspect(root, git, budget.Token, allowGit).ConfigureAwait(false);
                     if (repo != null) repos.Add(repo);
                 }
                 catch (OperationCanceledException) when (!token.IsCancellationRequested) { partial = true; break; }
@@ -120,7 +120,7 @@ internal static class ProjectFolders
         catch (Exception e) when (Unavailable(e)) { return null; }
     }
 
-    private static async Task<ProjectRepo?> Inspect(string root, string? git, CancellationToken token)
+    private static async Task<ProjectRepo?> Inspect(string root, string? git, CancellationToken token, bool allowGit)
     {
         string branch = "Unknown";
         ProjectRepo SkipRepo(string warning) => new(root, branch, null, [], warning);
@@ -155,6 +155,9 @@ internal static class ProjectFolders
                 branch = Clean(head["ref: refs/heads/".Length..]);
             else if (ObjectId(head)) branch = "Detached · " + head[..8];
             else return SkipRepo(UnsafeRepo);
+            // The shell stays inside its supervised application catalogue.
+            // Read the branch directly and never start a Git subprocess.
+            if (!allowGit) return new(root, branch, null, [], null);
             if (git == null) return SkipRepo("Git for Windows 2.45 or later was not found in Program Files.");
 
             // Hold the validated local configuration open without write/delete sharing through both commands.

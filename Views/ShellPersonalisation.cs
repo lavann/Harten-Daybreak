@@ -73,10 +73,10 @@ internal sealed partial class ShellHome
         RefreshSecondaryWallpapers();
         Heading.Ink = picture == "Sunrise" ? new SolidColorBrush(Color.FromRgb(7,21,34)) : Brushes.White;
         Heading.Visibility = p.Hidden.Contains("Heading") ? Visibility.Hidden : Visibility.Visible;
-        TimeCard.Visibility = p.Hidden.Contains("Clock") ? Visibility.Hidden : Visibility.Visible;
-        MetricsButton.Visibility = p.Hidden.Contains("MeterTile") ? Visibility.Hidden : Visibility.Visible;
-        _surface = new DesktopSurface(true,folder,DesktopPreferences.Primary,true,p.Icons,
-            WidgetBoard.HasWidgets(true),OpenDesktopItem,OpenPersonalise,OpenShellGallery, () =>
+        LayoutShellWidgets();
+        bool privacy = ShellAgentProfile.PulsePrivate;
+        _surface = new DesktopSurface(true,folder,DesktopPreferences.Primary,true,p.Icons && !privacy,
+            !privacy && WidgetBoard.HasWidgets(true),OpenDesktopItem,OpenPersonalise,OpenShellGallery, privacy ? null : () =>
             {
                 DesktopPreferences.Shell = DesktopPreferences.Shell with { Icons = !DesktopPreferences.Shell.Icons };
                 RefreshShellDesktop(folder);
@@ -91,9 +91,8 @@ internal sealed partial class ShellHome
     private void AvoidShellWidgets()
     {
         if (_surface == null || _closing) return;
-        _surface.Avoid(new FrameworkElement[] { TimeCard, MetricsButton, Heading }
-            .Where(e => e.IsVisible && e.ActualWidth > 0)
-            .Select(e => new Rect(e.TranslatePoint(new Point(),_surface), e.RenderSize)).ToArray());
+        _surface.Avoid(_tiles.Values.Where(t=>t.IsVisible && t.Width>0)
+            .Select(t=>new Rect(Canvas.GetLeft(t),Canvas.GetTop(t),t.Width,t.Height)).ToArray());
     }
 
     private void ReleaseShellDesktop()
@@ -125,7 +124,8 @@ internal sealed partial class ShellHome
             case "daybreak-files": OpenTool("files"); break;
             case "personalise": OpenPersonalise(); break;
             case "gallery": OpenShellGallery(); break;
-            case "note" or "calc" or "monitor" or "controls" or "activity" or "sessions": OpenTool(action); break;
+            case "project-centre": OpenTool("projects"); break;
+            case "note" or "calc" or "monitor" or "controls" or "activity" or "sessions" or "attention": OpenTool(action); break;
         }
     }
 

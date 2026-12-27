@@ -43,12 +43,14 @@ internal sealed partial class AttentionInbox
     private sealed record Receipt(string Id, string Kind, DateTimeOffset At);
     private Receipt[] _seen = [];
     private Receipt[]? _undo;
-    private readonly string _folder;
+    private readonly string? _folder;
     private readonly bool _readOnly;
 
-    internal AttentionInbox(string folder)
+    // With no folder the independent shell has a fresh, memory-only inbox.
+    internal AttentionInbox(string? folder)
     {
         _folder = folder;
+        if (folder == null) return;
         LoadAnswered();
         var path = Path.Combine(folder, FileName);
         if (!File.Exists(path)) return;
@@ -163,6 +165,7 @@ internal sealed partial class AttentionInbox
 
     private void Write(Receipt[] rows)
     {
+        if (_folder == null) return;
         if (_readOnly) throw new InvalidDataException("Review history is read only.");
         Directory.CreateDirectory(_folder);
         string temporary = Path.Combine(_folder, Path.GetRandomFileName());

@@ -30,16 +30,22 @@ internal partial class TaskManagerWindow : Window
     private readonly bool _shell;
 
     internal TaskManagerWindow(Func<(PulseSnapshot? Pulse, bool Private)>? readPulse = null, Action? openPulse = null,
-        bool shell = false, Action? performance = null)
+        bool shell = false, Action? performance = null, Action? switcher = null)
     {
         InitializeComponent();
         _shell = shell;
         if (shell)
         {
-            Title = "Daybreak Task Manager · Read only";
+            Title = "Daybreak Task Manager · Shell";
             BackgroundTab.Visibility = StartupTab.Visibility = Codex.Visibility =
                 EndTask.Visibility = CloseApp.Visibility = SystemTaskManager.Visibility = Visibility.Collapsed;
             Selection.Text = "Read-only process list on the trial desktop.";
+            if (switcher != null)
+            {
+                ShellWindows.Visibility = Visibility.Visible;
+                ShellWindows.Click += (_,_) => switcher();
+                Selection.Text = "Use Shell windows to manage tools and approved apps. System processes are read-only.";
+            }
         }
         Dashboard.Click += (_, _) => performance?.Invoke();
         void FitDashboard() => Dashboard.Visibility = performance != null && (_shell || ActualWidth >= 775)

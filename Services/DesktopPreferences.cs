@@ -33,7 +33,9 @@ internal sealed record DesktopPreferences
     public DesktopPicture[] Pictures { get; init; } = [];
     public string[] Hidden { get; init; } = [];
     public Dictionary<string, string> Shortcuts { get; init; } = new();
-    internal static readonly string[] Widgets = ["Heading","CalendarTile","WeatherPanel","MeterTile","NoteTile","ReminderTile","Clock"];
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Dictionary<string,WidgetPosition>? ShellTiles { get; init; }
+    internal static readonly string[] Widgets = ["Heading","CalendarTile","WeatherPanel","MeterTile","NoteTile","ReminderTile","Clock","ShellAttention"];
     internal static readonly string[] Actions = ["daybreak-files","personalise","gallery","note","search","calc","monitor","attention","project-centre","controls","activity","sessions"];
     // Reserve D, P, T, W for the existing global shortcuts. Function keys
     // and all Windows-key combinations are deliberately outside this list.
@@ -50,6 +52,8 @@ internal sealed record DesktopPreferences
 
     internal bool Valid => BarSize is "Compact" or "Standard" or "Large" &&
         Hidden != null && Hidden.Length <= Widgets.Length && Hidden.All(Widgets.Contains) &&
+        (ShellTiles==null || ShellTiles.Count<=Widgets.Length && ShellTiles.All(p=>Widgets.Contains(p.Key) &&
+            p.Value is {Valid:true,Display:null})) &&
         Pictures is { Length: <= 256 } && Pictures.All(p => p is { Valid: true }) &&
         Pictures.DistinctBy(p => (p.Display,p.Workspace)).Count() == Pictures.Length &&
         Shortcuts != null && Shortcuts.Count <= Actions.Length &&

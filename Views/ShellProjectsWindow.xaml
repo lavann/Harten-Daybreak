@@ -1,0 +1,147 @@
+<Window x:Class="Daybreak.ShellProjectsWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Project Centre · Daybreak Shell" Icon="/Assets/Daybreak.ico"
+ Width="768" Height="748" MinWidth="434" MinHeight="355" WindowStartupLocation="CenterScreen"
+ FontFamily="Segoe UI" FontSize="14" Foreground="{DynamicResource DbInk}" Background="{DynamicResource DbSurface}"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <Style x:Key="Detail" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/><Setter Property="FontSize" Value="13"/>
+   <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Subtitle" TargetType="TextBlock">
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="17"/>
+   <Setter Property="Margin" Value="0,0,0,5"/><Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Block" TargetType="Border">
+   <Setter Property="BorderBrush" Value="{DynamicResource DbLine}"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Background" Value="{DynamicResource DbCard}"/><Setter Property="CornerRadius" Value="12"/>
+   <Setter Property="Padding" Value="16,13"/><Setter Property="Margin" Value="0,0,0,12"/>
+  </Style>
+  <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource Pill}">
+   <Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="12,7"/>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource Small}">
+   <Setter Property="Background" Value="{DynamicResource DbAccent}"/><Setter Property="Foreground" Value="{DynamicResource DbAccentInk}"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Background" Value="{DynamicResource DbSoft}"/><Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource DbLine}"/><Setter Property="CaretBrush" Value="{DynamicResource DbInk}"/>
+   <Setter Property="Padding" Value="9,7"/><Setter Property="Margin" Value="0,5,0,11"/>
+   <Setter Property="VerticalScrollBarVisibility" Value="Auto"/><Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Background="{DynamicResource DbSurface}">
+  <DockPanel DockPanel.Dock="Top" Margin="20,16,20,14">
+   <Button Name="New" DockPanel.Dock="Right" Style="{StaticResource Primary}" Click="NewClick" Content="+  New project" Margin="7,0,0,0"/>
+   <Button Name="Pick" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="PickClick" Content="Switch  ▾" AutomationProperties.Name="Switch project or open saved projects"/>
+   <TextBlock Name="Heading" FontSize="24" FontWeight="SemiBold" Text="Project Centre" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+  </DockPanel>
+  <Border DockPanel.Dock="Bottom" Padding="18,12" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="0,1,0,0">
+   <DockPanel>
+    <Button Name="Confirm" DockPanel.Dock="Right" Style="{StaticResource Primary}" Click="ConfirmClick" Margin="7,0,0,0" Content="Edit"/>
+    <Button Name="Other" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="OtherClick" Margin="7,0,0,0" Content="Save to PC…"/>
+    <TextBlock Name="Status" Style="{StaticResource Detail}" MaxHeight="64" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+   </DockPanel>
+  </Border>
+  <ScrollViewer Name="Scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+   <Grid Margin="20,0,20,6">
+    <StackPanel Name="Overview">
+     <Border Style="{StaticResource Block}">
+      <StackPanel>
+       <DockPanel>
+        <Button Name="More" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="MoreClick" Content="•••" AutomationProperties.Name="Manage project"/>
+        <TextBlock Name="ActiveName" FontWeight="SemiBold" FontSize="20" TextTrimming="CharacterEllipsis"/>
+       </DockPanel>
+       <TextBlock Name="Summary" Style="{StaticResource Detail}" Margin="0,3,0,9"/>
+       <Border Background="{DynamicResource DbLine}" Height="1" Margin="0,1,0,10"/>
+       <DockPanel>
+        <Button Name="ChangeProfile" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="ChangeProfileClick" Margin="8,0,0,0"/>
+        <TextBlock Text="Work profile" FontWeight="SemiBold" VerticalAlignment="Center"/>
+       </DockPanel>
+       <TextBlock Name="Cadence" Style="{StaticResource Detail}" Margin="0,6,0,0"/>
+       <WrapPanel Margin="0,10,0,0">
+        <Button Name="Restore" Style="{StaticResource Small}" Click="RestoreClick" Content="Restore linked session" Margin="0,0,8,3"/>
+        <Button Name="Sessions" Style="{StaticResource Small}" Click="SessionsClick" Content="Sessions" Margin="0,0,8,3"/>
+        <Button Name="Usage" Style="{StaticResource Small}" Click="UsageClick" Content="Performance" Margin="0,0,0,3"/>
+       </WrapPanel>
+       <TextBlock Name="AppSummary" Style="{StaticResource Detail}" Margin="0,4,0,0"/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Block}" Name="AgentCard">
+      <StackPanel>
+       <DockPanel>
+        <WrapPanel DockPanel.Dock="Right">
+         <Button Name="Pulse" Style="{StaticResource Small}" Click="PulseClick" Content="Pulse" Margin="5,0,0,0"/>
+         <Button Name="Attention" Style="{StaticResource Small}" Click="AttentionClick" Content="My Attention" Margin="5,0,0,0"/>
+        </WrapPanel>
+        <TextBlock Text="Agents" Style="{StaticResource Subtitle}"/>
+       </DockPanel>
+       <TextBlock Name="AgentStatus" Style="{StaticResource Detail}" Margin="0,7,0,0"/>
+       <StackPanel Name="Agents"/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Block}" Name="FolderCard">
+      <StackPanel>
+       <DockPanel>
+        <Button Name="Refresh" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="RefreshClick" Content="Refresh" AutomationProperties.AcceleratorKey="F5"/>
+        <TextBlock Text="Folders and recent files" TextWrapping="Wrap" Style="{StaticResource Subtitle}"/>
+       </DockPanel>
+       <TextBlock Name="FolderStatus" Style="{StaticResource Detail}" Margin="0,5,0,0"/>
+       <StackPanel Name="FolderRows"/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Block}" Name="JournalCard">
+      <StackPanel>
+       <TextBlock Text="Notes and reminders" Style="{StaticResource Subtitle}"/>
+       <TextBlock Name="Note" TextWrapping="Wrap" MaxHeight="138" TextTrimming="CharacterEllipsis"/>
+       <StackPanel Name="Reminders"/>
+      </StackPanel>
+     </Border>
+    </StackPanel>
+    <StackPanel Name="Editor" Visibility="Collapsed">
+     <Border Style="{StaticResource Block}">
+      <StackPanel>
+       <TextBlock Text="Project name" Style="{StaticResource Subtitle}"/>
+       <TextBox Name="DraftName" MaxLength="70" AutomationProperties.Name="Project name"/>
+       <TextBlock Text="Work profile" Style="{StaticResource Detail}"/>
+       <Button Name="ProfilePicker" Style="{StaticResource Small}" Click="ProfileClick" HorizontalContentAlignment="Left" Margin="0,4,0,11"/>
+       <TextBlock Text="Optional session" Style="{StaticResource Detail}"/>
+       <Button Name="SessionPicker" Style="{StaticResource Small}" Click="SessionClick" HorizontalContentAlignment="Left" Margin="0,4,0,5"/>
+       <TextBlock Style="{StaticResource Detail}" Text="Switching projects applies the work profile. Use Restore linked session to reopen its windows and Files tabs."/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Block}">
+      <StackPanel>
+       <TextBlock Text="Folders" Style="{StaticResource Subtitle}"/>
+       <TextBlock Text="Paste one local folder per line, up to eight. You can also add the active folder from Daybreak Files." Style="{StaticResource Detail}"/>
+       <TextBox Name="DraftFolders" MaxLength="8192" AcceptsReturn="True" Height="72" AutomationProperties.Name="Local project folders"/>
+       <Button Name="UseFolder" Style="{StaticResource Small}" HorizontalAlignment="Left" Click="UseFolderClick" Content="Add current Files folder"/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Block}">
+      <StackPanel>
+       <TextBlock Text="Link selected agents" Style="{StaticResource Subtitle}"/>
+       <TextBlock Text="Only sources already selected in the shell are available." Style="{StaticResource Detail}"/>
+       <StackPanel Name="AgentChoices" Margin="0,6,0,0"/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Block}">
+      <StackPanel>
+       <TextBlock Text="Notes" Style="{StaticResource Subtitle}"/>
+       <TextBox Name="DraftNote" AcceptsReturn="True" Height="100" MaxLength="16000" AutomationProperties.Name="Project notes"/>
+       <TextBlock Text="Reminders · one per line" Style="{StaticResource Subtitle}"/>
+       <TextBox Name="DraftReminders" AcceptsReturn="True" Height="86" MaxLength="18200" AutomationProperties.Name="Project reminders"/>
+      </StackPanel>
+     </Border>
+    </StackPanel>
+    <StackPanel Name="Saved" Visibility="Collapsed">
+     <TextBlock Style="{StaticResource Subtitle}" Text="Saved shell projects"/>
+     <TextBlock Style="{StaticResource Detail}" Text="Open a project to use it in this shell. Files and apps only open when you request them." Margin="0,0,0,11"/>
+     <StackPanel Name="SavedList"/>
+    </StackPanel>
+    <TextBlock Name="Private" TextWrapping="Wrap" Visibility="Collapsed" Style="{StaticResource Detail}" Text="Private display hides projects. Turn it off in Agent Activity to continue."/>
+   </Grid>
+  </ScrollViewer>
+ </DockPanel>
+</Window>

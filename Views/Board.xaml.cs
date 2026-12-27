@@ -24,7 +24,7 @@ internal partial class Board : Canvas
     private Profile _profile = new();
     private static readonly CultureInfo English = CultureInfo.GetCultureInfo("en-GB");
 
-    internal Board()
+    internal Board(bool shell=false)
     {
         InitializeComponent();
         Groups = [Heading, CalendarTile, WeatherPanel, MeterTile, AgentTile, ReminderTile, NoteTile, Dock];
@@ -58,9 +58,12 @@ internal partial class Board : Canvas
             Gauges.Children.Add(face);
             _meters.Add(face);
         }
-        Folder.Source = SystemLinks.Icon("explorer");
-        Paper.Source = SystemLinks.Icon("notepad");
-        Calculator.Source = SystemLinks.Icon("calc");
+        if (!shell)
+        {
+            Folder.Source = SystemLinks.Icon("explorer");
+            Paper.Source = SystemLinks.Icon("notepad");
+            Calculator.Source = SystemLinks.Icon("calc");
+        }
         SizeChanged += (_, _) => ArrangePreview();
         ShowProfile(_profile, false);
         ShowWeather(null);

@@ -18,12 +18,12 @@ internal sealed class WindowPreviewThumbnail : IDisposable
     private Bounds _last;
     internal bool Live => _thumbnail != 0;
 
-    private WindowPreviewThumbnail(FrameworkElement slot, Window destination, LiveWindow source, nint thumbnail)
+    private WindowPreviewThumbnail(FrameworkElement slot, Window destination, nint source, uint pid, nint thumbnail)
     {
         _slot = slot;
         _destination = destination;
-        _source = source.Handle;
-        _pid = source.ProcessId;
+        _source = source;
+        _pid = pid;
         _thumbnail = thumbnail;
         slot.Unloaded += Unloaded;
         slot.IsVisibleChanged += VisibilityChanged;
@@ -32,15 +32,17 @@ internal sealed class WindowPreviewThumbnail : IDisposable
         destination.Closed += Closed;
     }
 
-    internal static WindowPreviewThumbnail? Attach(FrameworkElement slot, LiveWindow source, bool privacy)
+    internal static WindowPreviewThumbnail? Attach(FrameworkElement slot, LiveWindow source, bool privacy) =>
+        privacy || source.Info.State == "Minimized" ? null : Attach(slot, source.Handle, source.ProcessId);
+
+    internal static WindowPreviewThumbnail? Attach(FrameworkElement slot, nint source, uint pid)
     {
-        if (privacy || !slot.IsVisible || source.Info.State == "Minimized" ||
-            Window.GetWindow(slot) is not { IsVisible: true } destination ||
-            !Visible(source.Handle, source.ProcessId)) return null;
+        if (!slot.IsVisible || Window.GetWindow(slot) is not { IsVisible: true } destination ||
+            !Visible(source, pid)) return null;
         nint target = new WindowInteropHelper(destination).Handle;
-        if (target == 0 || target == source.Handle ||
-            DwmRegisterThumbnail(target, source.Handle, out var thumbnail) != 0 || thumbnail == 0) return null;
-        var preview = new WindowPreviewThumbnail(slot, destination, source, thumbnail);
+        if (target == 0 || target == source ||
+            DwmRegisterThumbnail(target, source, out var thumbnail) != 0 || thumbnail == 0) return null;
+        var preview = new WindowPreviewThumbnail(slot, destination, source, pid, thumbnail);
         preview.Refresh();
         return preview.Live ? preview : null;
     }

@@ -144,7 +144,7 @@ internal sealed partial class SessionsWindow : Window
                 _apps[win.Key]=AddRow(win.Name,available ? win.State : "Available in the VM trial", "\uE7F4", available);
             }
             if (item.Shell.Look!=null)
-                _look=AddRow("Shell appearance","Include desktop icons, wallpaper choices, shortcuts and taskbar style.","\uE790",true,!edit);
+                _look=AddRow("Shell appearance","Include wallpaper, widget positions, sidebar, custom shortcuts and pins.","\uE790",true,!edit);
         }
         if (item.Tabs is { } files)
             for(int i=0;i<files.Tabs.Length;i++)

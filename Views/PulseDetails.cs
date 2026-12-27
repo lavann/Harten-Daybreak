@@ -29,6 +29,7 @@ internal sealed class PulseDetails : Window
 
     private readonly bool privacy;
     private readonly bool flyout;
+    private readonly bool _shell;
     private readonly Dictionary<string, TextBlock> counts = new();
     private readonly TextBlock total = Label("", 14, Muted);
     private readonly TextBlock checkedAt = Label("", 13, Muted);
@@ -77,8 +78,10 @@ internal sealed class PulseDetails : Window
         }
     }
 
-    internal PulseDetails(Window? owner, bool privacy, Action configure, bool flyout = false, Action? activity = null)
+    internal PulseDetails(Window? owner, bool privacy, Action configure, bool flyout = false,
+        Action? activity = null, Action? attention = null, bool shell = false)
     {
+        _shell = shell;
         this.privacy = privacy;
         this.flyout = flyout;
         Title = "Agent Pulse · Harten Daybreak";
@@ -130,7 +133,7 @@ internal sealed class PulseDetails : Window
             rowStyle.Triggers.Add(trigger);
         }
 
-        var root = new DockPanel();
+        var root = new DockPanel { Background = Background };
         Content = root;
         var footer = new DockPanel();
         var close = new Button
@@ -138,10 +141,14 @@ internal sealed class PulseDetails : Window
             Style = TryFindResource("Pill") as Style, Content = "Close", Background = Accent,
             Foreground = Theme.AccentInk, IsCancel = true, TabIndex = 3, Margin = new Thickness(8, 0, 0, 0)
         };
-        if (flyout)
+        if (flyout || _shell)
         {
             close.IsCancel = false;
             close.Click += (_, _) => Close();
+            if (_shell) PreviewKeyDown += (_,e) =>
+            {
+                if (e.Key == Key.Escape) { e.Handled = true; Close(); }
+            };
         }
         var choose = new Button
         {
@@ -150,6 +157,7 @@ internal sealed class PulseDetails : Window
         };
         choose.Click += (_, _) =>
         {
+            if (_shell) { configure(); return; }
             Close();
             // Let the modal loop return to the owner before opening settings.
             Dispatcher.BeginInvoke(configure);
@@ -160,7 +168,7 @@ internal sealed class PulseDetails : Window
         {
             var history = new Button { Style = TryFindResource("Pill") as Style, Content = "Activity",
                 Background = Theme.Soft, Foreground = Ink, Margin = new Thickness(0,0,7,0) };
-            history.Click += (_, _) => { Close(); Dispatcher.BeginInvoke(activity); };
+            history.Click += (_, _) => { if (!_shell) Close(); Dispatcher.BeginInvoke(activity); };
             Place(footer,history,Dock.Right);
         }
         footer.Children.Add(checkedAt);
@@ -171,6 +179,13 @@ internal sealed class PulseDetails : Window
         }, Dock.Bottom);
 
         var header = new DockPanel { Margin = new Thickness(22, 16, 22, 12) };
+        if (attention != null)
+        {
+            var inbox = new Button { Style = TryFindResource("Pill") as Style, Content = "My Attention",
+                Padding = new Thickness(10, 6, 10, 6), Margin = new Thickness(8,0,0,0) };
+            inbox.Click += (_, _) => attention();
+            Place(header,inbox,Dock.Right);
+        }
         _all.Style = TryFindResource("Pill") as Style;
         _all.Padding = new Thickness(9, 5, 9, 5);
         _all.Margin = new Thickness(9, 0, 0, 0);
@@ -233,7 +248,7 @@ internal sealed class PulseDetails : Window
             else if (flyout && filter.IsKeyboardFocused && e.Key == Key.Enter && !e.IsRepeat &&
                      rows.Children.OfType<Button>().FirstOrDefault()?.Tag is AgentEntry match)
             {
-                if (match.CanOpen && CodexLink.Open(match.Id) && IsVisible) Close();
+                if (!_shell && match.CanOpen && CodexLink.Open(match.Id) && IsVisible) Close();
             }
             else if (filter.IsKeyboardFocused && e.Key == Key.Down && Keyboard.Modifiers == ModifierKeys.None)
                 rows.Children.OfType<Button>().FirstOrDefault()?.Focus();
@@ -259,7 +274,7 @@ internal sealed class PulseDetails : Window
             return;
         }
 
-        checkedAt.Text = $"Checked {snapshot.Checked.ToLocalTime():T}";
+        checkedAt.Text = snapshot.Checked == default ? "" : $"Checked {snapshot.Checked.ToLocalTime():T}";
         if (current != null && current.Error == snapshot.Error && current.Agents.SequenceEqual(snapshot.Agents)) return;
         current = snapshot;
         RenderRows();
@@ -320,22 +335,33 @@ internal sealed class PulseDetails : Window
         }
     }
 
+    internal void RevealAgent(string id)
+    {
+        if (!_shell || privacy || current == null) return;
+        filter.Clear();
+        var button = rows.Children.OfType<Button>().FirstOrDefault(b => b.Tag is AgentEntry row && row.Id == id);
+        if (button == null) return;
+        button.BringIntoView();
+        button.Focus();
+    }
+
     private Button ThreadButton(AgentEntry entry)
     {
+        bool link = !_shell && entry.CanOpen;
         var button = new Button
         {
             Style = rowStyle, Tag = entry, Content = ThreadRow(entry), TabIndex = 1,
-            Cursor = entry.CanOpen ? Cursors.Hand : Cursors.Arrow, Focusable = entry.CanOpen,
+            Cursor = link ? Cursors.Hand : Cursors.Arrow, Focusable = link || _shell,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            ToolTip = entry.CanOpen ? $"Open {entry.Name} in Codex" : "Read-only activity", ClickMode = ClickMode.Release
+            ToolTip = link ? $"Open {entry.Name} in Codex" : "Read-only activity", ClickMode = ClickMode.Release
         };
-        AutomationProperties.SetName(button, entry.CanOpen ? $"Open {entry.Name} in Codex, {entry.Status}" : $"{entry.Name}, {entry.Status}, read-only");
+        AutomationProperties.SetName(button, link ? $"Open {entry.Name} in Codex, {entry.Status}" : $"{entry.Name}, {entry.Status}, read-only");
         AutomationProperties.SetHelpText(button, entry.Summary);
         button.Click += (_, _) =>
         {
             // Ignore delayed clicks from a removed or filtered row. Never launch by name or position.
             if (!button.IsVisible || button.Parent != rows || current == null || !current.Agents.Contains(entry)) return;
-            if (entry.CanOpen && CodexLink.Open(entry.Id) && flyout && IsVisible) Close();
+            if (link && CodexLink.Open(entry.Id) && flyout && IsVisible) Close();
         };
         return button;
     }
@@ -348,7 +374,7 @@ internal sealed class PulseDetails : Window
         arrow.FontFamily = new FontFamily("Segoe UI Symbol");
         arrow.Margin = new Thickness(10, 0, 0, 0);
         arrow.VerticalAlignment = VerticalAlignment.Top;
-        if (entry.CanOpen) Place(header, arrow, Dock.Right);
+        if (!_shell && entry.CanOpen) Place(header, arrow, Dock.Right);
         var timestamp = Label(entry.Updated?.ToLocalTime().ToString("g") ?? "No timestamp", 12, Muted);
         timestamp.Margin = new Thickness(12, 2, 0, 0);
         timestamp.VerticalAlignment = VerticalAlignment.Top;
@@ -356,7 +382,8 @@ internal sealed class PulseDetails : Window
         header.Children.Add(Label(entry.Name, 16, Ink, true));
         var status = new DockPanel { Margin = new Thickness(0, 4, 0, 7) };
         Place(status, Label(entry.Status, 13, info.Color, true), Dock.Left);
-        var description = Label(entry.CanOpen ? info.Description : "Status only", 13, Muted);
+        var description = Label(_shell ? AgentProviders.Source(entry.Id) + (entry.Completed ? " · Completed" : " · Read only") :
+            entry.CanOpen ? info.Description : "Status only", 13, Muted);
         description.Margin = new Thickness(10, 0, 0, 0);
         status.Children.Add(description);
         var body = new StackPanel { Children = { header, status } };

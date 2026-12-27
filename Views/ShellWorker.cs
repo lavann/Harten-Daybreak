@@ -45,6 +45,7 @@ internal static class ShellWorker
             Theme.Apply("Harten");
             var apps = new TrialApps(id);
             var view = new ShellHome(trial: true);
+            view.SwitchDesktop = name;
             view.AttachApps(apps);
             app.MainWindow = view;
             bool done = false, tested = false;
@@ -230,6 +231,8 @@ internal static class ShellWorker
             monitor.Close();
             stage(273);
             await view.ExerciseActivity();
+            stage(310);
+            await view.ExerciseAgentsAsync();
             signals.TrayExercised.Set();
             stage(239);
             if (apps.Count != 1 || apps.Check("notepad", minimised: true) != 0)
@@ -238,11 +241,25 @@ internal static class ShellWorker
             await ExerciseArrange(view, apps, name, stage);
             stage(275);
             await view.ExerciseShellSessionAsync();
+            stage(311);
+            await view.ExerciseProjectsAsync();
+            stage(312);
+            await view.ExerciseSwitchAsync();
+            stage(313);
+            await view.ExerciseKeyboardAsync();
+            stage(314);
+            await view.ExerciseReadinessAsync();
             signals.Arranged.Set();
         }
         stage(0);
         switch (scenario)
         {
+            case "timed":
+                stage(315);
+                await view.ExerciseEnduranceAsync(apps);
+                stage(0);
+                signals.Exercised.Set();
+                break;
             case "return":
                 stage(130);
                 Press(view.ReturnButton);

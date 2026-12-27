@@ -22,6 +22,8 @@ namespace Daybreak;
 internal sealed partial class ShellHome : Window
 {
     private static readonly string[] Keys = ["note", "calc", "monitor", "files"];
+    private static readonly string[] ExtraKeys = ["controls", "tasks", "activity", "sessions", "pulse",
+        "attention", "projects", "settings", "search", "calendar", "notes", "reminders", "weather", "keyboard"];
     private readonly Dictionary<string, Window> _tools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WindowState> _restore = new(StringComparer.Ordinal);
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
@@ -73,6 +75,10 @@ internal sealed partial class ShellHome : Window
         AutomationProperties.SetName(ReturnButton, ReturnText.Text);
         ReturnButton.ToolTip = ReturnText.Text + " (Esc)";
         PaintDock();
+        InitSwitcher();
+        InitShellStart();
+        InitShellWidgets();
+        WidgetStage.SizeChanged+=(_,_)=>LayoutShellWidgets();
         PreviewKeyDown += HandleKeys;
         _timer.Tick += (_, _) => Tick();
         Loaded += (_, _) =>
@@ -99,8 +105,8 @@ internal sealed partial class ShellHome : Window
     private void Tick()
     {
         if (_closing) return;
-        var (cpu, memory) = _meter.SampleCpuMemory();
-        Present(DateTime.Now, cpu, memory);
+        ShellSwitchTick();
+        SampleDashboard();
         Countdown(Home.ActualWidth);
         if (_noticeUntil != 0 && Environment.TickCount64 >= _noticeUntil) RefreshApps();
     }
@@ -147,9 +153,7 @@ internal sealed partial class ShellHome : Window
         Prototype.Visibility = width < (_trial ? 710 : 540) ? Visibility.Collapsed : Visibility.Visible;
         AdaptDock(width);
         PositionTaskbar();
-        Heading.Height = Math.Clamp(e.NewSize.Height * .074, 31, 78);
-        Widgets.Margin = new Thickness(width < 640 ? 18 : 38, 0, width < 640 ? 18 : 38,
-            e.NewSize.Height < 490 ? 8 : 25);
+        LayoutShellWidgets();
         if (_start?.IsOpen == true) CloseStart();
     }
 
@@ -172,6 +176,7 @@ internal sealed partial class ShellHome : Window
                 Child = StartPanel, AllowsTransparency = true, StaysOpen = true
             };
         }
+        PrepareShellStart();
         StartPanel.Visibility = Visibility.Visible;
         anchor.Background = Theme.BarAlt;
         if (_start == null) return;
@@ -182,7 +187,7 @@ internal sealed partial class ShellHome : Window
         _start.IsOpen = true;
         Dispatcher.InvokeAsync(() =>
         {
-            if (_start.IsOpen && !_closing) StartNote.Focus();
+            if (_start.IsOpen && !_closing) { MenuScroll.ScrollToTop(); ShellQuery.Focus(); }
         }, DispatcherPriority.Input);
     }
 
@@ -219,13 +224,24 @@ internal sealed partial class ShellHome : Window
     {
         if (_closing) return;
         CloseTray();
+        if (key is "agent-sidebar" or "switcher" or "personalise" or "gallery")
+        {
+            CloseStart();
+            if (key=="agent-sidebar") ToggleAgentSidebar();
+            else if (key=="switcher") OpenSwitcher();
+            else if (key=="personalise") OpenPersonalise();
+            else OpenShellGallery();
+            return;
+        }
         if (_appButtons.ContainsKey(key))
         {
             CloseStart();
+            RememberShellTool(key);
             _apps?.Open(key);
             return;
         }
-        if (!Keys.Contains(key, StringComparer.Ordinal) && key is not ("controls" or "tasks" or "activity" or "sessions")) return;
+        if (!Keys.Contains(key, StringComparer.Ordinal) && !ExtraKeys.Contains(key, StringComparer.Ordinal)) return;
+        RememberShellTool(key);
         CloseStart();
         bool opening = false;
         if (!_tools.TryGetValue(key, out var window))
@@ -233,11 +249,19 @@ internal sealed partial class ShellHome : Window
             opening = true;
             window = key switch
             {
-                "monitor" => new PerformanceWindow(true, () => OpenTool("tasks"), () => OpenTool("controls")),
+                "monitor" => new PerformanceWindow(true, () => OpenTool("tasks"), () => OpenTool("controls"),
+                    index: () => _shellSearch?.Stats),
                 "controls" => new ControlCentre(true) { OpenPerformance = () => OpenTool("monitor") },
                 "activity" => ActivityTool(),
                 "sessions" => SessionToolWindow(),
-                "tasks" => new TaskManagerWindow(shell: true, performance: () => OpenTool("monitor")),
+                "tasks" => new TaskManagerWindow(shell: true, performance: () => OpenTool("monitor"), switcher: OpenSwitcher),
+                "projects" => CreateProjectsWindow(),
+                "pulse" => CreatePulseWindow(),
+                "attention" => CreateAttentionWindow(),
+                "search" => CreateShellSearch(),
+                "settings" => CreateShellSettings(),
+                "calendar" or "notes" or "reminders" or "weather" => OrganiserTool(key),
+                "keyboard" => CreateShellKeyboard(),
                 "files" when preparedFiles != null => preparedFiles,
                 _ => ShellTools.Open(key, folder, selection)
             };
@@ -248,6 +272,7 @@ internal sealed partial class ShellHome : Window
             if (!_trial) window.Owner = this;
             window.ShowInTaskbar = false;
             _tools.Add(key, window);
+            BindKeyboardTarget(window);
             _restore[key] = WindowState.Normal;
             window.PreviewKeyDown += HandleKeys;
             window.Activated += (_, _) => { CloseStart(); _front = key; PaintDock(); };
@@ -299,7 +324,7 @@ internal sealed partial class ShellHome : Window
         bool files = key is "files" or "monitor" or "controls" or "tasks" or "activity" or "sessions";
         window.ResizeMode = ResizeMode.CanResize;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
-        double screen = ActualWidth > 0 ? ActualWidth : Width;
+        double screen = Math.Max(1,(ActualWidth > 0 ? ActualWidth : Width) - AgentInset);
         double desktop = Desktop.ActualHeight > 0 ? Desktop.ActualHeight : Height - 160;
         double side = files && screen < 746 ? 0 : 8;
         double gap = files && desktop < 444 ? 0 : 7;
@@ -339,7 +364,7 @@ internal sealed partial class ShellHome : Window
         OpenArrange(device);
     }
 
-    private void LaunchClick(object sender, RoutedEventArgs e) => OpenTool((string)((Button)sender).Tag);
+    private void LaunchClick(object sender, RoutedEventArgs e) => LaunchShellChoice((string)((Button)sender).Tag);
 
     private void DockClick(object sender, RoutedEventArgs e)
     {
@@ -367,6 +392,9 @@ internal sealed partial class ShellHome : Window
         "tasks" => "Task Manager", "controls" => "Control Centre",
         "activity" => "Agent Activity",
         "sessions" => "Sessions",
+        "projects" => "Project Centre", "pulse" => "Agent Pulse", "attention" => "My Attention",
+        "settings" => "Shell settings", "search" => "File search", "calendar" => "Calendar",
+        "notes" => "Notes", "reminders" => "Reminders", "weather" => "Weather", "keyboard" => "On-screen keyboard",
         _ => throw new ArgumentOutOfRangeException(nameof(key))
     };
 
@@ -393,12 +421,14 @@ internal sealed partial class ShellHome : Window
         Paint(MonitorButton, MonitorMark, 3);
         Paint(FilesButton, FilesMark, 4);
         HomeButton.IsEnabled = _tools.Values.Any(window => window.IsVisible) || HasVisibleApp;
+        RefreshSwitcher();
     }
 
     private void HandleKeys(object sender, KeyEventArgs e)
     {
         if (_closing || e.Handled) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (HandleShellNavigation(key,e)) return;
         if (ShellShortcut(key, e)) return;
         if (Keyboard.Modifiers==(ModifierKeys.Control | ModifierKeys.Shift) && key==Key.S)
         {
@@ -446,7 +476,7 @@ internal sealed partial class ShellHome : Window
             }
             else if (key == Key.Tab)
             {
-                var open = Keys.Concat(["controls","tasks","activity","sessions"]).Where(_tools.ContainsKey).Concat(RunningApps()).ToArray();
+                var open = Keys.Concat(ExtraKeys).Where(_tools.ContainsKey).Concat(RunningApps()).ToArray();
                 if (open.Length != 0) OpenTool(open[(Array.IndexOf(open, _front) + 1) % open.Length]);
             }
             else OpenTool(Keys.Concat(_appButtons.Keys).ElementAt(shortcut));
@@ -473,6 +503,9 @@ internal sealed partial class ShellHome : Window
             return;
         }
         _closing = true;
+        DisposeSwitcher();
+        DisposeShellAgents();
+        DisposeDashboard();
         _activityTimer?.Stop();
         _shellProviders = null;
         ReleaseShellDesktop();

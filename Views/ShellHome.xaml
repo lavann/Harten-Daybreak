@@ -101,14 +101,15 @@
    </DockPanel>
   </Border>
 
-  <Grid Grid.Row="1" Name="Desktop">
+  <Grid Grid.Row="1" Name="Desktop" ClipToBounds="True">
    <Grid.RowDefinitions>
     <RowDefinition Height="*"/>
     <RowDefinition Height="Auto"/>
     <RowDefinition Height="6*"/>
     <RowDefinition Height="Auto"/>
    </Grid.RowDefinitions>
-   <d:DayHeading Grid.Row="1" x:Name="Heading" Height="56" MaxWidth="740" Margin="44,0" Ink="#071522" IsHitTestVisible="False"/>
+   <Canvas x:Name="WidgetStage" Grid.RowSpan="4" ClipToBounds="True" />
+   <d:DayHeading Grid.Row="1" x:Name="Heading" Height="62" Width="720" Ink="#071522" Cursor="SizeAll" ToolTip="Drag to move the weekday"/>
    <Grid Grid.Row="3" Name="Widgets" Margin="38,0,38,25">
     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
     <Border Name="TimeCard" HorizontalAlignment="Left" Width="205" Height="110" Background="{DynamicResource DbGlass}"
@@ -147,7 +148,7 @@
 
   <StackPanel Grid.Row="2" Name="BottomBand">
    <Border Background="#B310202C" HorizontalAlignment="Center" CornerRadius="9" Padding="11,3" Margin="0,0,0,10">
-    <TextBlock x:Name="Hint" Text="Closing Scratchpad discards its text." FontSize="12.5" Foreground="White"
+    <TextBlock x:Name="Hint" Text="Ctrl+Space for Start   ·   Ctrl+, for shell settings" FontSize="12.5" Foreground="White"
                TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
    </Border>
   </StackPanel>
@@ -247,13 +248,14 @@
      </DockPanel>
     </Border>
    </Border>
-  <Border Name="StartPanel" Grid.Row="1" Width="338" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+  <Border Name="StartPanel" Grid.Row="1" Width="530" HorizontalAlignment="Left" VerticalAlignment="Bottom"
           Margin="18,0,0,8" Padding="14" CornerRadius="15" Background="{DynamicResource DbSurface}"
           BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Visibility="Collapsed"
           KeyboardNavigation.TabNavigation="Cycle" KeyboardNavigation.DirectionalNavigation="Cycle">
-   <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
-    <StackPanel>
-     <DockPanel Margin="5,0,0,8">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Top">
+     <DockPanel Margin="5,0,0,10">
+      <Button DockPanel.Dock="Right" Click="LaunchClick" Tag="settings" Style="{StaticResource Pill}" FontSize="16" Margin="6,0,0,0" Padding="12,4" Content="&#xE713;" FontFamily="Segoe MDL2 Assets" AutomationProperties.Name="Shell settings" ToolTip="Shell settings"/>
       <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="ArrangeClick" Padding="12,0" Height="40"
               AutomationProperties.Name="Arrange windows" AutomationProperties.AcceleratorKey="Ctrl+Shift+A">
        <StackPanel Orientation="Horizontal">
@@ -263,6 +265,21 @@
       </Button>
       <TextBlock Text="Start" VerticalAlignment="Center" FontSize="19" FontWeight="SemiBold" Foreground="{DynamicResource DbInk}"/>
      </DockPanel>
+     <Border Background="{DynamicResource DbCard}" CornerRadius="10" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Padding="12,8" Margin="0,0,0,10">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Left" Style="{StaticResource MenuGlyph}" FontSize="17" Width="28" Text="&#xE721;"/>
+       <Grid>
+        <TextBox Name="ShellQuery" FontSize="15" MaxLength="120" Background="Transparent" Foreground="{DynamicResource DbInk}" CaretBrush="{DynamicResource DbInk}" BorderThickness="0" AutomationProperties.Name="Search shell tools and apps" VerticalContentAlignment="Center"/>
+        <TextBlock Name="QueryHint" IsHitTestVisible="False" Style="{StaticResource Muted}" Margin="4,0,0,0" Text="Find tools and apps or search your files"/>
+       </Grid>
+      </DockPanel>
+     </Border>
+     <WrapPanel Name="StartChoices" Margin="0,0,0,5"/>
+    </StackPanel>
+    <TextBlock Name="SwitchHint" DockPanel.Dock="Bottom" Text="Ctrl+Tab switches open tools" Style="{StaticResource Muted}" Margin="5,10,0,0" TextWrapping="Wrap"/>
+    <ScrollViewer Name="MenuScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
+    <StackPanel>
+     <UniformGrid x:Name="MenuRows" Columns="2">
      <Button Name="StartNote" Tag="note" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Scratchpad" AutomationProperties.AcceleratorKey="Ctrl+1">
       <DockPanel>
        <TextBlock DockPanel.Dock="Right" Text="Ctrl+1" Style="{StaticResource Muted}"/>
@@ -316,16 +333,19 @@
       <DockPanel>
        <TextBlock DockPanel.Dock="Right" Text="Ctrl+Shift+S" Style="{StaticResource Muted}"/>
        <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE81C;"/>
-       <StackPanel><TextBlock Text="Sessions" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Save and restore windows and tabs"/></StackPanel>
+       <StackPanel><TextBlock Text="Sessions" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Layouts and tabs"/></StackPanel>
       </DockPanel>
      </Button>
+     </UniformGrid>
      <StackPanel Name="AppMenuItems" Visibility="Collapsed">
       <TextBlock Text="Windows apps" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource DbInk}"
                  Margin="5,12,0,5"/>
      </StackPanel>
-     <TextBlock Name="SwitchHint" Text="Ctrl+Tab switches open tools" Style="{StaticResource Muted}" Margin="5,10,0,0"/>
+     <Button Style="{StaticResource Pill}" Name="FindInFiles" Content="Search files and contents…" Click="LaunchClick" Tag="search" Margin="3,6" HorizontalContentAlignment="Left" Visibility="Collapsed"/>
+     <TextBlock Name="NoMatches" Style="{StaticResource Muted}" Text="No matching tools" Margin="6,6,0,0" Visibility="Collapsed"/>
     </StackPanel>
    </ScrollViewer>
+   </DockPanel>
   </Border>
  </Grid>
 </Window>

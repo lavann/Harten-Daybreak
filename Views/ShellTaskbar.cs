@@ -41,11 +41,13 @@ internal sealed partial class ShellHome
             DockFrame.LayoutTransform = new ScaleTransform(scale, scale);
         Hint.MaxWidth = Math.Max(1, width - 50);
         width /= scale;
+        double extra = FitShellButtons(width);
+        width -= extra;
         // Keep both tray actions, the clock and every 40 DIP target available
         // at the smallest supported width, even with three native apps.
         bool stacked = width < 580;
         int count = _appButtons.Count;
-        bool edgeToEdge = width < 530 && count == 3;
+        bool edgeToEdge = width < 530;
         TrayButton.Width = stacked ? 40 : 60;
         NotificationsButton.Width = edgeToEdge ? 40 : stacked ? 54 : 104;
         TrayGlyph.Visibility = TaskbarDate.Visibility = stacked ? Visibility.Collapsed : Visibility.Visible;
@@ -63,7 +65,7 @@ internal sealed partial class ShellHome
         {
             int inset = compact ? (button == StartButton ? 5 : 8) : 13;
             button.Padding = new Thickness(inset, 0, inset, 0);
-            button.Width = edgeToEdge ? 40 : double.NaN;
+            button.Width = edgeToEdge || button == _switchButton ? 40 : double.NaN;
         }
 
         StartLabel.Visibility = space >= 450 + 55 * count ? Visibility.Visible : Visibility.Collapsed;

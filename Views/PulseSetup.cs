@@ -24,9 +24,9 @@ internal sealed class PulseSetup : Window
     private readonly CheckBox _privacy = new();
 
     internal PulseSetup(Window? owner, IReadOnlyList<ThreadChoice> choices,
-        IReadOnlyList<string> selected, bool privacy, bool sources = false)
+        IReadOnlyList<string> selected, bool privacy, bool sources = false, bool shell = false)
     {
-        Title = "Agent Pulse · Harten Daybreak";
+        Title = shell ? "Agent Pulse · Shell session" : "Agent Pulse · Harten Daybreak";
         if (owner?.IsVisible == true) Owner = owner;
         ShowInTaskbar = Owner is null;
         WindowStartupLocation = Owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
@@ -107,13 +107,13 @@ internal sealed class PulseSetup : Window
         var actions = new DockPanel { Margin = new Thickness(0, 15, 0, 0) };
         var cancel = Action("Cancel");
         cancel.IsCancel = true;
-        var save = Action("Save");
+        var save = Action(shell ? "Apply" : "Save");
         save.Background = Accent;
         save.Foreground = Theme.AccentInk;
         save.IsDefault = true;
         Place(actions, save, Dock.Right);
         Place(actions, cancel, Dock.Right);
-        var off = Hint("Save an empty selection to turn off Pulse.");
+        var off = Hint(shell ? "These choices last for this shell session only." : "Save an empty selection to turn off Pulse.");
         off.Margin = new Thickness(0, 0, 10, 0);
         off.VerticalAlignment = VerticalAlignment.Center;
         actions.Children.Add(off);

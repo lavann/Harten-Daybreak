@@ -41,6 +41,7 @@
      <TextBlock Margin="8,1,0,0" FontSize="12" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8A7;"/>
     </StackPanel>
    </Button>
+   <Button Name="ShellWindows" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Shell windows" Visibility="Collapsed"/>
    <Button Name="Dashboard" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Performance" Margin="6,0" ToolTip="Inspect Daybreak resource use"/>
    <Border DockPanel.Dock="Left" Background="{DynamicResource DbSoft}" CornerRadius="10">
     <StackPanel Orientation="Horizontal">

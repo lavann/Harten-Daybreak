@@ -18,6 +18,7 @@ internal sealed partial class AttentionInbox
 
     private void LoadAnswered()
     {
+        if (_folder == null) return;
         try
         {
             var file = new FileInfo(Path.Combine(_folder, AnsweredFile));
@@ -61,6 +62,7 @@ internal sealed partial class AttentionInbox
 
     private void SaveAnswered(string[] next)
     {
+        if (_folder == null) { SetAnswered(next); return; }
         if (_answersReadOnly) throw new InvalidDataException("Question history is read only.");
         Directory.CreateDirectory(_folder);
         string temp = Path.Combine(_folder, Path.GetRandomFileName());

@@ -10,11 +10,15 @@ namespace Daybreak;
 internal sealed record ShellSessionWindow(string Key, string Device, WorkspaceBounds Area, WorkspaceBounds Bounds,
     string State, bool RestoreMaximized = false)
 {
-    [JsonIgnore] public string Name => Key switch
+    [JsonIgnore] public string Name => Label(Key);
+    internal static string Label(string key) => key switch
     {
         "note" => "Scratchpad", "calc" => "Calculator", "monitor" => "Performance",
         "files" => "Daybreak Files", "tasks" => "Task Manager", "controls" => "Control Centre",
         "activity" => "Agent Activity", "notepad" => "Notepad", "charmap" => "Character Map",
+        "notes"=>"Notes", "reminders"=>"Reminders", "calendar"=>"Calendar", "weather"=>"Weather",
+        "pulse"=>"Agent Pulse", "attention"=>"My Attention", "search"=>"File search",
+        "projects"=>"Project Centre", "settings"=>"Shell settings", "keyboard"=>"On-screen keyboard",
         "winver" => "About Windows", _ => ""
     };
     [JsonIgnore] public bool External => Key is "notepad" or "charmap" or "winver";
@@ -43,7 +47,12 @@ internal sealed record ShellSessionWindow(string Key, string Device, WorkspaceBo
 
 internal sealed record ShellLook(DesktopPreferences Preferences, string Workspace)
 {
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
+    public string[]? Pins { get; init; }
+    public bool Sidebar { get; init; }
     internal bool Valid => Preferences is { Valid: true, Enabled: true } &&
+        (Pins==null || Pins.Length<=21 && Pins.Distinct().Count()==Pins.Length &&
+            Pins.All(key=>key=="sessions" || ShellSessionWindow.Label(key).Length>0)) &&
         (Workspace is "" || Guid.TryParseExact(Workspace, "D", out _));
 }
 
@@ -53,7 +62,7 @@ internal sealed record ShellSession(ShellSessionWindow[] Windows, FilesSession? 
     public ShellLook? Look { get; init; }
     [JsonIgnore] public int Count => Windows.Length;
 
-    internal bool Valid => Windows is { Length: <= 10 } && (Windows.Length > 0 || Look != null) &&
+    internal bool Valid => Windows is { Length: <= 20 } && (Windows.Length > 0 || Look != null) &&
         Windows.All(w => w is { Valid: true }) && Windows.DistinctBy(w => w.Key).Count() == Windows.Length &&
         Windows.Any(w => w.Key == "files") == (Files != null) && (Files == null || Files.Valid) &&
         (Look == null || Look.Valid);

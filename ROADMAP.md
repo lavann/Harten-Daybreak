@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.11.0
+## Shipped through 2.12.0
 
 | Version | What changed |
 | --- | --- |
@@ -63,6 +63,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.9.0 | [Performance](README.md#performance), [system controls](docs/devices.md), incremental file search, optional Task Manager shortcut, tray compatibility and desktop icon visibility. |
 | 2.10.0 | [Agent Activity](README.md#agent-activity) combines local Codex and Claude Code sessions, VS Code tasks, debugging, status feeds and [automation rules](docs/automation.md) in both desktops. |
 | 2.11.0 | [Sessions](README.md#sessions) saves app layouts, Files tabs, optional workspace pins and gallery widgets, and supports opt-in recovery at Windows sign-in. Preview and VM sessions stay separate. |
+| 2.12.0 | [Shell readiness](docs/shell-readiness.md) brings project tools, agents, desktop cards, search, pinning and switching to the independent desktop, with packaged accessibility and timeout tests. |
 
 ## Where we’re heading
 
@@ -72,6 +73,6 @@ These are directions for exploration. Version numbers indicate the intended orde
 | --- | --- |
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
 | Upcoming | Explore broader provider support and natural-language commands with review before consequential actions |
-| Shell research | Explore additional Daybreak tools on the trial desktop, independent accessibility testing and multi-display recovery before considering a persistent shell. |
+| 3.0 readiness | Test Windows 11 sign-in recovery, extended workloads, app and tray compatibility, assistive technology and physical display changes before enabling a persistent shell. |
 
 Linux and operating-system research are longer-term questions. [Contributions](CONTRIBUTING.md) can start with a small improvement to the Windows app.

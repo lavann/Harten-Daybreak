@@ -96,6 +96,13 @@ internal sealed class TrialApps : IDisposable
         }
     }
 
+    // A picker row represents one already-open job window. If that
+    // process exited, never turn the selection into an implicit relaunch.
+    internal void ActivateExisting(string key, nint handle, int pid)
+    {
+        if (CanArrange(key,handle,pid)) BringForward(_running[key]);
+    }
+
     private void BringForward(Instance app)
     {
         if (!CanAct(app)) return;

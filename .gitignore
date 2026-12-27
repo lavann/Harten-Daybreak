@@ -16,6 +16,8 @@ questions.json
 activity-rules.json
 sessions.json
 shell-sessions.json
+shell-projects.json
+shell-notebook.json
 workspace-*/
 *.vsix
 node_modules/

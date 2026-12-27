@@ -50,6 +50,29 @@ internal static class AttentionChecks
                 "review suppresses only the chosen report");
             expect(new AttentionInbox(folder).Build(all,profile) is { Reviews: 0, CanUndo:false },
                 "review persists across restarts");
+            // Independent shell state must not read or replace desktop receipts.
+            var desktopReceipts = File.ReadAllBytes(path);
+            var shell = new AttentionInbox(null);
+            var fresh = shell.Build(all,profile);
+            expect(fresh.Reviews==1 && shell.Mark(fresh,fresh.Items.Single(i=>i.Kind=="Review"),false) &&
+                shell.Build(all,profile).Reviews==0 && new AttentionInbox(null).Build(all,profile).Reviews==1,
+                "shell reviews live for one session only");
+            shell.Undo(false);
+            expect(shell.Build(all,profile).Reviews==1 && desktopReceipts.SequenceEqual(File.ReadAllBytes(path)),
+                "shell undo leaves the normal review journal untouched");
+            const string chat = "00112233-4455-4677-8899-001122334455";
+            var ask = new PulseSnapshot([new AgentEntry(chat,"Example","Active","Still working",time)
+                { Questions = [new("sample",time.AddMinutes(-1),"Print size?",true)] }],time,null);
+            var selection = new Profile { PulseThreads = [chat] };
+            var question = shell.Build(ask,selection);
+            expect(question.Decisions==1 && shell.AlreadyAnswered(question,question.Items[0],false) &&
+                shell.Build(ask,selection).Decisions==0 && new AttentionInbox(null).Build(ask,selection).Decisions==1,
+                "acknowledging a question in the shell is local to its temporary inbox");
+            var cleared = shell.Build(ask,selection);
+            expect(cleared.RestoreQuestion is string receipt &&
+                !shell.RestoreAnswered(cleared,receipt,true) && shell.RestoreAnswered(cleared,receipt,false) &&
+                shell.Build(ask,selection).Decisions==1 && desktopReceipts.SequenceEqual(File.ReadAllBytes(path)),
+                "shell acknowledgements can be undone without touching the desktop");
             var newer = new PulseSnapshot([review with { Updated = time }], time, null);
             expect(inbox.Build(newer,profile).Reviews==1, "new completion resurfaces");
             expect(!inbox.Mark(inbox.Build(newer,profile),list.Items[3],false), "stale click cannot clear new report");

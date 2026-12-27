@@ -1,7 +1,7 @@
 #requires -Version 7.3
 # CI gate. Do not run an automated desktop switch on a developer's machine or self-hosted runner.
 [CmdletBinding()]
-param([Parameter(Mandatory)] [string] $Executable)
+param([Parameter(Mandatory)] [string] $Executable, [switch] $Endurance)
 $ErrorActionPreference = 'Stop'
 if (!$IsWindows -or $env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hosted' -or
     $env:RUNNER_OS -cne 'Windows') { throw 'A disposable GitHub-hosted Windows VM is required.' }
@@ -13,13 +13,25 @@ if ($file.Name -cnotmatch '^Harten\.Daybreak-v\d+\.\d+\.\d+-win-x64\.exe$' -or
 $work = [IO.Directory]::CreateTempSubdirectory('daybreak-vm-check-').FullName
 $report = Join-Path $work 'shell-vm-check.txt'
 $before = (Get-FileHash -LiteralPath $file.FullName).Hash
-$worker = Start-Process -FilePath $file.FullName -ArgumentList '--shell-vm-check' -WorkingDirectory $work -WindowStyle Hidden -PassThru
-if (!$worker.WaitForExit(205000)) { throw 'VM trial timed out. Discard this runner.' }
+$scenario = if ($Endurance) { '--shell-vm-endurance' } else { '--shell-vm-check' }
+$worker = Start-Process -FilePath $file.FullName -ArgumentList $scenario -WorkingDirectory $work -WindowStyle Hidden -PassThru
+if (!$worker.WaitForExit(250000)) { throw 'VM trial timed out. Discard this runner.' }
 if (!(Test-Path -LiteralPath $report)) { throw "No VM evidence was produced. Exit $($worker.ExitCode)." }
 $lines = Get-Content -LiteralPath $report
 $lines | ForEach-Object { Write-Output $_ }
 if ($worker.ExitCode -ne 0) { throw "VM recovery did not pass. Exit $($worker.ExitCode)." }
-foreach ($entry in 'TASKBAR Command Centre', 'TRAY return', 'ARRANGE Command Centre', 'ARRANGE shell', 'CODEX sidebar', 'ONLY taskbar', 'GUARD crash', 'DESKTOP controls', 'RECYCLE verified', 'SHARE loopback', 'PERSONALISE shell', 'PERFORMANCE shell', 'ACTIVITY shell', 'SESSIONS Command Centre', 'SESSIONS shell') {
+if ($Endurance) {
+    foreach ($entry in 'ENTER timed', 'APPS timed', 'ENDURANCE verified', 'PASS timed') {
+        if (@($lines | Where-Object { $_ -clike "$entry *" }).Count -ne 1) { throw "Missing evidence for $entry." }
+    }
+    if (@($lines | Where-Object { $_ -cmatch '^CLEAN timed · launched [1-9][0-9]*, stopped [1-9][0-9]*, remaining 0$' }).Count -ne 1) {
+        throw "Endurance cleanup failed."
+    }
+    if ((Get-FileHash -LiteralPath $file.FullName).Hash -cne $before) { throw 'Package changed during endurance test.' }
+    Write-Output "PASS endurance VM gate · SHA256 $before"
+    return
+}
+foreach ($entry in 'TASKBAR Command Centre', 'TRAY return', 'ARRANGE Command Centre', 'ARRANGE shell', 'CODEX sidebar', 'ONLY taskbar', 'GUARD crash', 'DESKTOP controls', 'RECYCLE verified', 'SHARE loopback', 'PERSONALISE shell', 'PERFORMANCE shell', 'ACTIVITY shell', 'SESSIONS Command Centre', 'SESSIONS shell', 'PARITY shell', 'AGENTS shell', 'SWITCH shell', 'ACCESS shell') {
     if (@($lines | Where-Object { $_ -clike "$entry *" }).Count -ne 1) {
         throw "Missing or duplicate evidence for $entry."
     }

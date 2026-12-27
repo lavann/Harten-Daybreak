@@ -64,15 +64,15 @@ internal static class ShellTrial
         Environment.GetEnvironmentVariable("RUNNER_OS") == "Windows";
 
     internal static string DesktopName(string id) => "DaybreakTrial-" + id;
-    internal static bool TestCase(string name) => name is "return" or "exit" or "stall" or "disconnect" or "not-ready";
+    internal static bool TestCase(string name) => name is "return" or "exit" or "stall" or "disconnect" or "not-ready" or "timed";
 
-    internal static async void Start(Application app, bool check)
+    internal static async void Start(Application app, bool check, bool endurance = false)
     {
         int code = 1;
         var log = new List<string>();
         try
         {
-            if (check && !Hosted) { app.Shutdown(2); return; }
+            if ((check && !Hosted) || endurance && !check) { app.Shutdown(2); return; }
             using var gate = new Mutex(false, @"Local\Harten.Daybreak.ShellTrial", out bool created);
             if (!created) throw new InvalidOperationException("A trial is already running.");
             if (!check && MessageBox.Show(
@@ -81,7 +81,7 @@ internal static class ShellTrial
                 MessageBoxResult.No) != MessageBoxResult.Yes)
             { app.Shutdown(0); return; }
 
-            if (check)
+            if (check && !endurance)
             {
                 var bin = Directory.CreateTempSubdirectory("Daybreak-bin-check-");
                 await Task.Run(() => FileBatch.ExerciseRecycle(bin.FullName));
@@ -99,10 +99,10 @@ internal static class ShellTrial
                 log.Add("ARRANGE Command Centre · real test window snapped, moved between two regions on one monitor, minimised, restored, maximised and returned");
                 log.Add("TASKBAR Command Centre · sidebar, taskbar, tray, notification actions and work area restoration verified");
             }
-            string[] scenarios = check ? ["return", "exit", "stall", "disconnect", "not-ready"] : ["trial"];
+            string[] scenarios = endurance ? ["timed"] : check ? ["return", "exit", "stall", "disconnect", "not-ready"] : ["trial"];
             foreach (string scenario in scenarios)
                 await Task.Run(() => Supervise(scenario, log));
-            if (check)
+            if (check && !endurance)
             {
                 await CommandBar.VerifyGuardCrash();
                 log.Add("GUARD crash · Explorer taskbar and auto-hide restored after owner process exit");
@@ -167,7 +167,7 @@ internal static class ShellTrial
                     reason = LabSignal.Return;
                     break;
                 }
-                if (check && entered && clock.Elapsed.TotalSeconds > 40)
+                if (check && entered && scenario!="timed" && clock.Elapsed.TotalSeconds > (scenario=="return" ? 80 : 40))
                     throw new TimeoutException("The VM exercise timed out.");
                 worker.WaitForExit(100);
             }
@@ -208,6 +208,7 @@ internal static class ShellTrial
                 "exit" => reason == LabSignal.Exited && worker.ExitCode == 73,
                 "stall" => reason == LabSignal.Unresponsive && worker.ExitCode == 74,
                 "disconnect" => signals.Recovered.WaitOne(0) && worker.ExitCode == 0,
+                "timed" => reason == LabSignal.Expired && worker.ExitCode == 0,
                 _ => false
             };
             if (!expected || !signals.Exercised.WaitOne(0) || !signals.AppsExercised.WaitOne(0) ||
@@ -215,6 +216,7 @@ internal static class ShellTrial
                 applications.Launched < (scenario == "return" ? 3 : 2) || applications.ActiveCount != 0)
                 throw new InvalidOperationException($"Unexpected exercise result for {scenario} ({reason}, exit {worker.ExitCode}, {Failure(worker.ExitCode)}).");
             log.Add($"APPS {scenario} · notepad.exe and charmap.exe verified on trial desktop, foreground switch, minimise, restore and close passed");
+            if (scenario=="timed") log.Add($"ENDURANCE verified · {ShellRecovery.SessionSeconds} s, 36 tool cycles, 6 sidebar cycles, 12 Start cycles, timeout and Explorer recovery");
             if (scenario == "return")
             {
                 log.Add("APP winver.exe · foreground and close verified on trial desktop");
@@ -226,6 +228,10 @@ internal static class ShellTrial
                 log.Add("PERFORMANCE shell · live sample, pause, read-only processes, mixer and displays verified");
                 log.Add("ACTIVITY shell · multi-provider timeline, search, commands, automatic bookmark, notification and privacy verified");
                 log.Add("SESSIONS shell · trial app, built-in tool and split Files tabs restored");
+                log.Add("PARITY shell · Start search, notebook, reminders, calendar, settings and content search verified");
+                log.Add("AGENTS shell · Pulse, My Attention, private display, sidebar reservation and workspace profile verified");
+                log.Add("SWITCH shell · taskbar pinning, keyboard handler registration, reverse and cancel, restore and stale target verified");
+                log.Add("ACCESS shell · keyboard editing and accessible controls verified");
                 log.Add("TRAY return · taskbar above maximised Notepad, system tray, unread count, banner, quiet mode, dismiss and clear verified");
             }
             log.Add($"PASS {scenario} · shell tools exercised, original Explorer desktop and window verified");
@@ -254,6 +260,9 @@ internal static class ShellTrial
             260 => "maximise Notepad", 261 => "persistent shell taskbar", 262 => "tray surface", 263 => "tray button",
             264 => "shell tray", 265 => "notification page", 266 => "mark all read", 267 => "quiet mode",
             268 => "notification banner", 269 => "dismiss or clear",
+            310 => "agent sidebar and My Attention", 311 => "Project Centre",
+            312 => "task switching", 313 => "on-screen keyboard", 314 => "desktop and search",
+            315 => "extended tool and sidebar cycles",
             >= 270 and <= 289 => $"arrange step {code}",
             9100 => "native launch or identity", 9101 => "app exited before showing its window",
             9102 => "app opened no window", >= 10000 => $"app launch Win32 error {code - 10000}",
