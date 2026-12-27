@@ -14,6 +14,20 @@ using System.Windows.Threading;
 
 namespace Daybreak;
 
+// Keep the three file-search surfaces on the same typing and refresh cadence.
+// A warm name lookup can start sooner without pulling document reads forward.
+internal static class SearchFeedback
+{
+    internal static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(1.5);
+    internal const int ContentDelay = 450;
+    internal const string RefreshText = "F5 to refresh contents";
+    internal const string TimingHint = "Name matching time excludes indexing, typing delay and document reads.";
+    internal static int Delay(FileSearchCache cache) => cache.Stats.Files > 0 ? 40 : 95;
+    internal static string Timing(string engine, double ms) =>
+        string.IsNullOrEmpty(engine) || ms < 0 || !double.IsFinite(ms) ? "" :
+        $"  ·  {engine}  ·  {(ms < .05 ? "<0.1" : ms.ToString("N1"))} ms for names";
+}
+
 internal partial class Launcher
 {
     internal FileSearchCache? FileCache { get; set; }
@@ -26,7 +40,7 @@ internal partial class Launcher
     private bool _findingFiles;
     private enum SearchMode { Names, Both, Contents }
     private SearchMode? _chosenMode;
-    private bool _readingContents;
+    private bool _readingContents, _contentsStale;
     private ContentMatches? _inside;
     private int _nameCount;
     private bool ContentEnabled => _scope == "Files" && !_profile.PulsePrivate && _fileFolders is { ContentRoots.Length: > 0 };
@@ -49,6 +63,7 @@ internal partial class Launcher
         pending?.Dispose();
         _findingFiles = false;
         _readingContents = false;
+        _contentsStale = false;
         _inside = null;
         _nameCount = 0;
         _filePage = null;
@@ -60,9 +75,11 @@ internal partial class Launcher
         if (_closed || _busy || _findingFiles || _readingContents || !WantsFiles || FileCache?.NeedsRefresh != true ||
             _menu?.IsOpen == true || Results.IsMouseCaptureWithin) return;
         // A busy directory must never start repeated document reads on a timer.
-        if (_inside != null)
+        if (Mode == SearchMode.Contents)
         {
-            ContentStatus.Text = "Results may have changed · F5 to refresh";
+            _contentsStale = true;
+            UpdateModes();
+            _fileTimer?.Stop();
             return;
         }
         SearchFiles(background: true);
@@ -95,7 +112,7 @@ internal partial class Launcher
             if (force) _fileFolders = null;
             _fileFolders ??= SearchFolders.Load(Profile.Folder);
             if (_fileFolders.Roots.Length == 0) { FileCache.Clear(); return; }
-            if (!force && !background && query.Length > 0) await Task.Delay(95, token);
+            if (!force && !background && query.Length > 0) await Task.Delay(SearchFeedback.Delay(FileCache), token);
             var scope = _fileFolders;
             var mode = Mode;
             var page = await FileCache.FindAsync(scope, query, filesOnly ? 100 : 8, force, token,
@@ -106,16 +123,19 @@ internal partial class Launcher
             _fileError = page.Matches.Error;
             if (_fileTimer == null)
             {
-                _fileTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1.5) };
+                _fileTimer = new DispatcherTimer(DispatcherPriority.Background) { Interval = SearchFeedback.RefreshInterval };
                 _fileTimer.Tick += CheckFiles;
             }
             _fileTimer.Start();
             if (mode == SearchMode.Names || _fileError != null || !ContentSearch.CanSearch(query)) return;
+            // Watchers refresh only filenames. In Both mode discard old text
+            // snippets instead of associating them with a changed file.
+            if (background) { _contentsStale = true; return; }
 
             _findingFiles = false;
             _readingContents = true;
-            Refresh(_navigated || background, background);
-            long delay = 450 - (Environment.TickCount64 - started);
+            Refresh(_navigated);
+            long delay = SearchFeedback.ContentDelay - (Environment.TickCount64 - started);
             if (!force && delay > 0) await Task.Delay((int)delay, token);
             token.ThrowIfCancellationRequested();
             if (!ScopeCurrent(scope)) return;
@@ -166,11 +186,15 @@ internal partial class Launcher
     private void ShowFileStatus(int displayed)
     {
         bool files = _scope == "Files";
+        Caption.ToolTip = null;
         FileInfoBar.Visibility = files && !_profile.PulsePrivate ? Visibility.Visible : Visibility.Collapsed;
         if (!files)
         {
             if (_scope == "All" && WantsFiles)
             {
+                if (!_findingFiles && _fileError == null && _filePage is { } result)
+                    Caption.ToolTip = $"{result.Count:N0} indexed" + SearchFeedback.Timing(result.Engine, result.QueryMilliseconds) +
+                        "\n" + SearchFeedback.TimingHint;
                 if (_findingFiles) Caption.Text += "   ·   Searching files…";
                 else if (_filePage?.Matches.Total is > 8) Caption.Text += $"   ·   See Files for {_filePage.Matches.Total:N0} file matches";
                 else if (_fileError != null) Caption.Text += "   ·   Check Files";
@@ -187,8 +211,11 @@ internal partial class Launcher
             roots == 0 ? "File search is off" :
             $"{scope}  ·  {_filePage?.Count ?? 0:N0} files" + (_filePage?.Truncated == true ? "  ·  Index limit reached" : "") +
             (_filePage is { Skipped: > 0 } page ? $"  ·  {page.Skipped:N0} skipped" : ""));
+        if (!_findingFiles && _fileError == null && Mode != SearchMode.Contents && _filePage is { } results)
+            FileStatus.Text += SearchFeedback.Timing(results.Engine, results.QueryMilliseconds);
         FileStatus.ToolTip = _filePage is { } index ?
-            $"{index.Count:N0} indexed · {index.Excluded:N0} excluded entries or subtrees · {index.Skipped:N0} inaccessible\nF5 to rebuild" : FileStatus.Text;
+            $"{index.Count:N0} indexed · {index.Excluded:N0} excluded entries or subtrees · {index.Skipped:N0} inaccessible\n" +
+            SearchFeedback.TimingHint + "\nF5 to rebuild" : FileStatus.Text;
         FileHelp.Text = roots == 0 ? "Select folders to search. Your files stay on this PC." :
             Mode == SearchMode.Names ? "Try report ext:pdf, in:\"Project notes\", \"exact phrase\" or -draft" :
             "File text uses literal words or \"quoted phrases\". Narrow with ext: or in:";
@@ -223,9 +250,10 @@ internal partial class Launcher
         ContentsMode.ToolTip = ContentEnabled ? "Search text inside opted-in folders" : off;
         string allowed = _fileFolders?.ContentRoots.Length == 1 ? "1 content folder" :
             $"{_fileFolders?.ContentRoots.Length ?? 0} content folders";
-        ContentStatus.Foreground = _inside is { Truncated: true } or { Error: not null } ? Theme.Warning : Theme.Muted;
+        ContentStatus.Foreground = _contentsStale || _inside is { Truncated: true } or { Error: not null } ? Theme.Warning : Theme.Muted;
         ContentStatus.Text = !ContentEnabled ? off :
             Mode == SearchMode.Names ? "Names only · No document reads" :
+            _contentsStale ? SearchFeedback.RefreshText :
             _readingContents ? "Searching inside files…" :
             _inside?.Error ?? (_inside == null ? $"{allowed} · Type a word of 3+ characters" :
                 $"{_inside.Inspected:N0} read" +
@@ -264,6 +292,12 @@ internal partial class Launcher
             EmptyAction.Content = Query.Text.Length > 0 ? "Clear search" : "Retry";
         }
         else if (_scope != "Files") return false;
+        else if (_contentsStale)
+        {
+            EmptyTitle.Text = Mode == SearchMode.Both ? "No matching filenames" : "Refresh document matches";
+            EmptyHint.Text = "Press F5 to search the updated document contents.";
+            EmptyAction.Visibility = Visibility.Collapsed;
+        }
         else if (Mode == SearchMode.Contents && _inside == null)
         {
             EmptyTitle.Text = "Find text inside files";

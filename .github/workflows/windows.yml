@@ -45,6 +45,7 @@ jobs:
       PACKAGE: ${{ needs.changelog.outputs.bumped == 'true' || github.event_name == 'workflow_dispatch' }}
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
+      RUSTUP_TOOLCHAIN: '1.101.0-x86_64-pc-windows-msvc'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,12 +66,26 @@ jobs:
       - name: Check Windows desktop availability without changing the shell
         shell: pwsh
         run: ./scripts/Test-ShellEnvironment.ps1
+      - name: Select the Windows x64 Rust compiler
+        shell: pwsh
+        run: |
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
+          rustc -vV
       - name: Build the native desktop app
         if: env.PACKAGE != 'true'
         run: dotnet build Daybreak.csproj -c Release -warnaserror
       - name: Run offline checks with fictional data
         if: env.PACKAGE != 'true'
         run: dotnet run --project tests/Checks.csproj -c Release
+      - name: Test the embedded native matcher alongside the standard build
+        if: env.PACKAGE != 'true'
+        shell: pwsh
+        env:
+          DAYBREAK_REQUIRE_NATIVE: '1'
+        run: |
+          $native = Join-Path $env:RUNNER_TEMP 'daybreak-native'
+          ./scripts/Build-NativeSearch.ps1 -OutputDirectory $native
+          dotnet run --project tests/Checks.csproj -c Release "-p:NativeSearchPath=$native/daybreak_search.dll"
       - name: Build, test and render the committed Windows package
         if: env.PACKAGE == 'true'
         shell: pwsh
@@ -87,12 +102,16 @@ jobs:
         run: ./scripts/Test-ShellAccessibility.ps1 -Executable "$env:RUNNER_TEMP/daybreak-bundle/assets/Harten.Daybreak-v$env:VERSION-win-x64.exe"
       - name: Exercise shell startup and Explorer recovery in the disposable VM
         if: env.PACKAGE == 'true'
+        env:
+          DAYBREAK_REQUIRE_NATIVE: '1'
         shell: pwsh
         timeout-minutes: 5
         run: |
           ./scripts/Test-ShellTrial.ps1 -Executable "$env:RUNNER_TEMP/daybreak-bundle/assets/Harten.Daybreak-v$env:VERSION-win-x64.exe"
       - name: Exercise the whole shell trial and automatic timeout in a Windows VM
         if: env.PACKAGE == 'true' && github.event_name == 'workflow_dispatch'
+        env:
+          DAYBREAK_REQUIRE_NATIVE: '1'
         shell: pwsh
         timeout-minutes: 5
         run: ./scripts/Test-ShellTrial.ps1 -Endurance -Executable "$env:RUNNER_TEMP/daybreak-bundle/assets/Harten.Daybreak-v$env:VERSION-win-x64.exe"
@@ -114,6 +133,7 @@ jobs:
     timeout-minutes: 8
     env:
       VERSION: ${{ needs.changelog.outputs.version }}
+      DAYBREAK_REQUIRE_NATIVE: '1'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

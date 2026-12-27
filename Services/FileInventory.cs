@@ -201,12 +201,13 @@ internal static partial class FileInventory
                         folder.Path.Length + 1 + name.Length > 32767) _skipped++;
                     else
                     {
-                        string leaf = name.ToString();
-                        string path = Path.Join(folder.Path, leaf);
+                        // Materialise the full path only. Most entries are files,
+                        // and their leaf name is already in the native page.
+                        string path = Path.Join(folder.Path.AsSpan(), name);
                         if (exclusions.Contains(path)) _excluded++;
                         else if (entry.Attributes.HasFlag(FileAttributes.Directory))
                         {
-                            if (ExcludedDirectory(leaf)) _excluded++;
+                            if (ExcludedDirectory(name.ToString())) _excluded++;
                             else if (folder.Depth >= MaxDepth || _seen.Count >= MaxDirectories) _truncated = true;
                             else if (_seen.Add(path))
                             {

@@ -11,10 +11,16 @@ namespace Daybreak;
 internal sealed record FilePage(FileMatches Matches, int Count, int Skipped, int Excluded, bool Truncated)
 {
     internal Guid GenerationId { get; init; }
+    internal string Engine => Matches.Engine;
+    internal double QueryMilliseconds { get; init; } = -1;
 }
 
 internal sealed record SearchIndexStats(int Files, int Watchers, bool Building, bool Incremental,
-    int Changes, double Milliseconds);
+    int Changes, double Milliseconds)
+{
+    internal string Engine { get; init; } = "";
+    internal double QueryMilliseconds { get; init; } = -1;
+}
 
 // One immutable index for the selected folders. Watchers only queue paths.
 // Scans run on demand, outside the dispatcher, and never write index data to disk.
@@ -66,11 +72,15 @@ internal sealed class FileSearchCache : IDisposable
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token, generation.Token);
         var cancel = request.Token;
         var index = await generation.Ready.WaitAsync(cancel).ConfigureAwait(false);
+        long started=Stopwatch.GetTimestamp();
         var hits = includeNames
             ? await Task.Run(() => index.Matcher.Find(query, limit, cancel), cancel).ConfigureAwait(false)
             : new FileMatches([], 0, FileMatcher.Parse(query, out _, content: true));
         cancel.ThrowIfCancellationRequested();
-        return new(hits, index.Count, index.Skipped, index.Excluded, index.Truncated) { GenerationId = generation.Id };
+        double elapsed=includeNames && hits.Error==null ? Stopwatch.GetElapsedTime(started).TotalMilliseconds : -1;
+        if (elapsed>=0) generation.Measured(hits.Engine,elapsed);
+        return new(hits,index.Count,index.Skipped,index.Excluded,index.Truncated)
+            { GenerationId=generation.Id,QueryMilliseconds=elapsed };
     }
 
     // An explicit second stage. The cache retains metadata only. A cancelled
@@ -135,9 +145,20 @@ internal sealed class FileSearchCache : IDisposable
         private long _completed;
         private int _changes;
         private double _milliseconds;
-        internal SearchIndexStats Stats => Ready.IsCompletedSuccessfully
-            ? new(Ready.Result.Count, _journal.Count, false, _changes > 0, _changes, _milliseconds)
-            : new(0, _journal.Count, !Ready.IsCompleted, false, 0, 0);
+        private sealed record Timing(string Engine,double Milliseconds);
+        private volatile Timing _timing=new("",-1);
+        internal void Measured(string engine,double duration) => _timing=new(engine,duration);
+        internal SearchIndexStats Stats
+        {
+            get
+            {
+                var timing=_timing;
+                return Ready.IsCompletedSuccessfully
+                    ? new(Ready.Result.Count,_journal.Count,false,_changes>0,_changes,_milliseconds)
+                        {Engine=timing.Engine,QueryMilliseconds=timing.Milliseconds}
+                    : new(0,_journal.Count,!Ready.IsCompleted,false,0,0);
+            }
+        }
         internal SearchFolders Scope { get; }
         internal Guid Id { get; } = Guid.NewGuid();
         internal CancellationToken Token { get; }

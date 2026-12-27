@@ -39,7 +39,7 @@ internal static class FileResults
                 : hit);
         foreach (var hit in content.Hits)
             if (found.ContainsKey(hit.File.FullPath)) rows.Add(hit with { InContents = true, Reason = "Contents" });
-        return new FileMatches(rows, rows.Count, names.Error);
+        return new FileMatches(rows, rows.Count, names.Error) { Engine=names.Engine };
     }
 
     private static StartEntry Row(FileHit hit)

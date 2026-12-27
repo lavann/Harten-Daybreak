@@ -94,8 +94,11 @@ internal sealed partial class PerformanceWindow : Window
     private static string Search(string label, SearchIndexStats stats)
     {
         string state = stats.Building ? "Indexing…" : stats.Watchers == 0 && stats.Files == 0 && stats.Milliseconds == 0
-            ? "No index loaded" : $"{stats.Files:N0} files   ·   {stats.Watchers} watchers   ·   " +
-                (stats.Incremental ? $"{stats.Changes:N0} changes" : "Full scan") + $" in {stats.Milliseconds:N1} ms";
+            ? "No index loaded" : (stats.Files == 1 ? "1 file" : $"{stats.Files:N0} files") +
+                (stats.Watchers == 1 ? "  ·  1 watcher  ·  " : $"  ·  {stats.Watchers} watchers  ·  ") +
+                (!stats.Incremental ? "Full scan" : stats.Changes == 1 ? "1 change" : $"{stats.Changes:N0} changes") +
+                $" in {stats.Milliseconds:N1} ms" +
+                SearchFeedback.Timing(stats.Engine, stats.QueryMilliseconds);
         return label + "   ·   " + state;
     }
 
@@ -135,10 +138,11 @@ internal sealed partial class PerformanceWindow : Window
         Draw(SystemCpu,PcCpu.Text,data.SystemCpu);
         Draw(SystemMemory,PcRam.Text,data.SystemRam);
         var lines = new List<string>();
-        if (start != null) lines.Add(Search("Start",start));
+        if (start != null) lines.Add(Search(_shell ? "Shell" : "Start", start));
         if (files != null) lines.Add(Search("Files",files));
         Index.Text = lines.Count > 0 ? string.Join(Environment.NewLine,lines) :
             "No active index. Use Ctrl+Shift+F in Daybreak Files to search a folder.";
+        Index.ToolTip = SearchFeedback.TimingHint;
         Stamp.Text = $"Updated {now:HH:mm:ss}";
     }
 

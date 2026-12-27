@@ -6,8 +6,11 @@
     <RollForward>LatestMajor</RollForward>
     <Nullable>enable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="$(NativeSearchPath)" Condition="'$(NativeSearchPath)' != ''"
+                      LogicalName="Daybreak.NativeSearch.dll" WithCulture="false" />
     <None Include="../examples/agents.json" Link="examples/agents.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Services/AgentPulse.cs" Link="AgentPulse.cs" />
     <Compile Include="../Services/DesktopPreferences.cs" Link="DesktopPreferences.cs" />
@@ -82,6 +85,8 @@
     <Compile Include="../Services/FileShare*.cs" />
     <Compile Include="../Services/FileArchive*.cs" />
     <Compile Include="../Services/FileMatcher.cs" Link="FileMatcher.cs" />
+    <Compile Include="../Services/FileMatcher.Native.cs" Link="FileMatcher.Native.cs" />
+    <Compile Include="../Services/NativeFileSearch.cs" Link="NativeFileSearch.cs" />
     <Compile Include="../Services/ContentSearch.cs" Link="ContentSearch.cs" />
     <Compile Include="../Services/FileText.cs" Link="FileText.cs" />
     <Compile Include="../Services/FileResults.cs" Link="FileResults.cs" />

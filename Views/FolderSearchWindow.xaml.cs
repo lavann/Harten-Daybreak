@@ -43,7 +43,7 @@ internal sealed partial class FolderSearchWindow : Window
     private readonly FilesWindow _files;
     private readonly SearchFolders _scope;
     private readonly FileSearchCache _cache = new();
-    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1.5) };
+    private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = SearchFeedback.RefreshInterval };
     private CancellationTokenSource? _pending;
     private bool _closed, _revealing;
     internal string Root => _scope.Roots[0];
@@ -116,15 +116,17 @@ internal sealed partial class FolderSearchWindow : Window
         {
             Results.ItemsSource = null;
             Status.Text = "Searching local file names…";
+            Status.ToolTip = null;
         }
         try
         {
-            if (!rebuild && !background && term.Length > 0) await Task.Delay(130, token);
+            if (!rebuild && !background && term.Length > 0) await Task.Delay(SearchFeedback.Delay(_cache), token);
             if (!await Task.Run(() => FileInventory.SafeRoot(Root), token))
             {
                 if (token.IsCancellationRequested) return;
                 _cache.Clear();
                 Results.ItemsSource = null;
+                Status.ToolTip = null;
                 Status.Text = "Choose an available folder on a fixed local drive. Hidden, linked and build folders are excluded.";
                 return;
             }
@@ -139,15 +141,18 @@ internal sealed partial class FolderSearchWindow : Window
             var stats = _cache.Stats;
             string found = matches.Total > 100 ? $"First 100 of {matches.Total:N0} matches" :
                 matches.Total == 1 ? "1 match" : $"{matches.Total:N0} matches";
-            Status.Text = matches.Error ?? $"{found}  ·  {page.Count:N0} indexed  ·  " +
-                $"{(stats.Incremental ? "Update" : "Index")} {stats.Milliseconds:N1} ms" +
+            Status.Text = matches.Error ?? $"{found}  ·  {page.Count:N0} indexed" +
+                SearchFeedback.Timing(page.Engine, page.QueryMilliseconds) +
                 (page.Truncated || page.Skipped != 0 ? "  ·  Partial results" : "");
+            Status.ToolTip = $"{(stats.Incremental ? "Update" : "Index")} {stats.Milliseconds:N1} ms\n" +
+                SearchFeedback.TimingHint;
         }
         catch (OperationCanceledException) { }
         catch (Exception e) when (FilesWindow.Expected(e))
         {
             if (token.IsCancellationRequested) return;
             Results.ItemsSource = null;
+            Status.ToolTip = null;
             Status.Text = "Folder unavailable. Press F5 to retry.";
         }
         finally { if (_pending == job) _pending = null; }

@@ -75,6 +75,9 @@ function Invoke-GuestShell([string]$Mode,[int]$Expected) {
         if ($logs -notcontains 'supervisor-lost') { throw 'The worker did not observe supervisor loss.' }
     } elseif ($p.ExitCode -ne $Expected) { throw "$Mode exited with $($p.ExitCode), expected $Expected." }
     if ($Mode -eq 'apps' -and $logs -notcontains 'success') { throw 'Replacement UI checks did not finish.' }
+    if ($Mode -eq 'apps' -and $env:DAYBREAK_REQUIRE_NATIVE -eq '1' -and $logs -notcontains 'search-ready Rust') {
+        throw 'The independent shell did not exercise native filename search.'
+    }
     if ($Mode -in 'exit','stall' -and $logs -notcontains "worker-$Mode") { throw 'Failure exercise did not run.' }
     if ($Mode -in 'latched','missing' -and $logs) { throw 'A worker started during recovery.' }
     Wait-GuestDesktop

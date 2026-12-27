@@ -30,10 +30,19 @@ $null = New-Item -ItemType Directory -Path $src, $assets -Force
 $archive = "$src.zip"
 git -C $repo archive --format=zip "--output=$archive" $commit
 [IO.Compression.ZipFile]::ExtractToDirectory($archive, $src)
+$native = Join-Path $stage 'native'
+& (Join-Path $src 'scripts/Build-NativeSearch.ps1') -OutputDirectory $native
 $options = @('-c', 'Release', '-warnaserror', '-p:UseSharedCompilation=false', "-p:SourceRevisionId=$commit")
+$options += "-p:NativeSearchPath=$native/daybreak_search.dll"
 if ($NuGetConfig) { $options += @('--configfile', (Resolve-Path -LiteralPath $NuGetConfig).Path) }
 dotnet build (Join-Path $src 'tests/Checks.csproj') @options
-dotnet (Join-Path $src 'tests/bin/Release/net10.0-windows/Checks.dll')
+$prior = $env:DAYBREAK_REQUIRE_NATIVE
+try {
+    $env:DAYBREAK_REQUIRE_NATIVE = '1'
+    dotnet (Join-Path $src 'tests/bin/Release/net10.0-windows/Checks.dll') --compare-search
+} finally {
+    $env:DAYBREAK_REQUIRE_NATIVE = $prior
+}
 dotnet publish (Join-Path $src 'Daybreak.csproj') @options -r win-x64 --self-contained false `
     -p:PublishSingleFile=true -p:EnableSingleFileAnalyzer=false -o $pub
 

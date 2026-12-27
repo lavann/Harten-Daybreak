@@ -302,7 +302,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.1.1-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.2.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -500,6 +500,10 @@ Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classi
 - **Tools** provides quick access to My Attention, Agent Pulse, notes, reminders, Daybreak settings, Daybreak Task Manager, Windows Task Manager, sound and network settings.
 
 ### File search
+
+**Daybreak 3.2** uses a native Rust filename matcher in Command Centre, Daybreak Files and the independent shell. Try **Start → Files**, **Ctrl+Shift+F** in a local folder in Files, or **Start → File search** in the shell. Look for **Rust**, **Rust + Unicode** or **Standard** beside the time for names. The shell starts with an empty, session-only selection.
+
+Windows supplies file metadata in batches. The matcher scores those names in memory. It preserves fuzzy spelling, initials, exclusions and recency ranking. **Performance** shows build and lookup times separately. The [WinRust comparison](docs/search-comparison.md) covers the matching step on the same 100,000 synthetic paths.
 
 Open **Start → Files → Choose folders**. Documents is selected by default when it’s available on a local fixed drive. Expand the tree and tick folders to include them or untick subfolders to exclude them. A dash means the folder is partially included. Use the arrow keys and **Space** or click the checkboxes. Select **Save** to apply your choices. **Clear all → Save** turns the file index off.
 
@@ -811,6 +815,8 @@ Weather is optional. Enter a label and decimal latitude and longitude. London is
 ## Build and verify
 
 The project uses the Windows desktop framework with no third-party UI libraries. The .NET 10 SDK targets .NET 10. A .NET 9 SDK compatibility build can also run on the .NET 10 Desktop Runtime.
+
+The ordinary .NET build uses the standard matcher. See [Building the native engine](docs/file-search.md#building-the-native-engine) to embed Rust in a development build. Published x64 releases include it.
 
 ```powershell
 dotnet build Daybreak.csproj -c Release

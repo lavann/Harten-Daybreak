@@ -8,14 +8,17 @@ namespace Daybreak;
 
 internal sealed record FileHit(SearchFile File, string Reason, int Score)
 {
-    internal string? Preview { get; init; }
+    public string? Preview { get; init; }
     internal bool InContents { get; init; }
 }
-internal sealed record FileMatches(IReadOnlyList<FileHit> Hits, int Total, string? Error);
+internal sealed record FileMatches(IReadOnlyList<FileHit> Hits, int Total, string? Error)
+{
+    internal string Engine { get; init; } = "Standard";
+}
 
 // Immutable name index. All per-query state, including the bounded result heap,
 // belongs to the caller. No filesystem access or pattern execution during search.
-internal sealed class FileMatcher
+internal sealed partial class FileMatcher
 {
     private readonly Entry[] _files;
     private readonly record struct Entry(SearchFile File, Name Name, int FolderEnd, int RootStart);
@@ -37,9 +40,16 @@ internal sealed class FileMatcher
         }
     }
 
-    internal FileMatcher(IReadOnlyList<SearchFile> files, CancellationToken token)
+    internal FileMatcher(IReadOnlyList<SearchFile> files, CancellationToken token, bool native = true)
     {
         token.ThrowIfCancellationRequested();
+        if (native && files.Count>0 && NativeFileSearch.Available is { } engine &&
+            Packed.Create(engine,files,token) is { } index)
+        {
+            _packed=index;
+            _files=[];
+            return;
+        }
         _files = new Entry[files.Count];
         for (int i = 0; i < files.Count; i++)
         {
@@ -50,7 +60,8 @@ internal sealed class FileMatcher
     }
 
     private FileMatcher(Entry[] files) => _files = files;
-    internal int Count => _files.Length;
+    private FileMatcher(Packed packed) { _packed=packed; _files=[]; }
+    internal int Count => _packed?.Files.Length ?? _files.Length;
 
     private static Entry Prepare(SearchFile file)
     {
@@ -65,6 +76,7 @@ internal sealed class FileMatcher
     // case variants and unknown removals (possibly directories) require a scan.
     internal FileMatcher? Patch(Dictionary<string, SearchFile?> updates, CancellationToken token)
     {
+        if (_packed!=null) return _packed.Patch(updates,token);
         var old = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int added = updates.Values.Count(v => v != null);
         for (int i = 0; i < _files.Length; i++)
@@ -95,6 +107,8 @@ internal sealed class FileMatcher
         var words = terms.Where(t => !t.Negative && t.Field == Field.Any).ToArray();
         var filters = terms.Where(t => t.Negative || t.Field != Field.Any).ToArray();
         string phrase = words.Length > 1 ? string.Join(' ', words.Select(t => t.Text)) : "";
+        if (_packed!=null)
+            return _packed.Find(query,words,filters,phrase,limit,token);
         int capacity = Math.Clamp(limit, 0, _files.Length);
         var best = new PriorityQueue<string, Rank>(capacity);
         int total = 0;

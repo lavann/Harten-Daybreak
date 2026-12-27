@@ -90,6 +90,7 @@ internal static class ShellTrial
                 log.Add("RECYCLE verified · delete, undo, redo and restore through the Windows Recycle Bin");
                 log.Add("SHARE loopback · " + await FileShareExercise.Run());
                 await CommandBar.ExerciseTaskbar();
+                log.Add("SEARCH Command Centre · " + await Launcher.ExerciseNameSearch() + " name matching and timing verified");
                 await AppSessionWindows.ExerciseAsync();
                 log.Add("SESSIONS Command Centre · editor reopened, placed, reused and cleaned up");
                 DesktopHost.ExerciseOrder();

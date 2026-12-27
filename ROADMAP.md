@@ -1,6 +1,6 @@
 # Harten Daybreak roadmap
 
-The aim is to return to a project’s windows, folders and agent conversations from one place. See the [README](README.md) for what you can use today.
+Daybreak aims to be an open-source, agent-first desktop environment. Its job is to surface decisions and errors, connect them with the right projects and help you resume work quickly. See the [README](README.md) for what you can use today.
 
 The [changelog](CHANGELOG.md) covers each published version and upcoming changes. [GitHub Releases](https://github.com/lavann/Harten-Daybreak/releases) has the Windows downloads.
 
@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 3.1.1
+## Shipped through 3.2.0
 
 | Version | What changed |
 | --- | --- |
@@ -68,6 +68,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.0.1 | Taskbar clicks minimise the active app and restore its window on the next click. |
 | 3.1.0 | [Daily briefing](README.md#daily-briefing) shows overnight progress, decisions, errors and reports with links back to the work. |
 | 3.1.1 | [Arrange taskbar apps](README.md#organise-taskbar-apps) by dragging, using the context menu or pressing Ctrl+Shift+Left or Right. |
+| 3.2.0 | [Native Rust filename search](docs/file-search.md) across both desktops, visible engine and query timings, and a [reproducible WinRust comparison](docs/search-comparison.md). |
 
 ## Where we’re heading
 
@@ -76,7 +77,9 @@ These are directions for exploration. Version numbers indicate the intended orde
 | Target | Direction |
 | --- | --- |
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
-| Upcoming | Explore broader provider support and natural-language commands with review before consequential actions |
+| 3.3 | Explore event-driven agent updates, interactive decisions and explicit confirmation with a provider-owned fallback. |
+| 3.4 | Define a contributor SDK for new providers and widgets with explicit capabilities and local data boundaries. |
+| Windows integration | Use measured workloads to decide where native code helps. Test broader indexing and event-driven updates against the current scoped search before expanding access. |
 | Shell validation | Verify actual sign-in and reboot, updates, sleep and resume, extended workloads, more app and tray clients, assistive technology and physical display changes before recommending daily use. |
 
 Linux and operating-system research are longer-term questions. [Contributions](CONTRIBUTING.md) can start with a small improvement to the Windows app.

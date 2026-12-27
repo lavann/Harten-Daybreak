@@ -171,5 +171,6 @@ internal sealed partial class ShellHome
             !empty.Connect.IsVisible || empty.Mark.IsEnabled) throw new InvalidOperationException("Briefing onboarding.");
         empty.Close();
         ReplacementWorker.Trace("briefing-ready");
+        ReplacementWorker.Trace("search-ready " + await ExerciseNameSearchAsync());
     }
 }

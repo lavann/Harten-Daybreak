@@ -1,5 +1,15 @@
 # How Daybreak searches files
 
+## Native search in 3.2
+
+The Windows x64 release uses the [Rust engine](../native/search.rs) for matching ASCII names and paths. The same cache serves Command Centre Start, the independent shell and folder search in Daybreak Files. Each window keeps its own scope. A mixed index merges Rust results with the standard Unicode matcher. A non-ASCII query goes directly to the standard matcher. Both paths use the same ordering, tie-breaks and file identity checks.
+
+The Rust library receives bounded memory buffers. It never opens a file, requests a volume handle, reads documents or changes Windows Search. Windows directory metadata comes from the existing handle-based scanner. No service or extra permissions are required. On the first eligible search Daybreak verifies and loads the embedded DLL under its SHA-256 name in `%TEMP%\Harten.Daybreak.Native`. If loading fails the standard engine takes over. The directory contains executable code only. Exit Daybreak before clearing this cache.
+
+To use the standard matcher for one session, exit Daybreak and run the app from a PowerShell window with `$env:DAYBREAK_STANDARD_SEARCH='1'` set. Close that PowerShell window afterwards. Normal launches outside it keep the release default.
+
+**Rust**, **Rust + Unicode** or **Standard** identifies the matching path. The displayed milliseconds include dispatch, parsing, matching and ranking of names. Building the index, waiting for typing to stop, reading contents and drawing results are separate. In Both mode the name results can be selected immediately. If a file changes, Daybreak refreshes the names without reading documents again. Press **F5** for fresh snippets.
+
 The goal is to find a file when you remember part of a name, a folder, a file type or an approximate spelling. The search scope belongs to the user. Search stays on this machine, with no AI calls or service installation.
 
 ## Research and design choices
@@ -31,7 +41,7 @@ A folder change, uncertain identity, overflow or incomplete inventory can requir
 2. **Build an inventory.** The first file query reads Windows directory metadata in batches. The scanner takes turns between roots so a large folder cannot consume the whole budget before other roots are visited. The index holds paths, sizes, timestamps, file identifiers and matching data. Only the separate opt-in content search reads document text.
 3. **Prepare names once.** Split names into words and camel-case segments. A small character mask rejects impossible matches before more expensive scoring. A mask collision only leads to another check.
 4. **Rank candidates.** Exact names and names without extensions come first. Prefixes, whole words, initials and contiguous fragments compete with spelling corrections and close ordered letters. Positive terms must all match, in any order. A directory match can contribute but is weaker than matching the name. Equally scored files sort by latest modification and then by path. A bounded heap retains the best results.
-5. **Refresh safely.** A new keystroke cancels the previous query. Typing waits about 95 ms before running the matcher. A cancelled request cannot replace a newer result list. Changes to the selected folders invalidate the old index. Daybreak releases the index and watchers after five minutes of inactivity with Start closed, on entering Private display, or on exit.
+5. **Refresh safely.** A new keystroke cancels the previous query. Typing waits about 40 ms on a populated index or 95 ms on a cold one. A cancelled request cannot replace a newer result list. Changes to the selected folders invalidate the old index. Daybreak releases the index and watchers after five minutes of inactivity with Start closed, on entering Private display, or on exit.
 6. **Check before acting.** Daybreak checks the current search scope, path, ancestry, file ID, volume, size and last-write time again. A removed, replaced or excluded result triggers a refresh. Common document, image and media formats can open with their registered app. Other extensions, including scripts and programs, are revealed in Explorer. No query is passed to a command interpreter.
 
 ## Examples
@@ -74,6 +84,19 @@ The default is Documents when it is an eligible local folder. **Clear all → Sa
 The inventory stops at 100,000 files, 300,000 directory entries, 50,000 directories, 32 million path characters or 24 nested levels. The Files tab reports a partial inventory. Select narrower roots if you reach a limit. Network drives, volume roots and filesystems without the required Windows identity support are excluded. Notifications can lag, particularly during large batches of changes.
 
 Daybreak stores the selected and excluded paths, a format version and a revision in `%LOCALAPPDATA%\Harten\Daybreak\search.json` after saving. Queries, results and the index are not stored on disk by Daybreak. Opening a document can still affect Windows or the receiving app’s own history. File search settings and Project Centre folder links are independent.
+
+## Building the native engine
+
+For the release path use Windows x64, PowerShell 7.3+, .NET 10 SDK, Rust 1.101.0 with the Windows MSVC target and Visual Studio C++ build tools. The build script also accepts the Windows GNU compiler for local development. The Rust library uses the standard library alone.
+
+```powershell
+./scripts/Build-NativeSearch.ps1
+$dll = (Resolve-Path ./obj/native-search/daybreak_search.dll).Path
+dotnet build Daybreak.csproj -c Release "-p:NativeSearchPath=$dll"
+dotnet run --project tests/Checks.csproj -c Release "-p:NativeSearchPath=$dll" -- --compare-search
+```
+
+See the [comparison, raw measurements and reproduction instructions](search-comparison.md). Normal builds without this property work with the standard engine alone.
 
 ## Measure it
 

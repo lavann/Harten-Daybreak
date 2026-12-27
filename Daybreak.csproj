@@ -8,17 +8,20 @@
     <Product>Harten Daybreak</Product>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <ApplicationIcon>Assets\Daybreak.ico</ApplicationIcon>
     <RollForward>LatestMajor</RollForward>
-    <Version>3.1.1</Version>
+    <Version>3.2.0</Version>
     <Description>Desktop widgets and an app launcher for Windows</Description>
     <Authors>Harten Daybreak contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="$(NativeSearchPath)" Condition="'$(NativeSearchPath)' != ''"
+                      LogicalName="Daybreak.NativeSearch.dll" WithCulture="false" />
     <Resource Include="Assets\Daybreak.ico" />
     <Resource Include="Assets\Daybreak.png" />
     <Compile Remove="tests/**/*.cs" />

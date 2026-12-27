@@ -39,6 +39,8 @@ internal static class FileSearchChecks
         Task<FilePage> Find(string query, bool force = false) =>
             cache.FindAsync(scope, query, 12, force, CancellationToken.None);
         var page = await Find("Design");
+        expect(page.QueryMilliseconds>=0 && page.Engine==cache.Stats.Engine &&
+            page.QueryMilliseconds==cache.Stats.QueryMilliseconds,"search reports name matching time separately from scans");
         expect(page.Count == 2 && page.Matches.Total == 2 && page.Skipped == 0, "one scoped inventory for nested files");
         var one = page.Matches.Hits.Single(h => h.File.FullPath == first);
         var next = await Find("overview");

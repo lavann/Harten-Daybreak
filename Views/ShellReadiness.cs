@@ -66,6 +66,7 @@ internal sealed partial class ShellHome
             }
             if (_forecastJob!=null||_organiser.Weather)throw new InvalidOperationException("Unexpected weather request.");
 
+            await ExerciseNameSearchAsync();
             OpenTool("search");
             if (Tool("search") is not ShellSearch search)throw new InvalidOperationException();
             var scope=new SearchFolders { Roots=[fixture.FullName],ContentRoots=[fixture.FullName] };

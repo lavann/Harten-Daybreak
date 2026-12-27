@@ -4,6 +4,24 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.2.0 - 2026-12-27
+
+### Added
+
+- **Native filename search** in Command Centre, Daybreak Files and the independent shell. The Windows x64 release embeds a Rust matcher and keeps the standard engine for compatibility. No extra installer, service or administrator access is needed.
+- Search and Performance now show the active engine and name matching time. See the [100,000-file comparison with WinRust](https://github.com/lavann/Harten-Daybreak/blob/v3.2.0/docs/search-comparison.md) for results, limits and reproducible tests.
+
+### Changed
+
+- Warm searches start after about 40 ms. The independent shell shows filename results before document reads finish, refreshes names on local changes and drops outdated excerpts. Press **F5** to refresh contents.
+- Existing folder selections and opt-in content settings are preserved. The native code cache in `%TEMP%\Harten.Daybreak.Native` contains the verified library. File names, queries and document text stay out of this cache. Set `DAYBREAK_STANDARD_SEARCH=1` before starting Daybreak to use the standard matcher.
+
+### Fixed
+
+- Shell search can now display matched excerpts and keeps results visible at smaller window sizes.
+
+[Search guide](https://github.com/lavann/Harten-Daybreak/blob/v3.2.0/docs/file-search.md) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v3.2.0)
+
 ## 3.1.1 - 2026-12-27
 
 ### Added

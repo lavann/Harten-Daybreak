@@ -81,7 +81,7 @@ If a release is interrupted, inspect the failure and use **Re-run failed jobs** 
 
 ### Prepare a local preview
 
-Use a clean checkout of the approved release commit on Windows x64 with the .NET 10 SDK. The following commands validate the version, export its notes and build from committed source in an isolated directory. They do not create tags or publish anything.
+Use a clean checkout of the approved release commit on Windows x64 with the .NET 10 SDK and [the native search toolchain](docs/file-search.md#building-the-native-engine). The following commands validate the version, export its notes and build from committed source in an isolated directory. They do not create tags or publish anything.
 
 ```powershell
 $version = ([xml](Get-Content -Raw Daybreak.csproj)).Project.PropertyGroup.Version
