@@ -26,6 +26,11 @@ public partial class App
         }
         if (!snapshot.Items.Any(i => i.CanAnswer)) return snapshot;
         var ledger = _replies ??= new ReplyLedger(Profile.Folder);
+        return ApplyReplyStatus(snapshot,ledger);
+    }
+
+    internal static AttentionSnapshot ApplyReplyStatus(AttentionSnapshot snapshot,ReplyLedger ledger)
+    {
         return snapshot with
         {
             Items = snapshot.Items.Select(item => item.CanAnswer ? item with
@@ -40,6 +45,15 @@ public partial class App
     private void OpenQuestion(string agent, string key)
     {
         if (_dialogOpen || _answering || _terminating || _profile.PulsePrivate || _start?.Busy == true) return;
+        if (key.StartsWith("permission:",StringComparison.Ordinal) && Guid.TryParseExact(key[11..],"N",out var ticket))
+        {
+            var request=_attention.Items.FirstOrDefault(i=>i.Agent.Id==agent && i.PermissionId==ticket);
+            if (request==null) return;
+            Dispatch("attention");
+            if (_attentionDetails is { IsVisible:true } details && details.RevealBriefingItem(request))
+                _connections?.Review(details,request);
+            return;
+        }
         var question = _attention.Items.SingleOrDefault(i => i.Agent.Id == agent && i.QuestionKey == key && i.CanAnswer);
         if (question == null) return;
         Dispatch("attention");
@@ -54,11 +68,31 @@ public partial class App
             _replies is not { ReadOnly: false } ledger) return;
         _answering = _dialogOpen = true;
         _lastSend = null;
-        string home = AgentPulse.LocalHome;
-        string folder = Profile.Folder;
-        var profile = _profile;
         bool Current() => view == _attentionDetails && view.IsVisible && !_terminating &&
             !_profile.PulsePrivate && _attention.Items.Contains(item);
+        try
+        {
+            await DeliverAnswer(item,view,_profile,Profile.Folder,ledger,Current,
+                target=>_lastSend=(item.Agent.Id,target.Key));
+        }
+        finally
+        {
+            _answering = _dialogOpen = false;
+            if (!_terminating)
+            {
+                RefreshAttention();
+                _nextPulse = DateTimeOffset.MinValue;
+                RefreshAgents();
+            }
+        }
+    }
+
+    internal static async Task DeliverAnswer(AttentionItem item,AttentionDetails view,Profile profile,
+        string? folder,ReplyLedger ledger,Func<bool> current,Action<ReplyTarget>? queued=null)
+    {
+        string home=AgentPulse.LocalHome;
+        bool Current()=>current() && !profile.PulsePrivate && !ledger.ReadOnly && item.CanAnswer &&
+            item.PermissionId==null && view.IsVisible;
         async Task<ReplyTarget?> Check()
         {
             if (!Current()) return null;
@@ -103,7 +137,7 @@ public partial class App
 
             if (result is QueueResult.Accepted or QueueResult.AlreadyQueued)
             {
-                _lastSend = (item.Agent.Id, target.Key);
+                queued?.Invoke(target);
                 ledger.Set(item, ReplyState.Queued);
             }
             if (result == QueueResult.NotFound && Current())
@@ -131,16 +165,6 @@ public partial class App
             view.ReplyStatus(ledger.Status(item) == ReplyState.None
                 ? "Couldn’t connect to the local Codex app or save reply status. Nothing was sent."
                 : "Couldn’t confirm the delivery status. Check the queue or open Codex.");
-        }
-        finally
-        {
-            _answering = _dialogOpen = false;
-            if (!_terminating)
-            {
-                RefreshAttention();
-                _nextPulse = DateTimeOffset.MinValue;
-                RefreshAgents();
-            }
         }
     }
 }

@@ -8,6 +8,14 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Live agent updates and decisions
+
+Daybreak 3.3 watches selected Codex and Claude Code sessions locally. Choose **Start → Agent connections** or **My Attention → Connections** to see live status and connect permission hooks. Monitoring works without hooks and makes no model requests.
+
+**Review permission** shows a single live operation. Read the request and choose **Allow once**, **Deny** or **Leave to provider**. An approval needs a second confirmation. The original provider handles unrecognised, expired and disconnected requests. **Answer** remains separate and sends a verified Codex question reply only when you choose to send.
+
+See [Agent connections](docs/agent-connections.md) for provider setup, supported requests and how to disconnect.
+
 ## Daily briefing
 
 Click **Daily briefing** beneath the agent widget, **Brief** on the agent sidebar, or **Start → Tools → Daily briefing**. In the independent shell choose **Start → Agents → Daily briefing**. The desktop shows the number of sources with updates and the number of observed completions. The full window opens when you choose it.
@@ -67,7 +75,7 @@ Click **Activity** on the right sidebar or search for **Agent Activity** in Dayb
 | Source | Getting started |
 | --- | --- |
 | [Codex](#agent-pulse-for-codex) | Choose local conversations under **Threads**, or open **Subagents** or **Reviews**. Command Centre can open a Codex conversation directly. |
-| [Claude Code](docs/claude-code.md) | Under **Sources**, choose the latest session or a session identifier. Status is inferred from local transcript markers or an optional exported status list. Answer questions and grant permissions in Claude Code. |
+| [Claude Code](docs/claude-code.md) | Under **Sources**, choose the latest session or a session identifier. Status comes from local transcript markers or an optional export. Connect the optional hook to review supported permissions. Answer ordinary questions in Claude Code. |
 | [VS Code](docs/vs-code.md) | Install **Harten.Daybreak.Code.vsix** from the Windows release ZIP. Choose **VS Code · All windows** or a workspace code under **Sources**. The extension reports task and debugger events. It does not read Copilot chat, source code or terminal output. |
 | [Local JSON](docs/agent-providers.md) | Add a status feed to the Daybreak folder and select its entries. |
 
@@ -302,7 +310,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.2.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.3.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.

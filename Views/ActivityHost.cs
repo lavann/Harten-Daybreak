@@ -39,7 +39,8 @@ public partial class App
     {
         if (_activityWindow == null)
         {
-            var view = new ActivityWindow(_timeline,false,ChooseActivitySources,Dispatch,RefreshActivity);
+            var view = new ActivityWindow(_timeline,false,ChooseActivitySources,Dispatch,RefreshActivity)
+                { ConnectionStatus=()=>_connections?.Status };
             _activityWindow = view;
             view.Closed += (_,_) => { if (_activityWindow == view) _activityWindow = null; };
             view.Show();
@@ -86,7 +87,7 @@ internal sealed partial class ShellHome
         command => OpenTool(command switch
         {
             "performance" => "monitor", "daybreak-files" => "files", _ => command
-        }), ReadShellActivity);
+        }), ReadShellActivity) { ConnectionStatus=()=>_shellConnections?.Status };
 
     private Task ChooseShellSources(Window owner) => SelectShellSources(owner, true);
 
@@ -107,12 +108,22 @@ internal sealed partial class ShellHome
         if (_closing || !owner.IsVisible) return;
         var picker = new PulseSetup(owner,choices,_selection,_shellEvents.Private,sources:sources,shell:true);
         if (picker.ShowDialog()!=true || _closing) return;
+        _=ShellConnections;
         ConfigureShellAgents(picker.Selected.ToArray(),picker.Privacy);
         _shellProviders = _selection.Length == 0 ? null : new AgentProviders(shell:true);
         _activityTimer ??= new(TimeSpan.FromSeconds(ShellPulseSeconds), DispatcherPriority.Background,
             (_,_) => ReadShellActivity(), Dispatcher);
         _activityTimer.IsEnabled = _shellProviders != null;
         ReadShellActivity();
+    }
+
+    private bool _shellEventPending;
+
+    private void OnShellSignal()
+    {
+        if (_closing || _shellEvents.Private) return;
+        if (_samplingActivity) _shellEventPending=true;
+        else ReadShellActivity();
     }
 
     private async void ReadShellActivity()
@@ -124,14 +135,22 @@ internal sealed partial class ShellHome
         bool privacy = _shellEvents.Private;
         try
         {
-            var snapshot = await Task.Run(() => source.Read(ids,privacy,DateTimeOffset.UtcNow));
+            var snapshot = await Task.Run(()=>
+            {
+                _shellConnections?.Prepare(source);
+                return source.Read(ids,privacy,DateTimeOffset.UtcNow);
+            });
             if (_closing || source != _shellProviders) return;
             ObserveShellAgents(snapshot);
         }
         finally
         {
             _samplingActivity = false;
-            if (!_closing && source != _shellProviders && _shellProviders != null) ReadShellActivity();
+            if (!_closing && (_shellEventPending || source != _shellProviders) && _shellProviders != null)
+            {
+                _shellEventPending=false;
+                ReadShellActivity();
+            }
         }
     }
 }

@@ -173,7 +173,7 @@ internal sealed class PulseTile : Button
         var entries = privacy ? [] : data.Items.Select(i => i.Agent with
         {
             Summary = i.QuestionKey == null ? i.Agent.Summary : TurnSample.Clean(i.Agent.Summary, 240),
-            Status = i.Delivery == ReplyState.Queued ? "Queued" : i.Delivery == ReplyState.Unconfirmed ? "Check" :
+            Status = i.PermissionId!=null ? "Review" : i.Delivery == ReplyState.Queued ? "Queued" : i.Delivery == ReplyState.Unconfirmed ? "Check" :
                 i.CanAnswer ? "Answer" : i.QuestionKey != null ? "Question" :
                 i is { Kind: "Decision", Agent.Status: "Stale" } ? "Check" : i.Kind
         }).ToArray();
@@ -245,7 +245,8 @@ internal sealed class PulseTile : Button
     {
         var rows = _rows.Children;
         RowKey Key(int index) => attention == null ? new(entries[index].Id) :
-            new(entries[index].Id, attention[index].Kind, entries[index].Updated, attention[index].QuestionKey);
+            new(entries[index].Id, attention[index].Kind, entries[index].Updated,
+                attention[index].PermissionId is {} id ? "permission:"+id.ToString("N") : attention[index].QuestionKey);
         var focused = rows.OfType<AgentRow>().FirstOrDefault(row => row.IsKeyboardFocused)?.Key;
         double Top(AgentRow row) => row.TranslatePoint(default, _rows).Y;
         var anchor = _scroll.VerticalOffset > 0
@@ -268,7 +269,7 @@ internal sealed class PulseTile : Button
             var key = Key(i);
             if (i == rows.Count || ((AgentRow)rows[i]).Key != key)
                 rows.Insert(i, new AgentRow((id, question) => AnswerRequested?.Invoke(id, question)));
-            ((AgentRow)rows[i]).Show(entries[i], key, attention?[i].CanAnswer == true);
+            ((AgentRow)rows[i]).Show(entries[i], key, attention?[i].CanAnswer == true || attention?[i].PermissionId!=null);
         }
         if (anchorKey != null && rows.OfType<AgentRow>().FirstOrDefault(row => row.Key == anchorKey) is { } replacement &&
             replacement != anchor)
@@ -415,7 +416,7 @@ internal sealed class PulseTile : Button
             Key = entry == null ? default : key;
             _canAnswer = canAnswer;
             bool attention = Key.Kind != null;
-            Tag = entry is { CanOpen: false } ? attention ? "attention" : "pulse" : null;
+            Tag = entry is { CanOpen: false } && !canAnswer ? attention ? "attention" : "pulse" : null;
             _launch.Visibility = entry?.CanOpen == true && !canAnswer ? Visibility.Visible : Visibility.Collapsed;
             string destination = canAnswer ? "My Attention" : entry?.CanOpen == true ? "Codex" : attention ? "My Attention" : "Agent Pulse";
             ToolTip = entry == null ? null : $"Open {entry.Name} in {destination}";

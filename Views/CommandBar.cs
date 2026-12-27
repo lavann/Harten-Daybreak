@@ -248,6 +248,7 @@ internal sealed partial class CommandBar : Window
         }
         var pulse = Add("Agent Pulse", "pulse");
         Add("Daily briefing", "briefing");
+        Add("Agent connections", "connections");
         Add("Agent Activity", "activity");
         Add("Local automation", "automation");
         var start = Add("Daybreak Start", "search");

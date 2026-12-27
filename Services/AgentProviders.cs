@@ -37,6 +37,11 @@ internal sealed class AgentProviders
         }
     }
 
+    internal void InvalidateCodex()
+    {
+        if (_providers.GetValueOrDefault("") is CodexProvider codex) codex.Invalidate();
+    }
+
     private static bool ValidPrefix(string key) => key.Length is > 0 and <= 32 &&
         char.IsAsciiLetterLower(key[0]) && key.All(c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '-');
 
@@ -145,6 +150,7 @@ internal sealed class AgentProviders
 internal sealed class CodexProvider(string? home, string? folder) : IAgentProvider
 {
     private readonly AgentPulse _reader = new(home, folder);
+    internal void Invalidate() => _reader.Invalidate();
     public string Prefix => "";
     public IReadOnlyList<ThreadChoice> Choices() => _reader.Choices();
     public PulseSnapshot Read(IReadOnlyList<string> selected, bool privacy, DateTimeOffset now) =>

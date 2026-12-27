@@ -49,6 +49,7 @@ internal sealed partial class ActivityWindow : Window
     private readonly Func<Window,Task> _choose;
     private readonly Action<string> _open;
     private readonly Action _refresh;
+    internal Func<string?>? ConnectionStatus { get; init; }
     private readonly Dictionary<string,Button> _filters = new();
     private readonly Dictionary<string,Button> _sources = new();
     private readonly Dictionary<string,TextBlock> _values = new();
@@ -134,7 +135,7 @@ internal sealed partial class ActivityWindow : Window
         _values["Issues"].Text = sample.Agents.Count(r => r.Status is "Error" or "Stale").ToString();
         Rules.IsEnabled = !_timeline.Private;
         RulesCaption.Text = _timeline.Rules.Paused ? "Rules paused" : "Rules  "+_timeline.EnabledRules;
-        var scope = _shell ? "Shell session" : "This session";
+        var scope = ConnectionStatus?.Invoke() ?? (_shell ? "Shell session" : "This session");
         string checkedAt = sample.Checked == default ? "Choose sources to start" : $"Checked {sample.Checked.LocalDateTime:T}";
         Report(_timeline.Private ? "Private display · Rules paused" : _timeline.Rules.Error ??
             $"{scope}   ·   {checkedAt}" + (sample.Error != null && count > 0 ? "   ·   Source unavailable" : ""));
@@ -221,6 +222,7 @@ internal sealed partial class ActivityWindow : Window
         var commands = new (string Key,string Title,string Hint)[]
         {
             ("choose","Choose sources","Codex, Claude Code, VS Code and local status feeds"),
+            ("connections","Agent connections","Live updates and permission requests"),
             ("rules","Local automation rules","Manage notifications, bookmarks and suggested actions"),
             ("saved","Saved activity","Show this session’s bookmarks"),
             ("performance","Performance","CPU, memory and the search index"),
@@ -350,7 +352,7 @@ internal sealed partial class ActivityWindow : Window
                 case "choose": ChooseClick(this,new()); break;
                 case "rules": EditRules(); break;
                 case "saved": _provider = "All"; Select("Saved"); break;
-                case "tasks" or "performance" or "controls" or "daybreak-files" or "sessions": _open(row.Command); break;
+                case "tasks" or "performance" or "controls" or "daybreak-files" or "sessions" or "connections": _open(row.Command); break;
             }
             return;
         }

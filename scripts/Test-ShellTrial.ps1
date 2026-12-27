@@ -39,6 +39,7 @@ foreach ($entry in 'TASKBAR Command Centre', 'TRAY return', 'ARRANGE Command Cen
 if ($env:DAYBREAK_REQUIRE_NATIVE -eq '1' -and !($lines -like 'SEARCH Command Centre · Rust *')) {
     throw 'The packaged Command Centre did not report native search.'
 }
+if (!($lines -like 'DECISIONS Command Centre *')) { throw 'Missing permission review evidence.' }
 foreach ($test in 'return', 'exit', 'stall', 'disconnect') {
     if (@($lines | Where-Object { $_ -clike "ENTER $test *" }).Count -ne 1 -or
         @($lines | Where-Object { $_ -clike "APPS $test *" }).Count -ne 1 -or

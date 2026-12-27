@@ -4,6 +4,20 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.3.0 - 2026-12-27
+
+### Added
+
+- **Live updates** for selected Codex and Claude Code sessions in Command Centre and the independent shell. Daybreak batches local file changes and keeps scheduled checks for missed events.
+- **Start → Agent connections** adds optional user-level PermissionRequest hooks. Supported live requests appear in My Attention with the provider, session, directory and full tool input available for review. Allow once requires confirmation. Deny or leave the decision to the provider. No automatic or permanent approvals.
+- The independent sign-in shell can also answer verified asynchronous Codex questions. The preview and timed trial retain copy-only drafts.
+
+### Changed
+
+- Hooks are off by default. Choose each provider separately. Review the Codex hook in `/hooks` and restart Claude Code after changing its settings. Private display, unselected sessions, unsupported requests, disconnects and timeouts return control to the provider. Disconnect before moving the executable.
+
+[Setup, privacy and limitations](https://github.com/lavann/Harten-Daybreak/blob/v3.3.0/docs/agent-connections.md) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v3.3.0)
+
 ## 3.2.0 - 2026-12-27
 
 ### Added

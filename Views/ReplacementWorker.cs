@@ -172,5 +172,7 @@ internal sealed partial class ShellHome
         empty.Close();
         ReplacementWorker.Trace("briefing-ready");
         ReplacementWorker.Trace("search-ready " + await ExerciseNameSearchAsync());
+        await DecisionExercise.Run(this);
+        ReplacementWorker.Trace("decisions-ready");
     }
 }

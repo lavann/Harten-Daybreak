@@ -122,7 +122,7 @@ internal sealed record DailyBriefing(DateTimeOffset Checked, DateTimeOffset From
             .ToDictionary(a=>a.Id,a=>a.Name);
         // Prefer a question that still needs an answer, then the oldest pending
         // decision. Queued answers must not solicit a second answer.
-        var actions=pending.OrderBy(i=>i.Kind=="Decision" && i.Delivery==ReplyState.None ? 0 :
+        var actions=pending.OrderBy(i=>i.PermissionId!=null ? -1 : i.Kind=="Decision" && i.Delivery==ReplyState.None ? 0 :
                 i.Kind=="Error" ? 1 : i.Kind=="Decision" ? 2 : 3)
             .ThenBy(i=>i.Kind=="Decision" ? i.Agent.Updated : null)
             .ThenByDescending(i=>i.Agent.Updated).ThenBy(i=>i.Agent.Id,StringComparer.Ordinal)

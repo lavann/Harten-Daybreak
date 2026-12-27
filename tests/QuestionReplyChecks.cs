@@ -57,6 +57,9 @@ internal static class QuestionReplyChecks
                 snapshot.Items.Single(i => i.QuestionKey == QuestionTracker.KeyFor(call, index));
             ReplyTarget? Find(AttentionItem row) => QuestionReply.Find(home, root, row, profile);
             var item = Item(1);
+            expect(QuestionReply.Find(home,null,item,profile) is { Index:1, Title:Title } &&
+                QuestionReply.Find(home,null,item,profile with { PulsePrivate=true })==null,
+                "live shell verifies the exact local question in memory and respects privacy");
             var longItem = Item(7);
             expect(longItem.Agent.Summary == longTitle &&
                 new AttentionFilter("Decision", "appendix").Apply(snapshot, false).Items.Count == 2,

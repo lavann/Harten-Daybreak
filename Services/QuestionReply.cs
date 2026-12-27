@@ -19,7 +19,7 @@ internal static class QuestionReply
     private const int MaxTitle = QuestionEvents.MaxTitle, MaxAnswer = 4000;
     private static readonly UTF8Encoding StrictUtf8 = new(false, true);
 
-    internal static ReplyTarget? Find(string home, string folder, AttentionItem item, Profile profile)
+    internal static ReplyTarget? Find(string home, string? folder, AttentionItem item, Profile profile)
     {
         var agent = item.Agent;
         if (profile.PulsePrivate || item.Kind != "Decision" || item.QuestionKey is not string key ||
@@ -28,13 +28,13 @@ internal static class QuestionReply
         string thread = agent.Id.ToLowerInvariant();
         try
         {
-            if (!LocalDirectory(folder) || !LocalDirectory(home) ||
-                QuestionTracker.Location(folder, thread, key, at) is not { } marker ||
+            if (!LocalDirectory(home) || (folder!=null && !LocalDirectory(folder)) ||
                 Rollout(home, thread) is not { } file) return null;
+            var stored=folder==null ? null : QuestionTracker.Location(folder,thread,key,at);
+            if (folder!=null && stored==null) return null;
             using var stream = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
             long end = stream.Length;
-            if (marker.Size is <= 0 or > 512 * 1024 || marker.Offset < 0 || marker.Offset >= end - marker.Size)
-                return null;
+            if (end==0) return null;
             stream.Position = end - 1;
             if (stream.ReadByte() != '\n') return null; // A reply might still be appending.
 
@@ -44,6 +44,11 @@ internal static class QuestionReply
             tracker.Begin([thread], true);
             if (tracker.SaveFailed) return null;
             tracker.Read(thread, stream, end, true, DateTimeOffset.UtcNow);
+            // The sign-in shell tracks questions in memory. Rebuild a fresh
+            // bounded tail and require the exact original event to be present.
+            if ((stored ?? tracker.PendingLocation(thread,key,at)) is not { } marker ||
+                marker.Size is <= 0 or > 512 * 1024 || marker.Offset < 0 || marker.Offset >= end - marker.Size)
+                return null;
             if (!tracker.CaughtUp(thread) || tracker.SaveFailed ||
                 !tracker.Attach(agent with { Id = thread, Questions = [] }).Questions.Any(q => q.Key == key && q.At == at))
                 return null;

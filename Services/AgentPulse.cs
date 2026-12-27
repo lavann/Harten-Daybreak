@@ -42,6 +42,8 @@ internal sealed record ThreadChoice(string Id, string Name, DateTimeOffset? Upda
 }
 internal sealed record AgentEntry(string Id, string Name, string Status, string Summary, DateTimeOffset? Updated)
 {
+    // Resolve a moving Claude "latest" selection to the observed session only.
+    internal string? LiveSession { get; init; }
     internal bool Completed { get; init; }
     internal bool PendingInput { get; init; }
     internal bool QuestionSignal { get; init; }
@@ -70,6 +72,7 @@ internal sealed class AgentPulse
     private readonly Dictionary<string, Cached> _cache = new();
     private Dictionary<string, Source>? _sources;
     private DateTimeOffset _indexed;
+    private int _rediscover;
     private bool _private;
     private sealed record Source(string File, ThreadChoice Choice);
     private sealed record Cached(string Path, long Length, DateTime Written, bool Private, TurnSample Sample);
@@ -206,11 +209,13 @@ internal sealed class AgentPulse
         return sample;
     }
 
-    // Called serially by the refresh timer on a worker thread.
+    internal void Invalidate() => System.Threading.Interlocked.Exchange(ref _rediscover,1);
+
+    // Called serially by refresh requests on a worker thread.
     internal PulseSnapshot Read(IReadOnlyList<string> selected, bool privacy, DateTimeOffset now)
     {
         _questions.Begin(selected, privacy);
-        if (_private != privacy)
+        if (System.Threading.Interlocked.Exchange(ref _rediscover,0)!=0 || _private != privacy)
         {
             _sources = null;
             _cache.Clear();

@@ -13,6 +13,10 @@ try
 {
     CheckProfile();
     CheckProfiles();
+    AgentWatchChecks.Run(folder,Expect);
+    HookProtocolChecks.Run(Expect);
+    DecisionHookSettingsChecks.Run(folder,Expect);
+    DecisionChecks.Run(Expect).GetAwaiter().GetResult();
     DesktopPreferencesChecks.Run(folder, Expect);
     DesktopIconsChecks.Run(folder, Expect);
     WidgetCatalogueChecks.Run(folder, Expect);

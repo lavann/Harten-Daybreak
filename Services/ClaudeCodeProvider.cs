@@ -15,8 +15,9 @@ internal sealed class ClaudeCodeProvider(string? home = null) : IAgentProvider
     internal const string Export = "daybreak-agents.json";
     private const string Label = "Claude Code · Latest session";
     private const int Projects = 256, Files = 8192, ChoicesLimit = 512;
-    private readonly string _home = home ?? (Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } root
-        ? root : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude"));
+    internal static string LocalHome => Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") is { Length: > 0 } root
+        ? root : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+    private readonly string _home = home ?? LocalHome;
     private sealed record Signal(string Status, string Text, DateTimeOffset At, bool Completed = false);
     private sealed record Source(string? Path, DateTimeOffset Written, Signal? Exported = null,
         DateTimeOffset LastActivity = default);
@@ -77,7 +78,8 @@ internal sealed class ClaudeCodeProvider(string? home = null) : IAgentProvider
             rows.Add(new AgentEntry(key, privacy ? "" : title, stale ? "Stale" : signal.Status,
                 privacy ? "" : stale ? "No recent update. Check Claude Code." : signal.Text, signal.At)
             {
-                PendingInput = signal.Status == "Waiting", Completed = signal.Completed
+                PendingInput = signal.Status == "Waiting", Completed = signal.Completed,
+                LiveSession = !privacy && key==Latest ? id : null
             });
         }
         foreach (var id in _cache.Keys.Where(id => !keep.Contains(id)).ToArray()) _cache.Remove(id);

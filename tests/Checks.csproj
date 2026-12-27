@@ -13,6 +13,11 @@
                       LogicalName="Daybreak.NativeSearch.dll" WithCulture="false" />
     <None Include="../examples/agents.json" Link="examples/agents.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Services/AgentPulse.cs" Link="AgentPulse.cs" />
+    <Compile Include="../Services/AgentWatch.cs" Link="AgentWatch.cs" />
+    <Compile Include="../Services/HookProtocol.cs" Link="HookProtocol.cs" />
+    <Compile Include="../Services/DecisionQueue.cs" Link="DecisionQueue.cs" />
+    <Compile Include="../Services/DecisionPipe.cs" Link="DecisionPipe.cs" />
+    <Compile Include="../Services/DecisionHookSettings.cs" Link="DecisionHookSettings.cs" />
     <Compile Include="../Services/DesktopPreferences.cs" Link="DesktopPreferences.cs" />
     <Compile Include="../Services/DesktopIcons.cs" Link="DesktopIcons.cs" />
     <Compile Include="../Services/WidgetCatalogue.cs" Link="WidgetCatalogue.cs" />

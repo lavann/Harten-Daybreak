@@ -13,6 +13,11 @@ internal sealed partial class ShellHome
     private Window? _agentWindow;
     private Thickness _beforeRail;
     private bool _choosingAgents;
+    private AgentConnections? _shellConnections;
+    private ReplyLedger? _shellReplies;
+    private bool _sendingAnswer;
+    private AgentConnections ShellConnections=>_shellConnections??=new AgentConnections(Dispatcher,
+        OnShellSignal,UpdateShellInbox,_replacement,()=>ReplacementActive);
 
     internal bool AgentSidebarVisible => _agentRail != null;
     internal double AgentInset => _agentRail?.Width ?? 0;
@@ -46,6 +51,7 @@ internal sealed partial class ShellHome
         }
         _feed.ClearActivity();
         ShellAgentProfile = new Profile { CommandCentre=true, PulseThreads=selection, PulsePrivate=privacy };
+        _shellConnections?.Configure(ShellAgentProfile);
         ShellPulseSnapshot = new([],default,null);
         if (changedPrivacy) ShellPrivacyChanged(privacy);
         (Tool("activity") as ActivityWindow)?.Update(true);
@@ -69,6 +75,9 @@ internal sealed partial class ShellHome
         var profile = ShellAgentProfile;
         var snapshot = ShellPulseSnapshot;
         ShellAttentionSnapshot = _shellInbox.Build(snapshot,profile);
+        if (_replacement && !profile.PulsePrivate && ShellAttentionSnapshot.Items.Any(i=>i.CanAnswer))
+            ShellAttentionSnapshot=App.ApplyReplyStatus(ShellAttentionSnapshot,_shellReplies??=new ReplyLedger(Profile.Folder));
+        ShellAttentionSnapshot=_shellConnections?.Include(ShellAttentionSnapshot,snapshot)??ShellAttentionSnapshot;
         RefreshShellBriefing();
         _feed.Observe(ShellAttentionSnapshot,profile,snapshot);
         (Tool("pulse") as PulseDetails)?.Update(snapshot);
@@ -100,7 +109,9 @@ internal sealed partial class ShellHome
 
     internal Window CreateAttentionWindow()
     {
-        var view = new AttentionDetails(null,_shellEvents.Private,shell:true);
+        var view = new AttentionDetails(null,_shellEvents.Private,shell:true,liveShell:_replacement);
+        view.ReviewPermission=item=>ShellConnections.Review(view,item);
+        view.OpenConnections=()=>ShellConnections.Show(view);
         bool Current() => !_closing && Tool("attention") == view && view.IsVisible && !_shellEvents.Private;
         view.MarkReviewed = item =>
         {
@@ -127,9 +138,25 @@ internal sealed partial class ShellHome
             UpdateShellInbox();
             view.ReplyStatus("Question restored.");
         };
-        view.AnswerRequested = item =>
+        view.AnswerRequested = async item =>
         {
             if (!Current() || !item.CanAnswer || !ShellAttentionSnapshot.Items.Contains(item)) return;
+            if (_replacement)
+            {
+                if (_sendingAnswer || !ReplacementActive || _shellReplies is not {ReadOnly:false} ledger) return;
+                _sendingAnswer=true;
+                try
+                {
+                    await App.DeliverAnswer(item,view,ShellAgentProfile,null,ledger,
+                        ()=>ReplacementActive && Current() && ShellAttentionSnapshot.Items.Contains(item));
+                }
+                finally
+                {
+                    _sendingAnswer=false;
+                    if (!_closing) { UpdateShellInbox(); ReadShellActivity(); }
+                }
+                return;
+            }
             var draft = new ShellReplyDraft(view,item);
             if (draft.ShowDialog() == true && Current())
                 view.ReplyStatus("Draft copied. Send it in Codex to answer the question.");
@@ -210,6 +237,7 @@ internal sealed partial class ShellHome
 
     internal void DisposeShellAgents()
     {
+        _shellConnections?.Dispose();
         _activityTimer?.Stop();
         _shellProviders = null;
         RemoveAgentSidebar();

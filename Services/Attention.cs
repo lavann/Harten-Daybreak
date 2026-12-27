@@ -9,12 +9,14 @@ namespace Daybreak;
 internal sealed record AttentionItem(AgentEntry Agent, string Kind)
 {
     internal string? QuestionKey { get; init; }
+    internal Guid? PermissionId { get; init; }
     internal bool CanAnswer { get; init; }
     internal ReplyState Delivery { get; init; }
     internal bool CanAcknowledge => Kind == "Decision" && QuestionKey != null && CanAnswer &&
         Agent.CanOpen && Agent.Updated != null && Delivery == ReplyState.None;
     internal string Label => Kind switch
     {
+        "Decision" when PermissionId!=null => "Live permission request",
         "Decision" when Delivery == ReplyState.Queued => "Answer queued",
         "Decision" when Delivery == ReplyState.Unconfirmed => "Check delivery",
         "Decision" when QuestionKey != null => "Unanswered question",

@@ -28,6 +28,7 @@ internal sealed partial class BriefingWindow : Window
         public Visibility HasRequest => Item.Request==null ? Visibility.Collapsed : Visibility.Visible;
         public string Action => Item.Kind switch
         {
+            "Decision" when Item.Request?.PermissionId!=null => "Review permission",
             "Decision" when Item.Request?.Delivery!=ReplyState.None => "Check delivery",
             "Decision" when Item.Request?.QuestionKey!=null => "View question",
             "Decision"=>"View request", "Error"=>"View error", _=>"Review report"

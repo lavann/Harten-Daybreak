@@ -18,6 +18,7 @@ public partial class App
         var next = _profile.PulseThreads.Length == 0 ? AttentionSnapshot.Empty :
             (_inbox ??= new AttentionInbox(Profile.Folder)).Build(_allAgents, _profile);
         next = WithReplyStatus(next);
+        next = _connections?.Include(next,_allAgents) ?? next;
         _notices.Observe(next, _profile, _allAgents);
         bool changed = force || next.Error != _attention.Error || next.CanUndo != _attention.CanUndo ||
             next.RestoreQuestion != _attention.RestoreQuestion ||
@@ -61,6 +62,8 @@ public partial class App
         view.Closed += (_, _) => _attentionDetails = null;
         view.MarkReviewed = item => Review(item);
         view.AnswerRequested = AnswerQuestion;
+        view.ReviewPermission=item=>_connections?.Review(view,item);
+        view.OpenConnections=()=>_connections?.Show(view);
         view.AlreadyAnswered = item => ChangeAnswerVisibility(item, null);
         view.RestoreAnswered = key => ChangeAnswerVisibility(null, key);
         view.UndoReview = () => Review(null);

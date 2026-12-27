@@ -118,6 +118,7 @@ internal static class StartIndex
         yield return new("cmd:notifications", "Notifications", "Daybreak alerts, unread items and quiet mode", "Tools", "\uEA8F");
         yield return new("cmd:project-centre", "Project Centre", "Workspaces, agents, Git, files and project notes", "Tools", "\uE821");
         yield return new("cmd:briefing", "Daily briefing", "Overnight progress, blockers, decisions and where to resume", "Tools", "\uE8A1");
+        yield return new("cmd:connections", "Agent connections", "Live updates and permission hooks for Codex and Claude Code", "Tools", "\uE774");
         yield return new("cmd:attention", "My Attention", "Decisions, errors and reports to review", "Tools", "\uEA8F");
         yield return new("cmd:pulse", "Agent Pulse", "View selected agents", "Tools", "\uE9D9");
         yield return new("cmd:note", "Quick note", "Read or edit your desktop note", "Tools", "\uE70B");

@@ -91,6 +91,8 @@ internal static class ShellTrial
                 log.Add("SHARE loopback · " + await FileShareExercise.Run());
                 await CommandBar.ExerciseTaskbar();
                 log.Add("SEARCH Command Centre · " + await Launcher.ExerciseNameSearch() + " name matching and timing verified");
+                await DecisionExercise.Run(null);
+                log.Add("DECISIONS Command Centre · Codex and Claude Code synthetic hooks, review and handoff verified");
                 await AppSessionWindows.ExerciseAsync();
                 log.Add("SESSIONS Command Centre · editor reopened, placed, reused and cleaned up");
                 DesktopHost.ExerciseOrder();

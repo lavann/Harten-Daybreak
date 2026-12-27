@@ -16,7 +16,7 @@ Run Claude Code normally. Daybreak discovers top-level [local sessions](https://
 | Stale | At least ten minutes since the last active or waiting update |
 | Unknown | Missing, unsupported, incomplete or unreliable recent data |
 
-Transcript markers are best-effort. A completed turn can leave other work running. A tool request alone never means approval is needed. The transcript format can change and some interactive prompts leave no marker. Answer questions and make permission decisions in Claude Code. Daybreak never launches Claude, changes its settings, sends prompts or approves tools.
+Transcript markers are best-effort. A completed turn can leave other work running. An activity record cannot authorise a tool. Answer ordinary questions in Claude Code. To review live permission requests in Daybreak, explicitly connect the [optional Claude Code hook](agent-connections.md). Daybreak never launches Claude or grants permanent permissions.
 
 ## Optional explicit status snapshot
 

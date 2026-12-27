@@ -242,10 +242,11 @@ internal sealed partial class ShellHome : Window
     {
         if (_closing) return;
         CloseTray();
-        if (key is "agent-sidebar" or "switcher" or "personalise" or "gallery")
+        if (key is "agent-sidebar" or "switcher" or "personalise" or "gallery" or "connections")
         {
             CloseStart();
             if (key=="agent-sidebar") ToggleAgentSidebar();
+            else if (key=="connections") ShellConnections.Show(this);
             else if (key=="switcher") OpenSwitcher();
             else if (key=="personalise") OpenPersonalise();
             else OpenShellGallery();

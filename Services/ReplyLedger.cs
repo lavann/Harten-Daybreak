@@ -54,7 +54,10 @@ internal sealed class ReplyLedger
         next.Remove(key);
         if (state != ReplyState.None) next.Add(key, state);
         if (next.Count > 1024) next.Remove(next.Keys.First());
-        var temp = Path.Combine(Path.GetDirectoryName(_path)!, Path.GetRandomFileName());
+        string root=Path.GetDirectoryName(_path)!;
+        Directory.CreateDirectory(root);
+        if (!WorkspaceTarget.AvailableFolder(root)) throw new IOException("Reply status folder unavailable.");
+        var temp = Path.Combine(root, Path.GetRandomFileName());
         try
         {
             File.WriteAllBytes(temp, JsonSerializer.SerializeToUtf8Bytes(next));

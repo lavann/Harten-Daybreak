@@ -55,6 +55,8 @@ public partial class App : Application
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
     private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
     private bool _readingPulse;
+    private bool _eventPending;
+    private AgentConnections? _connections;
     private readonly List<DesktopHost> _hosts = [];
     private readonly DispatcherTimer _pulse = new() { Interval = TimeSpan.FromSeconds(2) };
     private Board _board = null!;
@@ -73,6 +75,12 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        if (e.Args is ["--decision-hook", ..])
+        {
+            if (e.Args is [_,var provider]) DecisionPipe.RunHook(provider).GetAwaiter().GetResult();
+            Shutdown();
+            return;
+        }
         if (e.Args is ["--taskbar-guard", ..]) { Shutdown(TaskbarGuard.Run(e.Args)); return; }
         if (e.Args is ["--shell-session", ..]) { ReplacementWorker.Start(this, e.Args); return; }
         // A prototype session never enters the regular sidebar, tray,
@@ -146,6 +154,10 @@ public partial class App : Application
 
         LoadPersonalisation();
         StartActivity();
+        _connections=new AgentConnections(Dispatcher,AgentChanged,
+            ()=>RefreshAttention(force:true),true,
+            ()=>!_terminating && TrialDesktop.On(TrialDesktop.Home) && TrialDesktop.Active(TrialDesktop.Home));
+        _connections.Configure(_profile);
         _briefingHistory.Configure(_profile.PulseThreads,_profile.PulsePrivate);
         CreateBoard();
         _notices.Quiet = _profile.QuietNotifications;
@@ -304,6 +316,7 @@ public partial class App : Application
         Add("My Attention", "attention");
         Add("Agent Pulse", "pulse");
         Add("Agent Activity", "activity");
+        Add("Agent connections", "connections");
         Add("Local automation", "automation");
         Add("Show all selected agents", "all-agents");
         Add("Choose agents", "choose");
@@ -357,6 +370,7 @@ public partial class App : Application
                     ShowActivity(key == "automation");
                     break;
                 case "briefing": ShowBriefing(); break;
+                case "connections": _connections?.Show(DialogOwner); break;
                 case "performance":
                     if (_performance == null)
                     {
@@ -583,6 +597,8 @@ public partial class App : Application
         if (repaint) { _activityWindow?.Close(); _briefing?.Close(); }
         if (resetAgents)
         {
+            _connections?.Configure(next);
+            _eventPending=false;
             _briefingHistory.Configure(next.PulseThreads,next.PulsePrivate);
             _timeline.Configure(next.PulseThreads, next.PulsePrivate);
             _notices.ClearActivity();
@@ -718,10 +734,18 @@ public partial class App : Application
         finally { _sampling = false; }
     }
 
+    private void AgentChanged()
+    {
+        if (_terminating || _profile.PulsePrivate) return;
+        if (_readingPulse) { _eventPending=true; return; }
+        _nextPulse=DateTimeOffset.MinValue;
+        RefreshAgents();
+    }
+
     private async void RefreshAgents()
     {
         var now = DateTimeOffset.UtcNow;
-        if (_readingPulse || _profile.PulseThreads.Length == 0 || !WorkSession.Due(now, _nextPulse, _work.PulseSeconds)) return;
+        if (_terminating || _readingPulse || _profile.PulseThreads.Length == 0 || !WorkSession.Due(now, _nextPulse, _work.PulseSeconds)) return;
         _nextPulse = now.AddSeconds(_work.PulseSeconds);
         var reader = _reader;
         var profile = _profile;
@@ -729,14 +753,26 @@ public partial class App : Application
         PulseSnapshot snapshot;
         try
         {
-            snapshot = await Task.Run(() => reader.Read(profile.PulseThreads, profile.PulsePrivate, now));
+            snapshot = await Task.Run(() =>
+            {
+                _connections?.Prepare(reader);
+                return reader.Read(profile.PulseThreads, profile.PulsePrivate, now);
+            });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             snapshot = new([], now, "Could not read local sessions. Check CODEX_HOME and file access.");
         }
-        finally { _readingPulse = false; }
-        if (_reader != reader || Dispatcher.HasShutdownStarted) return;
+        finally
+        {
+            _readingPulse=false;
+            if (_eventPending && !_terminating)
+            {
+                _eventPending=false;
+                _=Dispatcher.InvokeAsync(AgentChanged,DispatcherPriority.Background);
+            }
+        }
+        if (_terminating || _reader != reader || Dispatcher.HasShutdownStarted) return;
         _allAgents = snapshot;
         _briefingHistory.Observe(snapshot);
         ActivityDelivery.Accept(_timeline,snapshot,_notices,_activityWindow);
@@ -775,6 +811,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _terminating = true;
+        _connections?.Dispose();
         _sessionLife.Cancel();
         ReleaseCustomKeys();
         _fileSearch.Dispose();

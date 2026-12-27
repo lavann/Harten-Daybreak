@@ -47,7 +47,12 @@ internal sealed class QuestionTracker(string? folder)
     {
         var tracker = new QuestionTracker(folder);
         tracker.Load(Path.Combine(folder, FileName));
-        if (tracker.SaveFailed || !tracker._threads.TryGetValue(thread.ToLowerInvariant(), out var cursor)) return null;
+        return tracker.PendingLocation(thread,key,at);
+    }
+
+    internal (long Offset, int Size)? PendingLocation(string thread,string key,DateTimeOffset at)
+    {
+        if (SaveFailed || !_threads.TryGetValue(thread.ToLowerInvariant(), out var cursor)) return null;
         var marker = cursor.Pending.FirstOrDefault(q => !q.Sync && q.At == at && q.Key == key);
         return marker == null ? null : (marker.Offset, marker.Size);
     }

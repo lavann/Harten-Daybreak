@@ -153,7 +153,7 @@ internal sealed class DaybreakNotifications
         {
             if (current.Count == capacity) break;
             if (!_scope.Contains(item.Agent.Id) || item.Kind is not ("Decision" or "Error" or "Review")) continue;
-            var id = new EventId(item.Agent.Id, item.Kind, item.QuestionKey,
+            var id = new EventId(item.Agent.Id, item.Kind, item.PermissionId is {} ticket ? "permission:"+ticket.ToString("N") : item.QuestionKey,
                 item.QuestionKey == null ? item.Agent.Updated?.UtcTicks ?? 0 : 0);
             if (!current.Add(id) || !_primed || item.Delivery == ReplyState.Queued) continue;
             bool isNew = !_seen.Contains(id);
@@ -167,7 +167,7 @@ internal sealed class DaybreakNotifications
             var unavailable = source.Agents.Where(a => a.Status == "Unknown").Select(a => a.Id).ToHashSet();
             var incomplete = source.Agents.Where(a => a.QuestionCheckIncomplete).Select(a => a.Id).ToHashSet();
             foreach (var id in _alerted)
-                if (!current.Contains(id) && (unavailable.Contains(id.Agent) ||
+                if (id.Question?.StartsWith("permission:",StringComparison.Ordinal)!=true && !current.Contains(id) && (unavailable.Contains(id.Agent) ||
                     (id.Question != null && incomplete.Contains(id.Agent)))) active.Add(id);
         }
 

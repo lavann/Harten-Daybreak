@@ -16,6 +16,7 @@ internal sealed partial class AttentionDetails : Window
 
     private readonly bool _privacy;
     private readonly bool _shell;
+    private readonly bool _draftOnly;
     private readonly TextBlock _status = Label("", Theme.Muted, 13);
     private readonly TextBlock _notice = Label("", Theme.Warning, 13);
     private readonly TextBlock _replyStatus = Label("", Theme.Accent, 13, true);
@@ -37,6 +38,8 @@ internal sealed partial class AttentionDetails : Window
     internal Action? UndoReview { get; set; }
     internal Action? OpenPulse { get; set; }
     internal Action<AttentionItem>? AnswerRequested { get; set; }
+    internal Action<AttentionItem>? ReviewPermission { get; set; }
+    internal Action? OpenConnections { get; set; }
     internal Action<AttentionItem>? AlreadyAnswered { get; set; }
     internal Action<string>? RestoreAnswered { get; set; }
 
@@ -47,9 +50,10 @@ internal sealed partial class AttentionDetails : Window
         _replyStatus.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    internal AttentionDetails(Window? owner, bool privacy, bool shell = false)
+    internal AttentionDetails(Window? owner, bool privacy, bool shell = false, bool liveShell = false)
     {
         _shell = shell;
+        _draftOnly = shell && !liveShell;
         _privacy = privacy;
         Title = "My Attention · Harten Daybreak";
         if (owner?.IsVisible == true) Owner = owner;
@@ -72,6 +76,11 @@ internal sealed partial class AttentionDetails : Window
         var header = new DockPanel { Margin = new Thickness(22, 16, 22, 10) };
         _status.Text = privacy ? "Private display" : "";
         Place(header, _status, Dock.Right);
+        var connections=ActionButton("Connections",compact:true);
+        connections.ToolTip="Manage live updates and permission requests";
+        connections.Click+=(_,_)=>OpenConnections?.Invoke();
+        Place(header,connections,Dock.Right);
+        SizeChanged+=(_,_)=>_status.Visibility=ActualWidth<540 ? Visibility.Collapsed:Visibility.Visible;
         header.Children.Add(Label("My Attention", Theme.Ink, 23, true));
         Place(root, header, Dock.Top);
 
@@ -252,10 +261,12 @@ internal sealed partial class AttentionDetails : Window
             BorderThickness = new Thickness(0, 0, 0, 1), BorderBrush = Theme.Line
         };
         var meta = new DockPanel();
-        var time = Label(agent.Updated?.ToLocalTime().ToString("g") ?? "Time unavailable", Theme.Muted, 12);
+        var time = Label(item.PermissionId!=null && agent.Updated is {} opened
+            ? $"Until {opened.AddSeconds(60).ToLocalTime():T}" :
+            agent.Updated?.ToLocalTime().ToString("g") ?? "Time unavailable", Theme.Muted, 12);
         time.Margin = new Thickness(10, 0, 0, 0);
         Place(meta, time, Dock.Right);
-        string label = _shell ? $"{item.Label}  ·  {AgentProviders.Source(agent.Id)}" :
+        string label = _shell || item.PermissionId!=null ? $"{item.Label}  ·  {AgentProviders.Source(agent.Id)}" :
             agent.CanOpen ? item.Label : $"{item.Label}  ·  Activity only";
         meta.Children.Add(Label(label, CategoryColour(item.Kind), 13, true));
         content.Children.Add(meta);
@@ -273,11 +284,19 @@ internal sealed partial class AttentionDetails : Window
         Button? open = null, review = null, answer = null;
         bool Current(Button button) => !_closed && !_privacy && button.IsVisible && view.Parent == _rows &&
             _visible.Any(row => row.View == view);
-        if (item.CanAnswer && agent.CanOpen && item.QuestionKey != null && item.Kind == "Decision")
+        if (item.PermissionId!=null)
+        {
+            answer=ActionButton("Review permission",primary:true,compact:true);
+            answer.ToolTip="Read the complete request. The provider takes over after 60 seconds.";
+            AutomationProperties.SetName(answer,"Review permission · "+name);
+            answer.Click+=(_,_)=> { if (Current(answer)) ReviewPermission?.Invoke(item); };
+            actions.Children.Add(answer);
+        }
+        else if (item.CanAnswer && agent.CanOpen && item.QuestionKey != null && item.Kind == "Decision")
         {
             bool sent = item.Delivery != ReplyState.None;
-            answer = ActionButton(_shell ? "Draft reply…" : sent ? "Check queue" : "Answer", primary: !sent, compact: true);
-            answer.ToolTip = _shell ? "Prepare a reply to copy yourself. This does not send anything." :
+            answer = ActionButton(_draftOnly ? "Draft reply…" : sent ? "Check queue" : "Answer", primary: !sent, compact: true);
+            answer.ToolTip = _draftOnly ? "Prepare a reply to copy yourself. This does not send anything." :
                 sent ? "Check whether Codex still has this answer queued" : "Answer here in My Attention";
             AutomationProperties.SetName(answer, $"{answer.Content} · {name}");
             AutomationProperties.SetHelpText(answer, agent.Summary);

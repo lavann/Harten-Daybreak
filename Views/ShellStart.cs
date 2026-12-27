@@ -40,6 +40,7 @@ internal sealed partial class ShellHome
         Add("search","File search","Names and contents","\uE721","Tools");
         Add("pulse","Agent Pulse","Ctrl+Alt+P","\uE9D9","Agents");
         Add("briefing","Daily briefing","Progress and blockers","\uE8A1","Agents");
+        Add("connections","Agent connections","Events and permissions","\uE774","Agents");
         Add("attention","My Attention","Decisions and reports","\uEA8F","Agents");
         Add("projects","Project Centre","Workspaces and profiles","\uE821","Agents");
         Add("agent-sidebar","Agent sidebar","Show or hide","\uE8A0","Agents");
