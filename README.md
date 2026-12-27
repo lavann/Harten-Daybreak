@@ -8,9 +8,30 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Desktop and personalisation
+
+In **Command Centre**, search for **Personalise desktop** in Daybreak Start or open **Settings → Command Centre → Personalise**. Tick **Use the Daybreak desktop** and select **Apply**. The new layer sits behind your apps. Turn it off to reveal Explorer’s desktop again. Upgrades keep the existing layout and the Windows wallpaper stays unchanged.
+
+![The Desktop page of Personalise showing display and workspace choices, sunrise preview and four wallpaper options](docs/personalise.png)
+
+In **Daybreak Shell**, choose **Personalise** in the top bar. The windowed preview and supervised trial start with desktop icons off. Your changes last until the shell closes. A folder you create or a file you change on disk remains on disk after the trial.
+
+| Page | What you can do |
+| --- | --- |
+| Desktop | Show icons on the main display. Choose Sunrise, Forest, Dusk, Ocean or a local JPG or PNG up to 16 MiB. Choose a display, then set a default or workspace picture. **Use default** clears an override. Missing pictures fall back to Sunrise. |
+| Taskbar | Choose **Top** or **Bottom**, then **Compact**, **Standard** or **Large**. Auto-hide leaves a narrow strip at the edge. Hover or tap to reveal it. Windows taskbar and sidebar preferences are separate. |
+| Widgets | Show or hide built-in tiles. Open the [widget gallery](docs/widgets.md) to add a focus timer, a UTC clock, a week view or a custom JSON card. Gallery changes save independently. |
+| Shortcuts | Assign Ctrl+Alt and a letter or digit to a Daybreak action. Choose **Off** to release a key. Command Centre uses global shortcuts while running. Shell shortcuts work while the shell or one of its tools has focus. Recovery keys stay reserved. |
+
+**Desktop actions.** Right-click a blank area for **New folder**, **Refresh**, **Personalise** and the gallery. Drag icons to move or swap them, or reset their positions from the menu. The main display lists up to 512 eligible local entries from your Desktop and the shared Public Desktop, with personal items taking precedence. New folders go into your own Desktop. Use Daybreak Files to browse additional items. Hidden, system, linked and online-only items can be omitted. Command Centre asks before launching a Windows shortcut. The shell selects shortcuts and documents in Files without running them.
+
+**Workspaces.** Command Centre follows the last successful saved workspace restore, including layout undo. Shell offers separate **Default**, **Focus** and **Personal** wallpaper choices for the session. Selecting one and applying it switches the background. Shell never reads your Command Centre workspaces.
+
+**Privacy and reset.** Private display hides desktop icons and gallery widgets in Command Centre. Personalisation saves local picture paths and settings in `desktop.json`, hashed icon positions in `desktop-icons-*.json` and gallery data in `widgets.json` under `%LOCALAPPDATA%\Harten\Daybreak`. You can quit Daybreak and move those files aside to reset personalisation. Built-in desktop widgets retain their existing settings.
+
 ## Arrange windows
 
-In **Command Centre**, click the layout icon on the bottom taskbar, right-click the sidebar and choose **Arrange windows**, or search for it in Daybreak Start. You can also highlight a window in **Open windows** and use the layout icon in the header. The running-app setting controls whether external windows are listed.
+In **Command Centre**, click the layout icon on the Daybreak taskbar, right-click the sidebar and choose **Arrange windows**, or search for it in Daybreak Start. You can also highlight a window in **Open windows** and use the layout icon in the header. The running-app setting controls whether external windows are listed.
 
 In **Daybreak Shell**, use the layout icon on the taskbar or choose **Arrange** in Start. Press **Ctrl+Shift+A** while the shell or one of its tools has focus. The windowed preview only arranges its own tools. The VM desktop can also arrange its own launched Windows apps.
 
@@ -37,7 +58,7 @@ Shift-drag is optional and starts off. Command Centre saves your choice. The pre
 
 ### Additional displays
 
-In **Settings → Command Centre**, enable the bottom taskbar and **Show taskbars on additional displays**. Each extra bar lists windows on its display. The primary bar retains windows from screens without a Daybreak bar. The sidebar menu and **Ctrl+Alt+W** keep the combined list. To remove just the additional bars, untick the option or right-click a secondary bar and select **Hide secondary taskbars**.
+In **Settings → Command Centre**, enable the Daybreak taskbar and **Show taskbars on additional displays**. Each extra bar lists windows on its display. The primary bar retains windows from screens without a Daybreak bar. The sidebar menu and **Ctrl+Alt+W** keep the combined list. To remove just the additional bars, untick the option or right-click a secondary bar and select **Hide secondary taskbars**.
 
 The independent VM desktop creates a background and compact controls on each extra display. Its primary display keeps the full taskbar, tray and return control. Keep the emergency shortcut **Ctrl+Shift+F11** available. The windowed preview leaves the existing desktop in place.
 
@@ -48,7 +69,7 @@ The independent VM desktop creates a background and compact controls on each ext
 | Mode | What you see |
 | --- | --- |
 | **Windows** | The Windows taskbar and your Daybreak sidebar. This is the default for Command Centre. |
-| **Companion** | The Daybreak bottom bar alongside the Windows taskbar. Windows auto-hide is optional. |
+| **Companion** | The Daybreak taskbar alongside the Windows taskbar. Windows auto-hide is optional. |
 | **Daybreak only** | Daybreak hides the Windows taskbar where it has a replacement. Explorer still runs the desktop. |
 
 ![Taskbar choices and recovery shortcut in the Harten theme](docs/taskbar-modes.png)
@@ -87,7 +108,7 @@ Press **Ctrl+Alt+Shift+F11** to leave Daybreak only, even if the main interface 
 
 This mode uses Windows shell compatibility behaviour that can change across Windows builds. Classic and Preview release the replacement. If Windows cannot reserve a bar or start the guard, Daybreak leaves the Windows taskbar available. If both processes are stopped together, open Task Manager with **Ctrl+Shift+Esc** and restart Windows Explorer. Open Daybreak again to check any outstanding recovery record.
 
-**Daybreak Shell** includes its own bottom taskbar in the windowed preview and the [temporary desktop](#disposable-vm-trial). In the VM it stays above maximised apps. Use the tray’s **Explorer** button to end the trial or press **Ctrl+Shift+F11**. Unsaved work is discarded on return.
+**Daybreak Shell** includes its own taskbar in the windowed preview and the [temporary desktop](#disposable-vm-trial). In the VM it stays above maximised apps. Use the tray’s **Explorer** button to end the trial or press **Ctrl+Shift+F11**. Unsaved work is discarded on return.
 
 | System tray | Notifications |
 | --- | --- |
@@ -97,11 +118,11 @@ This mode uses Windows shell compatibility behaviour that can change across Wind
 
 ### Codex sidebar
 
-With the **right sidebar and bottom taskbar** both visible, the sidebar becomes a list of your agents. Select **Codex** for Agent Pulse or the bell for My Attention. Waiting and error items come first, followed by active agents. Scroll to see the rest. Hover over a shortcut to see the thread name and status. Click to open its Codex conversation. Status-only entries open Pulse. Private display hides the individual shortcuts.
+With the **right sidebar and Daybreak taskbar** both visible, the sidebar becomes a list of your agents. Select **Codex** for Agent Pulse or the bell for My Attention. Waiting and error items come first, followed by active agents. Scroll to see the rest. Hover over a shortcut to see the thread name and status. Click to open its Codex conversation. Status-only entries open Pulse. Private display hides the individual shortcuts.
 
-**Choose** changes your selection and the briefcase opens Project Centre. Right-click the sidebar for workspaces, notes, reminders, settings and other commands. The keyboard button moves down to the taskbar. Hide the bottom taskbar and the full sidebar returns automatically. A left sidebar keeps the original layout.
+**Choose** changes your selection and the briefcase opens Project Centre. Right-click the sidebar for workspaces, notes, reminders, settings and other commands. The keyboard button moves down to the taskbar. Hide the Daybreak taskbar and the full sidebar returns automatically. A left sidebar keeps the original layout.
 
-In Companion, when the Windows auto-hide taskbar appears along the bottom of the primary display, Daybreak moves above it. When Windows hides again, Daybreak returns to its normal position. The available space for applications stays the same during this movement.
+In Companion with Daybreak at the bottom, when the Windows auto-hide taskbar appears along the bottom of the primary display, Daybreak moves above it. When Windows hides again, Daybreak returns to its normal position. The available space for applications stays the same during this movement.
 
 ### System tray
 
@@ -173,7 +194,7 @@ Open **Network → Open share** or use **Ctrl+L** to enter a trusted path such a
 
 ## Daybreak Shell
 
-**Daybreak 2.4** includes [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with four built-in tools.
+**Daybreak 2.8** includes [Desktop and personalisation](#desktop-and-personalisation), [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with four built-in tools.
 
 ![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
 
@@ -434,12 +455,12 @@ In **Settings → Desktop profile**, select **Command Centre**, choose the left 
 
 ![Command Centre with a running app list, My Attention and a separate bell under the Pulse counters. All activity is fictional.](docs/command-centre.png)
 
-These controls apply to the full sidebar. If you choose both the right sidebar and the bottom taskbar, see [Codex sidebar](#codex-sidebar).
+These controls apply to the full sidebar. If you choose both the right sidebar and the Daybreak taskbar, see [Codex sidebar](#codex-sidebar).
 
 - **Fixed** reserves a narrow strip using the [Windows appbar API](https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars). Maximised windows fit beside it. If the Windows taskbar already uses that side, Daybreak sits next to it.
 - **Auto-hide** releases the reservation. Hover over the thin strip at the edge of the work area to reveal the toolbar. It temporarily overlays the app and retracts after you move away. Use the pin or the pin command in **… More** to toggle modes. Right-click the toolbar to change sides or switch back to Classic.
 - **Spacing** adapts to the available height, display scaling and running apps. Buttons stay at least 40 logical pixels tall (50 screen pixels at 125%). Extra commands move into **… More** above the clock. Scroll over the running apps to reach more icons, or use the overlapping windows button to see the full list. On exceptionally short displays you can scroll the whole strip.
-- **On-Screen Keyboard** opens or restores the Windows accessibility keyboard. Look for the keyboard icon on the bottom bar beside the tray when the [Codex sidebar](#codex-sidebar) is active, or below the meters on the full sidebar. You can always right-click the sidebar or search for **OSK** in Daybreak Start. Minimise or close the keyboard using its own controls.
+- **On-Screen Keyboard** opens or restores the Windows accessibility keyboard. Look for the keyboard icon on the Daybreak taskbar beside the tray when the [Codex sidebar](#codex-sidebar) is active, or below the meters on the full sidebar. You can always right-click the sidebar or search for **OSK** in Daybreak Start. Minimise or close the keyboard using its own controls.
 - **Start** opens from the sunrise at the top. Click the total and active counters underneath to open **Agent Pulse**. Press **Ctrl+Alt+P** from another app to toggle the Pulse panel when the shortcut is available. If another app owns it, use the toolbar. Type a name and press **Enter** to open the first match if it is a Codex thread. **Esc** closes the panel.
 - The **bell** opens [My Attention](#my-attention). It counts decisions, errors and recent reports across all selected agents. It shows **!** if some activity is unavailable and there are no items to show.
 - The conversation shortcut opens the most recently updated active thread, falling back to the latest timestamp. **Private display** disables it and hides individual rows. Look in **… More** on short displays. Other controls include notes, reminders, app search, File Explorer, CPU and memory, Task Manager, network, sound, settings and the clock.

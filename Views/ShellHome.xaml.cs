@@ -39,6 +39,8 @@ internal sealed partial class ShellHome : Window
     {
         InitializeComponent();
         _trial = trial;
+        DesktopPreferences.Shell = new() { Enabled = true, Icons = false };
+        ApplyShellBarStyle();
         InitTray();
         using var icon = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
         Logo.Source = new IconBitmapDecoder(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad)
@@ -75,6 +77,7 @@ internal sealed partial class ShellHome : Window
         _timer.Tick += (_, _) => Tick();
         Loaded += (_, _) =>
         {
+            RefreshShellDesktop();
             if (_trial)
             {
                 ShowTaskbar();
@@ -139,8 +142,9 @@ internal sealed partial class ShellHome : Window
     {
         double width = e.NewSize.Width;
         Countdown(width);
-        Brand.Visibility = width < (_trial ? 674 : 505) ? Visibility.Collapsed : Visibility.Visible;
-        Prototype.Visibility = width < 495 ? Visibility.Collapsed : Visibility.Visible;
+        PersonaliseLabel.Visibility = width < (_trial ? 870 : 660) ? Visibility.Collapsed : Visibility.Visible;
+        Brand.Visibility = width < (_trial ? 762 : 560) ? Visibility.Collapsed : Visibility.Visible;
+        Prototype.Visibility = width < (_trial ? 710 : 540) ? Visibility.Collapsed : Visibility.Visible;
         AdaptDock(width);
         PositionTaskbar();
         Heading.Height = Math.Clamp(e.NewSize.Height * .074, 31, 78);
@@ -155,6 +159,7 @@ internal sealed partial class ShellHome : Window
     {
         if (_closing) return;
         CloseTray();
+        RevealShellBar(anchor);
         if (IsVisible && _start == null)
         {
             // A popup keeps Start accessible above our own tool windows.
@@ -172,6 +177,7 @@ internal sealed partial class ShellHome : Window
         if (_start == null) return;
         Activate();
         _start.PlacementTarget = anchor;
+        AlignShellStart(_start);
         StartPanel.MaxHeight = Math.Max(80, StartSpace(anchor));
         _start.IsOpen = true;
         Dispatcher.InvokeAsync(() =>
@@ -207,7 +213,9 @@ internal sealed partial class ShellHome : Window
 
     internal Window? Tool(string key) => _tools.GetValueOrDefault(key);
 
-    internal void OpenTool(string key)
+    internal void OpenTool(string key) => OpenTool(key, FilesFolder, null);
+
+    private void OpenTool(string key, string? folder, string? selection)
     {
         if (_closing) return;
         CloseTray();
@@ -223,7 +231,7 @@ internal sealed partial class ShellHome : Window
         if (!_tools.TryGetValue(key, out var window))
         {
             opening = true;
-            window = ShellTools.Open(key, FilesFolder);
+            window = ShellTools.Open(key, folder, selection);
             if (window is FilesWindow browser)
                 browser.OperationFinished += (eventKey, message) => PostShellNotice(eventKey, "Daybreak Files", message, "files");
             // A native owner rises with its activated tool. Keep the trial
@@ -286,14 +294,14 @@ internal sealed partial class ShellHome : Window
         double desktop = Desktop.ActualHeight > 0 ? Desktop.ActualHeight : Height - 160;
         double side = files && screen < 746 ? 0 : 8;
         double gap = files && desktop < 444 ? 0 : 7;
-        double top = (TopBand.ActualHeight > 0 ? TopBand.ActualHeight : 55) + gap;
+        double top = (TopBand.ActualHeight > 0 ? TopBand.ActualHeight : 55) + gap + ShellBarTopInset;
         double width = Math.Max(1, screen - 2 * side);
         double height = Math.Max(1, desktop - 2 * gap);
         if (files && height < 430)
         {
             // On a short console Files may cover the hint above the taskbar.
             // The return control, emergency shortcut and taskbar remain reachable.
-            height += Math.Min(430 - height, Math.Max(0, BottomBand.ActualHeight - DockFrame.ActualHeight));
+            height += Math.Min(430 - height, BottomBand.ActualHeight);
         }
         SetToolLimits(window, width, height);
         if (files)
@@ -379,6 +387,7 @@ internal sealed partial class ShellHome : Window
     {
         if (_closing || e.Handled) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if (ShellShortcut(key, e)) return;
         if (key == Key.A && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         {
             e.Handled = true;
@@ -440,6 +449,7 @@ internal sealed partial class ShellHome : Window
             return;
         }
         _closing = true;
+        ReleaseShellDesktop();
         _timer.Stop();
         DetachApps();
         CloseStart();

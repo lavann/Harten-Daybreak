@@ -34,6 +34,13 @@ internal sealed partial class ShellHome
 
     private void AdaptDock(double width)
     {
+        // Preserve the compact layout rules at the selected density. Large
+        // bars stop growing horizontally on narrow windows.
+        double scale = Math.Min(_barStyle.Height(true) / 64d, Math.Max(1, width / 520));
+        if (DockFrame.LayoutTransform is not ScaleTransform previous || previous.ScaleX != scale)
+            DockFrame.LayoutTransform = new ScaleTransform(scale, scale);
+        Hint.MaxWidth = Math.Max(1, width - 50);
+        width /= scale;
         // Keep both tray actions, the clock and every 40 DIP target available
         // at the smallest supported width, even with three native apps.
         bool stacked = width < 580;
@@ -64,7 +71,6 @@ internal sealed partial class ShellHome
             space >= 704 + 165 * count ? Visibility.Visible : Visibility.Collapsed;
         foreach (var controls in _appButtons.Values)
             controls.Label.Visibility = space >= 510 + 165 * count ? Visibility.Visible : Visibility.Collapsed;
-        Hint.MaxWidth = Math.Max(1, width - 50);
     }
 
     // The preview remains a single normal window. In the trial the reserved
@@ -77,6 +83,8 @@ internal sealed partial class ShellHome
         DockFrame.PreviewMouseDown += ClickAway;
         var bar = NewTaskbar(DockFrame);
         _taskbar = bar;
+        _primaryReveal = WatchShellBar(bar);
+        _primaryReveal.Apply(_barStyle.AutoHide);
         PositionTaskbar();
         bar.Show();
     }
@@ -116,11 +124,13 @@ internal sealed partial class ShellHome
         _taskbar.Width = Math.Max(1, ActualWidth);
         _taskbar.Height = TaskbarSlot.Height;
         _taskbar.Left = Left;
-        _taskbar.Top = Top + Math.Max(0, ActualHeight - TaskbarSlot.Height);
+        _taskbar.Top = _barStyle.Top ? Top : Top + Math.Max(0, ActualHeight - TaskbarSlot.Height);
     }
 
     private void CloseTaskbar()
     {
+        _primaryReveal?.Dispose();
+        _primaryReveal = null;
         if (_taskbar == null) return;
         DockFrame.PreviewMouseDown -= ClickAway;
         _taskbar.Close();

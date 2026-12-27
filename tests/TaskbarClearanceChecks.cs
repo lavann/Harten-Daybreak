@@ -14,6 +14,31 @@ internal static class TaskbarClearanceChecks
         var lifted = bar with { Top = 975 };
         var side = new WorkspaceBounds(1852, 0, 68, 1015);
         var work = new WorkspaceBounds(0, 0, 1852, 1015);
+        var top = bar with { Top = 0 };
+        var upperWork = work with { Top = 65 };
+        expect(TaskbarClearance.JoinTop(side with { Top = 65 }, upperWork, top, true) ==
+            new WorkspaceBounds(1852, 0, 68, 1080), "join the upper right corner without changing the sidebar bottom");
+        expect(TaskbarClearance.JoinTop(side with { Top = 65 }, upperWork, top with { Width = 500 }, true).Top == 65,
+            "unrelated upper bars must not expand the sidebar");
+        foreach (var size in new[] { "Compact", "Standard", "Large" })
+        foreach (bool upper in new[] { false, true })
+        foreach (bool auto in new[] { false, true })
+        {
+            var style = new TaskbarStyle(upper, size, auto);
+            var negative = new WorkspaceBounds(-1920, -120, 1920, 1080);
+            var stage = style.Work(negative, 55, style.Reserved(true));
+            var strip = TaskbarStyle.Expand(negative, style.Reserved(true), upper);
+            var opened = TaskbarStyle.Expand(strip, style.Height(true), upper);
+            expect(stage.Top == negative.Top + 55 + (upper ? strip.Height : 0) &&
+                stage.Bottom == negative.Bottom - (upper ? 0 : strip.Height) &&
+                strip.Height == (auto ? 6 : style.Height(true)) &&
+                (upper ? opened.Top == negative.Top : opened.Bottom == negative.Bottom) &&
+                style.Height(false) >= 44 && style.Height(true) >= 54,
+                "shell taskbar reserves a stable strip and keeps the return button clear of tool placement");
+        }
+        expect(new TaskbarStyle(false, "Standard", false).Height(false) == 52 &&
+            new TaskbarStyle(false, "Standard", false).Height(true) == 64,
+            "unchanged default heights in Command Centre and the independent shell");
         expect(TaskbarClearance.Join(side, work, bar, resting, true) == side with { Height = 1078 },
             "fixed right sidebar fills the 68 by 63 corner without blocking the reveal strip");
         expect(TaskbarClearance.Join(side, work, bar, lifted, true) == side with { Height = 1040 },

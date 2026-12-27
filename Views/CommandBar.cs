@@ -275,7 +275,7 @@ internal sealed partial class CommandBar : Window
         Add(Right ? "Move to left edge" : "Move to right edge", Right ? "left" : "right");
         menu.Items.Add(new Separator());
         Add("Daybreak settings", "settings");
-        var ownTaskbar = new MenuItem { Header = "Show Daybreak bottom taskbar" };
+        var ownTaskbar = new MenuItem { Header = "Show Daybreak taskbar" };
         ownTaskbar.Click += (_, _) => Queue("toggle-taskbar");
         menu.Items.Add(ownTaskbar);
         var taskbar = new MenuItem { Header = "Auto-hide Windows taskbar" };

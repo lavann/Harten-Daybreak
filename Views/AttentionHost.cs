@@ -40,7 +40,7 @@ public partial class App
         var host = _hosts[Board.PulseIndex];
         bool show = _board.AgentTile.Visibility == Visibility.Visible;
         if (show == host.IsVisible) return;
-        if (!show) { host.Hide(); return; }
+        if (!show) { host.Hide(); OrderSurfaces(); return; }
         host.Place(DesktopRects()[Board.PulseIndex]);
         host.Show();
         OrderWidgets();

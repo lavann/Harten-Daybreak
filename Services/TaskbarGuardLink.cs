@@ -11,6 +11,11 @@ namespace Daybreak;
 internal sealed class TaskbarGuardLink : IDisposable
 {
     internal const int MaxDisplays = 32;
+    internal const string GripProperty = "Harten.Daybreak.AutoHideGrip";
+    // A normal replacement must be full-height. Only an opted-in auto-hide
+    // window can instead present a verified, on-screen reveal strip.
+    internal static bool VisibleHeight(int height, nint markedHeight, int onScreen) =>
+        (height >= 20 && onScreen >= 20) || (markedHeight >= 4 && markedHeight == height && onScreen >= height);
     internal const long Timeout = 8000;
     private const int Generation = 24, FirstBar = 32;
     private const int Hidden = FirstBar + (MaxDisplays + 1) * 2 * 8;

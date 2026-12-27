@@ -10,6 +10,9 @@
   <ItemGroup>
     <None Include="../examples/agents.json" Link="examples/agents.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Services/AgentPulse.cs" Link="AgentPulse.cs" />
+    <Compile Include="../Services/DesktopPreferences.cs" Link="DesktopPreferences.cs" />
+    <Compile Include="../Services/DesktopIcons.cs" Link="DesktopIcons.cs" />
+    <Compile Include="../Services/WidgetCatalogue.cs" Link="WidgetCatalogue.cs" />
     <Compile Include="../Services/ThreadPicker.cs" Link="ThreadPicker.cs" />
     <Compile Include="../Services/GuardianReviews.cs" Link="GuardianReviews.cs" />
     <Compile Include="../Services/AgentProviders.cs" Link="AgentProviders.cs" />

@@ -12,6 +12,8 @@ namespace Daybreak;
 internal partial class Settings : Window
 {
     internal Profile Result { get; private set; }
+    internal Action? PersonaliseRequested { get; set; }
+    private void PersonaliseClick(object sender, RoutedEventArgs e) => PersonaliseRequested?.Invoke();
     private readonly Profile _initial;
     private readonly double _initialWidth, _initialHeight;
     private string _theme;

@@ -7,6 +7,11 @@ internal static class TaskbarGuardChecks
 {
     internal static void Run(Action<bool, string> expect)
     {
+        expect(TaskbarGuardLink.VisibleHeight(52, 0, 52) && TaskbarGuardLink.VisibleHeight(6, 6, 6) &&
+            TaskbarGuardLink.VisibleHeight(8, 8, 8) && !TaskbarGuardLink.VisibleHeight(6, 0, 6) &&
+            !TaskbarGuardLink.VisibleHeight(6, 7, 6) && !TaskbarGuardLink.VisibleHeight(6, 6, 3) &&
+            !TaskbarGuardLink.VisibleHeight(3, 3, 3) && !TaskbarGuardLink.VisibleHeight(52, 0, 1),
+            "guard accepts only a full bar or an explicitly marked, completely visible reveal strip");
         expect(TaskbarGuard.Run(["--taskbar-guard"]) != 0 &&
             TaskbarGuard.Run(["--taskbar-guard", "invalid", "1"]) != 0 &&
             TaskbarGuard.Run(["--taskbar-guard", Guid.NewGuid().ToString("N"), Environment.ProcessId.ToString()]) != 0,

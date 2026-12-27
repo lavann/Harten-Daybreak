@@ -112,7 +112,7 @@ public partial class App
             {
                 if (_terminating || _bar != bar || !_profile.ShowTaskbar) return;
                 Commit(_profile with { ShowTaskbar = false });
-                _notices.Post("taskbar-error", "Bottom taskbar unavailable", "Windows couldn’t reserve this edge. The sidebar is still available.", "settings");
+                _notices.Post("taskbar-error", "Daybreak taskbar unavailable", "Windows couldn’t reserve this edge. The sidebar is still available.", "settings");
             });
             bar.ShowAllAgents = ShowAllAgents;
             bar.UpdateAttention(_attention);

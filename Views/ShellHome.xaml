@@ -83,6 +83,14 @@
     </Button>
     <TextBlock Name="RecoveryKey" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="10,0,14,0"
                FontSize="13" Foreground="{DynamicResource DbBarInk}" Visibility="Collapsed"/>
+    <Button Name="PersonaliseButton" DockPanel.Dock="Right" Style="{StaticResource Flat}"
+            Margin="0,0,8,0" Padding="10,7" ToolTip="Personalise desktop" AutomationProperties.Name="Personalise desktop"
+            Click="PersonaliseClick" Foreground="{DynamicResource DbBarInk}" Background="{DynamicResource DbBarAlt}">
+     <StackPanel Orientation="Horizontal">
+      <TextBlock Text="&#xE771;" FontFamily="Segoe MDL2 Assets" FontSize="17" VerticalAlignment="Center"/>
+      <TextBlock Name="PersonaliseLabel" Text="Personalise" Margin="8,0,0,0" VerticalAlignment="Center"/>
+     </StackPanel>
+    </Button>
     <TextBlock Name="Brand" Text="Daybreak Shell" Foreground="{DynamicResource DbBarInk}" FontSize="17"
                FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,13,0"/>
     <Border Name="Prototype" CornerRadius="7" Background="{DynamicResource DbBarAlt}" Padding="9,4" VerticalAlignment="Center" Margin="0,0,12,0">
@@ -103,7 +111,7 @@
    <d:DayHeading Grid.Row="1" x:Name="Heading" Height="56" MaxWidth="740" Margin="44,0" Ink="#071522" IsHitTestVisible="False"/>
    <Grid Grid.Row="3" Name="Widgets" Margin="38,0,38,25">
     <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-    <Border HorizontalAlignment="Left" Width="205" Height="110" Background="{DynamicResource DbGlass}"
+    <Border Name="TimeCard" HorizontalAlignment="Left" Width="205" Height="110" Background="{DynamicResource DbGlass}"
             BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="16" Padding="18,9">
      <StackPanel VerticalAlignment="Center">
       <TextBlock x:Name="Clock" Text="—" FontWeight="Light" FontSize="46" Foreground="{DynamicResource DbInk}"
@@ -142,7 +150,8 @@
     <TextBlock x:Name="Hint" Text="Closing Scratchpad discards its text." FontSize="12.5" Foreground="White"
                TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
    </Border>
-   <Border x:Name="TaskbarSlot" Height="64">
+  </StackPanel>
+   <Border x:Name="TaskbarSlot" Height="64" Grid.RowSpan="3" VerticalAlignment="Bottom" Panel.ZIndex="6">
     <Border x:Name="DockFrame" Background="{DynamicResource DbDock}" BorderBrush="#47FFFFFF" BorderThickness="0,1,0,0"
             Padding="12,7" AutomationProperties.Name="Daybreak taskbar">
      <DockPanel>
@@ -238,8 +247,6 @@
      </DockPanel>
     </Border>
    </Border>
-  </StackPanel>
-
   <Border Name="StartPanel" Grid.Row="1" Width="338" HorizontalAlignment="Left" VerticalAlignment="Bottom"
           Margin="18,0,0,8" Padding="14" CornerRadius="15" Background="{DynamicResource DbSurface}"
           BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Visibility="Collapsed"

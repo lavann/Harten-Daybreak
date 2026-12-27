@@ -68,6 +68,7 @@ public partial class App
             Commit(next);
         }
         PlacePulse(_profile.TileSize);
+        if (Desktop) OrderSurfaces();
     }
 
     private void PlacePulse(PulseSize size)

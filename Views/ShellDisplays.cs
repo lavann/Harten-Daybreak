@@ -14,9 +14,10 @@ namespace Daybreak;
 
 internal sealed partial class ShellHome
 {
-    private sealed record Companion(Window Background, Window Bar);
+    private sealed record Companion(Window Background, Window Bar, TaskbarReveal Reveal);
     private readonly Dictionary<string, Companion> _companions = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, double> _displayScale = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<Window, (WorkspaceBounds Screen, double Scale)> _barScreens = [];
     private IReadOnlyList<WorkspaceScreen> _usable = [];
     private HwndSource? _displaySource;
     private DispatcherTimer? _displayTimer;
@@ -55,6 +56,7 @@ internal sealed partial class ShellHome
         if (_displaySource is { IsDisposed: false }) _displaySource.RemoveHook(DisplayMessage);
         _displaySource = null;
         foreach (var name in _companions.Keys.ToArray()) RetireDisplay(name);
+        _barScreens.Clear();
     }
 
     private void RetireDisplay(string device)
@@ -63,6 +65,8 @@ internal sealed partial class ShellHome
         _retiringDisplays = true;
         try
         {
+            pair.Reveal.Dispose();
+            _barScreens.Remove(pair.Bar);
             pair.Bar.Close();
             pair.Background.Close();
         }
@@ -92,12 +96,15 @@ internal sealed partial class ShellHome
                 {
                     if (!_companions.TryGetValue(screen.Device, out var pair))
                     {
+                        var secondary = NewTaskbar(SecondaryControls(screen.Device));
                         pair = new Companion(NewTaskbar(new Grid { Background = Home.Background }, backdrop: true),
-                            NewTaskbar(SecondaryControls(screen.Device)));
+                            secondary, WatchShellBar(secondary));
                         _companions.Add(screen.Device, pair);
+                        pair.Reveal.Apply(_barStyle.AutoHide);
                     }
                     background = pair.Background;
                     bar = pair.Bar;
+                    ShellWallpaper(screen.Device, (Grid)background.Content);
                 }
 
                 PlaceSurface(background, screen.Area, taskbar: false);
@@ -106,11 +113,12 @@ internal sealed partial class ShellHome
                 double scale = screen.Area.Height / background.ActualHeight;
                 if (!double.IsFinite(scale) || scale <= 0) throw new InvalidOperationException();
                 _displayScale[screen.Device] = scale;
-                int barHeight = Math.Max(1, (int)Math.Round(TaskbarSlot.Height * scale));
+                _barScreens[bar] = (screen.Area, scale);
+                int barHeight = Math.Max(1, (int)Math.Round(_barStyle.Reserved(true) * scale));
                 int header = screen.Primary ? (int)Math.Ceiling(TopBand.ActualHeight * scale) : 0;
-                var area = WorkArea(screen, header, barHeight);
-                PlaceSurface(bar, screen.Area with { Top = area.Area.Bottom, Height = barHeight }, taskbar: true);
-                areas.Add(area);
+                bool shown = screen.Primary ? _primaryReveal?.Shown != false : _companions[screen.Device].Reveal.Shown;
+                PlaceTrialBar(bar, shown);
+                areas.Add(screen with { Area = _barStyle.Work(screen.Area, header, barHeight) });
             }
             bool initial = _usable.Count == 0;
             if (_usable.SequenceEqual(areas)) return;
@@ -127,12 +135,20 @@ internal sealed partial class ShellHome
         }
     }
 
-    private static WorkspaceScreen WorkArea(WorkspaceScreen screen, int header, int bar)
+    internal void RefreshSecondaryWallpapers()
     {
-        var bounds = screen.Area;
-        int top = screen.Primary ? header : 0;
-        if (bar < 1 || top < 0 || top + bar >= bounds.Height) throw new InvalidOperationException();
-        return screen with { Area = bounds with { Top = bounds.Top + top, Height = bounds.Height - top - bar } };
+        foreach (var (device, pair) in _companions)
+            ShellWallpaper(device, (Grid)pair.Background.Content);
+    }
+
+    private void PlaceTrialBar(Window bar, bool shown)
+    {
+        if (!_barScreens.TryGetValue(bar, out var display) || _closing) return;
+        int height = Math.Max(1, (int)Math.Round(display.Scale *
+            (shown ? _barStyle.Height(true) : TaskbarStyle.Grip)));
+        if (bar != _taskbar && bar.Content is Border frame)
+            frame.LayoutTransform = new ScaleTransform(_barStyle.Height(true) / 64d, _barStyle.Height(true) / 64d);
+        PlaceSurface(bar, TaskbarStyle.Expand(display.Screen, height, _barStyle.Top), taskbar: true);
     }
 
     private static void PlaceSurface(Window surface, WorkspaceBounds target, bool taskbar)
@@ -166,7 +182,7 @@ internal sealed partial class ShellHome
     {
         if (anchor.Tag is string device && _companions.TryGetValue(device, out var pair))
             return pair.Background.ActualHeight - pair.Bar.ActualHeight - 16;
-        return Desktop.ActualHeight;
+        return Desktop.ActualHeight - Math.Max(0, TaskbarSlot.Height - _barStyle.Reserved(true));
     }
 
     private Border SecondaryControls(string device)
@@ -199,7 +215,8 @@ internal sealed partial class ShellHome
         row.Children.Add(arrange);
         row.Children.Add(home);
         frame.Children.Add(row);
-        return new Border { Background = Theme.Bar, Padding = new Thickness(10, 7, 10, 7), Child = frame };
+        return new Border { Background = Theme.Bar, Padding = new Thickness(10, 7, 10, 7), Child = frame,
+            ContextMenu = PersonaliseMenu() };
     }
 
     private void SetToolLimits(Window tool, double width, double height)

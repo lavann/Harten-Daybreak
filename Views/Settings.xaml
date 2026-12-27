@@ -201,6 +201,7 @@
      In Preview, choose “Show desktop widgets” from the sunrise tray icon when you want Classic on your desktop.
     </TextBlock>
     <StackPanel x:Name="BarOptions" Visibility="{Binding ElementName=CentreMode, Path=IsChecked, Converter={StaticResource VisibleIf}}">
+     <Button Style="{StaticResource Pill}" Margin="0,12,0,0" Click="PersonaliseClick" Content="Personalise desktop, taskbar, widgets and shortcuts…"/>
      <TextBlock Style="{StaticResource Hint}" Margin="0,10,0,0">Switching to Command Centre from Preview starts desktop mode when you save.</TextBlock>
      <Grid Margin="0,14,0,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -233,7 +234,7 @@
         <RadioButton x:Name="WindowsMode" Style="{StaticResource TaskbarChoice}" Content="Windows"
                      AutomationProperties.HelpText="Use the Windows taskbar and keep the Daybreak sidebar."/>
         <RadioButton x:Name="CompanionMode" Style="{StaticResource TaskbarChoice}" Content="Companion"
-                     AutomationProperties.HelpText="Show Daybreak’s bottom bar alongside the Windows taskbar."/>
+                     AutomationProperties.HelpText="Show Daybreak’s bar alongside the Windows taskbar."/>
         <RadioButton x:Name="DaybreakOnlyMode" Style="{StaticResource TaskbarChoice}" Content="Daybreak only"
                      AutomationProperties.HelpText="Hide Windows taskbars on displays with Daybreak bars. Press Ctrl+Alt+Shift+F11 to restore Windows."/>
        </UniformGrid>
@@ -241,7 +242,7 @@
         Keep the Windows taskbar and the Daybreak sidebar.
        </TextBlock>
        <TextBlock Style="{StaticResource Hint}" Visibility="{Binding ElementName=CompanionMode, Path=IsChecked, Converter={StaticResource VisibleIf}}">
-        Add Daybreak’s bottom bar while keeping the Windows taskbar available.
+        Add Daybreak’s bar while keeping the Windows taskbar available.
        </TextBlock>
        <StackPanel Visibility="{Binding ElementName=DaybreakOnlyMode, Path=IsChecked, Converter={StaticResource VisibleIf}}">
         <TextBlock Style="{StaticResource Hint}">Hide the Windows taskbar on displays with a Daybreak bar. A separate process restores it if Daybreak stops responding or closes.</TextBlock>

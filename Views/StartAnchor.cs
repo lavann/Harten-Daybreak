@@ -11,6 +11,7 @@ internal static class StartAnchor
     // selection and keyboard focus while the physical taskbar moves.
     internal static void Attach(Window popup, DesktopTaskbar source)
     {
+        source.HoldStart(true);
         bool closed = false;
         void Place()
         {
@@ -23,8 +24,11 @@ internal static class StartAnchor
                 var work = source.TrayArea(reference);
                 var button = source.StartButton.PointToScreen(new Point());
                 var bar = source.PointToScreen(new Point());
-                var rect = StartPlacement.Above(work.Left, work.Top, work.Right, work.Bottom,
-                    button.X / dpi.DpiScaleX, bar.Y / dpi.DpiScaleY);
+                var rect = source.AtTop
+                    ? StartPlacement.Below(work.Left, work.Top, work.Right, work.Bottom,
+                        button.X / dpi.DpiScaleX, work.Top)
+                    : StartPlacement.Above(work.Left, work.Top, work.Right, work.Bottom,
+                        button.X / dpi.DpiScaleX, bar.Y / dpi.DpiScaleY);
                 popup.Width = rect.Width;
                 popup.Height = rect.Height;
                 popup.Left = rect.Left;
@@ -53,6 +57,7 @@ internal static class StartAnchor
         popup.Closed += (_, _) =>
         {
             closed = true;
+            source.HoldStart(false);
             source.PlacementChanged -= Place;
             source.VisualPositionChanged -= Place;
             source.Closed -= Removed;

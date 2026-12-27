@@ -19,6 +19,10 @@ internal sealed class DesktopTaskbar : Window
     internal const int HeightDip = 52;
     private const int Slot = 48;
     private readonly ShellBar _shell;
+    private readonly TaskbarReveal _reveal;
+    private readonly Border _frame;
+    private TaskbarStyle _style;
+    private bool _startVisible;
     private readonly WindowPreviewHover _previews;
     private readonly Dictionary<string, RunningApps.AppButton> _buttons = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Button> _launchers = new(StringComparer.Ordinal);
@@ -45,9 +49,10 @@ internal sealed class DesktopTaskbar : Window
     internal event Action? Failed;
     internal event Action? PlacementChanged;
     internal bool Reserved => _shell.IsRegistered;
+    internal bool AtTop => _style.Top;
+    internal Func<bool>? HoldOpen { get; init; }
     internal Func<bool>? IsDaybreakOnly { get; init; }
     internal ShellBar Placement => _shell;
-    internal int NativeLiftPixels => _shell.NativeLiftPixels;
     internal event Action? VisualPositionChanged;
     internal string? Device { get; }
     internal Button StartButton { get; }
@@ -93,7 +98,7 @@ internal sealed class DesktopTaskbar : Window
         Foreground = Theme.BarInk;
         UseLayoutRounding = true;
         var root = new DockPanel { Margin = new Thickness(7, 0, 7, 0) };
-        Content = new Border
+        Content = _frame = new Border
         {
             BorderBrush = Theme.BarAlt, BorderThickness = new Thickness(0, 1, 0, 0), Child = root
         };
@@ -174,9 +179,11 @@ internal sealed class DesktopTaskbar : Window
         SetClock(DateTime.Now);
         var arrangeItem = new MenuItem { Header = "Arrange windows" };
         arrangeItem.Click += (_, _) => Command?.Invoke("arrange", arrange);
+        var personalise = new MenuItem { Header = "Personalise desktop…" };
+        personalise.Click += (_, _) => Command?.Invoke("personalise", null);
         var hide = new MenuItem { Header = device == null ? "Hide Daybreak taskbar" : "Hide secondary taskbars" };
         hide.Click += (_, _) => HideRequested();
-        ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { arrangeItem, hide } };
+        ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { personalise, arrangeItem, hide } };
         if (device == null)
         {
             var mode = new MenuItem();
@@ -197,18 +204,58 @@ internal sealed class DesktopTaskbar : Window
             _keyboard.Visibility = _showKeyboard && e.NewSize.Width >= 560 ? Visibility.Visible : Visibility.Collapsed;
             _date.Visibility = e.NewSize.Width >= 400 ? Visibility.Visible : Visibility.Collapsed;
         };
-        _shell = new ShellBar(this, false, false, HeightDip, bottom: true, device: device);
+        _shell = new ShellBar(this, false, false, HeightDip, horizontal: true, device: device);
         _shell.Failed += () => Failed?.Invoke();
         _shell.PlacementChanged += () => PlacementChanged?.Invoke();
         _shell.VisualPositionChanged += () => VisualPositionChanged?.Invoke();
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(KeyboardMouseActivate);
-        Closed += (_, _) => _shell.Dispose();
+        _reveal = new TaskbarReveal(this, () => _startVisible || _previews.Open ||
+            HoldOpen?.Invoke() == true || ContextMenu?.IsOpen == true ||
+            _items.Children.OfType<Button>().Any(b => b.ContextMenu?.IsOpen == true), ShowBar);
+        Closed += (_, _) => { _reveal.Dispose(); _shell.Dispose(); };
+        ApplyTaskbarStyle();
+    }
+
+    internal void ApplyTaskbarStyle()
+    {
+        var p = DesktopPreferences.Current;
+        var style = new TaskbarStyle(p.BarTop, p.BarSize, p.BarAutoHide);
+        if (_released || _style == style) return;
+        _style = style;
+        HidePreview();
+        double scale = style.Height(false) / (double)HeightDip;
+        _frame.LayoutTransform = new ScaleTransform(scale, scale);
+        _frame.BorderThickness = style.Top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0);
+        _shell.ConfigureTaskbar(style);
+        _reveal.Apply(style.AutoHide);
+    }
+
+    internal void HoldStart(bool open)
+    {
+        _startVisible = open;
+        if (open) _reveal.Reveal();
+    }
+
+    internal void ExerciseReveal(bool show)
+    {
+        if (!ShellTrial.Hosted || !_style.AutoHide || !Reserved)
+            throw new InvalidOperationException("A hosted auto-hide taskbar is required.");
+        _reveal.Set(show);
+    }
+
+    private void ShowBar(bool show)
+    {
+        if (_released) return;
+        _frame.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Background = show ? Theme.Bar : Theme.BarAccent;
+        _shell.SetRevealed(show);
+        if (show) UpdateLayout();
     }
 
     internal void KeyboardStatus(bool enabled, bool visible)
     {
         _showKeyboard = enabled;
-        _keyboard.Visibility = enabled && ActualWidth >= 574 ? Visibility.Visible : Visibility.Collapsed;
+        _keyboard.Visibility = enabled && _frame.ActualWidth >= 574 ? Visibility.Visible : Visibility.Collapsed;
         _keyboard.Background = visible ? Theme.BarAlt : Brushes.Transparent;
         Describe(_keyboard, visible ? "Windows On-Screen Keyboard is visible" : "Show Windows On-Screen Keyboard");
     }
@@ -224,7 +271,8 @@ internal sealed class DesktopTaskbar : Window
     {
         var area = Device == null ? SystemParameters.WorkArea : _shell.WorkArea(this);
         Left = area.Left;
-        Top = area.Bottom - HeightDip;
+        Height = _style.Height(false);
+        Top = AtTop ? area.Top : area.Bottom - Height;
         Width = area.Width;
         Show();
         _shell.Attach();
@@ -237,6 +285,7 @@ internal sealed class DesktopTaskbar : Window
     {
         if (_released) return;
         _released = true;
+        _reveal.Dispose();
         HidePreview();
         if (ContextMenu != null) ContextMenu.IsOpen = false;
         _shell.Dispose();

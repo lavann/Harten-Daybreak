@@ -92,14 +92,14 @@ internal sealed class WindowPreview : Window
         var area = _bar.TrayArea(reference);
         var dpi = VisualTreeHelper.GetDpi(reference);
         double x = _anchor.PointToScreen(new Point(_anchor.ActualWidth / 2, 0)).X / dpi.DpiScaleX;
-        double bottom = Math.Min(area.Bottom, _bar.PointToScreen(default).Y / dpi.DpiScaleY) - 6;
+        double bottom = area.Bottom - 6;
         double room = area.Width - 12;
         if (room < 188 || bottom - area.Top < 120) return false;
         _capacity = Math.Clamp((int)((room - 14) / 216), 1, 4);
         Width = Math.Min(room, Math.Min(_group.Windows.Count, _capacity) * 234 + 14);
         Height = Math.Min(224, bottom - area.Top);
         Left = Math.Clamp(x - Width / 2, area.Left + 6, Math.Max(area.Left + 6, area.Right - 6 - Width));
-        Top = bottom - Height;
+        Top = _bar.AtTop ? area.Top + 6 : bottom - Height;
         return true;
     }
 

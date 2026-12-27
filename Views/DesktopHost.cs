@@ -7,8 +7,8 @@ using System.Windows.Media;
 
 namespace Daybreak;
 
-// Separate tool windows keep the unused parts of the desktop accessible.
-// Explorer owns the real taskbar and desktop throughout.
+// Each widget is a separate tool window. With a Daybreak backdrop enabled,
+// the surface sits beneath them and above Explorer, without replacing it.
 internal sealed class DesktopHost : Window
 {
     private readonly FrameworkElement _group;
@@ -25,7 +25,7 @@ internal sealed class DesktopHost : Window
         ShowInTaskbar = false;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.Manual;
-        if (group is PulseTile)
+        if (group is PulseTile or DesktopSurface)
         {
             // Give the scroll viewer the actual client area. A Viewbox would
             // change the text scale as the window's aspect ratio changes.
@@ -41,7 +41,7 @@ internal sealed class DesktopHost : Window
 
     internal void Place(Rect rect)
     {
-        if (_group is PulseTile)
+        if (_group is PulseTile or DesktopSurface)
         {
             // Anchor and size in whole device pixels so a DPI conversion on
             // window creation can't introduce a one-pixel jump after a drag.

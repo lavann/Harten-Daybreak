@@ -9,6 +9,9 @@ internal static class StartPlacementChecks
         var normal = StartPlacement.Above(0, 0, 1481.6, 812, 8.8, 812);
         expect(normal == new StartPlacement(8.8, 88, 608, 716), "125% Start aligns to the bottom-left button beside a right sidebar");
         var lifted = StartPlacement.Above(0, 0, 1481.6, 812, 8.8, 780);
+        expect(StartPlacement.Below(0, 52, 1920, 1080, 9, 52) == new StartPlacement(9, 60, 608, 716) &&
+            StartPlacement.Below(-1280, -104, 0, 570, -1271, -92) == new StartPlacement(-1271, -84, 608, 646),
+            "upper taskbar opens Start below the clicked button and respects expanded overlay bounds");
         expect(lifted == normal with { Top = 56 }, "raised Daybreak taskbar moves Start with it, without a second work-area deduction");
         expect(StartPlacement.Above(-1280, -104, 0, 570, -1271, 570) == new StartPlacement(-1271, -96, 608, 658),
             "short secondary display to the left and above primary");

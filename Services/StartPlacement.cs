@@ -6,6 +6,13 @@ namespace Daybreak;
 // taskbar can temporarily sit above its reservation during Windows auto-hide.
 internal readonly record struct StartPlacement(double Left, double Top, double Width, double Height)
 {
+    internal static StartPlacement Below(double left, double top, double right, double bottom,
+        double buttonLeft, double barBottom)
+    {
+        var above = Above(left, -bottom, right, -top, buttonLeft, -barBottom);
+        return above with { Top = -above.Top - above.Height };
+    }
+
     internal static StartPlacement Above(double left, double top, double right, double bottom,
         double buttonLeft, double barTop)
     {

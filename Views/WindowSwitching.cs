@@ -261,6 +261,11 @@ internal sealed partial class CommandBar
             }
             catch (InvalidOperationException) { }
         }
+        if (!secondary && _taskbar is { Reserved: true } primary)
+        {
+            try { area = primary.TrayArea(panel.IsLoaded ? panel : this); }
+            catch (InvalidOperationException) { }
+        }
         double overlay = !secondary && AutoHide ? BarWidth : 0;
         panel.Width = Math.Max(1, Math.Min(420, area.Width - overlay - 2 * gap));
         panel.Height = Math.Max(1, Math.Min(490, area.Height - 2 * gap));

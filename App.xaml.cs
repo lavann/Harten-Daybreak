@@ -135,10 +135,11 @@ public partial class App : Application
             return;
         }
 
+        LoadPersonalisation();
         CreateBoard();
         _notices.Quiet = _profile.QuietNotifications;
         _work.Changed = WorkChanged;
-        _activity.Changed = UpdateWorkIndicator;
+        _activity.Changed = WorkspaceDesktopChanged;
         _board.ShowProfile(_profile, false);
         RefreshAttention(force: true);
         _board.ShowWeather(null, _profile.Weather);
@@ -287,6 +288,8 @@ public partial class App : Application
         Add("Show all selected agents", "all-agents");
         Add("Choose agents", "choose");
         Add("Reset widget positions", "reset-positions");
+        Add("Personalise desktop…", "personalise");
+        Add("Widget gallery…", "gallery");
         Add("Settings", "settings");
         menu.Items.Add(new Forms.ToolStripSeparator());
         Add("Quit Harten Daybreak", "exit");
@@ -434,10 +437,13 @@ public partial class App : Application
                     if (_profile.ActivePositions != null && Commit(_profile.ClearPositions()) && Desktop)
                         ShowDesktop();
                     break;
+                case "personalise": ShowPersonalise(DialogOwner); break;
+                case "gallery": ShowGallery(DialogOwner); break;
                 case "settings":
                     bool wasCentre = _profile.CommandCentre;
                     string previousTheme = _profile.ThemeName;
                     var settings = new Settings(_profile, DialogOwner, _taskbarSession.Status);
+                    settings.PersonaliseRequested = () => ShowPersonalise(settings);
                     if (settings.ShowDialog() != true) break;
                     if (Desktop && _profile.CommandCentre &&
                         settings.Result == (_profile with { AutoHideWindowsTaskbar = settings.Result.AutoHideWindowsTaskbar }))
@@ -539,7 +545,8 @@ public partial class App : Application
         }
         bool shortcutChanged = next.StartShortcut != _profile.StartShortcut ||
             next.TaskManagerShortcut != _profile.TaskManagerShortcut;
-        if (next.PrivateWindows != _profile.PrivateWindows || next.PulsePrivate != _profile.PulsePrivate)
+        bool privacyChanged = next.PulsePrivate != _profile.PulsePrivate;
+        if (next.PrivateWindows != _profile.PrivateWindows || privacyChanged)
             DisposeClassicTray();
         _profile = next;
         _notices.Quiet = next.QuietNotifications;
@@ -559,10 +566,12 @@ public partial class App : Application
             if (inDesktop) ShowDesktop();
         }
         _board.ShowProfile(_profile, Desktop);
+        RefreshHeading();
         RefreshAttention(force: true);
         _bar?.Update(_profile, _snapshot, _readings, DateTime.Now);
         if (changeMode && !repaint && Desktop && _bar != null) SyncWindowsTaskbar();
         else if (changeKeys && !repaint && Desktop) ConfigureDesktopKeys();
+        if (!repaint && privacyChanged && Desktop) RefreshSurfaces();
         return true;
     }
 
@@ -583,14 +592,17 @@ public partial class App : Application
             _board.Children.Remove(group);
             var host = new DesktopHost(group, rects[i]);
             _hosts.Add(host);
+            if (_profile.CommandCentre && DesktopPreferences.Current.Hidden.Contains(group.Name)) continue;
             if (group.Visibility != Visibility.Visible) continue;
             host.Show();
         }
-        OrderWidgets();
+        SyncCustomKeys();
+        RefreshSurfaces();
     }
 
     private void ReleaseDesktop()
     {
+        ReleaseSurfaces();
         _resize = null;
         _move = null;
         foreach (var host in _hosts) host.Release();
@@ -599,6 +611,7 @@ public partial class App : Application
 
     private void ShowPreview()
     {
+        ReleaseCustomKeys();
         ReleaseBar();
         ReleaseWindowsTaskbar();
         if (Desktop)
@@ -705,6 +718,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _terminating = true;
+        ReleaseCustomKeys();
         _fileSearch.Dispose();
         DisposeClassicTray();
         _work.Shutdown();

@@ -25,13 +25,21 @@ internal sealed partial class CommandBar
     internal event Action? TaskbarFailed;
     internal event Action? ExtraTaskbarFailed;
 
+    internal void ApplyTaskbarStyle()
+    {
+        _taskbar?.ApplyTaskbarStyle();
+        foreach (var bar in _extras.Values) bar.ApplyTaskbarStyle();
+    }
+
+    private bool TaskbarInUse() => _deskTray?.Visible == true || _switcher != null || _arrange?.Panel != null;
+
     internal void SyncTaskbar()
     {
         if (_closing || !_profile.ShowTaskbar) { ReleaseTaskbar(); return; }
         if (_taskbar != null) { SyncExtras(); return; }
         try
         {
-            var bar = new DesktopTaskbar { IsDaybreakOnly = () => _profile.DaybreakOnly };
+            var bar = new DesktopTaskbar { IsDaybreakOnly = () => _profile.DaybreakOnly, HoldOpen = TaskbarInUse };
             _taskbar = bar;
             SetupPreviews(bar);
             bar.Selected += ChoosePrimaryApp;
@@ -188,7 +196,7 @@ internal sealed partial class CommandBar
             if (_extras.TryGetValue(device, out var existing)) { existing.RefreshPlacement(); continue; }
             try
             {
-                var extra = new DesktopTaskbar(device);
+                var extra = new DesktopTaskbar(device) { HoldOpen = TaskbarInUse };
                 SetupPreviews(extra);
                 _extras.Add(device, extra);
                 extra.Selected += group => ChooseApp(group, device);

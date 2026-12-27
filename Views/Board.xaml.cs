@@ -73,7 +73,7 @@ internal partial class Board : Canvas
         _desktop = desktop;
         // The bundled preview sky is bright even in dark themes. The desktop
         // heading remains independently configurable for the user's wallpaper.
-        Heading.Ink = desktop && profile.LightHeading ? Brushes.White : HeadingInk;
+        SetHeadingInk(desktop && profile.LightHeading);
         Mode.Text = desktop ? "Preview" : "Desktop mode";
         ModeButton.ToolTip = desktop ? "Return to the preview window" : "Place widgets on your desktop";
         Dock.Visibility = desktop && (profile.HideDock || profile.CommandCentre) ? Visibility.Hidden : Visibility.Visible;
@@ -182,6 +182,7 @@ internal partial class Board : Canvas
     }
 
     private static readonly Brush HeadingInk = new SolidColorBrush(Color.FromRgb(7, 17, 30));
+    internal void SetHeadingInk(bool light) => Heading.Ink = light ? Brushes.White : HeadingInk;
 
     // Groups use a common design scale. Their anchors follow the current work area.
     internal static Rect[] Layout(double w, double h, double preference)

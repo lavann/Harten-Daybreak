@@ -13,6 +13,9 @@ try
 {
     CheckProfile();
     CheckProfiles();
+    DesktopPreferencesChecks.Run(folder, Expect);
+    DesktopIconsChecks.Run(folder, Expect);
+    WidgetCatalogueChecks.Run(folder, Expect);
     TaskbarSessionChecks.Run(folder, Expect);
     TaskbarGuardChecks.Run(Expect);
     TaskbarPinsChecks.Run(folder, Expect);

@@ -1,0 +1,79 @@
+<Window x:Class="Daybreak.WidgetGallery" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Widget gallery · Harten Daybreak" Icon="/Assets/Daybreak.ico"
+ Width="830" Height="590" MinWidth="390" MinHeight="330" FontFamily="Segoe UI" FontSize="14"
+ WindowStartupLocation="CenterScreen" Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}"
+ UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
+ <Window.Resources>
+  <Style x:Key="Section" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="18"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Hint" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style x:Key="Action" TargetType="Button" BasedOn="{StaticResource Pill}">
+   <Setter Property="Background" Value="{DynamicResource DbAccent}"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbAccentInk}"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Background="{DynamicResource DbSurface}">
+  <Border DockPanel.Dock="Top" Height="5" Background="{DynamicResource DbAccent}"/>
+  <Border DockPanel.Dock="Bottom" Padding="22,14" BorderThickness="0,1,0,0"
+          Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" Name="Done" Style="{StaticResource Action}" Content="Done" IsCancel="True" MinWidth="90"/>
+    <Button DockPanel.Dock="Right" Name="Add" Style="{StaticResource Action}" Content="Add widget" Click="AddClick" Visibility="Collapsed"/>
+    <Button DockPanel.Dock="Right" Name="Back" Style="{StaticResource Pill}" Content="Cancel" Click="BackClick" Margin="0,0,8,0" Visibility="Collapsed"/>
+    <TextBlock Name="Status" VerticalAlignment="Center" Margin="0,0,12,0" FontSize="13" Style="{StaticResource Hint}"
+               AutomationProperties.LiveSetting="Polite"/>
+   </DockPanel>
+  </Border>
+  <ScrollViewer Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel Margin="22,16,22,22">
+    <TextBlock Name="Heading" Text="Widget gallery" FontSize="26" FontWeight="SemiBold"/>
+    <TextBlock Name="Intro" Style="{StaticResource Hint}" Margin="0,5,0,16"/>
+    <StackPanel Name="Catalogue">
+     <DockPanel Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Name="Reset" Content="Reset positions" Style="{StaticResource Pill}"
+              Padding="11,6" FontSize="13" Click="ResetClick"/>
+      <TextBlock Text="Built in" Style="{StaticResource Section}"/>
+     </DockPanel>
+     <UniformGrid Name="BuiltIn" Columns="3"/>
+     <Border Margin="0,16,0,14" Height="1" Background="{DynamicResource DbLine}"/>
+     <DockPanel>
+      <Button Name="Import" DockPanel.Dock="Right" Style="{StaticResource Pill}" Click="ImportClick" Content="+  Import JSON" Margin="5,0,0,0"/>
+      <TextBlock Text="Custom widgets" Style="{StaticResource Section}" TextWrapping="Wrap"/>
+     </DockPanel>
+     <TextBlock Name="Explanation" Style="{StaticResource Hint}" Margin="0,6,0,10"
+       Text="Import a local card with a value, a progress bar or a countdown. Cards display text only. They can’t run code or connect to services."/>
+     <UniformGrid Name="Custom" Columns="3"/>
+    </StackPanel>
+    <StackPanel Name="Editor" Visibility="Collapsed">
+     <DockPanel Margin="0,0,0,8">
+      <Button DockPanel.Dock="Right" Name="Browse" Style="{StaticResource Pill}" Padding="11,6" FontSize="13"
+              Content="Choose JSON file…" Click="BrowseClick"/>
+      <TextBlock Text="Widget JSON" Style="{StaticResource Section}"/>
+     </DockPanel>
+     <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1"
+             CornerRadius="10" Padding="12,8">
+      <TextBox Name="SourceText" AutomationProperties.Name="Widget JSON" AcceptsReturn="True" MaxLength="4097"
+               TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" TextChanged="SourceChanged"
+               FontFamily="Consolas" FontSize="14" Height="130" Background="Transparent" BorderThickness="0"
+               Foreground="{DynamicResource DbInk}" CaretBrush="{DynamicResource DbInk}" SelectionBrush="{DynamicResource DbAccent}"/>
+     </Border>
+     <WrapPanel Margin="0,14,0,0">
+      <ContentControl Name="Preview" Margin="0,0,17,0" VerticalAlignment="Center"/>
+      <StackPanel Width="295" VerticalAlignment="Center" Margin="0,5">
+       <TextBlock Text="Preview" Style="{StaticResource Section}"/>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,0"
+         Text="Use a title, detail and value. Progress is optional (0–100). For a countdown, replace value and percent with a date in YYYY-MM-DD format."/>
+      </StackPanel>
+     </WrapPanel>
+    </StackPanel>
+   </StackPanel>
+  </ScrollViewer>
+ </DockPanel>
+</Window>

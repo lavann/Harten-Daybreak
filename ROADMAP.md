@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.7.1
+## Shipped through 2.8.0
 
 | Version | What changed |
 | --- | --- |
@@ -59,6 +59,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.6.2 | Clear a question answered in ordinary chat with a reversible local acknowledgement. |
 | 2.7.0 | Daybreak Files gains multi-selection, recursive transfers, drag and drop, the Recycle Bin, undo and redo, batch rename, archives, network shares, thumbnails, properties and optional Win+E. |
 | 2.7.1 | Files opens local exFAT and FAT drives and handles unavailable folders without leaving stale actions enabled. |
+| 2.8.0 | [Desktop and personalisation](README.md#desktop-and-personalisation) brings desktop icons, wallpaper choices, taskbar position and auto-hide, shortcuts and a [widget gallery](docs/widgets.md) to both desktops. |
 
 ## Where we’re heading
 

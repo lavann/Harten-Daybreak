@@ -8,7 +8,8 @@ using System.Windows.Threading;
 namespace Daybreak;
 
 // Each fixed bar owns an independent appbar reservation on its monitor.
-// Auto-hide is a sidebar overlay and owns no shell edge.
+// The sidebar can be an overlay. A horizontal taskbar always keeps its
+// reservation, even when auto-hide reduces that to a slim reveal strip.
 internal sealed class ShellBar : IDisposable
 {
     private const uint AbmNew = 0, AbmRemove = 1, AbmQueryPos = 2, AbmSetPos = 3;
@@ -20,8 +21,11 @@ internal sealed class ShellBar : IDisposable
 
     private readonly Window _window;
     private readonly string? _device;
-    private readonly bool _right, _autoHide, _bottom;
+    private readonly bool _right, _autoHide, _horizontal;
     private readonly double _thicknessDip;
+    private TaskbarStyle _style;
+    private int _expandedHeight;
+    private int _markedHeight;
     private readonly DispatcherTimer _refresh;
     private readonly DispatcherTimer _fullScreen;
     private DispatcherTimer? _drawer;
@@ -44,7 +48,7 @@ internal sealed class ShellBar : IDisposable
     internal event Action? Failed;
     internal bool IsRegistered { get; private set; }
 
-    internal ShellBar(Window window, bool right, bool autoHide, double widthDip, bool bottom = false, string? device = null)
+    internal ShellBar(Window window, bool right, bool autoHide, double widthDip, bool horizontal = false, string? device = null)
     {
         if (!double.IsFinite(widthDip) || widthDip <= 0)
             throw new ArgumentOutOfRangeException(nameof(widthDip));
@@ -52,7 +56,7 @@ internal sealed class ShellBar : IDisposable
         _device = device;
         _right = right;
         _autoHide = autoHide;
-        _bottom = bottom;
+        _horizontal = horizontal;
         _thicknessDip = widthDip;
         _refresh = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher)
             { Interval = TimeSpan.FromMilliseconds(100) };
@@ -60,6 +64,15 @@ internal sealed class ShellBar : IDisposable
         _fullScreen = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher)
             { Interval = TimeSpan.FromMilliseconds(1250) };
         _fullScreen.Tick += (_, _) => CheckFullScreen();
+    }
+
+    internal void ConfigureTaskbar(TaskbarStyle style)
+    {
+        if (!_horizontal || _disposed || _style == style) return;
+        _style = style;
+        _revealed = true;
+        _requested = _granted = null;
+        Refresh();
     }
 
     internal void Attach()
@@ -92,7 +105,7 @@ internal sealed class ShellBar : IDisposable
 
     internal void SetRevealed(bool show)
     {
-        if (!_autoHide || _revealed == show || _disposed) return;
+        if ((!_autoHide && !_style.AutoHide) || _revealed == show || _disposed) return;
         _revealed = show;
         Refresh();
     }
@@ -138,6 +151,11 @@ internal sealed class ShellBar : IDisposable
     internal Rect WorkArea(Visual reference)
     {
         var area = Locate().Work;
+        if (_horizontal && _placed is { } bar)
+        {
+            if (_style.Top) area.Top = Math.Min(area.Bottom - 1, Math.Max(area.Top, bar.Bottom));
+            else area.Bottom = Math.Max(area.Top + 1, Math.Min(area.Bottom, bar.Top));
+        }
         var dpi = VisualTreeHelper.GetDpi(reference);
         return new Rect(area.Left / dpi.DpiScaleX, area.Top / dpi.DpiScaleY,
             area.Width / dpi.DpiScaleX, area.Height / dpi.DpiScaleY);
@@ -162,11 +180,13 @@ internal sealed class ShellBar : IDisposable
             var display = Locate();
             uint dpi = GetDpiForWindow(_handle);
             if (dpi == 0) throw new InvalidOperationException("The toolbar window is unavailable.");
-            int size = Math.Max(1, (int)Math.Round((_autoHide && !_revealed ? 4 : _thicknessDip) * dpi / 96));
+            double thickness = _horizontal ? _style.Reserved(false) : _autoHide && !_revealed ? 4 : _thicknessDip;
+            int size = Math.Max(1, (int)Math.Round(thickness * dpi / 96));
+            _expandedHeight = _style.AutoHide && _revealed ? (int)Math.Round(_style.Height(false) * dpi / 96d) : 0;
             Bounds target = _autoHide ? Slice(display.Work, size, _right) : Reserve(display, size);
             _baseline = target;
             _monitor = display.Monitor;
-            if (_bottom)
+            if (_horizontal)
             {
                 // Avoid overlapping an existing side rail. Never feed this
                 // visual trim back into the shell's reserved rectangle.
@@ -175,15 +195,16 @@ internal sealed class ShellBar : IDisposable
                 var windows = new WindowsTaskbar();
                 nint explorer = WindowsTaskbar.ShellTaskbar();
                 bool covered = NativeTrayHost.Hosting && explorer != 0 && !IsWindowVisible(explorer);
-                bool automatic = !covered && windows.Edge == TaskbarEdge.Bottom && windows.ReadAutoHide() == true;
+                bool automatic = !_style.Top && !covered && windows.Edge == TaskbarEdge.Bottom && windows.ReadAutoHide() == true;
                 // Share the filled edge with the paired sidebar, including
                 // Explorer's otherwise unused two-pixel reveal strip.
-                if (covered && target.Bottom >= display.Monitor.Bottom - TaskbarClearance.RevealEdge)
+                if (!_style.Top && covered && target.Bottom >= display.Monitor.Bottom - TaskbarClearance.RevealEdge)
                     target.Bottom = display.Monitor.Bottom;
                 _baseline = target;
                 WatchNativeTray(automatic && _device == null);
                 if (automatic) target = DrawerTarget();
                 NativeLiftPixels = _baseline.Top - target.Top;
+                target = Expand(target);
             }
             else if (!_autoHide) target = SidebarTarget(display.Work);
             if (target.Width <= 0 || target.Height <= 0 ||
@@ -191,6 +212,7 @@ internal sealed class ShellBar : IDisposable
                 throw new InvalidOperationException("Windows could not allocate space for the toolbar.");
 
             changed = _placed != target;
+            MarkGrip(target);
             if (!GetWindowRect(_handle, out var actual) || actual != target)
             {
                 if (!SetWindowPos(_handle, 0, target.Left, target.Top, target.Width, target.Height, NoActivate | NoZOrder))
@@ -198,10 +220,35 @@ internal sealed class ShellBar : IDisposable
                 changed = true;
             }
             _placed = target;
+            if (!_style.AutoHide || _revealed) UnmarkGrip();
         }
         finally { _placing = false; }
         if (changed) PlacementChanged?.Invoke();
         if (oldLift != NativeLiftPixels) VisualPositionChanged?.Invoke();
+    }
+
+    // The guard accepts a short bar only while the owner has explicitly
+    // marked that exact height. Mark before shrinking, clear after expanding.
+    private void MarkGrip(Bounds target)
+    {
+        if (!_horizontal || !_style.AutoHide || _revealed || _markedHeight == target.Height) return;
+        if (target.Height < 4 || !SetPropW(_handle, TaskbarGuardLink.GripProperty, target.Height))
+            throw new InvalidOperationException("The taskbar reveal strip is unavailable.");
+        _markedHeight = target.Height;
+    }
+
+    private void UnmarkGrip()
+    {
+        if (_markedHeight == 0) return;
+        RemovePropW(_handle, TaskbarGuardLink.GripProperty);
+        _markedHeight = 0;
+    }
+
+    private Bounds Expand(Bounds target)
+    {
+        if (_expandedHeight == 0) return target;
+        var band = TaskbarStyle.Expand(target.Pixels, _expandedHeight, _style.Top);
+        return target with { Top = band.Top, Bottom = band.Bottom };
     }
 
     // ABM_GETTASKBARPOS describes the docked edge. Only the live Explorer
@@ -254,8 +301,11 @@ internal sealed class ShellBar : IDisposable
 
     private Bounds SidebarTarget(Bounds work)
     {
-        if (PairedTaskbar?.Invoke() is not { IsRegistered: true, _bottom: true, _device: null } bar ||
+        if (PairedTaskbar?.Invoke() is not { IsRegistered: true, _horizontal: true, _device: null } bar ||
             bar._placed is not { } visible || _monitor != bar._monitor) return _baseline;
+        if (bar._style.Top)
+            return _baseline with { Top = TaskbarClearance.JoinTop(_baseline.Pixels, work.Pixels,
+                bar._baseline.Pixels, _right).Top };
         var joined = TaskbarClearance.Join(_baseline.Pixels, work.Pixels,
             bar._baseline.Pixels, visible.Pixels, _right);
         return _baseline with { Bottom = joined.Bottom };
@@ -263,7 +313,7 @@ internal sealed class ShellBar : IDisposable
 
     internal void FollowCorner()
     {
-        if (_disposed || _placing || _restart || _lowered || _bottom || _autoHide || !IsRegistered) return;
+        if (_disposed || _placing || _restart || _lowered || _horizontal || _autoHide || !IsRegistered) return;
         try
         {
             var display = Locate();
@@ -295,7 +345,9 @@ internal sealed class ShellBar : IDisposable
     {
         if (_disposed || _placing || _restart || _lowered || _nativeTray == 0 || !IsRegistered) return;
         var target = DrawerTarget();
-        if (MoveVisual(target))
+        try { MarkGrip(target); }
+        catch (InvalidOperationException) { Fail(); return; }
+        if (MoveVisual(Expand(target)))
         {
             NativeLiftPixels = _baseline.Top - target.Top;
             _animationUntil = Environment.TickCount64 + 400;
@@ -319,7 +371,7 @@ internal sealed class ShellBar : IDisposable
 
         // Start from the entire monitor every time. Work already includes our own
         // reservation on later passes and using it as the origin would cause drift.
-        data.Edge = _bottom ? 3u : _right ? 2u : 0u; // ABE_BOTTOM, ABE_RIGHT or ABE_LEFT
+        data.Edge = _horizontal ? (_style.Top ? 1u : 3u) : _right ? 2u : 0u;
         data.Rect = display.Monitor;
         if (SHAppBarMessage(AbmQueryPos, ref data) == 0)
             throw new InvalidOperationException("Explorer could not determine the available toolbar area.");
@@ -328,11 +380,11 @@ internal sealed class ShellBar : IDisposable
             throw new InvalidOperationException("Explorer returned a different taskbar display.");
         // QUERYPOS subtracts the taskbar and neighbouring appbars. Only then set
         // the inner edge, even if an existing left-side taskbar is wider than us.
-        data.Rect = Slice(data.Rect, size, _right, _bottom);
+        data.Rect = Slice(data.Rect, size, _right, _horizontal, _style.Top);
         // SETPOS can adjust a request. Cache both values so another bar's
         // position notification never starts a cycle of identical reservations.
         if (_requested == data.Rect && _granted is { } last &&
-            (_bottom ? display.Work.Bottom <= last.Top :
+            (_horizontal ? (_style.Top ? display.Work.Top >= last.Bottom : display.Work.Bottom <= last.Top) :
              _right ? display.Work.Right <= last.Left : display.Work.Left >= last.Right))
             return last;
         _requested = data.Rect;
@@ -342,11 +394,11 @@ internal sealed class ShellBar : IDisposable
         return data.Rect;
     }
 
-    private static Bounds Slice(Bounds area, int size, bool right, bool bottom = false)
+    private static Bounds Slice(Bounds area, int size, bool right, bool horizontal = false, bool top = false)
     {
-        if (area.Width <= (bottom ? 0 : size) || area.Height <= (bottom ? size : 0))
+        if (area.Width <= (horizontal ? 0 : size) || area.Height <= (horizontal ? size : 0))
             throw new InvalidOperationException("The available desktop is too small for this toolbar.");
-        if (bottom) return area with { Top = area.Bottom - size };
+        if (horizontal) return top ? area with { Bottom = area.Top + size } : area with { Top = area.Bottom - size };
         return right ? area with { Left = area.Right - size } : area with { Right = area.Left + size };
     }
 
@@ -443,6 +495,7 @@ internal sealed class ShellBar : IDisposable
         _drawer?.Stop();
         if (_source is { IsDisposed: false }) _source.RemoveHook(WindowMessage);
         _source = null;
+        UnmarkGrip();
         Unregister();
     }
 
@@ -497,5 +550,9 @@ internal sealed class ShellBar : IDisposable
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out uint value, int size);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Bounds rect);
+    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern bool SetPropW(nint window, string name, nint value);
+    [DllImport("user32.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+    private static extern nint RemovePropW(nint window, string name);
     [DllImport("user32.dll")] private static extern bool SetWindowPos(nint window, nint after, int x, int y, int width, int height, uint flags);
 }

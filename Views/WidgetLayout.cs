@@ -108,6 +108,7 @@ public partial class App
             foreach (int i in Enumerable.Range(0, _hosts.Count).OrderByDescending(i =>
                 i == top ? int.MaxValue : _profile.Position(_board.Groups[i].Name)?.Layer ?? 0))
                 if (_hosts[i].IsVisible) _hosts[i].SendBack();
+            OrderSurfaces();
         }
         else
             for (var i = 0; i < _board.Groups.Length; i++)

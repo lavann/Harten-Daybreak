@@ -218,6 +218,7 @@ internal static class ShellTrial
                 if (!signals.Arranged.WaitOne(0)) throw new InvalidOperationException("Missing window management evidence.");
                 log.Add("ARRANGE shell · Notepad and Scratchpad snapped side by side, bounds verified, both placements undone");
                 log.Add("FILES return · Start, split view, navigation, preview, copy, minimise, restore, close and fixture cleanup verified");
+                log.Add("PERSONALISE shell · icon layout, context menu, reset, wallpaper and taskbar styles verified");
                 log.Add("TRAY return · taskbar above maximised Notepad, system tray, unread count, banner, quiet mode, dismiss and clear verified");
             }
             log.Add($"PASS {scenario} · shell tools exercised, original Explorer desktop and window verified");

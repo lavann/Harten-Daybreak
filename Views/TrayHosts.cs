@@ -51,7 +51,7 @@ internal sealed partial class CommandBar
             new("\uE713", "Controls", "device-settings", "Open Control Centre"),
             new("\uE765", "Keyboard", "osk", "Show the Windows On-Screen Keyboard")
         };
-        if (commandCentre) services.Add(new("\uE7C4", "Taskbar", "toggle-taskbar", "Show or hide the bottom taskbar"));
+        if (commandCentre) services.Add(new("\uE7C4", "Taskbar", "toggle-taskbar", "Show or hide the Daybreak taskbar"));
         return services;
     }
 
@@ -77,8 +77,11 @@ internal sealed partial class CommandBar
     {
         if (SecondaryTrayArea() is Rect extra) return extra;
         var area = SystemParameters.WorkArea;
-        if (_taskbar is { NativeLiftPixels: > 0 } bar)
-            area.Height = Math.Max(1, area.Height - bar.NativeLiftPixels / System.Windows.Media.VisualTreeHelper.GetDpi(bar).DpiScaleY);
+        if (_taskbar is { Reserved: true, IsVisible: true } bar)
+        {
+            try { area = bar.TrayArea(_deskTray?.Panel is { IsLoaded: true } panel ? panel : this); }
+            catch (InvalidOperationException) { }
+        }
         if (AutoHide && _shown && area.Width > BarWidth)
         {
             if (!Right) area.X += BarWidth;
@@ -122,12 +125,14 @@ internal sealed partial class ShellHome
     {
         if (!_trial && WindowState == WindowState.Minimized) return SystemParameters.WorkArea;
         // Use the same display coordinates as the floating or embedded taskbar.
-        var point = DockFrame.PointToScreen(new Point());
-        var source = PresentationSource.FromVisual(DockFrame);
+        var point = Home.PointToScreen(new Point());
+        var source = PresentationSource.FromVisual(Home);
         if (source?.CompositionTarget != null)
             point = source.CompositionTarget.TransformFromDevice.Transform(point);
-        double height = Math.Max(1, Home.ActualHeight - 64);
-        return new Rect(point.X, point.Y - Math.Max(1, height), Math.Max(1, DockFrame.ActualWidth), Math.Max(1, height));
+        double header = _barStyle.Top ? TopBand.ActualHeight : 0;
+        double height = Math.Max(1, Home.ActualHeight - TaskbarSlot.Height - header);
+        return new Rect(point.X, point.Y + (_barStyle.Top ? TaskbarSlot.Height + header : 0),
+            Math.Max(1, Home.ActualWidth), height);
     }
 
     private IReadOnlyList<TrayLink> TrayLinks()

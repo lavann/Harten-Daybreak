@@ -414,6 +414,8 @@ internal static class ShellWorker
         };
         foreach (var (path, text) in samples) File.WriteAllText(path, text);
         view.FilesFolder = studio.FullName;
+        stage(229);
+        await view.ExercisePersonalisationAsync(studio.FullName);
         stage(231);
         Press(view.StartButton);
         await Task.Delay(120);
@@ -438,6 +440,8 @@ internal static class ShellWorker
         files.Close();
         if (files.IsVisible || view.Tool("files") != null) throw new InvalidOperationException();
         view.FilesFolder = null;
+        stage(230);
+        await view.ExerciseShellBarStyleAsync();
 
         // Only remove the named fixtures in our own temporary directories.
         // An unexpected file makes the non-recursive directory deletion fail.

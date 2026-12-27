@@ -12,12 +12,12 @@ namespace Daybreak;
 // The shell owns placement, activation and restoration. Construction never shows a window.
 internal static class ShellTools
 {
-    internal static Window Open(string key, string? filesFolder = null) => key switch
+    internal static Window Open(string key, string? filesFolder = null, string? selection = null) => key switch
     {
         "note" => Scratchpad(),
         "calc" => Calculator(),
         "monitor" => SystemMonitor(),
-        "files" => new FilesWindow(shell: true, folder: filesFolder),
+        "files" => new FilesWindow(shell: true, folder: filesFolder) { InitialSelection = selection },
         _ => throw new ArgumentOutOfRangeException(nameof(key))
     };
 

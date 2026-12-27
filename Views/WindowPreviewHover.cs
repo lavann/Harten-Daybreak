@@ -19,6 +19,7 @@ internal sealed class WindowPreviewHover
     private Button? _target;
     private WindowPreview? _popup;
     internal bool Enabled { get; set; }
+    internal bool Open => _popup != null;
 
     internal WindowPreviewHover(DesktopTaskbar bar)
     {

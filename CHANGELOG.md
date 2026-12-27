@@ -4,6 +4,18 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.8.0 - 2026-12-27
+
+### Added
+
+- **Personalise** brings desktop icons, wallpapers, taskbar styles, widgets and custom shortcuts to Command Centre and Daybreak Shell. Command Centre starts with the existing desktop. Choose **Use the Daybreak desktop** to put a reversible layer above Explorer.
+- Drag files, folders and shortcuts to arrange them. Right-click to refresh, create a folder, open Daybreak Files or reset icon positions. Creating a folder writes to your Desktop. Rearranging icons only changes their layout.
+- Choose a wallpaper per display and workspace, move the taskbar to the top or bottom, choose one of three sizes and optionally hide it until you reach the edge.
+- Open the **Widget gallery** for a focus timer, UTC clock, week view and locally imported JSON cards. Assign custom Ctrl+Alt shortcuts to Daybreak actions.
+- Command Centre saves preferences locally. The shell preview and temporary VM desktop keep personalisation in memory and open desktop items through Daybreak Files.
+
+[Desktop guide](https://github.com/lavann/Harten-Daybreak/blob/v2.8.0/README.md#desktop-and-personalisation) · [Create a widget](https://github.com/lavann/Harten-Daybreak/blob/v2.8.0/docs/widgets.md) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.8.0)
+
 ## 2.7.1 - 2026-12-26
 
 ### Fixed

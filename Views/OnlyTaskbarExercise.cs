@@ -173,15 +173,26 @@ internal sealed partial class CommandBar
             using var supervisor = Process.GetProcessById(pid);
             if (supervisor.MainModule?.FileName != Environment.ProcessPath) { app.Shutdown(51); return; }
             Theme.Apply("Harten");
+            // This dedicated child owns no settings. Test guard checks while
+            // collapsed, on reveal and when the owner exits with the strip up.
+            DesktopPreferences.Current = new() { BarTop = true, BarSize = "Compact", BarAutoHide = true };
             var bar = new DesktopTaskbar();
             bar.Start();
             await Task.Delay(250);
             using var guard = TaskbarGuard.Start([new WindowInteropHelper(bar).Handle], out _) ??
                 throw new InvalidOperationException("No guard.");
             using var tray = NativeTrayHost.Start(() => guard.Releasing) ?? throw new InvalidOperationException("No tray.");
+            bar.ExerciseReveal(false);
             await Task.Delay(450);
-            if (NativeVisible(WindowsTaskbar.ShellTaskbar()) || !tray.Running || !bar.Reserved || guard.Releasing)
+            if (NativeVisible(WindowsTaskbar.ShellTaskbar()) || !tray.Running || !bar.Reserved || guard.Releasing ||
+                bar.StartButton.IsVisible || bar.ActualHeight is < 4 or > 10)
                 throw new InvalidOperationException("Expected a functioning replacement.");
+            var reserve = TaskbarProbe.Work();
+            bar.ExerciseReveal(true);
+            for (int i = 0; i < 12 && !TaskbarProbe.Reachable(bar.StartButton, bar); i++) await Task.Delay(40);
+            if (TaskbarProbe.Work() != reserve || !bar.AtTop || !TaskbarProbe.Reachable(bar.StartButton, bar) ||
+                guard.Releasing) throw new InvalidOperationException("The taskbar did not reveal over the same work area.");
+            bar.ExerciseReveal(false);
             // Deliberately bypass WPF shutdown and all using/finally cleanup in
             // this expendable child. Only the out-of-process guard can recover.
             Environment.Exit(53);

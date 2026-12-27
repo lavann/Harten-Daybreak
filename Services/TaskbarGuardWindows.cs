@@ -77,7 +77,7 @@ internal sealed class TaskbarGuardWindows(TaskbarGuardLink link, int parent)
                 ((info.Flags & 1) != 0) != (i == 0) ||
                 GetWindowThreadProcessId(bar, out int pid) == 0 || pid != parent ||
                 !IsWindowVisible(bar) || IsIconic(bar) ||
-                !GetWindowRect(bar, out var area) || area.Right - area.Left < 120 || area.Bottom - area.Top < 20 ||
+                !UsableBar(bar, info.Screen) ||
                 (DwmGetWindowAttribute(bar, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0))
             {
                 if (i == 0) return [];
@@ -86,6 +86,21 @@ internal sealed class TaskbarGuardWindows(TaskbarGuardLink link, int parent)
             covered.Add(monitor);
         }
         return covered;
+    }
+
+    private static bool UsableBar(nint bar, Rect screen)
+    {
+        // A reveal can land between reading the rectangle and the marker.
+        // Re-read once, never accept dimensions from different samples.
+        for (int sample = 0; sample < 2; sample++)
+        {
+            if (!GetWindowRect(bar, out var area) ||
+                Math.Min(area.Right, screen.Right) - Math.Max(area.Left, screen.Left) < 120) return false;
+            int visible = Math.Min(area.Bottom, screen.Bottom) - Math.Max(area.Top, screen.Top);
+            if (TaskbarGuardLink.VisibleHeight(area.Bottom - area.Top,
+                GetPropW(bar, TaskbarGuardLink.GripProperty), visible)) return true;
+        }
+        return false;
     }
 
     internal bool Available()
@@ -199,6 +214,8 @@ internal sealed class TaskbarGuardWindows(TaskbarGuardLink link, int parent)
         internal uint Private;
     }
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint hwnd, out Rect bounds);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern nint GetPropW(nint hwnd, string name);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] private static extern bool ShowWindowAsync(nint window, int command);
