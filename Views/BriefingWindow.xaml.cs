@@ -96,7 +96,12 @@ internal sealed partial class BriefingWindow : Window
         double width=ActualWidth>0 ? ActualWidth : Width;
         double height=ActualHeight>0 ? ActualHeight : Height;
         bool compact=height<540 || width<600;
-        bool tiny=height<435;
+        bool tiny=height<490;
+        bool narrow=width<530;
+        Summary.Visibility=tiny ? Visibility.Collapsed:Visibility.Visible;
+        PeriodControls.Margin=compact ? new Thickness(12,6,7,1) : new Thickness(16,12,16,4);
+        Mark.Padding=new Thickness(narrow?7:12,7,narrow?7:12,7);
+        Refresh.Padding=new Thickness(narrow?5:10,7,narrow?5:10,7);
         Hero.Padding=new Thickness(19,compact?8:16,19,compact?8:16);
         Sunrise.Visibility=compact ? Visibility.Collapsed:Visibility.Visible;
         Intro.Margin=new Thickness(0,0,compact?0:176,0);
@@ -107,12 +112,16 @@ internal sealed partial class BriefingWindow : Window
             ? Visibility.Collapsed : Visibility.Visible;
         Filters.Height=compact ? 48 : 62;
         foreach (var pair in _ranges)
+        {
+            pair.Value.Padding=new Thickness(narrow?5:10,6,narrow?5:10,6);
+            pair.Value.FontSize=narrow ? 12 : 13;
             pair.Value.Content = pair.Key switch
             {
                 BriefingRange.Since => compact || _history.Since==null ? "Latest" : "Since last check",
                 BriefingRange.Day => compact ? "24h" : "24 hours",
                 BriefingRange.Week => compact ? "7d" : "7 days", _=>"Overnight"
             };
+        }
     }
 
     private static string Count(int n,string noun) => $"{n:N0} {noun}"+(n==1?"":"s");
@@ -158,6 +167,7 @@ internal sealed partial class BriefingWindow : Window
         Mark.ToolTip=Mark.IsEnabled ? "Set the checkpoint to the reading shown here. Pending items stay open." :
             "Only available from the latest overview with new updates and complete source status.";
         Notice.Text=d.Warning??_message??"";
+        Notice.ToolTip=Notice.Text;
         Notice.Foreground=d.Warning!=null?Theme.Warning:Theme.Positive;
         Notice.Visibility=Notice.Text.Length==0 ? Visibility.Collapsed:Visibility.Visible;
         foreach (var (label,(choice,value,name)) in _filters)
