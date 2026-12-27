@@ -8,7 +8,22 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Performance
+
+Open **Performance** in Daybreak Start, Control Centre or the [tray](docs/tray-compatibility.md). In the independent shell use **Ctrl+3** for Performance, **Ctrl+8** for Control Centre and **Ctrl+9** for the read-only Task Manager. Use **Ctrl+Tab** in the shell to return to a minimised tool.
+
+![Daybreak Performance with fictional resource readings and index statistics](docs/performance.png)
+
+- The first two graphs cover the last minute of Daybreak activity. They scale independently. The figures include the separate recovery guard when available. CPU is the share of total processor capacity since the preceding reading. A dash means a baseline or counter is missing.
+- RAM adds the working sets and can count shared pages twice. Private bytes measure committed memory. The [Windows memory counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex) differ from the managed heap and allocation rate for the app.
+- **Whole PC** shows system totals. **Search index** shows the last build time, watcher count and whether the update was incremental. It never lists file names. **Pause**, minimise or close to stop dashboard sampling. Session history stays in memory.
+- Default desktop CPU and memory gauges refresh every two seconds. Drive and network readings refresh every eight seconds while visible. Active work profiles retain their own cadence.
+
+Every test run checks warmed-up search and sampler budgets with synthetic data. A median of 250 ms or more or allocations of 4 MiB per query for 10,000 names fail the search check. The sampler check requires a median below 10 ms and fewer than 64 KiB per reading. These checks catch major regressions. Actual usage depends on the machine, open apps and enabled features.
+
 ## Desktop and personalisation
+
+Right-click an empty part of the Daybreak desktop and choose **Hide desktop icons**. Use **Show desktop icons** to bring them back. Both actions preserve files, saved icon positions and the weekday and widgets. Command Centre remembers the choice. The independent shell keeps it for this session.
 
 In **Command Centre**, search for **Personalise desktop** in Daybreak Start or open **Settings → Command Centre → Personalise**. Tick **Use the Daybreak desktop** and select **Apply**. The new layer sits behind your apps. Turn it off to reveal Explorer’s desktop again. Upgrades keep the existing layout and the Windows wallpaper stays unchanged.
 
@@ -89,6 +104,7 @@ Open **Settings → Command Centre → Taskbar and notifications → Daybreak on
 | Gesture | What happens |
 | --- | --- |
 | Tap either **Windows key** | Toggle Daybreak Start over the primary taskbar, ready to search. Other shortcuts, such as Win+R, keep their usual actions. |
+| **Ctrl+Shift+Esc** | Open Daybreak Task Manager when enabled under **Daybreak only**. You can still open Windows Task Manager from Start or Daybreak Task Manager. |
 | **Win+E** | Open or restore [Daybreak Files](#daybreak-files) when its own option is on. Otherwise Windows opens File Explorer. |
 | **Alt+Tab** | Switch to the previous window. Hold Alt for the window picker. Tap Tab to move forward, or Shift+Tab to move back. Release Alt to switch or press Esc to cancel. |
 | Hover over a running app | Preview its windows. Select a card to switch. Use the wheel or arrows for more than four windows. |
@@ -194,18 +210,18 @@ Open **Network → Open share** or use **Ctrl+L** to enter a trusted path such a
 
 ## Daybreak Shell
 
-**Daybreak 2.8** includes [Desktop and personalisation](#desktop-and-personalisation), [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with four built-in tools.
+**Daybreak 2.9** includes [Performance](#performance), [Control Centre](docs/devices.md), [Desktop and personalisation](#desktop-and-personalisation), [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with six built-in tools.
 
 ![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
 
-Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+2** for Calculator, **Ctrl+3** for System monitor and **Ctrl+4** for Files. **Ctrl+Tab** cycles the open tools while the shell has focus. Dock buttons switch, minimise and restore them. **Esc** dismisses Start or closes the home screen. Scratchpad text is discarded on close or recovery.
+Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+2** for Calculator, **Ctrl+3** for Performance, **Ctrl+4** for Files, **Ctrl+8** for Control Centre and **Ctrl+9** for Task Manager. **Ctrl+Tab** cycles the open tools while the shell has focus. Dock buttons switch, minimise and restore them. **Esc** dismisses Start or closes the home screen. Scratchpad text is discarded on close or recovery.
 
 ### Disposable VM trial
 
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v2.4.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v2.9.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -486,19 +502,23 @@ Some Windows builds only allow auto-hide at the bottom. If Windows refuses a req
 
 ### Control Centre
 
+See [Mixer, wireless and display controls](docs/devices.md) for details. These controls work in both desktop modes. Wi-Fi and Bluetooth switches require confirmation. Changes can affect remote connections and wireless input devices. Windows still handles pairing, network selection and resolution changes.
+
 Click the **sliders** on the Command Centre sidebar or choose **Control Centre** in its right-click menu, Daybreak Start → Tools or the tray menu. The menu remains available when the display is too short for the sliders button. Use **F5** to refresh or **Esc** to close.
 
 ![Control Centre with fictional system readings in the Harten theme](docs/control-centre.png)
 
 - Adjust the default multimedia output’s **Volume** or use **Mute**. A connected output can have its own setting. Daybreak checks that the selected device still matches before applying the change.
 - **Built-in brightness** is available when Windows identifies one supported internal panel with a matching brightness controller. Daybreak uses the panel’s supported levels. For an external monitor, use its controls.
-- Open the Windows volume mixer or the settings for network, Bluetooth, displays, audio, battery and power. These links leave device pairing, connectivity and power choices in Windows.
+- **Mixer** adjusts individual playback sessions. **Displays** shows resolutions, identifies displays and moves Control Centre between them. Command Centre also offers Windows Settings links.
 
 Opening Control Centre never changes your sound, network or display settings. A volume, mute or brightness change you make stays in Windows after Daybreak closes. Move the slider back or toggle mute to reverse it. The controls use ordinary user permissions and do not save device IDs.
 
 For a standalone window, use `Harten.Daybreak.exe --controls Harten` with your executable’s actual filename. The optional theme can be Daybreak, Harten, Light or Dark. This path skips the saved profile, agents, taskbar, tray and desktop widgets.
 
 ### Daybreak Task Manager
+
+Under **Settings → Command Centre → Daybreak only**, you can opt into **Ctrl+Shift+Esc** for Daybreak Task Manager. The choice defaults to off. While the taskbar and recovery guard are running, Daybreak handles the shortcut when ready. The shortcut remains with Windows when Daybreak releases its keyboard handler. To switch back, untick the option or press **Ctrl+Alt+Shift+F11** to restore Companion. In the shell, **Ctrl+9** opens a read-only process view.
 
 Click the **CPU and memory meters** on the sidebar or the desktop. You can also choose **Daybreak Task Manager** in Daybreak Start → Tools, the sidebar’s right-click menu or the tray menu. Open it again to bring the same window back. In **Settings → Daybreak Task Manager**, you can enable **Ctrl+Alt+T** if it’s free. The tray menu shows the shortcut when registered.
 
@@ -512,7 +532,7 @@ Click the **CPU and memory meters** on the sidebar or the desktop. You can also 
 
 **Manage an app.** Expand the group and select a single process. Use **Close app** to request a normal close so the application can offer to save. Use **End task** only if you’re willing to lose unsaved work in the selected process. Daybreak asks for confirmation with the name and PID, with **No** selected by default. Cancelling never escalates a close into an end request.
 
-Both actions require an ordinary desktop app running as the same user in this session, with one eligible visible window on the current desktop. Daybreak checks the process, creation time, executable path, permissions and window again after confirmation, including for paused readings. It skips system, protected and elevated targets and never ends a whole process tree. Use **Windows Task Manager** for unsupported actions. **Ctrl+Shift+Esc** still opens the Windows tool.
+Both actions require an ordinary desktop app running as the same user in this session, with one eligible visible window on the current desktop. Daybreak checks the process, creation time, executable path, permissions and window again after confirmation, including for paused readings. It skips system, protected and elevated targets and never ends a whole process tree. Use **Windows Task Manager** for unsupported actions. The Windows tool is always available through Daybreak Start.
 
 **Codex activity.** Select **Codex** to filter the list to recognised Codex executable names. The summary covers all matching processes, even when the search field narrows the list. Agent Pulse counts include selected Codex conversations across workspaces. Open **Agent Pulse** for details. Windows processes can be shared, so Daybreak doesn’t assign CPU or GPU use to individual conversations. The figures exclude remote inference, the shared ChatGPT app and unrelated tools such as shells.
 

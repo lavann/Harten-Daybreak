@@ -125,6 +125,7 @@ internal static class StartIndex
         yield return new("cmd:personalise", "Personalise desktop", "Wallpaper, desktop icons, taskbar and shortcuts", "Tools", "\uE771");
         yield return new("cmd:gallery", "Widget gallery", "Clocks, focus and custom desktop widgets", "Tools", "\uE80A");
         yield return new("cmd:tasks", "Daybreak Task Manager", "Live processes, CPU and memory", "Tools", "\uE950");
+        yield return new("cmd:performance", "Performance", "Daybreak resource use, CPU, memory and search index", "Tools", "\uEC4A");
         yield return new("cmd:controls", "Control Centre", "Volume, mute, brightness, displays, network, Bluetooth, battery and power", "Tools", "\uE713");
         yield return new("cmd:osk", "On-Screen Keyboard", "Show or restore the Windows accessibility keyboard · OSK", "Tools", "\uE765");
         yield return new("cmd:shell-preview", "Daybreak Shell preview", "Try the prototype desktop in a window", "Tools", "\uE7F4");

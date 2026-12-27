@@ -27,10 +27,25 @@ internal partial class TaskManagerWindow : Window
     private bool _reading, _closed, _paused, _group = true, _descending = true;
     private ProcessSort _sort = ProcessSort.Memory;
     private WindowState _restore = WindowState.Normal;
+    private readonly bool _shell;
 
-    internal TaskManagerWindow(Func<(PulseSnapshot? Pulse, bool Private)>? readPulse = null, Action? openPulse = null)
+    internal TaskManagerWindow(Func<(PulseSnapshot? Pulse, bool Private)>? readPulse = null, Action? openPulse = null,
+        bool shell = false, Action? performance = null)
     {
         InitializeComponent();
+        _shell = shell;
+        if (shell)
+        {
+            Title = "Daybreak Task Manager · Read only";
+            BackgroundTab.Visibility = StartupTab.Visibility = Codex.Visibility =
+                EndTask.Visibility = CloseApp.Visibility = SystemTaskManager.Visibility = Visibility.Collapsed;
+            Selection.Text = "Read-only process list on the trial desktop.";
+        }
+        Dashboard.Click += (_, _) => performance?.Invoke();
+        void FitDashboard() => Dashboard.Visibility = performance != null && (_shell || ActualWidth >= 775)
+            ? Visibility.Visible : Visibility.Collapsed;
+        SizeChanged += (_,_) => FitDashboard();
+        FitDashboard();
         _readPulse = readPulse;
         _openPulse = openPulse;
         PulseButton.Visibility = openPulse == null ? Visibility.Collapsed : Visibility.Visible;
@@ -239,6 +254,7 @@ internal partial class TaskManagerWindow : Window
 
     private void ScopeClick(object sender, RoutedEventArgs e)
     {
+        if (_shell) return;
         var next = sender == StartupTab ? Scope.Startup : sender == BackgroundTab ? Scope.Background :
             sender == Codex ? Scope.Codex : Scope.All;
         if (_scope == next || _acting) return;
@@ -293,6 +309,7 @@ internal partial class TaskManagerWindow : Window
 
     private void SelectionChanged()
     {
+        if (_shell) return;
         var line = Rows.SelectedItem as ProcessLine;
         bool background = _scope == Scope.Background;
         bool available = !_acting && (background ? ProcessActions.BackgroundCandidate(line) : ProcessActions.Candidate(line));
@@ -312,6 +329,7 @@ internal partial class TaskManagerWindow : Window
 
     private void ActionClick(object sender, RoutedEventArgs e)
     {
+        if (_shell) return;
         if (_acting || _closed || _scope == Scope.Startup || Rows.SelectedItem is not ProcessLine row) return;
         bool background = _scope == Scope.Background;
         bool endTask = sender == EndTask;
@@ -372,5 +390,5 @@ internal partial class TaskManagerWindow : Window
     }
 
     private void ClearClick(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }
-    private void OpenWindows(object sender, RoutedEventArgs e) => SystemLinks.Open("taskmgr");
+    private void OpenWindows(object sender, RoutedEventArgs e) { if (!_shell) SystemLinks.Open("taskmgr"); }
 }

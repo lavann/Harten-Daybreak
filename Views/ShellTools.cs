@@ -5,7 +5,6 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Threading;
 
 namespace Daybreak;
 
@@ -16,7 +15,6 @@ internal static class ShellTools
     {
         "note" => Scratchpad(),
         "calc" => Calculator(),
-        "monitor" => SystemMonitor(),
         "files" => new FilesWindow(shell: true, folder: filesFolder) { InitialSelection = selection },
         _ => throw new ArgumentOutOfRangeException(nameof(key))
     };
@@ -199,81 +197,6 @@ internal static class ShellTools
         };
         window.Loaded += (_, _) => screen.Focus();
         return window;
-    }
-
-    private static Window SystemMonitor()
-    {
-        var window = Tool("System monitor", 520, 444, 335, 310);
-        var root = new DockPanel { Margin = new Thickness(15, 13, 15, 12) };
-        window.Content = root;
-        var title = new DockPanel { Margin = new Thickness(2, 0, 2, 11) };
-        Place(title, Label("Last 60 seconds", Theme.Muted, 13), Dock.Right);
-        title.Children.Add(Label("System activity", Theme.Ink, 19, true));
-        Place(root, title, Dock.Top);
-        var status = Label("Waiting for a reading…", Theme.Muted, 12);
-        status.Margin = new Thickness(2, 9, 2, 0);
-        Place(root, status, Dock.Bottom);
-        var charts = new UniformGrid { Rows = 2, Columns = 1 };
-        root.Children.Add(charts);
-        var cpu = Chart(charts, "CPU", Theme.Accent);
-        var memory = Chart(charts, "Memory", Theme.Positive);
-
-        var timer = new DispatcherTimer(DispatcherPriority.Background, window.Dispatcher)
-            { Interval = TimeSpan.FromSeconds(2) };
-        MachineMeter? meter = null;
-        bool closed = false;
-        bool Running() => !closed && window.IsLoaded && window.IsVisible && window.WindowState != WindowState.Minimized;
-        void Sample()
-        {
-            if (!Running() || meter == null) return;
-            var (processor, used) = meter.SampleCpuMemory();
-            var now = DateTimeOffset.Now;
-            cpu(now, processor);
-            memory(now, used);
-            status.Text = $"Updated {now:T}   ·   Every 2 seconds";
-        }
-        void Refresh()
-        {
-            if (!Running()) { timer.Stop(); meter = null; return; }
-            if (timer.IsEnabled) return;
-            // CPU needs a fresh baseline after a pause. Leave an explicit gap in both graphs.
-            meter = new MachineMeter();
-            var now = DateTimeOffset.Now;
-            cpu(now, null);
-            memory(now, null);
-            Sample();
-            timer.Start();
-        }
-        timer.Tick += (_, _) => Sample();
-        window.Loaded += (_, _) => Refresh();
-        window.IsVisibleChanged += (_, _) => Refresh();
-        window.StateChanged += (_, _) => Refresh();
-        window.Closed += (_, _) => { closed = true; Refresh(); };
-        return window;
-    }
-
-    private static Action<DateTimeOffset, double?> Chart(Panel parent, string caption, Brush colour)
-    {
-        var panel = new DockPanel();
-        var header = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
-        var value = Label("—", Theme.Ink, 23, true);
-        Place(header, value, Dock.Right);
-        header.Children.Add(Label(caption, colour, 15, true));
-        Place(panel, header, Dock.Top);
-        var graph = new UsageGraph { Foreground = colour };
-        panel.Children.Add(graph);
-        parent.Children.Add(new Border
-        {
-            Background = Theme.Card, BorderBrush = Theme.Line, BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(11), Margin = new Thickness(0, 3, 0, 3),
-            Padding = new Thickness(14, 8, 14, 11), Child = panel
-        });
-        return (time, reading) =>
-        {
-            value.Text = reading is double measured ? $"{measured:F0}%" : "—";
-            AutomationProperties.SetName(graph, $"{caption} usage, {value.Text}, last 60 seconds");
-            graph.Add(time, reading);
-        };
     }
 
     private static TextBlock Label(string text, Brush foreground, double size, bool bold = false) => new()

@@ -62,6 +62,7 @@ internal static class ControlDevicesChecks
 
     internal static void Run(Action<bool, string> expect)
     {
+        CheckMixer(expect);
         static bool Audio(Fake devices, int? volume, bool? mute = null) =>
             ControlDevices.ChangeAudio(devices, "speakers", volume, mute);
         static bool Display(Fake devices, int value) => ControlDevices.ChangeBrightness(devices, "panel", value);
@@ -127,5 +128,32 @@ internal static class ControlDevicesChecks
         foreach (var levels in new int[][] { [], [50], [0, 100], [50, 50], [-1, 50], [50, 101] })
             expect(ControlDevices.Panel([("panel", 11)], [panel with { Levels = levels }], ["panel"]) == null,
                 "inconsistent panel levels are unavailable");
+    }
+
+    private static void CheckMixer(Action<bool,string> expect)
+    {
+        var target = new MixerTrack("default speakers","session A",34,"Example app",55,true);
+        var peer = target with { Instance="session B" };
+        int writes = 0, reads = 0;
+        bool TryChange(MixerTrack[]? before, MixerTrack[]? after, int? level, bool? mute = null, bool allow = true)
+        {
+            reads = writes = 0;
+            return ControlDevices.ChangeTrack(target,level,mute,() => ++reads == 1 ? before : after,
+                () => { writes++; return allow; });
+        }
+        expect(TryChange([target,peer],[peer,target with { Level=62 }],62) && reads==2 && writes==1,
+            "mixer targets the individual session among several from one process");
+        expect(TryChange([target],[target with { Muted=false }],null,false) && writes==1,
+            "mixer mute is independent of volume");
+        expect(TryChange([target],null,55) && writes==0 && reads==1, "skip redundant level changes");
+        foreach (var other in new[]{ peer, target with { Process=12 },target with { Device="USB" },target with { Level=51 } })
+            expect(!TryChange([other],null,60) && writes==0,"reject mixer replacement or changed level");
+        expect(!TryChange([target,target],null,60)&& writes==0, "ambiguous audio session left alone");
+        expect(!TryChange([target],[peer],74)&& writes==1, "mixer confirms the original session only");
+        expect(!TryChange([target],[target],70)&& writes==1, "unchanged mixer readback reports failure");
+        expect(!TryChange([target],null,70,null,false)&& writes==1&&reads==1, "no silent retry on rejected write");
+        expect(!TryChange(null,null,null)&&reads==0 && !TryChange(null,null,0,false)&&reads==0 &&
+            !TryChange(null,null,-1)&&reads==0 && !TryChange(null,null,101)&&reads==0,
+            "invalid mixer requests never touch Windows");
     }
 }

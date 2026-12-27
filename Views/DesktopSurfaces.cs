@@ -16,19 +16,19 @@ internal sealed class DesktopSurface : Grid, IDisposable
     private Rect[] _occupied = [];
 
     internal DesktopSurface(bool shell, string? folder, string device, bool wallpaper, bool icons, bool widgets,
-        Action<string,string?> files, Action personalise, Action gallery)
+        Action<string,string?> files, Action personalise, Action gallery, Action? toggleIcons = null)
     {
         UseLayoutRounding = true;
         ClipToBounds = true;
         if (icons)
         {
-            _icons = new DesktopIcons(shell, folder, device, files, personalise, gallery);
+            _icons = new DesktopIcons(shell, folder, device, files, personalise, gallery) { HideIcons = toggleIcons };
             Children.Add(_icons);
         }
         else if (wallpaper)
         {
             Background = System.Windows.Media.Brushes.Transparent;
-            ContextMenu = DesktopBackdrop.Menu(this, personalise, gallery);
+            ContextMenu = DesktopBackdrop.Menu(this, personalise, gallery, toggleIcons);
         }
         if (widgets)
         {
@@ -135,6 +135,14 @@ public partial class App
         return null;
     }
 
+    private void ToggleIcons()
+    {
+        var previous = DesktopPreferences.Current;
+        if (_dialogOpen || _terminating || _desktopDamaged || _profile.PulsePrivate || !previous.Enabled) return;
+        if (SavePersonalisation(previous with { Icons = !previous.Icons }) is { } error)
+            MessageBox.Show(error, "Desktop icons", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
     private void RefreshSurfaces()
     {
         ReleaseSurfaces();
@@ -149,12 +157,21 @@ public partial class App
                 string device = display.Device ?? DesktopPreferences.Primary;
                 var surface = new DesktopSurface(false, null, device, p.Enabled,
                     primary && p.Enabled && p.Icons && !_profile.PulsePrivate, primary && widgets,
-                    ShowFiles, () => Dispatch("personalise"), () => Dispatch("gallery"));
+                    ShowFiles, () => Dispatch("personalise"), () => Dispatch("gallery"),
+                    primary && p.Enabled && !_profile.PulsePrivate ? ToggleIcons : null);
                 if (p.Enabled) DesktopBackdrop.Paint(surface, p.Picture(device, _activity.Id));
                 var host = new DesktopHost(surface, display.Bounds);
                 _surfaces.Add((surface,host,device));
                 host.Show();
             }
+            // Windows keeps an owned window above its owner even when the
+            // user clicks an icon or dismisses a desktop context menu.
+            if (p.Enabled)
+                for (int i = 0; i < _hosts.Count; i++)
+                {
+                    string display = DisplayFor(_board.Groups[i].Name).Device ?? DesktopPreferences.Primary;
+                    _hosts[i].Owner = _surfaces.First(s => s.Device == display).Host;
+                }
         }
         OrderWidgets();
     }
@@ -192,6 +209,10 @@ public partial class App
 
     private void ReleaseSurfaces()
     {
+        // Closing a WPF owner also closes its owned windows. Detach first
+        // so an icon toggle can reuse the live widget and its state.
+        foreach (var widget in _hosts)
+            if (widget.Owner != null) widget.Owner = null;
         foreach (var item in _surfaces)
         {
             item.Surface.Dispose();

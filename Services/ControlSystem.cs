@@ -11,10 +11,12 @@ namespace Daybreak;
 
 internal sealed record ControlOverview(string Network, string Bluetooth, string Displays, string Battery, string Power)
 {
+    internal RadioReading? Wireless { get; init; }
+    internal RadioReading? ShortRange { get; init; }
     internal static readonly ControlOverview Empty = new("Checking…", "Checking…", "Checking…", "Checking…", "Checking…");
 }
 
-internal static class ControlSystem
+internal static partial class ControlSystem
 {
     private const string Unknown = "Unavailable";
 
@@ -42,8 +44,9 @@ internal static class ControlSystem
             return BatteryLabel(power.Ac, power.Flags, power.Percent);
         });
         string plan = ReadSafely(ActivePlan);
-        return new(ReadSafely(Network), ReadSafely(Bluetooth), ReadSafely(Displays), battery,
-            status?.Saver == 1 ? (plan == Unknown ? "Energy saver" : plan + " · Energy saver") : plan);
+        var radios = RadioStatus();
+        return new(ReadSafely(Network), radios.Bluetooth?.Label ?? Unknown, ReadSafely(Displays), battery,
+            status?.Saver == 1 ? (plan == Unknown ? "Energy saver" : plan + " · Energy saver") : plan) { Wireless = radios.Wifi, ShortRange = radios.Bluetooth };
     }
 
     private static string ReadSafely(Func<string> probe)
@@ -193,59 +196,6 @@ internal static class ControlSystem
                 (link.Rank == best.Value.Rank && link.Speed > best.Value.Speed)) best = link;
         }
         return best?.Label ?? "Offline";
-    }
-
-    // Windows.Devices.Radios.Radio.GetRadiosAsync, using the SDK's Windows.Devices.Radios.h ABI.
-    // Read only Kind and State. No RequestAccessAsync, pairing or radio state changes.
-    private static string Bluetooth()
-    {
-        const string type = "Windows.Devices.Radios.Radio";
-        var radioStatics = new Guid("5FB6A12E-67CB-46AE-AAE9-65919F86EFF4");
-        var asyncInfo = new Guid("00000036-0000-0000-C000-000000000046");
-        nint name = 0, factory = 0, operation = 0, info = 0, radios = 0;
-        if (RoInitialize(1) < 0) return Unknown;
-        try
-        {
-            if (WindowsCreateString(type, type.Length, out name) < 0 ||
-                RoGetActivationFactory(name, in radioStatics, out factory) < 0 || factory == 0 ||
-                Method<GetObject>(factory, 6)(factory, out operation) < 0 || operation == 0 ||
-                Marshal.QueryInterface(operation, in asyncInfo, out info) < 0 || info == 0) return Unknown;
-
-            // A short bounded wait on the background worker. Never block a UI thread.
-            var status = Method<GetNumber>(info, 7);
-            long start = Environment.TickCount64;
-            while (true)
-            {
-                if (status(info, out int state) < 0) return Unknown;
-                if (state == 1) break; // AsyncStatus.Completed
-                if (state != 0 || Environment.TickCount64 - start >= 400) return Unknown;
-                Thread.Sleep(10);
-            }
-            if (Method<GetObject>(operation, 8)(operation, out radios) < 0 || radios == 0 ||
-                Method<GetNumber>(radios, 7)(radios, out int count) < 0 || count is <= 0 or > 64) return Unknown;
-            int strongest = 0;
-            for (int i = 0; i < count; i++)
-            {
-                if (Method<GetAt>(radios, 6)(radios, i, out nint radio) < 0 || radio == 0) continue;
-                try
-                {
-                    if (Method<GetNumber>(radio, 11)(radio, out int kind) < 0 || kind != 3 ||
-                        Method<GetNumber>(radio, 9)(radio, out int state) < 0) continue;
-                    if (state is >= 1 and <= 3 && (strongest == 0 || state < strongest)) strongest = state;
-                }
-                finally { Marshal.Release(radio); }
-            }
-            return RadioLabel(strongest);
-        }
-        finally
-        {
-            if (radios != 0) Marshal.Release(radios);
-            if (info != 0) Marshal.Release(info);
-            if (operation != 0) Marshal.Release(operation);
-            if (factory != 0) Marshal.Release(factory);
-            if (name != 0) WindowsDeleteString(name);
-            RoUninitialize();
-        }
     }
 
     internal static string RadioLabel(int state) => state switch

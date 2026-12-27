@@ -11,6 +11,7 @@ internal sealed class UsageGraph : Control
 {
     private readonly Queue<(DateTimeOffset Time, double? Value)> _points = new();
     private DateTimeOffset _end;
+    internal double Ceiling { get; set; } = 100;
 
     internal void Add(DateTimeOffset time, double? value)
     {
@@ -39,7 +40,7 @@ internal sealed class UsageGraph : Control
         {
             if (!value.HasValue) { last = null; continue; }
             var point = new Point(2 + width * (1 - (_end - time).TotalSeconds / 60),
-                3 + height * (1 - Math.Clamp(value.Value, 0, 100) / 100));
+                3 + height * (1 - Math.Clamp(value.Value / Ceiling, 0, 1)));
             if (last is Point old && point.X - old.X < width * .09)
             {
                 var area = new StreamGeometry();

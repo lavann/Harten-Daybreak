@@ -20,6 +20,9 @@ internal sealed record SearchFile(string Root, string FullPath, DateTimeOffset M
 internal sealed record FileInventoryResult(IReadOnlyList<SearchFile> Files, int Skipped, bool Truncated)
 {
     public int Excluded { get; init; }
+    internal int PathChars { get; init; }
+    internal int Entries { get; init; }
+    internal IReadOnlySet<string> Directories { get; init; } = new HashSet<string>();
 }
 
 internal static partial class FileInventory
@@ -142,7 +145,8 @@ internal static partial class FileInventory
             }
             finally { foreach (var cursor in cursors) cursor.Dispose(); }
             token.ThrowIfCancellationRequested();
-            return new(_files, _skipped, _truncated) { Excluded = _excluded };
+            return new(_files, _skipped, _truncated) { Excluded = _excluded, PathChars = _chars, Entries = _entries,
+                Directories = _seen };
         }
 
         private IEnumerable<bool> Walk(string root)
@@ -225,6 +229,48 @@ internal static partial class FileInventory
                 remaining = remaining[entry.Next..];
             }
         }
+    }
+
+    internal static bool WithinBudget(int entries, int characters) =>
+        entries < MaxEntries && characters < MaxPathChars;
+
+    // A notification is a hint, never authority to open a path. Pin the
+    // ancestors, verify against the original scope and reject directory
+    // topology changes. The caller uses the normal bounded scan on failure.
+    internal static bool TryRefresh(string path, SearchFolders scope, out SearchFile? file)
+    {
+        file = null;
+        try
+        {
+            if (Normalise(path) != path || Path.GetFileName(path).StartsWith('.') ||
+                Exclusions(scope.Excluded) is not { } exclusions || Blocked(path, exclusions)) return false;
+            string? root = null;
+            foreach (var possible in scope.Roots)
+                if (Inside(path, possible) && (root == null || possible.Length > root.Length)) root = possible;
+            if (root == null || !SafeRoot(root) || Path.GetDirectoryName(path) is not { } parent) return false;
+            using var pins = new FileOperations.DirectoryPins();
+            pins.Add(parent);
+            int depth = 0;
+            for (int slash = path.IndexOf('\\', root.Length + 1); slash >= 0; slash = path.IndexOf('\\', slash + 1))
+            {
+                string directory = path[..slash];
+                if (++depth > MaxDepth || ExcludedDirectory(Path.GetFileName(directory)) ||
+                    ExcludedAttributes(File.GetAttributes(directory))) return false;
+            }
+            try
+            {
+                var row = FileOperations.Pick(path);
+                if (row.IsFolder) return false;
+                file = new SearchFile(root, row.Path, row.ModifiedUtc, row.Size) { FileId = row.FileId, Volume = row.Volume };
+                return true;
+            }
+            catch (IOException e) when (e.InnerException is System.ComponentModel.Win32Exception { NativeErrorCode: 2 })
+            {
+                // ERROR_FILE_NOT_FOUND, with the parent still pinned.
+                return true;
+            }
+        }
+        catch (Exception e) when (Unavailable(e) || e is InvalidOperationException) { return false; }
     }
 
     internal static bool IsCurrent(SearchFile file, IReadOnlyList<string> roots, IReadOnlyList<string>? excluded = null) =>

@@ -262,6 +262,7 @@ internal sealed partial class CommandBar : Window
         Add("Windows File Explorer", "windows-explorer");
         Add("Project Centre", "project-centre");
         Add("Daybreak Task Manager", "tasks");
+        Add("Performance", "performance");
         Add("Control Centre", "controls");
         Add("On-Screen Keyboard", "osk");
         Add("Daybreak Shell preview", "shell-preview");

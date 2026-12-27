@@ -83,6 +83,8 @@
    <Border Name="SearchBox" DockPanel.Dock="Top" Style="{StaticResource FieldFrame}" Height="37" Margin="5,0,5,5">
     <DockPanel>
      <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Margin="10,0,9,0" VerticalAlignment="Center" Foreground="{DynamicResource DbMuted}"/>
+     <Button DockPanel.Dock="Right" Name="DeepSearch" Style="{StaticResource Nav}" Height="30" Content="&#xE8B7;" FontSize="15"
+             Click="SearchTree" ToolTip="Find in subfolders (Ctrl+Shift+F)" AutomationProperties.AcceleratorKey="Ctrl+Shift+F"/>
      <Button DockPanel.Dock="Right" Name="ClearQuery" Style="{StaticResource Nav}" Height="30" Content="&#xE711;" FontSize="12" Click="ClearSearch" ToolTip="Clear search"/>
      <Grid>
       <TextBlock Name="Prompt" Text="Search this folder" VerticalAlignment="Center" Foreground="{DynamicResource DbMuted}" IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>

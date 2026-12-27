@@ -2,7 +2,7 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Daybreak Control Centre" WindowStartupLocation="CenterScreen"
- Width="536" Height="606" MinWidth="374" MinHeight="318"
+ Width="570" Height="778" MinWidth="390" MinHeight="365"
  FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
  Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}">
  <Window.Resources>
@@ -100,7 +100,7 @@
      <DataTemplate>
       <StackPanel>
        <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Symbol}" Foreground="{DynamicResource DbMuted}" FontSize="11" Text="&#xE8A7;"/>
+        <TextBlock DockPanel.Dock="Right" Style="{StaticResource Symbol}" Foreground="{DynamicResource DbMuted}" FontSize="13" Text="{Binding Badge}"/>
         <TextBlock Style="{StaticResource Symbol}" Text="{Binding Icon}" Margin="0,0,9,0"/>
         <TextBlock Text="{Binding Label}" Style="{StaticResource Caption}" Foreground="{DynamicResource DbInk}"/>
        </DockPanel>
@@ -112,14 +112,17 @@
    <EventSetter Event="Click" Handler="OpenSetting"/>
   </Style>
  </Window.Resources>
- <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-  <StackPanel Margin="18,15,18,13">
+ <DockPanel Background="{DynamicResource DbSurface}">
+  <Border DockPanel.Dock="Bottom" Background="{DynamicResource DbCard}" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource DbLine}" Padding="18,12">
+   <TextBlock Name="Feedback" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" AutomationProperties.LiveSetting="Polite"/>
+  </Border>
+  <StackPanel DockPanel.Dock="Top" Margin="18,15,18,10">
    <DockPanel Margin="0,0,0,14">
     <Button Name="RefreshButton" DockPanel.Dock="Right" Style="{StaticResource Action}" ToolTip="Refresh controls (F5)"
             AutomationProperties.Name="Refresh controls" AutomationProperties.AcceleratorKey="F5" Click="RefreshClick">
      <StackPanel Orientation="Horizontal">
       <TextBlock Style="{StaticResource Symbol}" Foreground="{DynamicResource DbInk}" FontSize="14" Text="&#xE72C;" Margin="0,0,7,0"/>
-      <TextBlock Text="Refresh"/>
+      <TextBlock Name="RefreshLabel" Text="Refresh"/>
      </StackPanel>
     </Button>
     <Border Background="{DynamicResource DbSoft}" Width="41" Height="41" CornerRadius="12" Margin="0,0,11,0">
@@ -132,6 +135,16 @@
      <TextBlock Name="Updated" Text="Checking devices…" FontSize="12" Foreground="{DynamicResource DbMuted}"/>
     </StackPanel>
    </DockPanel>
+   <UniformGrid Rows="1" Margin="-2,0,-2,0">
+    <Button Style="{StaticResource Action}" Name="SummaryTab" Click="SelectPage" Content="Overview" Margin="2,0" Padding="2,0"/>
+    <Button Style="{StaticResource Action}" Name="Mixer" Click="SelectPage" Content="Mixer" Margin="2,0" Padding="2,0" AutomationProperties.Name="App volume mixer"/>
+    <Button Style="{StaticResource Action}" Name="PanelsTab" Click="SelectPage" Content="Displays" Margin="2,0" Padding="2,0"/>
+    <Button Style="{StaticResource Action}" Name="Performance" Visibility="Collapsed" Click="PerformanceClick" Content="Performance" Margin="2,0" Padding="2,0" ToolTip="Open Daybreak performance"/>
+   </UniformGrid>
+  </StackPanel>
+  <ScrollViewer Name="Body" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+   <StackPanel Margin="18,2,18,12">
+    <StackPanel Name="SummaryPage">
    <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="12" Padding="14,10">
     <StackPanel>
      <DockPanel>
@@ -150,16 +163,13 @@
      <Slider Name="Brightness" Style="{StaticResource Level}" IsEnabled="False" AutomationProperties.Name="Built-in display brightness, percent"/>
     </StackPanel>
    </Border>
-   <DockPanel Margin="1,12,0,5">
-    <Button DockPanel.Dock="Right" Name="Mixer" Style="{StaticResource Action}" Tag="mixer" Click="OpenSetting"
-            AutomationProperties.Name="Open Windows volume mixer" ToolTip="Open the Windows volume mixer">
-     <StackPanel Orientation="Horizontal">
-      <TextBlock Text="Volume mixer"/>
-      <TextBlock Style="{StaticResource Symbol}" FontSize="11" Foreground="{DynamicResource DbInk}" Margin="8,1,0,0" Text="&#xE8A7;"/>
-     </StackPanel>
-    </Button>
-    <TextBlock Text="Windows settings" Style="{StaticResource Caption}" FontSize="15"/>
-   </DockPanel>
+   <TextBlock Text="Wireless" Style="{StaticResource Caption}" FontSize="15" Margin="1,12,0,4"/>
+   <UniformGrid Columns="2" Margin="-4,0,-4,0">
+    <Button Name="WifiSwitch" Style="{StaticResource Setting}" IsEnabled="False" />
+    <Button Name="BluetoothSwitch" Style="{StaticResource Setting}" IsEnabled="False"/>
+   </UniformGrid>
+   <TextBlock Name="RadioHint" Text="Select a radio to review a change." FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="2,2,2,0"/>
+   <TextBlock Name="StatusHeading" Text="Windows settings" Style="{StaticResource Caption}" FontSize="15" Margin="1,12,0,5"/>
    <UniformGrid Columns="2" Margin="-4,0,-4,0">
     <Button Name="Network" Tag="network" Style="{StaticResource Setting}"/>
     <Button Name="Bluetooth" Tag="bluetooth" Style="{StaticResource Setting}"/>
@@ -168,8 +178,21 @@
     <Button Name="Battery" Tag="battery" Style="{StaticResource Setting}"/>
     <Button Name="Power" Tag="power" Style="{StaticResource Setting}"/>
    </UniformGrid>
-   <TextBlock Name="Feedback" FontSize="13" Margin="2,9,2,0" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}"
-              AutomationProperties.LiveSetting="Polite"/>
-  </StackPanel>
- </ScrollViewer>
+    </StackPanel>
+    <StackPanel Name="MixerPage" Visibility="Collapsed">
+     <TextBlock Text="App volume" Style="{StaticResource Caption}" FontSize="17" Margin="0,6,0,5"/>
+     <TextBlock FontSize="13" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap" Text="Default playback device · Each row controls one audio session. Refresh to pick up newly opened apps."/>
+     <TextBlock Name="MixerMessage" Text="Checking playback sessions…" TextWrapping="Wrap" Margin="0,12,0,3" Foreground="{DynamicResource DbMuted}"/>
+     <StackPanel Name="Tracks"/>
+     <Button Name="WindowsMixer" Style="{StaticResource Action}" Content="Windows volume mixer ↗" Tag="mixer" Click="OpenSetting" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+    </StackPanel>
+    <StackPanel Name="PanelPage" Visibility="Collapsed">
+     <TextBlock Text="Connected displays" Style="{StaticResource Caption}" FontSize="17" Margin="0,6,0,5"/>
+     <TextBlock Text="Identify a screen or move this window to it. Adjust supported built-in brightness in Overview." TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource DbMuted}" Margin="0,0,0,8"/>
+     <StackPanel Name="Monitors"/>
+     <Button Name="WindowsDisplays" Style="{StaticResource Action}" Content="Windows display settings ↗" Tag="displays" Click="OpenSetting" HorizontalAlignment="Left" Margin="0,10,0,0"/>
+    </StackPanel>
+   </StackPanel>
+  </ScrollViewer>
+ </DockPanel>
 </Window>

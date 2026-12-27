@@ -36,6 +36,13 @@ internal sealed partial class CommandBar
         int opens = 0;
         Window? menu = null;
         FilesWindow? files = null;
+        TaskManagerWindow? tasks = null;
+        void OpenTasks()
+        {
+            tasks ??= new TaskManagerWindow();
+            tasks.Show();
+            tasks.Activate();
+        }
         int fileOpens = 0;
         var fixture = Directory.CreateTempSubdirectory("Daybreak-WinE-");
         void OpenFiles()
@@ -89,14 +96,14 @@ internal sealed partial class CommandBar
             bound = RegisterHotKey(_source.Handle, testChord, 0x4008, f9);
             if (!bound) throw new InvalidOperationException("Expected a free Win+F9 on the VM.");
             _profile = saved with { DaybreakOnly = true, WindowsKeyStart = true, WindowsKeyFiles = true, ShowRunningApps = true,
-                AltTabSwitcher = true, TaskbarPreviews = true };
+                AltTabSwitcher = true, TaskbarPreviews = true, TaskManagerOverride = true };
             one.Show();
             two.Show();
             three.Show();
             three.Activate();
             _cycleReady = true;
             heartbeat.Start();
-            if (!StartDesktopKeys(guard, tray, () => true, Start, OpenFiles)) throw new InvalidOperationException("Could not enable desktop shortcuts.");
+            if (!StartDesktopKeys(guard, tray, () => true, Start, OpenFiles, OpenTasks)) throw new InvalidOperationException("Could not enable desktop shortcuts.");
             for (int round = 0; round < 2; round++)
             {
                 await Tap(win);
@@ -117,6 +124,14 @@ internal sealed partial class CommandBar
                 fileOpens == 1 && opens == 4 && menu == null);
             files!.Close();
             files = null;
+            await Key(0xa2, true);
+            await Key(shift, true);
+            await Tap(esc);
+            await Key(shift, false);
+            await Key(0xa2, false);
+            await Wait("Ctrl+Shift+Esc opens Daybreak Task Manager", () => tasks is { IsVisible: true, IsActive: true });
+            tasks!.Close();
+            tasks = null;
             three.Activate();
             await Wait("original window focus", () => three.IsActive);
             await Key(alt, true);
@@ -178,6 +193,7 @@ internal sealed partial class CommandBar
             _source.RemoveHook(Chord);
             menu?.Close();
             files?.Close();
+            tasks?.Close();
             fixture.Delete();
             one.Close(); two.Close(); three.Close();
             _profile = saved;

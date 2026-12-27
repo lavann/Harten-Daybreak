@@ -44,14 +44,48 @@ internal sealed class FileMatcher
         for (int i = 0; i < files.Count; i++)
         {
             if ((i & 127) == 0) token.ThrowIfCancellationRequested();
-            var file = files[i];
-            string name = file.Name;
-            int end = Math.Max(0, file.FullPath.Length - name.Length);
-            var root = file.Root.AsSpan().TrimEnd('\\');
-            int start = root.Length == 2 ? 3 : root.LastIndexOf('\\') + 1;
-            _files[i] = new(file, Index(name), end, Math.Min(start, end));
+            _files[i] = Prepare(files[i]);
         }
         token.ThrowIfCancellationRequested();
+    }
+
+    private FileMatcher(Entry[] files) => _files = files;
+    internal int Count => _files.Length;
+
+    private static Entry Prepare(SearchFile file)
+    {
+        string name = file.Name;
+        int end = Math.Max(0, file.FullPath.Length - name.Length);
+        var root = file.Root.AsSpan().TrimEnd('\\');
+        int start = root.Length == 2 ? 3 : root.LastIndexOf('\\') + 1;
+        return new(file, Index(name), end, Math.Min(start, end));
+    }
+
+    // Preserve immutable prepared names for every untouched file. Ambiguous
+    // case variants and unknown removals (possibly directories) require a scan.
+    internal FileMatcher? Patch(Dictionary<string, SearchFile?> updates, CancellationToken token)
+    {
+        var old = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        int added = updates.Values.Count(v => v != null);
+        for (int i = 0; i < _files.Length; i++)
+        {
+            if ((i & 127) == 0) token.ThrowIfCancellationRequested();
+            var path = _files[i].File.FullPath;
+            if (updates.ContainsKey(path) && !old.Add(path)) return null;
+        }
+        if (updates.Any(change => change.Value == null && !old.Contains(change.Key))) return null;
+        int count = _files.Length - old.Count + added;
+        if (count > FileInventory.MaxFiles) return null;
+        var next = new Entry[count];
+        int write = 0;
+        for (int i = 0; i < _files.Length; i++)
+        {
+            if ((i & 127) == 0) token.ThrowIfCancellationRequested();
+            if (!old.Contains(_files[i].File.FullPath)) next[write++] = _files[i];
+        }
+        foreach (var file in updates.Values)
+            if (file != null) next[write++] = Prepare(file);
+        return new FileMatcher(next);
     }
 
     internal FileMatches Find(string query, int limit, CancellationToken token)

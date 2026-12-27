@@ -128,6 +128,8 @@ internal sealed partial class FilePane : UserControl, IDisposable
         Up.IsEnabled = Folder != null && FileBrowser.Parent(Folder) != null;
         RefreshButton.IsEnabled = _history.Current != null;
         FavouriteButton.IsEnabled = Folder != null && !FileShares.IsShare(Folder);
+        DeepSearch.Visibility = _host.PrivateSearch ? Visibility.Collapsed : Visibility.Visible;
+        DeepSearch.IsEnabled = !_host.PrivateSearch && !Loading && FavouriteButton.IsEnabled && Folder is { Length: > 3 };
         bool saved = FavouriteButton.IsEnabled && Folder != null && _host.Favourites.Contains(Folder);
         FavouriteButton.Content = saved ? "\uE735" : "\uE734";
         FavouriteButton.Foreground = saved ? Theme.Accent : Theme.Ink;
@@ -344,6 +346,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     }
     internal void Reload() { if (_history.Current is { } path) _ = Navigate(path, Selected?.Path, refresh: true); }
     private void ClearSearch(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }
+    private void SearchTree(object sender, RoutedEventArgs e) { _host.ActivatePane(this); _host.SearchSubfolders(); }
     private void BackClick(object sender, RoutedEventArgs e) => Travel(-1);
     private void ForwardClick(object sender, RoutedEventArgs e) => Travel(1);
     private void UpClick(object sender, RoutedEventArgs e) => Travel(0);

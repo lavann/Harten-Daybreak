@@ -225,13 +225,19 @@ internal sealed partial class ShellHome : Window
             _apps?.Open(key);
             return;
         }
-        if (!Keys.Contains(key, StringComparer.Ordinal)) return;
+        if (!Keys.Contains(key, StringComparer.Ordinal) && key is not ("controls" or "tasks")) return;
         CloseStart();
         bool opening = false;
         if (!_tools.TryGetValue(key, out var window))
         {
             opening = true;
-            window = ShellTools.Open(key, folder, selection);
+            window = key switch
+            {
+                "monitor" => new PerformanceWindow(true, () => OpenTool("tasks"), () => OpenTool("controls")),
+                "controls" => new ControlCentre(true) { OpenPerformance = () => OpenTool("monitor") },
+                "tasks" => new TaskManagerWindow(shell: true, performance: () => OpenTool("monitor")),
+                _ => ShellTools.Open(key, folder, selection)
+            };
             if (window is FilesWindow browser)
                 browser.OperationFinished += (eventKey, message) => PostShellNotice(eventKey, "Daybreak Files", message, "files");
             // A native owner rises with its activated tool. Keep the trial
@@ -287,7 +293,7 @@ internal sealed partial class ShellHome : Window
     private void PlaceTrialTool(Window window, string key)
     {
         // Leave both the return control and the taskbar exposed on the VM display.
-        bool files = key == "files";
+        bool files = key is "files" or "monitor" or "controls" or "tasks";
         window.ResizeMode = ResizeMode.CanResize;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         double screen = ActualWidth > 0 ? ActualWidth : Width;
@@ -354,7 +360,8 @@ internal sealed partial class ShellHome : Window
 
     private static string ToolName(string key) => key switch
     {
-        "note" => "Scratchpad", "calc" => "Calculator", "monitor" => "System monitor", "files" => "Daybreak Files",
+        "note" => "Scratchpad", "calc" => "Calculator", "monitor" => "Performance", "files" => "Daybreak Files",
+        "tasks" => "Task Manager", "controls" => "Control Centre",
         _ => throw new ArgumentOutOfRangeException(nameof(key))
     };
 
@@ -388,6 +395,12 @@ internal sealed partial class ShellHome : Window
         if (_closing || e.Handled) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
         if (ShellShortcut(key, e)) return;
+        if (Keyboard.Modifiers == ModifierKeys.Control && key is Key.D8 or Key.D9)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) OpenTool(key == Key.D8 ? "controls" : "tasks");
+            return;
+        }
         if (key == Key.A && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         {
             e.Handled = true;
@@ -422,7 +435,7 @@ internal sealed partial class ShellHome : Window
             }
             else if (key == Key.Tab)
             {
-                var open = Keys.Where(_tools.ContainsKey).Concat(RunningApps()).ToArray();
+                var open = Keys.Concat(["controls","tasks"]).Where(_tools.ContainsKey).Concat(RunningApps()).ToArray();
                 if (open.Length != 0) OpenTool(open[(Array.IndexOf(open, _front) + 1) % open.Length]);
             }
             else OpenTool(Keys.Concat(_appButtons.Keys).ElementAt(shortcut));

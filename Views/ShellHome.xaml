@@ -122,7 +122,7 @@
     </Border>
     <Button Grid.Column="1" Style="{StaticResource Tile}" BorderBrush="{DynamicResource DbLine}" Tag="monitor"
             HorizontalAlignment="Right" Width="205" Height="110" Padding="17,12" TabIndex="9"
-            x:Name="MetricsButton" Click="LaunchClick" ToolTip="Open System monitor (Ctrl+3)" AutomationProperties.Name="Open System monitor">
+            x:Name="MetricsButton" Click="LaunchClick" ToolTip="Open Performance (Ctrl+3)" AutomationProperties.Name="Open Performance">
      <StackPanel VerticalAlignment="Center">
       <DockPanel>
        <TextBlock DockPanel.Dock="Right" x:Name="Cpu" FontWeight="SemiBold" Text="—"/>
@@ -277,11 +277,11 @@
        <StackPanel><TextBlock Text="Calculator" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Quick calculations"/></StackPanel>
       </DockPanel>
      </Button>
-     <Button Name="StartMonitor" Tag="monitor" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open System monitor" AutomationProperties.AcceleratorKey="Ctrl+3">
+     <Button Name="StartMonitor" Tag="monitor" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Performance" AutomationProperties.AcceleratorKey="Ctrl+3">
       <DockPanel>
        <TextBlock DockPanel.Dock="Right" Text="Ctrl+3" Style="{StaticResource Muted}"/>
        <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE9D9;"/>
-       <StackPanel><TextBlock Text="System monitor" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Read-only performance"/></StackPanel>
+       <StackPanel><TextBlock Text="Performance" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Daybreak and whole PC"/></StackPanel>
       </DockPanel>
      </Button>
      <Button Name="StartFiles" Tag="files" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Daybreak Files" AutomationProperties.AcceleratorKey="Ctrl+4">
@@ -289,6 +289,20 @@
        <TextBlock DockPanel.Dock="Right" Text="Ctrl+4" Style="{StaticResource Muted}"/>
        <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE8B7;"/>
        <StackPanel><TextBlock Text="Daybreak Files" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Browse local folders"/></StackPanel>
+      </DockPanel>
+     </Button>
+     <Button Name="StartControls" Tag="controls" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Control Centre" AutomationProperties.AcceleratorKey="Ctrl+8">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="Ctrl+8" Style="{StaticResource Muted}"/>
+       <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE713;"/>
+       <StackPanel><TextBlock Text="Control Centre" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Sound, radios and displays"/></StackPanel>
+      </DockPanel>
+     </Button>
+     <Button Name="StartTasks" Tag="tasks" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Daybreak Task Manager" AutomationProperties.AcceleratorKey="Ctrl+9">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="Ctrl+9" Style="{StaticResource Muted}"/>
+       <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE950;"/>
+       <StackPanel><TextBlock Text="Task Manager" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Inspect running processes"/></StackPanel>
       </DockPanel>
      </Button>
      <StackPanel Name="AppMenuItems" Visibility="Collapsed">

@@ -28,6 +28,8 @@ public partial class App : Application
     private PulseSnapshot _allAgents = new([], DateTimeOffset.MinValue, null);
     private PulseDetails? _details;
     private TaskManagerWindow? _tasks;
+    private PerformanceWindow? _performance;
+    private long? _lastDetailed;
     private ControlCentre? _controls;
     private ShellHome? _shellPreview;
     private FilesWindow? _files;
@@ -37,7 +39,7 @@ public partial class App : Application
         if (_terminating || (folder != null && _profile.PulsePrivate)) return;
         if (_files == null)
         {
-            var window = new FilesWindow(false, folder) { InitialSelection = selected };
+            var window = new FilesWindow(false, folder) { InitialSelection = selected, PrivateSearch = _profile.PulsePrivate };
             window.OperationFinished += (key, text) => _notices.Post(key, "Daybreak Files", text, "daybreak-files");
             _files = window;
             window.Closed += (_, _) => _files = null;
@@ -273,6 +275,7 @@ public partial class App : Application
         Add("Daybreak Task Manager", "tasks");
         _tasksMenuItem = (Forms.ToolStripMenuItem)menu.Items[1]!;
         Add("Control Centre", "controls");
+        Add("Performance", "performance");
         Add("Daybreak tray", "daybreak-tray");
         Add("Notifications", "notifications");
         Add("Daybreak Shell preview", "shell-preview");
@@ -328,10 +331,21 @@ public partial class App : Application
                     if (_shellPreview?.WindowState == WindowState.Minimized) _shellPreview.WindowState = WindowState.Normal;
                     _shellPreview?.Activate();
                     break;
+                case "performance":
+                    if (_performance == null)
+                    {
+                        _performance = new PerformanceWindow(false, () => Dispatch("tasks"), () => Dispatch("controls"),
+                            () => _guard?.ProcessId, () => _profile.PulsePrivate ? null : _fileSearch.Stats);
+                        _performance.Closed += (_, _) => _performance = null;
+                        _performance.Show();
+                    }
+                    if (_performance?.WindowState == WindowState.Minimized) _performance.WindowState = WindowState.Normal;
+                    _performance?.Activate();
+                    break;
                 case "controls":
                     if (_controls == null)
                     {
-                        _controls = new ControlCentre();
+                        _controls = new ControlCentre { OpenPerformance = () => Dispatch("performance") };
                         _controls.Closed += (_, _) => _controls = null;
                         _controls.Show();
                     }
@@ -345,7 +359,8 @@ public partial class App : Application
                 case "tasks":
                     if (_tasks == null)
                     {
-                        _tasks = new TaskManagerWindow(() => (_allAgents, _profile.PulsePrivate), () => Dispatch("pulse"));
+                        _tasks = new TaskManagerWindow(() => (_allAgents, _profile.PulsePrivate), () => Dispatch("pulse"),
+                            performance: () => Dispatch("performance"));
                         _tasks.Closed += (_, _) => _tasks = null;
                         _tasks.Show();
                     }
@@ -525,7 +540,8 @@ public partial class App : Application
         bool resetAgents = next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads);
         bool repaint = next.ThemeName != _profile.ThemeName;
         bool changeMode = next.DaybreakOnly != _profile.DaybreakOnly;
-        bool changeKeys = next.WindowsKeyFiles != _profile.WindowsKeyFiles || next.WindowsKeyStart != _profile.WindowsKeyStart ||
+        bool changeKeys = next.TaskManagerOverride != _profile.TaskManagerOverride ||
+            next.WindowsKeyFiles != _profile.WindowsKeyFiles || next.WindowsKeyStart != _profile.WindowsKeyStart ||
             next.AltTabSwitcher != _profile.AltTabSwitcher || next.ShowRunningApps != _profile.ShowRunningApps;
         if (changeMode && !next.DaybreakOnly) StopOnly();
         if (resetAgents || repaint)
@@ -656,7 +672,10 @@ public partial class App : Application
         _sampling = true;
         try
         {
-            _readings = await Task.Run(_meter.Sample);
+            long stamp = Environment.TickCount64;
+            bool detailed = MeterSchedule.Detailed(stamp, _lastDetailed, _board.MeterTile.IsVisible, _work.Active != null);
+            if (detailed) _lastDetailed = stamp;
+            _readings = await Task.Run(() => _meter.SampleDesktop(detailed));
             _board.Readings(_readings);
             _bar?.Update(_profile, _snapshot, _readings, DateTime.Now);
         }

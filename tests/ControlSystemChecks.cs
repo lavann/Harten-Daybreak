@@ -11,6 +11,18 @@ internal static class ControlSystemChecks
 {
     internal static void Run(Action<bool, string> expect)
     {
+        var wifi = new RadioReading(1, "Wireless", 1);
+        var headset = new RadioReading(3, "Bluetooth", 2);
+        var radios = new[] { wifi,headset };
+        expect(ControlSystem.MayChange(wifi,radios) && wifi.Other == 2 &&
+            ControlSystem.MayChange(headset,radios) && headset.Other == 1, "offer only opposite states for each radio");
+        expect(!ControlSystem.MayChange(wifi,[wifi,wifi with { Device="Secondary" }]) &&
+            !ControlSystem.MayChange(wifi,[wifi with { Device="Replacement" }]) &&
+            !ControlSystem.MayChange(wifi,[wifi with { State=2 }]), "decline replaced, changed or ambiguous radios");
+        foreach (var invalid in new[] { wifi with { Device="" },wifi with { State=3 },wifi with { State=0 },wifi with { Kind=2 } })
+            expect(!ControlSystem.MayChange(invalid,[invalid]),"reject unknown, disabled and unsupported radios");
+        expect(ControlSystem.UniqueRadio([],1)==null && ControlSystem.UniqueRadio(radios,3)==headset,
+            "radio state remains per device kind");
         foreach (var (key, destination) in new[]
         {
             ("network", "network-status"), ("bluetooth", "bluetooth"), ("displays", "display"),

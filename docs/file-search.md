@@ -11,7 +11,19 @@ The goal is to find a file when you remember part of a name, a folder, a file ty
 | [Microsoft’s NTFS change journals](https://learn.microsoft.com/en-us/windows/win32/fileio/change-journals) | The journal records changes across a volume. | Use folder-scoped directory enumeration instead of volume-wide access. A cold search has to wait for a scan. |
 | [fzf matching implementation](https://github.com/junegunn/fzf/blob/master/src/algo/algo.go) | Word boundaries, nearby letters and consecutive matches are useful ranking signals. | Use an original C# scoring function that rewards filename segments, camel-case initials and compact letter sequences. |
 | [Apache Lucene FuzzyQuery](https://lucene.apache.org/core/10_0_0/core/org/apache/lucene/search/FuzzyQuery.html) | A small edit budget with adjacent transpositions handles spelling mistakes without making most terms match. | Test one edit for alphabetic terms of four to seven characters and two for eight to 48. Disable spelling correction for quoted text, filters and short words. |
-| [Microsoft FileSystemWatcher](https://learn.microsoft.com/en-us/dotnet/api/system.io.filesystemwatcher) | A full notification buffer can drop changes. | Use notifications to invalidate a snapshot, coalesce bursts and rebuild periodically during searches. **F5** forces a fresh inventory. |
+| [Microsoft FileSystemWatcher](https://learn.microsoft.com/en-us/dotnet/api/system.io.filesystemwatcher) | A full notification buffer can drop changes. | Coalesce ordinary file changes. Rebuild when a watcher reports an error and periodically during searches. **F5** forces a fresh inventory. |
+
+## Find in subfolders
+
+In **Daybreak Files**, open a folder below the root of a fixed local drive. Press **Ctrl+Shift+F**, use the folder button beside the filter, or choose **Find in subfolders** in the **…** menu. Type a filename, abbreviation or filter. Select **Show in folder**, double-click a result or press **Enter** to highlight the verified file in Files. This action never executes the result.
+
+This names-only search uses the folder you selected. It runs in Command Centre and in the independent shell, has no access to the Start index or content choices, and never enables content scanning. Private display disables it in Command Centre. Closing the search or hiding Files releases this temporary index and its watchers. **Ctrl+F** still filters only the current folder.
+
+## Incremental updates
+
+Start and Find in subfolders each display results from an immutable snapshot. When a local file changes, Daybreak queues up to 128 paths. The next search checks the changed items and their ancestors, then reuses the prepared names for untouched entries. A rename checks both paths. Content searches update only the list of eligible files. Document reads still require the separate opt-in query.
+
+A folder change, uncertain identity, overflow or incomplete inventory can require a fresh scan. The cache rechecks periodically even when notifications appear healthy. **Performance** shows file count, active watchers and the last build or update duration. This measures work on the index and excludes the typing delay, ranking and drawing time.
 
 ## What happens when you type
 
@@ -73,6 +85,8 @@ dotnet run --project tests/Checks.csproj -c Release -- --benchmark-content
 ```
 
 The [filename benchmark](../tests/FileSearchBenchmark.cs) builds a deterministic set of 100,000 fictional paths, warms each query, then reports the median of nine searches retaining the top 50. It does not enumerate personal folders. Timings exclude storage, the typing delay and window rendering.
+
+The same command then creates 2,500 temporary local files and compares five forced rebuilds with five single-file edits. The reported medians include metadata access and index preparation. A local .NET 9 Release run took 3.76 ms for a fresh build and 2.60 ms for one edit. Actual results depend on folder structure, storage and other activity.
 
 The [content benchmark](../tests/ContentBenchmark.cs) measures five warm searches of 256 temporary 16 KiB text files. It includes identity checks, file reads, decoding and matching. One local .NET 9 Release run read zero documents with Contents off. Median times were 52.9 ms for the 64-file subtree and 162.6 ms for the entire test folder, excluding inventory and typing delays.
 

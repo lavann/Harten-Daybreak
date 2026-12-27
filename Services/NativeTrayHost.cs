@@ -11,7 +11,13 @@ using System.Windows.Media.Imaging;
 namespace Daybreak;
 
 internal sealed record TrayApp(nint Owner, uint Process, uint Thread, uint Id, Guid Guid,
-    uint Callback, uint Version, string Name, BitmapSource? Image, bool Hidden);
+    uint Callback, uint Version, string Name, BitmapSource? Image, bool Hidden)
+{
+    // A registration survives metadata changes, never a delete followed by an
+    // add with the same HWND and icon ID.
+    internal long Registration { get; init; }
+    public override string ToString() => "Tray app";
+}
 
 // An opt-in notification area on the user's interactive desktop. Explorer
 // still owns appbars and desktop settings. Keep native messages off the WPF
@@ -55,7 +61,10 @@ internal sealed class NativeTrayHost : IDisposable
     internal string SampleResult { get; private set; } = "no sample";
     private int _claims;
     private int _getState, _getPosition;
-    private int _settling;
+    private readonly TrayHandoff _handoff = new();
+    private bool _announced;
+    private int _refreshRequested;
+    private long _registration;
     private string _stopReason = "";
     internal string OrderStatus => $"ticks {_tick}, placements {_claims}, primary {FindWindowW(Class, null) == _window}, state {_getState}, position {_getPosition}, stop {_stopReason}";
     internal TrayApp[] Snapshot()
@@ -66,7 +75,7 @@ internal sealed class NativeTrayHost : IDisposable
     private void Run()
     {
         nint module = GetModuleHandleW(null);
-        bool registered = false, announced = false;
+        bool registered = false;
         try
         {
             _explorer = WindowsTaskbar.ShellTaskbar();
@@ -80,12 +89,11 @@ internal sealed class NativeTrayHost : IDisposable
             nint hwnd = CreateWindowExW(0x08000088, Class, "", 0x80000000, 0, 0, 0, 0, 0, 0, module, 0);
             if (hwnd == 0) return;
             _window = hwnd;
-            if (SetTimer(hwnd, 1, 250, 0) == 0 || !Claim() || _closing || _recovering()) return;
-            // Clients refresh the icon cache just as they would after a shell restart.
-            Volatile.Write(ref _attached, hwnd);
-            announced = true;
-            Announce();
-            _ready.Set();
+            if (SetTimer(hwnd, 1, 250, 0) == 0) return;
+            _handoff.Begin(Environment.TickCount64);
+            // Handover can already be in progress at creation time. Pump
+            // messages while settling and report ready only on real ownership.
+            Check();
             while (!_closing && GetMessageW(out var message, 0, 0, 0) > 0)
                 DispatchMessageW(ref message);
         }
@@ -97,7 +105,7 @@ internal sealed class NativeTrayHost : IDisposable
             _window = 0;
             if (registered) UnregisterClassW(Class, module);
             lock (_apps) { _apps.Clear(); _last = default; }
-            if (announced)
+            if (_announced)
             {
                 Volatile.Write(ref _attached, 0);
                 Announce();
@@ -109,53 +117,87 @@ internal sealed class NativeTrayHost : IDisposable
     private bool Claim()
     {
         _claims++;
-        if (GetWindowThreadProcessId(_explorer, out var owner) == 0) return false;
+        if (_closing || _recovering() || WindowsTaskbar.ShellTaskbar() != _explorer ||
+            GetWindowThreadProcessId(_explorer, out var owner) == 0) return false;
+        var first = FindWindowW(Class, null);
+        if (first != _window && first != _explorer) return false;
         nint band = GetPropW(_explorer, "TaskbandHWND");
         if (band != 0 && GetWindowThreadProcessId(band, out var process) != 0 && process == owner)
             SetPropW(_window, "TaskbandHWND", band);
         // Topmost in window lookup order, never visible or focusable.
         SetWindowPos(_window, -1, 0, 0, 0, 0, 0x13);
+        // The host is already topmost. On some builds this leaves its rank
+        // unchanged among topmost windows. Move within that band explicitly
+        // only if the previously verified Explorer window is still ahead.
+        if (FindWindowW(Class, null) == _explorer && !_closing && !_recovering() &&
+            WindowsTaskbar.ShellTaskbar() == _explorer)
+            SetWindowPos(_window, 0, 0, 0, 0, 0, 0x13);
         return FindWindowW(Class, null) == _window;
     }
 
     private void Announce() => PostMessageW(0xffff, (uint)_signal, 0, 0);
+
+    // Coalesce requests on the native host thread. A panel refresh must never
+    // dispatch a shell-wide message directly, especially during recovery.
+    internal void RequestRefresh()
+    {
+        if (Running) Interlocked.Exchange(ref _refreshRequested, 1);
+    }
 
     private void Check()
     {
         if (_closing || _recovering()) { _closing = true; return; }
         // Explorer can reassert its window order several times while it
         // processes the change to auto-hide. Recheck promptly during handoff.
-        if (++_tick > 16 && _tick % 4 != 0 && _settling == 0) return;
+        _tick++;
+        long now = Environment.TickCount64;
+        if (!_handoff.Due(now)) return;
+        if (Interlocked.Exchange(ref _refreshRequested, 0) == 1) _handoff.Request(now);
         nint explorer = WindowsTaskbar.ShellTaskbar();
         if (explorer == 0 || explorer != _explorer) { _stopReason = "Explorer replaced"; _closing = true; return; }
         nint first = FindWindowW(Class, null);
-        if (first != _window)
+        if (!_announced || first != _window)
         {
             // Activation of Start can reorder Explorer's own window between
             // SetWindowPos and FindWindow. Allow only that specific owner a
             // bounded settling period. Never contend with a third-party shell.
-            if (first != _explorer) { _stopReason = "another tray"; _closing = true; return; }
+            if (first != _explorer && first != _window) { _stopReason = "another tray"; _closing = true; return; }
             if (!Claim())
             {
-                if (++_settling >= 8) { _stopReason = "Explorer retained priority"; _closing = true; }
+                if (FindWindowW(Class, null) != _explorer || WindowsTaskbar.ShellTaskbar() != _explorer ||
+                    !_handoff.Retry(now)) { _stopReason = "Explorer retained priority"; _closing = true; }
                 return;
             }
-            if (_tick <= 16 && !_reannounced) { _reannounced = true; Announce(); }
+            if (!_announced)
+            {
+                if (_closing || _recovering()) { _closing = true; return; }
+                Volatile.Write(ref _attached, _window);
+                _announced = true;
+                Announce();
+                _ready.Set();
+            }
+            else _handoff.Request(now);
         }
-        _settling = 0;
+        if (_handoff.Stable(now) && !_closing && !_recovering() && FindWindowW(Class, null) == _window)
+            Announce();
         lock (_apps)
         {
             if (_apps.RemoveAll(app => !Alive(app)) != 0) _revision++;
+            if (_last.App is { } item && !Alive(item)) _last = default;
         }
     }
-
-    private bool _reannounced;
 
     private nint Receive(nint hwnd, uint message, nint w, nint l)
     {
         try
         {
-            if (message == Timer) { Check(); return 0; }
+            if (message == Timer && w == 1) { Check(); return 0; }
+            if (message == 0x218 && w == 0x12) // WM_POWERBROADCAST / PBT_APMRESUMEAUTOMATIC
+            {
+                _handoff.Begin(Environment.TickCount64);
+                RequestRefresh();
+                return 1;
+            }
             if (message == 2) { _closing = true; return 0; } // WM_DESTROY
             if (message == NotifyState) return Relay(message, w, l);
             if (message != CopyData || l == 0) return DefWindowProcW(hwnd, message, w, l);
@@ -235,16 +277,32 @@ internal sealed class NativeTrayHost : IDisposable
             uint thread = GetWindowThreadProcessId(owner, out uint pid);
             if (thread == 0 || pid == 0 || !ProcessIdToSessionId(pid, out var session) ||
                 !ProcessIdToSessionId((uint)Environment.ProcessId, out var own) || session != own) return false;
-            if (old != null && Alive(old) && pid != old.Process) return false;
+            if (old != null)
+            {
+                if (!Alive(old))
+                {
+                    _apps.RemoveAt(i);
+                    _revision++;
+                    old = null;
+                    i = -1;
+                }
+                else if (pid != old.Process) return false;
+            }
             if (p.Operation == 2)
             {
-                if (old != null) { _apps.RemoveAt(i); _revision++; }
+                if (old != null)
+                {
+                    if (_last.App?.Registration == old.Registration) _last = default;
+                    _apps.RemoveAt(i);
+                    _revision++;
+                }
                 return true;
             }
             if (p.Operation == 3) return true;
             if (p.Operation == 4)
             {
                 if (old == null || p.Version > 4) return false;
+                if (old.Version == p.Version) return true;
                 _apps[i] = old with { Version = p.Version };
                 _revision++;
                 return true;
@@ -255,7 +313,8 @@ internal sealed class NativeTrayHost : IDisposable
             if (callback != 0 && (callback < 0x400 || callback > 0xffff)) return false;
             var next = new TrayApp(owner, pid, thread, p.Owner == 0 ? old?.Id ?? p.Id : p.Id, p.Guid,
                 callback, old?.Version ?? 0, p.HasTip ? p.Tip : old?.Name ?? "",
-                p.HasIcon ? Picture(p.Icon) : old?.Image, p.Hidden ?? old?.Hidden ?? false);
+                p.HasIcon ? Picture(p.Icon) : old?.Image, p.Hidden ?? old?.Hidden ?? false)
+                { Registration = old?.Registration ?? ++_registration };
             if (old == next) return true;
             if (i < 0) _apps.Add(next); else _apps[i] = next;
             _revision++;
@@ -271,7 +330,8 @@ internal sealed class NativeTrayHost : IDisposable
         lock (_apps)
         {
             var (app, x, y) = _last;
-            if (app == null || !Alive(app)) return null;
+            if (app == null || !Alive(app) || !_apps.Any(a => a.Registration == app.Registration &&
+                a.Owner == app.Owner && !a.Hidden)) return null;
             var guid = new Guid(bytes.AsSpan(24, 16));
             if (guid != Guid.Empty ? app.Guid != guid : app.Owner != (int)TrayPacket.UInt(bytes, 16) ||
                 app.Id != TrayPacket.UInt(bytes, 20)) return null;
@@ -282,11 +342,15 @@ internal sealed class NativeTrayHost : IDisposable
         }
     }
 
-    internal bool Invoke(TrayApp item, int x, int y, bool menu, bool twice = false)
+    internal bool Invoke(TrayApp item, int x, int y, bool menu, bool twice = false, bool keyboard = false)
     {
         lock (_apps)
         {
-            if (!Running || item.Hidden || item.Callback < 0x400 || !Alive(item) || !_apps.Contains(item)) return false;
+            if (!Running || _recovering() || item.Hidden || item.Callback < 0x400 || !Alive(item)) return false;
+            var current = _apps.Find(a => a.Registration == item.Registration);
+            if (current == null || current.Hidden || item.Owner != current.Owner || item.Id != current.Id ||
+                item.Process != current.Process || item.Thread != current.Thread || item.Callback != current.Callback ||
+                item.Version != current.Version) return false;
             _last = (item, x, y);
             AllowSetForegroundWindow(item.Process);
             bool Send(int code)
@@ -295,6 +359,7 @@ internal sealed class NativeTrayHost : IDisposable
                 return PostMessageW(item.Owner, item.Callback, w, l);
             }
             if (menu) return item.Version == 4 ? Send(0x7b) : Send(0x204) && Send(0x205);
+            if (keyboard && item.Version == 4) return Send(0x401); // NIN_KEYSELECT
             if (!Send(twice ? 0x203 : 0x201) || !Send(0x202)) return false;
             return item.Version != 4 || twice || Send(0x400);
         }

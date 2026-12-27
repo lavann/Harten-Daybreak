@@ -47,6 +47,7 @@ internal sealed partial class TrayPanel : Window
             _lifetime.Cancel();
             _lifetime.Dispose();
             Icons.Children.Clear();
+            HostedIcons.Children.Clear();
         };
     }
 
@@ -60,7 +61,7 @@ internal sealed partial class TrayPanel : Window
         var tile = new Button
         {
             Style = (Style)FindResource("Flat"), Background = Theme.Card, Margin = new Thickness(2),
-            Height = 65, Padding = new Thickness(4), VerticalContentAlignment = VerticalAlignment.Center,
+            Height = 56, Padding = new Thickness(4), VerticalContentAlignment = VerticalAlignment.Center,
             ToolTip = link.Description, Content = new StackPanel
             {
                 Children =
@@ -89,6 +90,8 @@ internal sealed partial class TrayPanel : Window
         if (alerts)
         {
             _iconTimer.Stop();
+            HostedIcons.Children.Clear();
+            _revision = -1;
             Icons.Children.Clear();
             AlertScroll.ScrollToTop();
             DrawFeed();
@@ -162,6 +165,7 @@ internal sealed partial class TrayPanel : Window
 
     internal void Present(TrayReadings state)
     {
+        Today.Text = DateTime.Now.ToString("ddd, d MMM");
         Network.Text = state.Network;
         Battery.Text = "Power  ·  " + state.Battery;
         Sound.Text = state.AudioLabel;

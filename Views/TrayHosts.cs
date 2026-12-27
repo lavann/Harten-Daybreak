@@ -44,11 +44,12 @@ internal sealed partial class CommandBar
     {
         var services = new List<TrayLink>
         {
+            new("\uEC4A", "Performance", "performance", "Inspect Daybreak resource use"),
+            new("\uE950", "Tasks", "tasks", "Open Daybreak Task Manager"),
+            new("\uE713", "Controls", "device-settings", "Open Control Centre"),
             new("\uE9D9", "Agent Pulse", "pulse", "Check local agent activity"),
             new("\uEA8F", "My Attention", "attention", "Review items that need your attention"),
             new("\uE8B7", "Files", "daybreak-files", "Open Daybreak Files"),
-            new("\uE950", "Tasks", "tasks", "Open Daybreak Task Manager"),
-            new("\uE713", "Controls", "device-settings", "Open Control Centre"),
             new("\uE765", "Keyboard", "osk", "Show the Windows On-Screen Keyboard")
         };
         if (commandCentre) services.Add(new("\uE7C4", "Taskbar", "toggle-taskbar", "Show or hide the Daybreak taskbar"));
@@ -139,8 +140,10 @@ internal sealed partial class ShellHome
     {
         var links = new List<TrayLink>
         {
+            new("\uEC4A", "Performance", "performance", "Inspect Daybreak resource use"),
+            new("\uE950", "Tasks", "tasks", "Open Daybreak Task Manager"),
+            new("\uE713", "Controls", "device-settings", "Open Control Centre"),
             new("\uE8B7", "Files", "files", "Daybreak Files"),
-            new("\uE9D9", "Monitor", "monitor", "System monitor"),
             new("\uE70B", "Scratchpad", "note", "Temporary notes"),
             new("\uE8EF", "Calculator", "calc", "Calculator")
         };
@@ -161,6 +164,8 @@ internal sealed partial class ShellHome
     {
         if (_closing) return;
         if (key == "return") ReturnToExplorer();
+        else if (key == "performance") OpenTool("monitor");
+        else if (key == "device-settings") OpenTool("controls");
         else OpenTool(key);
     }
 

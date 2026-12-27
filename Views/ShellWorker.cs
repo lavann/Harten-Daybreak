@@ -210,6 +210,24 @@ internal static class ShellWorker
         {
             await ExerciseFiles(view, Visible, stage);
             await ExerciseTray(view, name, stage);
+            stage(270);
+            view.OpenTool("monitor");
+            if (view.Tool("monitor") is not PerformanceWindow monitor) throw new InvalidOperationException();
+            await Visible(monitor, 296);
+            await monitor.ExerciseAsync();
+            stage(271);
+            Press(monitor.Tasks);
+            if (view.Tool("tasks") is not TaskManagerWindow tasks || tasks.StartupTab.IsVisible ||
+                tasks.EndTask.IsVisible || tasks.SystemTaskManager.IsVisible) throw new InvalidOperationException();
+            await Visible(tasks, 276);
+            tasks.Close();
+            stage(272);
+            Press(monitor.Controls);
+            if (view.Tool("controls") is not ControlCentre controls) throw new InvalidOperationException();
+            await Visible(controls, 286);
+            await controls.ExerciseDevicesAsync();
+            controls.Close();
+            monitor.Close();
             signals.TrayExercised.Set();
             stage(239);
             if (apps.Count != 1 || apps.Check("notepad", minimised: true) != 0)

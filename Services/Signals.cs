@@ -19,10 +19,15 @@ internal sealed class MachineMeter
     private readonly record struct Traffic(long Received, long Sent, long Timestamp);
 
     // CPU and network require two samples. Missing counters stay unknown, not zero.
-    internal double?[] Sample()
+    private double? _drive, _network;
+    internal double?[] Sample() => SampleDesktop(true);
+    internal double?[] SampleDesktop(bool detailed)
     {
         lock (gate)
-            return [Cpu(), Memory(), SystemDrive(), Network()];
+        {
+            if (detailed) { _drive = SystemDrive(); _network = Network(); }
+            return [Cpu(), Memory(), _drive, _network];
+        }
     }
 
     internal (double? Cpu, double? Memory) SampleCpuMemory()

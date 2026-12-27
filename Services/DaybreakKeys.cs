@@ -24,10 +24,10 @@ internal sealed class DaybreakKeys : IDisposable
     private volatile bool _closing, _installed;
     private volatile uint _threadId;
 
-    private DaybreakKeys(bool windowsKey, bool altTab, bool files, Func<bool> available,
+    private DaybreakKeys(bool windowsKey, bool altTab, bool files, bool tasks, Func<bool> available,
         Action<DaybreakKeyAction> post, Func<bool>? canSwitch, Func<bool>? canStart)
     {
-        _state = new(windowsKey, altTab, files);
+        _state = new(windowsKey, altTab, files, tasks);
         _available = available;
         _canSwitch = canSwitch;
         _canStart = canStart;
@@ -39,10 +39,11 @@ internal sealed class DaybreakKeys : IDisposable
     internal bool Running => _installed && !_closing && _thread.IsAlive;
 
     internal static DaybreakKeys? Start(bool windowsKey, bool altTab, Func<bool> available,
-        Action<DaybreakKeyAction> post, Func<bool>? canSwitch = null, Func<bool>? canStart = null, bool files = false)
+        Action<DaybreakKeyAction> post, Func<bool>? canSwitch = null, Func<bool>? canStart = null,
+        bool files = false, bool tasks = false)
     {
-        if ((!windowsKey && !altTab && !files) || !OperatingSystem.IsWindows()) return null;
-        var keys = new DaybreakKeys(windowsKey, altTab, files, available, post, canSwitch, canStart);
+        if ((!windowsKey && !altTab && !files && !tasks) || !OperatingSystem.IsWindows()) return null;
+        var keys = new DaybreakKeys(windowsKey, altTab, files, tasks, available, post, canSwitch, canStart);
         keys._thread.Start();
         if (keys._ready.Wait(1500) && keys.Running) return keys;
         keys.Dispose();
@@ -94,7 +95,8 @@ internal sealed class DaybreakKeys : IDisposable
                         _state.Reset();
                         _post(DaybreakKeyAction.Cancel);
                     }
-                    else if ((_state.Pending && !HeldWin()) || (_state.FilesHeld && !Down(DaybreakKeysState.FileKey))) _state.Reset();
+                    else if ((_state.Pending && !HeldWin()) || (_state.FilesHeld && !Down(DaybreakKeysState.FileKey)) ||
+                        (_state.EscapeHeld && !Down(DaybreakKeysState.Escape))) _state.Reset();
                 }
             }
         }
@@ -131,10 +133,11 @@ internal sealed class DaybreakKeys : IDisposable
             return false;
         }
         if (!_state.Tracking && key is not (DaybreakKeysState.LeftWin or DaybreakKeysState.RightWin
-            or DaybreakKeysState.Tab) && !(key == DaybreakKeysState.FileKey && _state.FilesEnabled && HeldWin())) return false;
+            or DaybreakKeysState.Tab) && !(key == DaybreakKeysState.Escape && _state.TasksEnabled) &&
+            !(key == DaybreakKeysState.FileKey && _state.FilesEnabled && HeldWin())) return false;
         if (!_available()) { _state.Reset(); return false; }
         ShortcutModifiers mods = 0;
-        if (key is DaybreakKeysState.LeftWin or DaybreakKeysState.RightWin or DaybreakKeysState.Tab or DaybreakKeysState.FileKey)
+        if (key is DaybreakKeysState.LeftWin or DaybreakKeysState.RightWin or DaybreakKeysState.Tab or DaybreakKeysState.FileKey or DaybreakKeysState.Escape)
         {
             // The current event has not changed the async state yet. Test
             // modifiers only, never characters or keyboard-layout data.

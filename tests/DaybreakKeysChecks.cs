@@ -11,6 +11,15 @@ internal static class DaybreakKeysChecks
         const ShortcutModifiers alt = ShortcutModifiers.Alt;
         const ShortcutModifiers shift = ShortcutModifiers.Shift;
         var state = new DaybreakKeysState(true, true);
+        var tasks = new DaybreakKeysState(false, false, tasks: true);
+        const ShortcutModifiers chord = Control | shift;
+        expect(state.Step(Escape, true, chord) == default && tasks.Step(Escape, true, chord, canStart:false) == default,
+            "Ctrl+Shift+Esc is native by default and when Daybreak is busy");
+        foreach (var other in new[] { None, Control, shift, chord | alt, chord | Windows })
+            expect(tasks.Step(Escape,true,other) == default,"other Escape combinations remain native");
+        expect(tasks.Step(Escape,true,chord) is { Action: DaybreakKeyAction.Tasks, Consume: true, Mask: false } &&
+            tasks.Step(Escape,true,chord) is { Action:null, Consume:true } &&
+            tasks.Step(Escape,false,None).Consume && !tasks.Tracking, "one Task Manager per supported chord");
         foreach (bool startAlso in new[] { true, false })
         {
             var files = new DaybreakKeysState(startAlso, false, files: true);

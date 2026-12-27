@@ -18,9 +18,17 @@ internal readonly record struct TrayPacket(uint Operation, nint Owner, uint Id, 
     internal static bool TryRead(ReadOnlySpan<byte> bytes, out TrayPacket packet)
     {
         packet = default;
-        if (bytes.Length < Size || bytes.Length > 4096) return false;
+        // Older Unicode clients can send the 32-bit V1, V2 or V3 layout.
+        // Only accept a shorter packet if its declared size exactly matches
+        // the payload. Never extend a missing state, GUID or version field.
+        if (bytes.Length < 160 || bytes.Length > 4096) return false;
+        uint size = UInt(bytes, 8);
+        if (bytes.Length < Size && (size is not (152 or 936 or 952) || bytes.Length != size + 8)) return false;
         uint operation = UInt(bytes, 4), flags = UInt(bytes, 20);
-        if (operation > 4 || UInt(bytes, 8) < 88) return false;
+        if (operation > 4 || size < 88 || size > 4096) return false;
+        bool compact = size is 152 or 168;
+        if ((compact && ((flags & 8) != 0 || operation == 4)) ||
+            ((flags & 0x20) != 0 && size < 952)) return false;
         nint owner = unchecked((int)UInt(bytes, 12));
         var guid = (flags & 0x20) == 0 ? Guid.Empty : new Guid(bytes.Slice(944, 16));
         if (owner == 0 && (operation == 0 || guid == Guid.Empty)) return false;
@@ -28,13 +36,13 @@ internal readonly record struct TrayPacket(uint Operation, nint Owner, uint Id, 
         string tip = "";
         if ((flags & 4) != 0)
         {
-            tip = Encoding.Unicode.GetString(bytes.Slice(32, 256));
+            tip = Encoding.Unicode.GetString(bytes.Slice(32, compact ? 128 : 256));
             int nul = tip.IndexOf('\0');
             if (nul >= 0) tip = tip[..nul];
             tip = tip.ReplaceLineEndings(" ").Trim();
         }
         packet = new(operation, owner, UInt(bytes, 16), flags, UInt(bytes, 24),
-            unchecked((int)UInt(bytes, 28)), tip, hidden, UInt(bytes, 808), guid);
+            unchecked((int)UInt(bytes, 28)), tip, hidden, operation == 4 ? UInt(bytes, 808) : 0, guid);
         return true;
     }
 
@@ -45,4 +53,47 @@ internal readonly record struct TrayPacket(uint Operation, nint Owner, uint Id, 
 
     internal static (nint W, nint L) CallbackArgs(uint version, uint id, int code, int x, int y) =>
         version == 4 ? (Pack(x, y), Pack(code, (int)id)) : ((nint)id, code);
+}
+
+// Count wall-clock time, not messages. A burst of queued timers must not
+// exhaust the handover window while Start briefly reorders Explorer.
+internal sealed class TrayHandoff
+{
+    private long _until, _nextCheck, _retryUntil;
+    private long _nextRequest;
+    private bool _refresh;
+
+    internal void Begin(long now)
+    {
+        _until = now + 4000;
+        _nextCheck = _retryUntil = 0;
+    }
+
+    internal bool Due(long now)
+    {
+        if (now < _nextCheck) return false;
+        _nextCheck = now + (now < _until || _retryUntil != 0 ? 250 : 1000);
+        return true;
+    }
+
+    internal bool Retry(long now)
+    {
+        if (_retryUntil == 0) _retryUntil = now + 2000;
+        _nextCheck = now + 250;
+        return now < _retryUntil;
+    }
+
+    internal void Request(long now)
+    {
+        if (now >= _nextRequest) _refresh = true;
+    }
+
+    internal bool Stable(long now)
+    {
+        _retryUntil = 0;
+        if (!_refresh || now < _nextRequest) return false;
+        _refresh = false;
+        _nextRequest = now + 10000;
+        return true;
+    }
 }

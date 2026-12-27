@@ -35,12 +35,13 @@
  <Grid Margin="20,14,20,12">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,14">
-   <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Click="OpenWindows" ToolTip="Open Windows Task Manager for system actions">
+   <Button Name="SystemTaskManager" DockPanel.Dock="Right" Style="{StaticResource Action}" Click="OpenWindows" ToolTip="Open Windows Task Manager for system actions">
     <StackPanel Orientation="Horizontal">
      <TextBlock Text="Windows Task Manager"/>
      <TextBlock Margin="8,1,0,0" FontSize="12" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8A7;"/>
     </StackPanel>
    </Button>
+   <Button Name="Dashboard" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Performance" Margin="6,0" ToolTip="Inspect Daybreak resource use"/>
    <Border DockPanel.Dock="Left" Background="{DynamicResource DbSoft}" CornerRadius="10">
     <StackPanel Orientation="Horizontal">
      <Button x:Name="AllProcesses" Style="{StaticResource Action}" Click="ScopeClick">All processes</Button>

@@ -12,8 +12,8 @@ internal sealed record BrightnessState(string DeviceId, int Brightness)
 }
 
 // Each operation creates and releases its COM objects on the calling worker thread.
-// Only the three explicit setters can write. No device identity is persisted.
-internal static class ControlDevices
+// Only explicit setters can write. No device identity is persisted.
+internal static partial class ControlDevices
 {
     private static readonly object AudioGate = new(), DisplayGate = new();
     private static readonly NativeDevices Native = new();
@@ -112,7 +112,7 @@ internal static class ControlDevices
             Guid iid = typeof(IEndpointVolume).GUID;
             if (device.Activate(in iid, 1, 0, out var endpoint) != 0) return default;
             objects.Hold(endpoint);
-            return action(id, endpoint);
+            return action(id, (IEndpointVolume)endpoint);
         }
 
         public BrightnessState? ReadBrightness() => WithPanel<BrightnessState?>((state, _, _, _) => state);
@@ -205,7 +205,7 @@ internal static class ControlDevices
     [ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IDevice
     {
-        [PreserveSig] int Activate(in Guid iid, uint context, nint options, out IEndpointVolume volume);
+        [PreserveSig] int Activate(in Guid iid, uint context, nint options, [MarshalAs(UnmanagedType.IUnknown)] out object service);
         [PreserveSig] int OpenPropertyStore(uint access, out nint store);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
     }

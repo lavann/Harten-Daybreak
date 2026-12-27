@@ -147,6 +147,7 @@ internal sealed partial class DesktopIcons
             if (!_layout.Reset()) Notify("Icon positions will reset for this session only.");
             Reflow();
         }, _layout.Custom);
+        if (HideIcons != null) Add("Hide desktop icons", "\uE7B3", HideIcons);
         if (_gallery != null) Add("Widget gallery…", "\uECAA", _gallery);
         Add("Personalise desktop…", "\uE790", _personalise);
         return menu;

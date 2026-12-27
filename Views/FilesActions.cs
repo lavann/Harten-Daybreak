@@ -285,6 +285,7 @@ internal sealed partial class FilesWindow
         AddAction(menu, "Recycle Bin", () => BinClick(this, new()));
         AddAction(menu, "Open network share…", () => ShareClick(this, new()));
         AddAction(menu, "Edit address", Current.EditAddress, shortcut: "Ctrl+L");
+        if (!PrivateSearch) AddAction(menu, "Find in subfolders…", SearchSubfolders, Current.DeepSearch.IsEnabled, "Ctrl+Shift+F");
         AddAction(menu, "Refresh", Current.Reload, Current.RefreshButton.IsEnabled, "F5");
         menu.IsOpen = true;
     }
@@ -310,6 +311,7 @@ internal sealed partial class FilesWindow
         var modifiers = Keyboard.Modifiers;
         if (modifiers == ModifierKeys.Control && key == Key.L) Current.EditAddress();
         else if (modifiers == ModifierKeys.Control && key == Key.F) Current.Search();
+        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.F && !e.IsRepeat) SearchSubfolders();
         else if (modifiers == ModifierKeys.Control && key == Key.T) NewPage(Current.Folder ?? _home);
         else if (modifiers == ModifierKeys.Control && key == Key.W) ClosePage(_current);
         else if ((modifiers == ModifierKeys.Control || modifiers == (ModifierKeys.Control | ModifierKeys.Shift)) && key == Key.Tab)

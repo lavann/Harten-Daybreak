@@ -4,6 +4,22 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.9.0 - 2026-12-27
+
+### Added
+
+- **Performance** shows Daybreak and whole-PC CPU and memory, guard overhead, open handles and local search activity. Open it from Start or the tray in Command Centre and Daybreak Shell. The shell also has a read-only Task Manager.
+- **Control Centre** adds app volume and mute, Wi-Fi and Bluetooth switches on supported devices, and display identification. Radio changes require confirmation. Hardware changes affect Windows and may outlast the shell trial.
+- Enable **Ctrl+Shift+Esc** for Daybreak Task Manager under **Daybreak only**. This starts off. Windows Task Manager remains accessible from Start. Turn the option off or return to Companion to release the shortcut.
+- **Ctrl+Shift+F** searches subfolders by name in Daybreak Files. Local indexes can refresh individual file changes. Offline checks now monitor search and dashboard performance.
+
+### Fixed
+
+- Clicking the desktop keeps the weekday and widgets above the wallpaper. Right-click a blank area to **Hide desktop icons** or **Show desktop icons** without moving any files.
+- Tray icons keep focus through updates. Daybreak recognises more older icons and can request fresh registrations after resume.
+
+[Performance guide](https://github.com/lavann/Harten-Daybreak/blob/v2.9.0/README.md#performance) · [Device controls](https://github.com/lavann/Harten-Daybreak/blob/v2.9.0/docs/devices.md) · [Tray compatibility](https://github.com/lavann/Harten-Daybreak/blob/v2.9.0/docs/tray-compatibility.md)
+
 ## 2.8.0 - 2026-12-27
 
 ### Added

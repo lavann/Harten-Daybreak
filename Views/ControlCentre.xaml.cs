@@ -15,9 +15,15 @@ internal sealed partial class ControlCentre : Window
 {
     internal sealed record Inputs(Func<ControlOverview> ReadOverview, Func<AudioState?> ReadAudio,
         Func<BrightnessState?> ReadBrightness, Func<string, int, bool> SetVolume, Func<string, bool, bool> SetMute,
-        Func<string, int, bool> SetBrightness, Func<string, bool> Open);
+        Func<string, int, bool> SetBrightness, Func<string, bool> Open)
+    {
+        internal Func<MixerTrack[]?> ReadMixer { get; init; } = () => null;
+        internal Func<MixerTrack,int?,bool?,bool> SetTrack { get; init; } = (_,_,_) => false;
+        internal Func<RadioReading,CancellationToken,Task<RadioChange>> SetRadio { get; init; } =
+            (_,_) => Task.FromResult(RadioChange.Denied);
+    }
 
-    private sealed record Link(string Icon, string Label, string Value);
+    private sealed record Link(string Icon, string Label, string Value, string Badge);
     private readonly Inputs _inputs;
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(10) };
     private CancellationTokenSource? _session;
@@ -29,14 +35,32 @@ internal sealed partial class ControlCentre : Window
     private bool _closed, _reading, _writing;
     private int _revision;
 
-    internal ControlCentre() : this(new Inputs(ControlSystem.Read, ControlDevices.ReadAudio,
+    internal ControlCentre() : this(false) { }
+    internal ControlCentre(bool shell) : this(new Inputs(ControlSystem.Read, ControlDevices.ReadAudio,
         ControlDevices.ReadBrightness, ControlDevices.SetVolume, ControlDevices.SetMute,
-        ControlDevices.SetBrightness, ControlSystem.Open)) { }
+        ControlDevices.SetBrightness, ControlSystem.Open)
+        { ReadMixer = ControlDevices.Mixer, SetTrack = ControlDevices.ChangeTrack, SetRadio = ControlSystem.ChangeRadio }, shell) { }
 
-    internal ControlCentre(Inputs inputs)
+    internal ControlCentre(Inputs inputs, bool shell = false)
     {
         InitializeComponent();
         _inputs = inputs;
+        _shell = shell;
+        if (shell)
+        {
+            StatusHeading.Text = "System status";
+            WindowsMixer.Visibility = WindowsDisplays.Visibility = Visibility.Collapsed;
+            // These readings are already on the same page. Only the desktop
+            // needs the duplicate tiles as links to the Windows settings app.
+            Bluetooth.Visibility = Sound.Visibility = Visibility.Collapsed;
+            foreach (var item in new[] { Network, Bluetooth, Displays, Sound, Battery, Power })
+            {
+                item.Focusable = item.IsHitTestVisible = false;
+                item.Cursor = Cursors.Arrow;
+            }
+        }
+        SelectPage(SummaryTab, new());
+        SizeChanged += (_,_) => RefreshLabel.Visibility = ActualWidth < 428 ? Visibility.Collapsed : Visibility.Visible;
         var area = SystemParameters.WorkArea;
         MinWidth = Math.Min(area.Width, MinWidth);
         MinHeight = Math.Min(area.Height, MinHeight);
@@ -52,7 +76,7 @@ internal sealed partial class ControlCentre : Window
             else if (e.Key == Key.F5 && Keyboard.Modifiers == ModifierKeys.None)
             {
                 e.Handled = true;
-                if (!e.IsRepeat) Refresh();
+                if (!e.IsRepeat) RefreshPage();
             }
             else if (e.IsRepeat && e.Key is Key.Space or Key.Enter) e.Handled = true;
         };
@@ -82,12 +106,17 @@ internal sealed partial class ControlCentre : Window
             _session?.Cancel();
             _session?.Dispose();
             _session = null;
+            ++_mixerVersion;
+            Tracks.Children.Clear();
+            _trackRows.Clear();
             CancelGesture();
             Volume.IsEnabled = MuteButton.IsEnabled = Brightness.IsEnabled = false;
             return;
         }
         if (_session != null) return;
         _session = new CancellationTokenSource();
+        if (MixerPage.IsVisible) _ = LoadMixer();
+        else if (PanelPage.IsVisible) ListDisplays();
         _timer.Start();
         Dispatcher.InvokeAsync(Refresh, DispatcherPriority.Background);
     }
@@ -98,11 +127,18 @@ internal sealed partial class ControlCentre : Window
         catch (Exception error) when (error is not OutOfMemoryException) { return default; }
     }
 
-    private void RefreshClick(object sender, RoutedEventArgs e) => Refresh();
+    private void RefreshClick(object sender, RoutedEventArgs e) => RefreshPage();
+
+    private void RefreshPage()
+    {
+        if (MixerPage.IsVisible) _ = LoadMixer();
+        else if (PanelPage.IsVisible) ListDisplays();
+        else Refresh();
+    }
 
     private async void Refresh()
     {
-        if (_session == null || _reading || _writing || _editing != null) return;
+        if (_session == null || _reading || _writing || _editing != null || SummaryPage.Visibility != Visibility.Visible) return;
         var token = _session.Token;
         int revision = _revision;
         _reading = true;
@@ -113,7 +149,7 @@ internal sealed partial class ControlCentre : Window
             var audio = Task.Run(() => Probe(_inputs.ReadAudio), token);
             var panel = Task.Run(() => Probe(_inputs.ReadBrightness), token);
             await Task.WhenAll(overview, audio, panel);
-            if (token.IsCancellationRequested || revision != _revision || _editing != null || _writing) return;
+            if (token.IsCancellationRequested || revision != _revision || _editing != null || _writing || !SummaryPage.IsVisible) return;
             const string unavailable = "Unavailable";
             Present(overview.Result ?? new ControlOverview(unavailable, unavailable, unavailable, unavailable, unavailable),
                 audio.Result, panel.Result);
@@ -136,13 +172,14 @@ internal sealed partial class ControlCentre : Window
         ShowAudio(audio);
         ShowPanel(brightness);
         Updated.Text = $"Updated {DateTime.Now:HH:mm:ss}";
-        Report(_audio == null ? "Volume control unavailable. Check Sound in Windows settings." :
+        Report(_audio == null ? "Volume control unavailable for the default playback device." :
             _panel == null ? "No adjustable built-in display detected." :
             "Drag a slider or use the arrow keys. Changes apply on release.");
     }
 
     private void Overview(ControlOverview data)
     {
+        PaintRadios(data);
         Setting(Network, "\uE774", "Network", data.Network);
         Setting(Bluetooth, "\uE702", "Bluetooth", data.Bluetooth);
         Setting(Displays, "\uE7F4", "Displays", data.Displays);
@@ -150,12 +187,12 @@ internal sealed partial class ControlCentre : Window
         Setting(Power, "\uE945", "Power", data.Power);
     }
 
-    private static void Setting(Button button, string icon, string label, string value)
+    private void Setting(Button button, string icon, string label, string value)
     {
         if (button.Content is Link old && old.Value == value) return;
-        button.Content = new Link(icon, label, value);
-        button.ToolTip = $"Open Windows {label.ToLowerInvariant()} settings";
-        AutomationProperties.SetName(button, $"{label}. {value}. Open Windows settings");
+        button.Content = new Link(icon, label, value, _shell ? "" : "\uE8A7");
+        button.ToolTip = _shell ? null : $"Open Windows {label.ToLowerInvariant()} settings";
+        AutomationProperties.SetName(button, $"{label}. {value}." + (_shell ? "" : " Open Windows settings"));
     }
 
     private void ShowAudio(AudioState? state)
@@ -191,7 +228,9 @@ internal sealed partial class ControlCentre : Window
 
     private void OpenSetting(object sender, RoutedEventArgs e)
     {
-        if (_session == null || sender is not Button { Tag: string key } button) return;
+        if (_session == null || sender is not Button button) return;
+        if (button.Tag is RadioReading radio) { ChangeRadio(button,radio); return; }
+        if (_shell || button.Tag is not string key) return;
         if (Probe(() => _inputs.Open(key))) return;
         button.IsEnabled = false;
         Report("Windows couldn’t open this settings page.", true);
@@ -282,7 +321,7 @@ internal sealed partial class ControlCentre : Window
         if (slider == Brightness && _panel?.Levels is { Count: > 0 } levels)
             next = levels.MinBy(value => Math.Abs(value - next));
         slider.Value = next;
-        (slider == Volume ? VolumeText : BrightnessText).Text = $"{next}%";
+        (slider == Volume ? VolumeText : slider == Brightness ? BrightnessText : _trackRows[slider].Text).Text = $"{next}%";
     }
 
     private void CancelGesture()
@@ -291,7 +330,8 @@ internal sealed partial class ControlCentre : Window
         _editing = null;
         if (slider.IsMouseCaptured) slider.ReleaseMouseCapture();
         if (slider == Volume) ShowAudio(_audio);
-        else ShowPanel(_panel);
+        else if (slider == Brightness) ShowPanel(_panel);
+        else if (_trackRows.TryGetValue(slider, out var track)) PreviewLevel(slider,track.Item.Level);
     }
 
     private void Commit(Slider slider)
@@ -300,6 +340,8 @@ internal sealed partial class ControlCentre : Window
         _editing = null;
         if (slider.IsMouseCaptured) slider.ReleaseMouseCapture();
         int value = (int)slider.Value;
+        if (_trackRows.TryGetValue(slider,out var track) && value != track.Item.Level)
+            ChangeSession(track.Item,value,null);
         if (slider == Volume && _audio is { } audio && value != audio.Volume)
             Change(() => _inputs.SetVolume(audio.DeviceId, value),
                 () => _audio?.DeviceId == audio.DeviceId && _audio.Volume == value, "Volume updated.");
@@ -322,6 +364,7 @@ internal sealed partial class ControlCentre : Window
         var token = _session.Token;
         _revision++;
         _writing = true;
+        LockPage(true);
         RefreshButton.IsEnabled = false;
         MuteButton.IsEnabled = false;
         Report("Applying change…");
@@ -348,6 +391,7 @@ internal sealed partial class ControlCentre : Window
         finally
         {
             _writing = false;
+            LockPage(false);
             RefreshButton.IsEnabled = !_reading;
             if (_session != null)
             {

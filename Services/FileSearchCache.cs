@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -12,17 +13,26 @@ internal sealed record FilePage(FileMatches Matches, int Count, int Skipped, int
     internal Guid GenerationId { get; init; }
 }
 
-// One immutable index for the selected folders. Watchers only mark it dirty.
+internal sealed record SearchIndexStats(int Files, int Watchers, bool Building, bool Incremental,
+    int Changes, double Milliseconds);
+
+// One immutable index for the selected folders. Watchers only queue paths.
 // Scans run on demand, outside the dispatcher, and never write index data to disk.
 internal sealed class FileSearchCache : IDisposable
 {
     private sealed record Index(FileMatcher Matcher, int Count, int Skipped, int Excluded, bool Truncated,
-        IReadOnlyList<SearchFile> Candidates);
+        IReadOnlyList<SearchFile> Candidates, int Entries, int Characters, IReadOnlySet<string> Directories);
+    private sealed record Change(string Path, bool Topology);
     private readonly object _gate = new();
     private readonly SemaphoreSlim _contentReader = new(1, 1);
     private Generation? _current;
     private long _lastUse;
     private bool _disposed;
+
+    internal SearchIndexStats Stats
+    {
+        get { lock (_gate) return _current?.Stats ?? new(0, 0, false, false, 0, 0); }
+    }
 
     internal bool NeedsRefresh
     {
@@ -44,12 +54,13 @@ internal sealed class FileSearchCache : IDisposable
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             _lastUse = Environment.TickCount64;
-            if (refresh || _current == null || !Same(_current.Scope, folders) || _current.Stale ||
+            if (refresh || _current == null || !Same(_current.Scope, folders) ||
                 _current.Ready.IsFaulted || _current.Ready.IsCanceled)
             {
                 _current?.Dispose();
                 _current = new Generation(folders);
             }
+            else if (_current.Stale) _current = _current.Renew();
             generation = _current;
         }
         using var request = CancellationTokenSource.CreateLinkedTokenSource(token, generation.Token);
@@ -119,10 +130,14 @@ internal sealed class FileSearchCache : IDisposable
 
     private sealed class Generation : IDisposable
     {
-        private readonly List<FileSystemWatcher> _watchers = [];
         private readonly CancellationTokenSource _stop = new();
-        private long _dirty, _completed;
-        private bool _watchFailed;
+        private readonly Journal _journal;
+        private long _completed;
+        private int _changes;
+        private double _milliseconds;
+        internal SearchIndexStats Stats => Ready.IsCompletedSuccessfully
+            ? new(Ready.Result.Count, _journal.Count, false, _changes > 0, _changes, _milliseconds)
+            : new(0, _journal.Count, !Ready.IsCompleted, false, 0, 0);
         internal SearchFolders Scope { get; }
         internal Guid Id { get; } = Guid.NewGuid();
         internal CancellationToken Token { get; }
@@ -136,34 +151,83 @@ internal sealed class FileSearchCache : IDisposable
                 ContentRoots = scope.ContentRoots.ToArray(), ContentExcluded = scope.ContentExcluded.ToArray()
             };
             Token = _stop.Token;
-            Ready = Task.Run(Build, Token);
+            _journal = new Journal(Scope);
+            Ready = Task.Run(() => Build(null, null), Token);
         }
 
-        internal bool Stale
+        private Generation(SearchFolders scope, Journal journal, Index prior, Change[] changed)
         {
-            get
+            Scope = scope;
+            Token = _stop.Token;
+            _journal = journal;
+            Ready = Task.Run(() => Build(prior, changed), Token);
+        }
+
+        internal bool Stale => Ready.IsCompletedSuccessfully && _journal.Due(_completed);
+
+        // Transfer the journal under the cache lock so changes during a
+        // refresh remain queued, and cancel readers of the old snapshot.
+        internal Generation Renew()
+        {
+            if (_journal.Take() is { } paths)
             {
-                if (!Ready.IsCompletedSuccessfully) return false;
-                long now = Environment.TickCount64;
-                long age = now - _completed;
-                // Changes can arrive in bursts. Don't keep rescanning a busy build tree.
-                long dirty = Interlocked.Read(ref _dirty);
-                long cooldown = Ready.Result.Count < 10000 ? 3000 : 15000;
-                return age >= (_watchFailed ? 30000 : 300000) ||
-                    (dirty != 0 && age >= cooldown && (now - dirty >= 900 || age >= 60000));
+                _stop.Cancel();
+                _stop.Dispose();
+                return new Generation(Scope, _journal, Ready.Result, paths);
             }
+            Dispose();
+            return new Generation(Scope);
         }
 
-        private Index Build()
+        private bool Candidate(SearchFile file) => Scope.ContentSelected(file.FullPath) && FileText.Supported(file);
+
+        private Index? Patch(Index previous, Change[] paths)
         {
-            try
+            if (previous.Truncated) return null;
+            int chars = previous.Characters, entries = previous.Entries;
+            var updates = new Dictionary<string, SearchFile?>(StringComparer.OrdinalIgnoreCase);
+            foreach (var (path, topology) in paths)
             {
-                foreach (string root in Scope.Roots)
+                Token.ThrowIfCancellationRequested();
+                // Windows often reports the parent's modification time as
+                // well as the child. The child check verifies every ancestor.
+                if (previous.Directories.Contains(path))
+                {
+                    if (topology || previous.Skipped != 0 || !paths.Any(p => p.Path.Length > path.Length &&
+                        p.Path[path.Length] == '\\' && p.Path.StartsWith(path, StringComparison.OrdinalIgnoreCase)))
+                        return null;
+                    continue;
+                }
+                if (!FileInventory.TryRefresh(path, Scope, out var row)) return null;
+                // Conservative accounting. A fresh scan resets these bounds.
+                if (row != null && !FileInventory.WithinBudget(++entries, chars += path.Length)) return null;
+                updates[path] = row;
+            }
+            var matcher = previous.Matcher.Patch(updates, Token);
+            if (matcher == null) return null;
+            var candidates = new List<SearchFile>();
+            if (Scope.ContentRoots.Length != 0)
+            {
+                foreach (var file in previous.Candidates)
                 {
                     Token.ThrowIfCancellationRequested();
-                    if (!FileInventory.SafeRoot(root)) { _watchFailed = true; continue; }
-                    Watch(root);
+                    if (!updates.ContainsKey(file.FullPath)) candidates.Add(file);
                 }
+                foreach (var file in updates.Values)
+                    if (file != null && Candidate(file)) candidates.Add(file);
+            }
+            _changes = updates.Count;
+            return previous with { Matcher = matcher, Count = matcher.Count, Candidates = candidates,
+                Entries = entries, Characters = chars };
+        }
+
+        private Index Build(Index? previous, Change[]? paths)
+        {
+            long start = Stopwatch.GetTimestamp();
+            try
+            {
+                if (previous == null) _journal.Start(Token);
+                else if (Patch(previous, paths!) is { } patch) return patch;
                 var scan = FileInventory.Scan(Scope.Roots, Token, Scope.Excluded);
                 Token.ThrowIfCancellationRequested();
                 var matcher = new FileMatcher(scan.Files, Token);
@@ -172,15 +236,66 @@ internal sealed class FileSearchCache : IDisposable
                     foreach (var file in scan.Files)
                     {
                         Token.ThrowIfCancellationRequested();
-                        if (Scope.ContentSelected(file.FullPath) && FileText.Supported(file)) candidates.Add(file);
+                        if (Candidate(file)) candidates.Add(file);
                     }
-                _completed = Environment.TickCount64;
-                return new(matcher, scan.Files.Count, scan.Skipped, scan.Excluded, scan.Truncated, candidates);
+                return new(matcher, scan.Files.Count, scan.Skipped, scan.Excluded, scan.Truncated,
+                    candidates, scan.Entries, scan.PathChars, scan.Directories);
             }
-            catch
+            catch { _journal.Dispose(); throw; }
+            finally
             {
-                StopWatching();
-                throw;
+                _completed = Environment.TickCount64;
+                _milliseconds = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
+        }
+
+        public void Dispose()
+        {
+            _stop.Cancel();
+            _journal.Dispose();
+            _stop.Dispose();
+        }
+    }
+
+    private sealed class Journal(SearchFolders scope) : IDisposable
+    {
+        private readonly List<FileSystemWatcher> _watchers = [];
+        private readonly Dictionary<string,Change> _paths = new(StringComparer.OrdinalIgnoreCase);
+        private readonly long _started = Environment.TickCount64;
+        private long _dirty;
+        private volatile bool _watchFailed;
+        private bool _overflow, _disposed;
+        internal int Count { get { lock (_watchers) return _watchers.Count; } }
+
+        internal bool Due(long completed)
+        {
+            long now = Environment.TickCount64;
+            long age = now - completed;
+            long dirty = Interlocked.Read(ref _dirty);
+            return now - _started >= (_watchFailed ? 30000 : 300000) ||
+                (dirty != 0 && age >= 500 && (now - dirty >= 250 || age >= 10000));
+        }
+
+        internal Change[]? Take()
+        {
+            lock (_paths)
+            {
+                if (_overflow || _watchFailed || _paths.Count == 0 || Environment.TickCount64 - _started >= 300000)
+                    return null;
+                var paths = _paths.Values.ToArray();
+                _paths.Clear();
+                Interlocked.Exchange(ref _dirty, 0);
+                return paths;
+            }
+        }
+
+        internal void Start(CancellationToken token)
+        {
+            foreach (string root in scope.Roots.Take(SearchFolders.RootLimit).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                token.ThrowIfCancellationRequested();
+                if (Ignored(root) || !FileInventory.SafeRoot(root)) { _watchFailed = true; continue; }
+                Watch(root);
             }
         }
 
@@ -192,7 +307,8 @@ internal sealed class FileSearchCache : IDisposable
                 watcher = new FileSystemWatcher(root)
                 {
                     IncludeSubdirectories = true,
-                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite
+                    NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite |
+                        NotifyFilters.Attributes | NotifyFilters.Size
                 };
                 watcher.Created += Dirty;
                 watcher.Deleted += Dirty;
@@ -202,7 +318,7 @@ internal sealed class FileSearchCache : IDisposable
                 watcher.EnableRaisingEvents = true;
                 lock (_watchers)
                 {
-                    if (!Token.IsCancellationRequested) { _watchers.Add(watcher); watcher = null; }
+                    if (!_disposed) { _watchers.Add(watcher); watcher = null; }
                 }
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or
@@ -213,34 +329,42 @@ internal sealed class FileSearchCache : IDisposable
 
         private void Dirty(object sender, EventArgs e)
         {
-            if (e is FileSystemEventArgs file && Ignored(file.FullPath) &&
-                (e is not RenamedEventArgs rename || Ignored(rename.OldFullPath))) return;
-            Interlocked.Exchange(ref _dirty, Environment.TickCount64);
+            lock (_paths)
+            {
+                if (e is ErrorEventArgs) _overflow = _watchFailed = true;
+                else if (e is FileSystemEventArgs file)
+                {
+                    if (e is RenamedEventArgs rename) Add(rename.OldFullPath, true);
+                    Add(file.FullPath, file.ChangeType != WatcherChangeTypes.Changed);
+                }
+                if (_overflow || _paths.Count > 0) Interlocked.Exchange(ref _dirty, Environment.TickCount64);
+            }
+        }
+
+        private void Add(string path, bool topology)
+        {
+            if (_overflow || Ignored(path)) return;
+            if (_paths.Count >= 128 || path.Length > 1024) { _overflow = true; _paths.Clear(); return; }
+            _paths[path] = new(path, topology || _paths.GetValueOrDefault(path)?.Topology == true);
         }
 
         private bool Ignored(string path)
         {
-            foreach (string folder in Scope.Excluded)
+            foreach (string folder in scope.Excluded)
                 if (path.Equals(folder, StringComparison.OrdinalIgnoreCase) ||
                     path.Length > folder.Length && path[folder.Length] == '\\' &&
                     path.StartsWith(folder, StringComparison.OrdinalIgnoreCase)) return true;
             return false;
         }
 
-        private void StopWatching()
+        public void Dispose()
         {
             lock (_watchers)
             {
+                _disposed = true;
                 foreach (var watcher in _watchers) watcher.Dispose();
                 _watchers.Clear();
             }
-        }
-
-        public void Dispose()
-        {
-            _stop.Cancel();
-            StopWatching();
-            _stop.Dispose();
         }
     }
 }

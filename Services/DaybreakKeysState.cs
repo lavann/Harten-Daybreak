@@ -2,14 +2,14 @@ using System;
 
 namespace Daybreak;
 
-internal enum DaybreakKeyAction { Start, Next, Previous, Accept, Cancel, Files }
+internal enum DaybreakKeyAction { Start, Next, Previous, Accept, Cancel, Files, Tasks }
 
 [Flags]
 internal enum ShortcutModifiers { None = 0, Windows = 1, Alt = 2, Control = 4, Shift = 8 }
 
 // State for the shell gestures only. Ordinary keys can cancel a gesture,
 // but their values are never retained. All modifiers go through to Windows.
-internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files = false)
+internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files = false, bool tasks = false)
 {
     internal const int LeftWin = 0x5b, RightWin = 0x5c, LeftAlt = 0xa4, RightAlt = 0xa5,
         Alt = 0x12, Shift = 0x10, LeftShift = 0xa0, RightShift = 0xa1, Tab = 9, Escape = 0x1b;
@@ -18,6 +18,8 @@ internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files
     internal const int FileKey = 0x45;
     private bool _masked, _tabHeld, _escHeld, _filesHeld;
     internal bool FilesEnabled => files;
+    internal bool TasksEnabled => tasks;
+    internal bool EscapeHeld => _escHeld;
     internal bool FilesHeld => _filesHeld;
     internal bool Switching { get; private set; }
     internal bool Pending => _candidate != 0;
@@ -78,6 +80,12 @@ internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files
             return new(Consume: true);
         }
         if (!down) return default;
+        if (tasks && key == Escape && !Switching && canStart &&
+            modifiers == (ShortcutModifiers.Control | ShortcutModifiers.Shift))
+        {
+            _escHeld = true;
+            return new(DaybreakKeyAction.Tasks, Consume: true);
+        }
 
         if (altTab && canSwitch && key == Tab &&
             (modifiers & ~ShortcutModifiers.Shift) == ShortcutModifiers.Alt)

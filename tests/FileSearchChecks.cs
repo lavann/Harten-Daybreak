@@ -80,7 +80,86 @@ internal static class FileSearchChecks
             "idle expiry releases the matching index and builds a fresh one on demand");
         cache.Clear();
         expect(!cache.NeedsRefresh, "clearing the inventory drops pending refreshes");
+        await Incremental(root, child, expect);
         expect(!StartIndex.Core(new Profile { PulsePrivate = true }, new PulseSnapshot([], DateTimeOffset.Now, null),
             new StartLibrary()).Any(e => e.Key == "cmd:files"), "private mode omits the file search command");
+    }
+
+    internal static async Task WaitForChange(FileSearchCache cache)
+    {
+        for (int attempt = 0; attempt < 250; attempt++)
+        {
+            if (cache.NeedsRefresh) return;
+            await Task.Delay(25);
+        }
+        throw new TimeoutException("No local file notification received.");
+    }
+
+    private static async Task Incremental(string root, string child, Action<bool,string> expect)
+    {
+        using var cache = new FileSearchCache();
+        var scope = new SearchFolders { Roots = [root], ContentRoots = [root], Excluded = [child] };
+        string copy = Path.Combine(root, "Cedar.txt");
+        string updated = Path.Combine(root, "Spruce.txt");
+        string nested = Path.Combine(root, "Woodland");
+        string item = Path.Combine(nested, "Birch.txt");
+        async Task<FilePage> AfterChange()
+        {
+            await WaitForChange(cache);
+            return await cache.FindAsync(scope, "", 32, false, default);
+        }
+        try
+        {
+            var first = await cache.FindAsync(scope, "", 32, false, default);
+            expect(cache.Stats is { Files: 1, Watchers: 1, Building: false, Incremental: false },
+                "report the completed cold snapshot");
+            File.WriteAllText(copy, "temperate woodland");
+            var add = await AfterChange();
+            expect(add.Count == 2 && cache.Stats.Incremental && cache.Stats.Changes == 1 &&
+                add.GenerationId != first.GenerationId && add.Matches.Hits.Any(hit =>
+                    ReferenceEquals(hit.File, first.Matches.Hits.Single().File)), "new items reuse untouched names");
+            expect((await cache.FindContentsAsync(add, scope, "temperate", 10, default)).Total == 1,
+                "incremental additions reach opted-in content search");
+            File.AppendAllText(copy, " grove");
+            var edit = await AfterChange();
+            expect(cache.Stats.Incremental && edit.Matches.Hits.Single(h => h.File.FullPath == copy).File.Size ==
+                new FileInfo(copy).Length, "refreshed size and identity");
+            File.Move(copy, updated);
+            var rename = await AfterChange();
+            expect(cache.Stats.Incremental && rename.Count == 2 && rename.Matches.Hits.Any(h => h.File.FullPath == updated)
+                && !rename.Matches.Hits.Any(h => h.File.FullPath == copy), "process both sides of file rename");
+            File.Delete(updated);
+            var deleted = await AfterChange();
+            expect(cache.Stats.Incremental && deleted.Count == 1 &&
+                (await cache.FindContentsAsync(deleted, scope, "temperate", 10, default)).Inspected == 1,
+                "delete removes metadata and content candidates");
+            Directory.CreateDirectory(nested);
+            File.WriteAllText(item, "grove");
+            var rebuilt = await AfterChange();
+            expect(!cache.Stats.Incremental && rebuilt.Count == 2 && rebuilt.Matches.Hits.Any(h => h.File.FullPath == item),
+                "directory changes trigger a fresh scope scan");
+            File.AppendAllText(item, " brighter");
+            var nestedEdit = await AfterChange();
+            expect(cache.Stats.Incremental && nestedEdit.Matches.Hits.Single(h => h.File.FullPath == item).File.Size ==
+                new FileInfo(item).Length, "patch a deeply nested file");
+            File.Delete(item);
+            var nestedRemove = await AfterChange();
+            expect(nestedRemove.Count == 1 && cache.Stats.Incremental, "remove a deeply nested file");
+            File.WriteAllText(item, "Birch notes");
+            var nestedAdd = await AfterChange();
+            expect(nestedAdd.Count == 2 && cache.Stats.Incremental, "add a deeply nested file");
+            expect(!FileInventory.TryRefresh(Path.Combine(child, "Design Options.pdf"), scope, out _) &&
+                !FileInventory.TryRefresh(Path.GetDirectoryName(root)!, scope, out _),
+                "a notification cannot add an excluded or out-of-scope item");
+            cache.Clear();
+            expect(cache.Stats is { Files: 0, Watchers: 0, Building: false }, "clear detaches all watchers");
+        }
+        finally
+        {
+            File.Delete(copy);
+            File.Delete(updated);
+            File.Delete(item);
+            if (Directory.Exists(nested)) Directory.Delete(nested);
+        }
     }
 }

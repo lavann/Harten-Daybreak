@@ -72,7 +72,7 @@ internal static class DesktopBackdrop
             panel.Background = picture;
     }
 
-    internal static ContextMenu Menu(FrameworkElement owner, Action personalise, Action gallery)
+    internal static ContextMenu Menu(FrameworkElement owner, Action personalise, Action gallery, Action? showIcons = null)
     {
         var styles = new ResourceDictionary { Source = new Uri("pack://application:,,,/Views/JumpStyles.xaml") };
         var menu = new ContextMenu { Style = (Style)styles["JumpMenu"] };
@@ -82,6 +82,7 @@ internal static class DesktopBackdrop
             item.Click += (_, _) => owner.Dispatcher.InvokeAsync(action);
             menu.Items.Add(item);
         }
+        if (showIcons != null) Add("Show desktop icons", showIcons);
         Add("Personalise desktop…", personalise);
         Add("Widget gallery…", gallery);
         return menu;

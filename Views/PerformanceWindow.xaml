@@ -1,0 +1,108 @@
+<Window x:Class="Daybreak.PerformanceWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:d="clr-namespace:Daybreak" Title="Performance · Harten Daybreak" Icon="/Assets/Daybreak.ico"
+ Width="792" Height="724" MinHeight="350" MinWidth="440" UseLayoutRounding="True"
+ TextOptions.TextFormattingMode="Display" FontFamily="Segoe UI" FontSize="14" WindowStartupLocation="CenterScreen"
+ Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}">
+ <Window.Resources>
+  <Style x:Key="Card" TargetType="Border">
+   <Setter Property="CornerRadius" Value="12"/><Setter Property="Background" Value="{DynamicResource DbCard}"/>
+   <Setter Property="BorderBrush" Value="{DynamicResource DbLine}"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Padding" Value="16,12"/><Setter Property="Margin" Value="0,0,0,12"/>
+  </Style>
+  <Style x:Key="Heading" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Label" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="13"/><Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style x:Key="Value" TargetType="TextBlock">
+   <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="23"/>
+   <Setter Property="Text" Value="—"/><Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+   <Setter Property="Margin" Value="0,3,0,1"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Background="{DynamicResource DbSurface}">
+  <DockPanel DockPanel.Dock="Top" Margin="21,17,21,16">
+   <Button DockPanel.Dock="Right" Style="{StaticResource Pill}" Name="Pause" Content="Pause" Click="PauseClick"/>
+   <TextBlock DockPanel.Dock="Left" FontSize="25" FontWeight="SemiBold" Text="Performance" VerticalAlignment="Center"/>
+   <TextBlock Name="Live" Style="{StaticResource Label}" Foreground="{DynamicResource DbPositive}" Margin="15,0,10,0" Text="Collecting…"/>
+  </DockPanel>
+  <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource DbLine}" BorderThickness="0,1,0,0" Background="{DynamicResource DbCard}" Padding="20,13">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" Name="Controls" Content="Control Centre" Style="{StaticResource Pill}" Margin="9,0,0,0"/>
+    <Button DockPanel.Dock="Right" Name="Tasks" Content="Task Manager" Foreground="{DynamicResource DbAccentInk}" Background="{DynamicResource DbAccent}" Style="{StaticResource Pill}"/>
+    <TextBlock Name="Stamp" Text="Waiting for readings" Style="{StaticResource Label}" Margin="0,0,10,0"/>
+   </DockPanel>
+  </Border>
+  <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+   <StackPanel Margin="20,0,20,3">
+    <Border Style="{StaticResource Card}">
+     <StackPanel>
+      <DockPanel>
+       <TextBlock Name="Span" DockPanel.Dock="Right" Text="Last 60 s" Style="{StaticResource Label}"/>
+       <TextBlock Style="{StaticResource Heading}" Text="Daybreak"/>
+      </DockPanel>
+      <UniformGrid Name="Figures" Columns="4" Margin="0,12,0,9">
+       <StackPanel ToolTip="Share of total processor time across all cores">
+        <TextBlock Text="CPU" Style="{StaticResource Label}"/>
+        <TextBlock Name="Cpu" Foreground="{DynamicResource DbAccent}" Style="{StaticResource Value}"/>
+       </StackPanel>
+       <StackPanel ToolTip="Working sets in MiB. Shared pages may appear twice.">
+        <TextBlock Text="RAM in use" Style="{StaticResource Label}"/>
+        <TextBlock Name="Memory" Foreground="{DynamicResource DbPositive}" Style="{StaticResource Value}"/>
+       </StackPanel>
+       <StackPanel ToolTip="Private committed memory, including pages outside RAM">
+        <TextBlock Text="Private bytes" Style="{StaticResource Label}"/>
+        <TextBlock Name="PrivateBytes" Style="{StaticResource Value}"/>
+       </StackPanel>
+       <StackPanel>
+        <TextBlock Text="Open handles" Style="{StaticResource Label}"/>
+        <TextBlock Name="Handles" Style="{StaticResource Value}"/>
+       </StackPanel>
+      </UniformGrid>
+      <UniformGrid Columns="2">
+       <StackPanel Margin="0,0,10,0">
+        <d:UsageGraph x:Name="AppCpu" Height="70" Foreground="{DynamicResource DbAccent}"/>
+        <TextBlock Name="CpuMean" Text="CPU · waiting for baseline" Style="{StaticResource Label}" Margin="0,4,0,0"/>
+       </StackPanel>
+       <StackPanel Margin="10,0,0,0">
+        <d:UsageGraph x:Name="AppRam" Height="70" Foreground="{DynamicResource DbPositive}"/>
+        <TextBlock Name="RamPeak" Text="RAM · waiting for baseline" Style="{StaticResource Label}" Margin="0,4,0,0"/>
+       </StackPanel>
+      </UniformGrid>
+      <Border BorderBrush="{DynamicResource DbLine}" BorderThickness="0,1,0,0" Margin="0,11,0,0" Padding="0,9,0,0">
+       <StackPanel>
+        <TextBlock Name="Parts" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+        <TextBlock Name="Heap" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+       </StackPanel>
+      </Border>
+     </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Card}">
+     <StackPanel>
+      <TextBlock Style="{StaticResource Heading}" Text="Whole PC" Margin="0,0,0,6"/>
+      <UniformGrid Columns="2">
+       <StackPanel Margin="0,0,10,0">
+        <TextBlock Name="PcCpu" FontWeight="SemiBold" Text="CPU   —"/>
+        <d:UsageGraph x:Name="SystemCpu" Height="59" Margin="0,6,0,0" Foreground="{DynamicResource DbAccent}"/>
+       </StackPanel>
+       <StackPanel Margin="10,0,0,0">
+        <TextBlock Name="PcRam" FontWeight="SemiBold" Text="Memory   —"/>
+        <d:UsageGraph x:Name="SystemMemory" Height="59" Margin="0,6,0,0" Foreground="{DynamicResource DbPositive}"/>
+       </StackPanel>
+      </UniformGrid>
+     </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Card}">
+     <StackPanel>
+      <TextBlock Text="Search index" Style="{StaticResource Heading}"/>
+      <TextBlock Style="{StaticResource Label}" Name="Index" Margin="0,7,0,0" TextWrapping="Wrap"/>
+     </StackPanel>
+    </Border>
+   </StackPanel>
+  </ScrollViewer>
+ </DockPanel>
+</Window>

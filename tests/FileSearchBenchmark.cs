@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace Daybreak;
 
@@ -39,5 +41,37 @@ internal static class FileSearchBenchmark
         }
         GC.KeepAlive(files);
         GC.KeepAlive(index);
+        RefreshBenchmark().GetAwaiter().GetResult();
+    }
+
+    private static async Task RefreshBenchmark()
+    {
+        string root = Directory.CreateTempSubdirectory("DaybreakIndex-").FullName;
+        var scope = new SearchFolders { Roots = [root] };
+        string[] files = Enumerable.Range(0, 2500).Select(i => Path.Combine(root, $"Studio draft {i:0000}.txt")).ToArray();
+        try
+        {
+            foreach (var path in files) File.WriteAllText(path,"Sample");
+            using var cache = new FileSearchCache();
+            var cold = new double[5];
+            var patch = new double[5];
+            for (int i = 0; i < cold.Length; i++)
+            {
+                var baseline = await cache.FindAsync(scope, "draft", 10, true, default);
+                cold[i] = cache.Stats.Milliseconds;
+                File.AppendAllText(files[i], " edited");
+                await FileSearchChecks.WaitForChange(cache);
+                var changed = await cache.FindAsync(scope, "draft", 10, false, default);
+                if (!cache.Stats.Incremental || baseline.Count != files.Length || changed.Count != files.Length ||
+                    changed.Matches.Total != baseline.Matches.Total) throw new InvalidOperationException("Bad refresh.");
+                patch[i] = cache.Stats.Milliseconds;
+            }
+            Console.WriteLine($"{files.Length:N0} local files · fresh index {cold.Order().ElementAt(2):F2} ms · one edit {patch.Order().ElementAt(2):F2} ms · median of five builds excluding debounce and matching");
+        }
+        finally
+        {
+            foreach (var path in files) File.Delete(path);
+            Directory.Delete(root);
+        }
     }
 }

@@ -25,6 +25,7 @@ internal sealed partial class DesktopIcons : Grid, IDisposable
     private readonly Action<string, string?> _openFiles;
     private readonly Action _personalise;
     private readonly Action? _gallery;
+    internal Action? HideIcons { get; init; }
     // Changing a wallpaper or hiding icons can recreate the surface.
     // Keep temporary shell positions only for the lifetime of that window.
     private static readonly ConditionalWeakTable<Window, Dictionary<(string, string), DesktopIconsLayout>> ShellLayouts = new();

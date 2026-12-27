@@ -1,0 +1,66 @@
+<Window x:Class="Daybreak.FolderSearchWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Width="704" Height="564" MinWidth="340" MinHeight="300" Title="Find in subfolders · Daybreak Files"
+ Icon="/Assets/Daybreak.ico" WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
+ Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}" UseLayoutRounding="True"
+ FontFamily="Segoe UI" FontSize="14" PreviewKeyDown="Keys">
+ <DockPanel Background="{DynamicResource DbSurface}">
+  <StackPanel DockPanel.Dock="Top" Margin="20,16,20,12">
+   <TextBlock Text="Find in subfolders" FontSize="23" FontWeight="SemiBold"/>
+   <TextBlock Name="Location" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbMuted}" Margin="0,3,0,12"/>
+   <Border Background="{DynamicResource DbCard}" CornerRadius="9" BorderBrush="{DynamicResource DbAccent}" BorderThickness="1">
+    <DockPanel Margin="10,5">
+     <TextBlock Text="&#xE721;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource DbAccent}"/>
+     <Button Style="{StaticResource Flat}" Name="RefreshButton" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+             Content="&#xE72C;" DockPanel.Dock="Right" Padding="7" Click="Rebuild" ToolTip="Refresh (F5)" AutomationProperties.Name="Refresh (F5)"/>
+     <Grid>
+      <TextBlock Name="Hint" Foreground="{DynamicResource DbMuted}" TextTrimming="CharacterEllipsis"
+                 Text="Search file names and paths · try ext:pdf" IsHitTestVisible="False" VerticalAlignment="Center"/>
+      <TextBox Name="Query" MaxLength="160" TextChanged="Typed" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource DbInk}"
+               CaretBrush="{DynamicResource DbInk}" VerticalContentAlignment="Center" AutomationProperties.Name="Search names and paths"/>
+     </Grid>
+    </DockPanel>
+   </Border>
+   <TextBlock Name="Status" Foreground="{DynamicResource DbMuted}" FontSize="13" TextWrapping="Wrap" Margin="0,9,0,0" AutomationProperties.LiveSetting="Polite"/>
+  </StackPanel>
+  <Border DockPanel.Dock="Bottom" Padding="16,12" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="0,1,0,0">
+   <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+    <Button Style="{StaticResource Pill}" Content="Close" Click="Done" Margin="0,0,8,0"/>
+    <Button Style="{StaticResource Pill}" Content="Show in folder" Name="ShowFile" Click="SelectFile" IsEnabled="False"
+            Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" ToolTip="Show in folder (Enter)"/>
+   </StackPanel>
+  </Border>
+  <Grid>
+   <ListBox Name="Results" SelectionChanged="Selected" Margin="11,0,11,8" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+            Background="Transparent" BorderThickness="0" Foreground="{DynamicResource DbInk}" AutomationProperties.Name="Files in this folder and subfolders">
+    <ListBox.ItemContainerStyle>
+     <Style TargetType="ListBoxItem">
+      <Setter Property="AutomationProperties.Name" Value="{Binding File.FullPath}"/>
+      <EventSetter Event="MouseDoubleClick" Handler="Choose"/>
+      <Setter Property="Template"><Setter.Value>
+       <ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="Row" CornerRadius="8" Background="Transparent" Padding="10,8" BorderThickness="1" Margin="0,1">
+         <ContentPresenter/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+         <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+      </Setter.Value></Setter>
+     </Style>
+    </ListBox.ItemContainerStyle>
+    <ListBox.ItemTemplate><DataTemplate>
+     <StackPanel ToolTip="{Binding File.FullPath}">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="{Binding Reason}" Foreground="{DynamicResource DbAccent}" FontSize="12" Margin="10,0,0,0"/>
+       <TextBlock Text="{Binding File.Name}" Foreground="{DynamicResource DbInk}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+      </DockPanel>
+      <TextBlock Text="{Binding File.FullPath}" Foreground="{DynamicResource DbMuted}" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+     </StackPanel>
+    </DataTemplate></ListBox.ItemTemplate>
+   </ListBox>
+  </Grid>
+ </DockPanel>
+</Window>

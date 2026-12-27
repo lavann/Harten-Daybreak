@@ -89,7 +89,9 @@ internal static class ShellTrial
                 log.Add("RECYCLE verified · delete, undo, redo and restore through the Windows Recycle Bin");
                 log.Add("SHARE loopback · " + await FileShareExercise.Run());
                 await CommandBar.ExerciseTaskbar();
-                log.Add("DESKTOP controls · Win+E Files, Windows key, chord pass-through, Alt+Tab, reverse, cancel, external app activation, previews and jump lists verified");
+                DesktopHost.ExerciseOrder();
+                log.Add("DESKTOP layers · mouse activation and weekday ordering verified");
+                log.Add("DESKTOP controls · Win+E Files, Ctrl+Shift+Esc, Windows key, chord pass-through, Alt+Tab, reverse, cancel, external app activation, previews and jump lists verified");
                 log.Add("ONLY taskbar · pin and unpin, hidden Explorer bar, tray registration, update, click, menu, removal and heartbeat recovery verified");
                 log.Add("CODEX sidebar · selected conversation, privacy, bottom keyboard and full sidebar fallback verified");
                 log.Add("ARRANGE Command Centre · real test window snapped, moved between two regions on one monitor, minimised, restored, maximised and returned");
@@ -219,6 +221,7 @@ internal static class ShellTrial
                 log.Add("ARRANGE shell · Notepad and Scratchpad snapped side by side, bounds verified, both placements undone");
                 log.Add("FILES return · Start, split view, navigation, preview, copy, minimise, restore, close and fixture cleanup verified");
                 log.Add("PERSONALISE shell · icon layout, context menu, reset, wallpaper and taskbar styles verified");
+                log.Add("PERFORMANCE shell · live sample, pause, read-only processes, mixer and displays verified");
                 log.Add("TRAY return · taskbar above maximised Notepad, system tray, unread count, banner, quiet mode, dismiss and clear verified");
             }
             log.Add($"PASS {scenario} · shell tools exercised, original Explorer desktop and window verified");

@@ -76,7 +76,11 @@ internal sealed partial class ShellHome
         TimeCard.Visibility = p.Hidden.Contains("Clock") ? Visibility.Hidden : Visibility.Visible;
         MetricsButton.Visibility = p.Hidden.Contains("MeterTile") ? Visibility.Hidden : Visibility.Visible;
         _surface = new DesktopSurface(true,folder,DesktopPreferences.Primary,true,p.Icons,
-            WidgetBoard.HasWidgets(true),OpenDesktopItem,OpenPersonalise,OpenShellGallery);
+            WidgetBoard.HasWidgets(true),OpenDesktopItem,OpenPersonalise,OpenShellGallery, () =>
+            {
+                DesktopPreferences.Shell = DesktopPreferences.Shell with { Icons = !DesktopPreferences.Shell.Icons };
+                RefreshShellDesktop(folder);
+            });
         Grid.SetRowSpan(_surface,4);
         Desktop.Children.Insert(0,_surface);
         _surface.SizeChanged += (_,_) => AvoidShellWidgets();
@@ -121,7 +125,7 @@ internal sealed partial class ShellHome
             case "daybreak-files": OpenTool("files"); break;
             case "personalise": OpenPersonalise(); break;
             case "gallery": OpenShellGallery(); break;
-            case "note" or "calc" or "monitor": OpenTool(action); break;
+            case "note" or "calc" or "monitor" or "controls": OpenTool(action); break;
         }
     }
 

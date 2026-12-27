@@ -43,6 +43,7 @@ internal partial class Settings : Window
         RunningApps.IsChecked = state.ShowRunningApps;
         WindowsKey.IsChecked = state.WindowsKeyStart;
         WinFiles.IsChecked = state.WindowsKeyFiles;
+        TaskOverride.IsChecked = state.TaskManagerOverride;
         AltTab.IsChecked = state.AltTabSwitcher;
         Previews.IsChecked = state.TaskbarPreviews;
         JumpLists.IsChecked = state.TaskbarJumpLists;
@@ -234,6 +235,7 @@ internal partial class Settings : Window
             ShowRunningApps = RunningApps.IsChecked == true, WindowShortcut = WindowKey.IsChecked == true,
             ShowTaskbar = WindowsMode.IsChecked != true, DaybreakOnly = daybreakOnly,
             WindowsKeyFiles = WinFiles.IsChecked == true,
+            TaskManagerOverride = TaskOverride.IsChecked == true,
             WindowsKeyStart = WindowsKey.IsChecked == true, AltTabSwitcher = AltTab.IsChecked == true,
             TaskbarPreviews = Previews.IsChecked == true, TaskbarJumpLists = JumpLists.IsChecked == true,
             QuietNotifications = QuietAlerts.IsChecked == true,

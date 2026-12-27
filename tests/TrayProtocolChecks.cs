@@ -30,6 +30,58 @@ internal static class TrayProtocolChecks
         expect(TrayPacket.CallbackArgs(0, 91, 0x205, -200, 40) == (91, 0x205) &&
             TrayPacket.CallbackArgs(4, 91, 0x7b, -200, 40) == (0x28ff38, 0x5b007b),
             "legacy and version 4 menu callbacks use the correct identity and signed monitor coordinates");
+        expect(TrayPacket.CallbackArgs(4, 91, 0x401, 64, -20) ==
+            (unchecked((int)0xffec0040), 0x5b0401), "version 4 keyboard selection on a display above the main screen");
+
+        Put(4, 0); Put(20, 7); Put(8, 152);
+        string label = new string('x', 64);
+        Encoding.Unicode.GetBytes(label + "ignore").CopyTo(bytes, 32);
+        expect(TrayPacket.TryRead(bytes.AsSpan(0, 160), out var v1) &&
+            v1.Tip == label && v1.Hidden == null && v1.Guid == Guid.Empty && v1.Version == 0,
+            "older short Unicode icons only read the short tooltip");
+        Put(20, 8);
+        expect(!TrayPacket.TryRead(bytes.AsSpan(0,160), out _), "short layout cannot supply an icon state");
+        Put(4, 4); Put(20, 0);
+        expect(!TrayPacket.TryRead(bytes.AsSpan(0,160), out _), "short layout cannot set a version");
+        Put(8, 936); Put(20, 8);
+        expect(TrayPacket.TryRead(bytes.AsSpan(0,944), out var v2) && v2.Version == 4 && v2.Hidden == true,
+            "second Unicode layout carries state and version");
+        Put(20, 32);
+        expect(!TrayPacket.TryRead(bytes.AsSpan(0,944), out _), "reject missing GUID payload");
+        Put(8, 952);
+        expect(TrayPacket.TryRead(bytes.AsSpan(0,960), out var v3) && v3.Guid == guid,
+            "third Unicode layout supports GUID identities");
+        bool truncated = false;
+        Put(8, 956);
+        for (int i = 0; i < bytes.Length; i++)
+            truncated |= TrayPacket.TryRead(bytes.AsSpan(0,i), out _);
+        expect(!truncated, "truncating modern packets never selects a shorter layout");
+        Put(12, 0); Put(4, 1);
+        expect(TrayPacket.TryRead(bytes, out var update) && update.Guid == guid && update.Owner == 0,
+            "an existing GUID may be updated without a window");
+        Put(4, 0);
+        expect(!TrayPacket.TryRead(bytes, out _), "a new registration always requires a window");
+        Put(12, 45); Put(8, uint.MaxValue);
+        expect(!TrayPacket.TryRead(bytes, out _), "reject implausible declared sizes");
+
+        var handoff = new TrayHandoff();
+        handoff.Begin(80);
+        expect(handoff.Due(100) && !handoff.Due(100) && !handoff.Due(349) && handoff.Due(350),
+            "duplicate timer messages do not speed up shell handover");
+        expect(handoff.Due(5000) && !handoff.Due(5999) && handoff.Due(6000),
+            "steady tray enumeration runs at most once per second");
+        expect(handoff.Retry(6000) && handoff.Due(6250) && handoff.Retry(6250) &&
+            handoff.Retry(7999) && !handoff.Retry(8000), "unresolved Explorer contention ends after two seconds");
+        handoff.Begin(9000);
+        handoff.Request(9000);
+        handoff.Request(9001);
+        expect(handoff.Stable(9200) && !handoff.Stable(9201), "coalesce requests until the tray is stable");
+        handoff.Request(9550);
+        expect(!handoff.Stable(10000) && !handoff.Stable(20100), "do not replay rate limited refreshes");
+        handoff.Request(21000);
+        expect(handoff.Stable(21500) && handoff.Retry(21550), "a later refresh can run after settling");
+        handoff.Begin(60000);
+        expect(handoff.Due(60000) && handoff.Due(60250), "resume rechecks the tray promptly");
 
         var settings = new Profile { CommandCentre = true, ShowTaskbar = true };
         var only = settings with { DaybreakOnly = true, AutoHideWindowsTaskbar = true };

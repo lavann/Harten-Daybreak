@@ -48,6 +48,7 @@ try
     ControlSystemChecks.Run(Expect);
     DaybreakNotificationsChecks.Run(Expect);
     ControlDevicesChecks.Run(Expect);
+    PerformanceChecks.Run(Expect);
     ShellCalculatorChecks.Run(Expect);
     ShellRecoveryChecks.Run(Expect);
     TrialAppChecks.Run(Expect);

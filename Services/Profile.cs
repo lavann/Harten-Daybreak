@@ -55,6 +55,7 @@ internal sealed record Profile
     public bool DaybreakOnly { get; init; }
     public bool WindowsKeyStart { get; init; }
     public bool WindowsKeyFiles { get; init; }
+    public bool TaskManagerOverride { get; init; }
     public bool AltTabSwitcher { get; init; }
     public bool TaskbarPreviews { get; init; } = true;
     public bool TaskbarJumpLists { get; init; } = true;
