@@ -39,15 +39,18 @@ public partial class App : Application
         if (_terminating || (folder != null && _profile.PulsePrivate)) return;
         if (_files == null)
         {
-            var window = new FilesWindow(false, folder) { InitialSelection = selected, PrivateSearch = _profile.PulsePrivate };
-            window.OperationFinished += (key, text) => _notices.Post(key, "Daybreak Files", text, "daybreak-files");
-            _files = window;
-            window.Closed += (_, _) => _files = null;
-            window.Show();
+            OpenFilesWindow(new FilesWindow(false, folder) { InitialSelection = selected, PrivateSearch = _profile.PulsePrivate });
         }
         else if (folder != null) _files.Reveal(folder, selected);
         if (_files?.WindowState == WindowState.Minimized) _files.WindowState = WindowState.Normal;
         _files?.Activate();
+    }
+    private void OpenFilesWindow(FilesWindow window)
+    {
+        window.OperationFinished += (key, text) => _notices.Post(key, "Daybreak Files", text, "daybreak-files");
+        _files = window;
+        window.Closed += (_, _) => { if (_files==window) _files=null; };
+        window.Show();
     }
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);
     private DateTimeOffset _nextPulse = DateTimeOffset.MinValue;
@@ -125,7 +128,8 @@ public partial class App : Application
         _instance = new Mutex(false, @"Local\Harten.Daybreak.448a3004", out var created);
         if (!created)
         {
-            MessageBox.Show("Daybreak is running. Double-click the sunrise icon in the system tray to open it.", "Harten Daybreak");
+            if (e.Args is not [SessionStartup.Argument])
+                MessageBox.Show("Daybreak is running. Double-click the sunrise icon in the system tray to open it.", "Harten Daybreak");
             Shutdown();
             return;
         }
@@ -167,7 +171,9 @@ public partial class App : Application
         };
         MainWindow = _preview;
         CreateTray();
+        bool recovered = TaskbarGuard.RecoveryPending;
         RecoverTaskbar();
+        bool signingIn = e.Args is [SessionStartup.Argument];
         bool desktopStart = e.Args is ["--desktop"] || (_profile.CommandCentre && e.Args is not ["--preview"]);
         if (desktopStart) _preview.ShowActivated = false;
         _preview.Show();
@@ -176,6 +182,7 @@ public partial class App : Application
         _pulse.Tick += Pulse;
         _pulse.Start();
         Pulse(null, EventArgs.Empty);
+        StartSessions(signingIn,recovered);
     }
 
     private void CreateBoard()
@@ -284,6 +291,7 @@ public partial class App : Application
         Add("Search files", "files");
         Add("Daybreak Files", "daybreak-files");
         Add("Save current workspace…", "save-workspace");
+        Add("Sessions", "sessions");
         Add("Open preview", "preview");
         Add("Show desktop widgets", "desktop");
         AddProfileMenu(menu);
@@ -317,6 +325,8 @@ public partial class App : Application
             return;
         }
         if (_dialogOpen || _move != null || _resize != null || _start?.Busy == true || _projects?.Editing == true) return;
+        if ((_restoring || _sessionWindow?.Working==true) && key is "settings" or "classic" or
+            "desktop" or "preview" or "switch-work" or "open-workspaces" or "save-workspace") return;
         if (key is not ("search" or "switch-work")) _start?.Close();
         _bar?.ClosePanel();
         _dialogOpen = true;
@@ -333,6 +343,9 @@ public partial class App : Application
                     }
                     if (_shellPreview?.WindowState == WindowState.Minimized) _shellPreview.WindowState = WindowState.Normal;
                     _shellPreview?.Activate();
+                    break;
+                case "sessions": case "session-signin":
+                    ShowSessions(key=="session-signin");
                     break;
                 case "activity": case "automation":
                     ShowActivity(key == "automation");
@@ -545,6 +558,7 @@ public partial class App : Application
             return false;
         }
         bool resetAgents = next.PulsePrivate != _profile.PulsePrivate || !next.PulseThreads.SequenceEqual(_profile.PulseThreads);
+        if (next.PrivateWindows!=_profile.PrivateWindows || next.ThemeName!=_profile.ThemeName || next.CommandCentre!=_profile.CommandCentre) _sessionWindow?.Close();
         bool repaint = next.ThemeName != _profile.ThemeName;
         bool changeMode = next.DaybreakOnly != _profile.DaybreakOnly;
         bool changeKeys = next.TaskManagerOverride != _profile.TaskManagerOverride ||
@@ -624,6 +638,7 @@ public partial class App : Application
             host.Show();
         }
         SyncCustomKeys();
+        SyncWorkspaceLibrary();
         RefreshSurfaces();
     }
 
@@ -644,6 +659,7 @@ public partial class App : Application
         if (Desktop)
         {
             ReleaseDesktop();
+            ApplySessionLibrary(null);
             foreach (var part in _board.Groups) _board.Children.Add(part);
             _board.ShowProfile(_profile, false);
         }
@@ -670,6 +686,7 @@ public partial class App : Application
     private async void Pulse(object? sender, EventArgs e)
     {
         if (_start == null) _fileSearch.TrimIdle(Environment.TickCount64);
+        CheckSession();
         _board.Tick(DateTime.Now);
         if (!_terminating && !_dialogOpen && _start?.Busy != true) CheckWindowsTaskbar();
         if (Desktop && !_dialogOpen && _start?.Busy != true && _resize == null && _move == null &&
@@ -749,6 +766,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _terminating = true;
+        _sessionLife.Cancel();
         ReleaseCustomKeys();
         _fileSearch.Dispose();
         DisposeClassicTray();

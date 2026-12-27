@@ -162,14 +162,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
             if (history < 0) _history.Previous();
             else if (history > 0) _history.Next();
             else _history.Visit(listing.Path);
-            _listing = listing;
-            Query.Text = term;
-            LocationText.Text = Caption;
-            UpdateAncestor();
-            Location.ToolTip = listing.Path + "\nEdit address · Ctrl+L";
-            AutomationProperties.SetName(Location, "Current folder " + listing.Path);
-            Prompt.Text = "Search " + Caption;
-            Show(result, select);
+            Present(listing, result, term, select);
             _host.NavigationNotice(this, select != null && Selected == null && !refresh
                 ? "The item is no longer listed in this folder." : null);
         }
@@ -196,6 +189,18 @@ internal sealed partial class FilePane : UserControl, IDisposable
                 _host.Changed(this);
             }
         }
+    }
+
+    private void Present(FolderListing listing, FileItem[] result, string term, string? select)
+    {
+        _listing = listing;
+        Query.Text = term;
+        LocationText.Text = Caption;
+        UpdateAncestor();
+        Location.ToolTip = listing.Path + "\nEdit address · Ctrl+L";
+        AutomationProperties.SetName(Location, "Current folder " + listing.Path);
+        Prompt.Text = "Search " + Caption;
+        Show(result, select);
     }
 
     private void NavigationFailed(string path, bool refresh, string detail)
@@ -281,14 +286,19 @@ internal sealed partial class FilePane : UserControl, IDisposable
     {
         if (_load != null) return;
         string key = (string)((Button)sender).Tag;
-        _descending = key == _order ? !_descending : key == "Modified";
+        SetSort(key, key == _order ? !_descending : key == "Modified");
+        _ = Filter(false);
+    }
+
+    private void SetSort(string key, bool descending)
+    {
+        _descending = descending;
         _order = key;
         foreach (var button in new[] { NameHeader, DateHeader, TypeHeader, SizeHeader })
         {
             string name = (string)button.Tag;
             button.Content = name == key ? name + (_descending ? "  ↓" : "  ↑") : name;
         }
-        _ = Filter(false);
     }
 
     internal void Search() { Query.Focus(); Query.SelectAll(); }

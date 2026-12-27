@@ -4,6 +4,18 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.11.0 - 2026-12-27
+
+### Added
+
+- **Sessions** saves named collections of app windows, display layouts and local Daybreak Files tabs. Review individual apps and tabs before restoring. Existing matching windows are reused and unrelated windows stay open.
+- **Sessions → Sign-in** offers manual recovery, a checklist at Windows sign-in or automatic restore. Sign-in is off by default. Enabling it registers this executable for the current user and saves local checkpoints. **Manual only** removes its startup entry.
+- **Daybreak Files** remembers split panes, the active tab and pane, sorting and thumbnail mode. Network locations, document contents and pending operations are excluded.
+- Link a named session to a workspace for its Files tabs, with optional separate taskbar pins and gallery widgets. Daybreak keeps recent layouts from other virtual desktops and can flag an observed app exit with an error code.
+- In the **independent shell** and preview, save tools, Files tabs and optional appearance separately. Only the supervised VM can reopen its approved native apps. The independent shell never starts at sign-in.
+
+[Sessions guide](https://github.com/lavann/Harten-Daybreak/blob/v2.11.0/README.md#sessions) · [Files](https://github.com/lavann/Harten-Daybreak/blob/v2.11.0/README.md#daybreak-files) · [Source](https://github.com/lavann/Harten-Daybreak/tree/v2.11.0)
+
 ## 2.10.0 - 2026-12-27
 
 ### Added

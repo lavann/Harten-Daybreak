@@ -20,9 +20,9 @@ namespace Daybreak;
 // No extra polling or title capture. Only a click can launch a program.
 internal sealed partial class TaskbarPinController(
     string folder, Action refresh, Func<string, bool> switchExisting,
-    Func<LiveWindow, Task<TaskbarPin?>>? capture = null)
+    Func<LiveWindow, Task<TaskbarPin?>>? capture = null, TaskbarPins? pins = null)
 {
-    internal TaskbarPins Store { get; } = new(folder);
+    internal TaskbarPins Store { get; } = pins ?? new(folder);
     private readonly Dictionary<string, ImageSource> _icons = new();
     private readonly HashSet<string> _busy = [];
 
@@ -229,6 +229,17 @@ internal sealed partial class TaskbarPinController(
 internal sealed partial class CommandBar
 {
     private TaskbarPinController? _pins;
+    private TaskbarPins? _workspacePins;
+    internal void UseWorkspacePins(TaskbarPins? pins)
+    {
+        if (_closing || ReferenceEquals(_workspacePins, pins)) return;
+        _pins?.CloseJumpList();
+        _switcher?.Close();
+        _workspacePins = pins;
+        _pins = null;
+        PresentRunningApps();
+    }
+
     private TaskbarPinController? ActivePins => !_profile.ShowTaskbar || !_profile.ShowRunningApps ? null :
         _pins ??= new TaskbarPinController(Profile.Folder, PresentRunningApps, key =>
         {
@@ -238,7 +249,7 @@ internal sealed partial class CommandBar
             if (group == null) return false;
             ChooseApp(group);
             return true;
-        })
+        }, pins: _workspacePins)
         {
             Jumps = new(() => !_closing && _profile.TaskbarJumpLists && _profile.ShowRunningApps &&
                               HasTaskbar && !_unavailable && IsEnabled && !_activating,

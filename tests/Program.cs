@@ -68,6 +68,10 @@ try
     VsCodeChecks.Run(folder, Expect);
     ActivityRulesChecks.Run(folder, Expect);
     ActivityTimelineChecks.Run(Expect);
+    FilesSessionChecks.Run(folder, Expect);
+    ShellSessionChecks.Run(Expect);
+    AppSessionChecks.Run(folder, Expect);
+    SessionBookChecks.Run(folder, Expect);
     AttentionSourceChecks.Run(folder, Expect);
     AttentionChecks.Run(folder, Expect);
     AnsweredQuestionChecks.Run(folder, Expect);

@@ -14,6 +14,9 @@ workspaces.json
 attention.json
 questions.json
 activity-rules.json
+sessions.json
+shell-sessions.json
+workspace-*/
 *.vsix
 node_modules/
 reply-status.json

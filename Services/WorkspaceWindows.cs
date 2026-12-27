@@ -32,6 +32,22 @@ internal static partial class WorkspaceWindows
 
     internal static nint Foreground => GetForegroundWindow();
 
+    // Only identify the desktop of a window which is actually visible here.
+    // Windows owns desktop creation and switching. No shell-private interfaces.
+    internal static Guid CurrentDesktop(nint hwnd)
+    {
+        if (hwnd==0) return Guid.Empty;
+        var desktops=DesktopManager();
+        if (desktops==null) return Guid.Empty;
+        try
+        {
+            return desktops.IsWindowOnCurrentVirtualDesktop(hwnd,out int here)==0 && here!=0 &&
+                desktops.GetWindowDesktopId(hwnd,out Guid desktop)==0 ? desktop : Guid.Empty;
+        }
+        catch(COMException) { return Guid.Empty; }
+        finally { Marshal.ReleaseComObject(desktops); }
+    }
+
     internal static IReadOnlyList<LiveWindow> Capture() => Capture(readTitle: true, switching: false);
 
     internal static IReadOnlyList<LiveWindow> CaptureForSwitching(bool privacy) =>
@@ -398,6 +414,7 @@ internal static partial class WorkspaceWindows
     private interface IVirtualDesktopManager
     {
         [PreserveSig] int IsWindowOnCurrentVirtualDesktop(nint hwnd, out int current);
+        [PreserveSig] int GetWindowDesktopId(nint hwnd, out Guid desktop);
     }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

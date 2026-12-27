@@ -125,7 +125,7 @@ internal sealed partial class ShellHome
             case "daybreak-files": OpenTool("files"); break;
             case "personalise": OpenPersonalise(); break;
             case "gallery": OpenShellGallery(); break;
-            case "note" or "calc" or "monitor" or "controls" or "activity": OpenTool(action); break;
+            case "note" or "calc" or "monitor" or "controls" or "activity" or "sessions": OpenTool(action); break;
         }
     }
 

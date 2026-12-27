@@ -92,6 +92,7 @@ public partial class App
             if (_bar != null) _notices.Post("workspace", "Workspace restore", "Restore finished. Check your windows and work profile.", "switch-work");
             else _tray?.ShowBalloonTip(4000, "Daybreak Workspaces", message, Forms.ToolTipIcon.Info);
         };
+        window.RestoreSessionTabs = RestoreWorkspaceTabs;
         _start = window;
         window.Closed += (_, _) =>
         {

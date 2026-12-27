@@ -10,14 +10,20 @@ namespace Daybreak;
 // Leave the canvas background null so the desktop and its icons stay clickable.
 internal sealed class WidgetBoard : Canvas, IDisposable
 {
-    private sealed class Session(string? folder)
+    private sealed class Session(WidgetCatalogue catalogue)
     {
-        internal readonly WidgetCatalogue Catalogue = new(folder);
+        internal readonly WidgetCatalogue Catalogue = catalogue;
         internal readonly FocusCycle Focus = new();
     }
 
-    private static Session? _desktop, _shell;
-    private static Session For(bool shell) => shell ? _shell ??= new(null) : _desktop ??= new(Profile.Folder);
+    private static Session? _desktop, _shell, _workspace;
+    private static Session For(bool shell) => shell ? _shell ??= new(new WidgetCatalogue(null)) :
+        _workspace ?? (_desktop ??= new(new WidgetCatalogue(Profile.Folder)));
+    internal static void UseWorkspace(WidgetCatalogue? gallery)
+    {
+        if (ReferenceEquals(_workspace?.Catalogue, gallery)) return;
+        _workspace = gallery == null ? null : new(gallery);
+    }
     internal static bool HasWidgets(bool shell) => For(shell).Catalogue.Slots.Any(slot => slot.Visible);
     internal static void ResetShell() => _shell = null;
 

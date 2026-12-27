@@ -52,9 +52,11 @@ internal sealed class TaskbarPins
     internal TaskbarPins(string folder)
     {
         _file = Path.Combine(folder, FileName);
-        if (!File.Exists(_file)) return;
         try
         {
+            if (!Directory.Exists(folder)) return;
+            if (!WorkspaceTarget.AvailableFolder(folder)) throw new InvalidDataException();
+            if (!File.Exists(_file)) return;
             var file = new FileInfo(_file);
             if (file.Length > MaxBytes || (file.Attributes & FileAttributes.ReparsePoint) != 0)
                 throw new InvalidDataException();
@@ -71,6 +73,19 @@ internal sealed class TaskbarPins
         }
     }
 
+    internal static TaskbarPins ForWorkspace(string defaults, string folder)
+    {
+        var pins = new TaskbarPins(folder);
+        if (pins._readOnly) throw new InvalidDataException();
+        if (!File.Exists(pins._file))
+        {
+            var original = new TaskbarPins(defaults);
+            if (original._readOnly || !pins.Save(original.Items.ToArray(), createOnly: true))
+                throw new InvalidDataException();
+        }
+        return pins;
+    }
+
     internal TaskbarPin? Find(string key) => Items.FirstOrDefault(p => p.Key == key);
 
     internal bool Add(TaskbarPin pin) => pin.Valid && Items.Count < Limit && Find(pin.Key) == null &&
@@ -78,13 +93,13 @@ internal sealed class TaskbarPins
 
     internal bool Remove(TaskbarPin pin) => Items.Contains(pin) && Save(Items.Where(p => p != pin).ToArray());
 
-    private bool Save(TaskbarPin[] next)
+    private bool Save(TaskbarPin[] next, bool createOnly = false)
     {
         if (_readOnly) return false;
         try
         {
             string folder = Path.GetDirectoryName(_file)!;
-            Directory.CreateDirectory(folder);
+            if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
             if (!WorkspaceTarget.AvailableFolder(folder) ||
                 (File.Exists(_file) && (File.GetAttributes(_file) & FileAttributes.ReparsePoint) != 0)) return false;
             byte[] data = JsonSerializer.SerializeToUtf8Bytes(next);
@@ -98,7 +113,7 @@ internal sealed class TaskbarPins
                     output.Write(data);
                     output.Flush(true);
                 }
-                File.Move(temp, _file, true);
+                File.Move(temp, _file, !createOnly);
             }
             finally { File.Delete(temp); }
             Items = next;
@@ -112,4 +127,18 @@ internal sealed class TaskbarPins
     // original slot and keeps the normal switcher, window count and markers.
     internal static IEnumerable<string> Order(IReadOnlyList<TaskbarPin> pins, IReadOnlyList<SwitchGroup> local) =>
         pins.Select(p => p.Key).Concat(local.Select(g => g.Key)).Distinct(StringComparer.Ordinal);
+}
+
+// A workspace name can be edited and is never used as a directory. Only
+// an explicit link to a known workspace can select its independent copies.
+internal sealed record WorkspaceLibraries(Guid Id, TaskbarPins Pins, WidgetCatalogue Gallery)
+{
+    internal static WorkspaceLibraries Open(string root, Guid id)
+    {
+        if (id == Guid.Empty || !WorkspaceTarget.AvailableFolder(root)) throw new InvalidDataException();
+        string folder = Path.Combine(root, $"workspace-{id:N}");
+        if (!Directory.Exists(folder)) Directory.CreateDirectory(folder);
+        if (!WorkspaceTarget.AvailableFolder(folder)) throw new InvalidDataException();
+        return new(id, TaskbarPins.ForWorkspace(root, folder), WidgetCatalogue.ForWorkspace(root, folder));
+    }
 }

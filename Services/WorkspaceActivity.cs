@@ -16,6 +16,13 @@ internal sealed class WorkspaceActivity
     internal string? Name => _current?.Name;
     internal Action? Changed { get; set; }
 
+    internal void FromSession(Workspace? workspace)
+    {
+        _beforeLayout=null;
+        _hasUndo=false;
+        Set(workspace==null ? null : new Label(workspace.Id, workspace.Name));
+    }
+
     internal void OnRestore(Workspace? workspace, bool complete, bool layoutApplied, bool itemsOpened)
     {
         if (workspace == null)

@@ -257,6 +257,7 @@ internal sealed partial class CommandBar : Window
         var windowsTray = Add("Windows system tray", "system-tray");
         var only = Add("Use Daybreak taskbar only", "toggle-daybreak-only");
         Add("Switch workspace or work profile", "switch-work");
+        Add("Sessions", "sessions");
         Add("Note", "note");
         Add("Reminders", "reminders");
         Add("Search files", "files");

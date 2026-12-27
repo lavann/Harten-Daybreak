@@ -34,7 +34,7 @@ internal sealed record DesktopPreferences
     public string[] Hidden { get; init; } = [];
     public Dictionary<string, string> Shortcuts { get; init; } = new();
     internal static readonly string[] Widgets = ["Heading","CalendarTile","WeatherPanel","MeterTile","NoteTile","ReminderTile","Clock"];
-    internal static readonly string[] Actions = ["daybreak-files","personalise","gallery","note","search","calc","monitor","attention","project-centre","controls","activity"];
+    internal static readonly string[] Actions = ["daybreak-files","personalise","gallery","note","search","calc","monitor","attention","project-centre","controls","activity","sessions"];
     // Reserve D, P, T, W for the existing global shortcuts. Function keys
     // and all Windows-key combinations are deliberately outside this list.
     internal const string Letters = "ABCEFGHIJKLMNOQRSUVXYZ0123456789";

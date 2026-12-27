@@ -48,6 +48,7 @@ internal sealed partial class CommandBar
             new("\uE950", "Tasks", "tasks", "Open Daybreak Task Manager"),
             new("\uE713", "Controls", "device-settings", "Open Control Centre"),
             new("\uE9D9", "Agent Pulse", "pulse", "Check local agent activity"),
+            new("\uE81C", "Sessions", "sessions", "Restore apps and Files tabs"),
             new("\uE9D2", "Activity", "activity", "Agent Activity and local automation"),
             new("\uEA8F", "My Attention", "attention", "Review items that need your attention"),
             new("\uE8B7", "Files", "daybreak-files", "Open Daybreak Files"),
@@ -146,6 +147,7 @@ internal sealed partial class ShellHome
             new("\uE713", "Controls", "device-settings", "Open Control Centre"),
             new("\uE9D2", "Activity", "activity", "Agent Activity and local automation"),
             new("\uE8B7", "Files", "files", "Daybreak Files"),
+            new("\uE81C", "Sessions", "sessions", "Save and restore shell windows"),
             new("\uE70B", "Scratchpad", "note", "Temporary notes"),
             new("\uE8EF", "Calculator", "calc", "Calculator")
         };

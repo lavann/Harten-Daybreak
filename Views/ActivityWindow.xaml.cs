@@ -210,6 +210,7 @@ internal sealed partial class ActivityWindow : Window
             ("rules","Local automation rules","Manage notifications, bookmarks and suggested actions"),
             ("saved","Saved activity","Show this session’s bookmarks"),
             ("performance","Performance","CPU, memory and the search index"),
+            ("sessions","Sessions","Save or restore windows and local Files tabs"),
             ("daybreak-files","Daybreak Files","Browse local folders"),
             ("controls","Control Centre","Audio mixer, wireless and displays"),
             ("tasks","Task Manager","Inspect running processes")
@@ -335,7 +336,7 @@ internal sealed partial class ActivityWindow : Window
                 case "choose": ChooseClick(this,new()); break;
                 case "rules": EditRules(); break;
                 case "saved": _provider = "All"; Select("Saved"); break;
-                case "tasks" or "performance" or "controls" or "daybreak-files": _open(row.Command); break;
+                case "tasks" or "performance" or "controls" or "daybreak-files" or "sessions": _open(row.Command); break;
             }
             return;
         }

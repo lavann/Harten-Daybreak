@@ -76,6 +76,17 @@ internal static class WidgetCatalogueChecks
             var broken = new WidgetCatalogue(root);
             expect(broken.Unavailable && Reject(() => broken.Add(progress)) && File.ReadAllText(file).Contains("null"),
                 "keep corrupt widget state intact");
+            string linked = Directory.CreateDirectory(Path.Combine(root,"linked")).FullName;
+            var copy = Path.Combine(linked, WidgetCatalogue.FileName);
+            try
+            {
+                expect(Reject(() => WidgetCatalogue.ForWorkspace(root,linked)) && !File.Exists(copy),
+                    "never seed a workspace from a corrupt gallery");
+                File.WriteAllText(copy,"not a gallery");
+                expect(Reject(() => WidgetCatalogue.ForWorkspace(root,linked)) && File.ReadAllText(copy)=="not a gallery",
+                    "never overwrite a malformed workspace gallery");
+            }
+            finally { File.Delete(copy); Directory.Delete(linked); }
             var session = new WidgetCatalogue(null);
             for (int i = 0; i < WidgetCatalogue.MaxCards; i++) session.Add(progress with { Value = $"Sample {i}" });
             expect(Reject(() => session.Add(progress)) && new WidgetCatalogue(null).Slots.Count == 3 &&

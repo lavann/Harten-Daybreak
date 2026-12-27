@@ -127,6 +127,7 @@ internal sealed class WidgetCatalogue
         if (folder == null) return;
         try
         {
+            if (Directory.Exists(folder) && !WorkspaceTarget.AvailableFolder(folder)) throw new InvalidDataException();
             _original = Read(Path.Combine(folder, FileName));
             if (_original == null) return;
             var document = JsonSerializer.Deserialize<Document>(_original);
@@ -138,6 +139,19 @@ internal sealed class WidgetCatalogue
             Slots = document.Slots;
         }
         catch (Exception ex) when (Expected(ex)) { Unavailable = true; }
+    }
+
+    internal static WidgetCatalogue ForWorkspace(string defaults, string folder)
+    {
+        var gallery = new WidgetCatalogue(folder);
+        if (gallery.Unavailable) throw new InvalidDataException();
+        if (gallery._original == null)
+        {
+            var original = new WidgetCatalogue(defaults);
+            if (original.Unavailable) throw new InvalidDataException();
+            gallery.Save(original.Slots.ToArray());
+        }
+        return gallery;
     }
 
     internal static bool Expected(Exception ex) => ex is IOException or InvalidDataException or JsonException or
@@ -182,7 +196,8 @@ internal sealed class WidgetCatalogue
         if (Unavailable || next.Any(slot => !slot.Valid)) throw new InvalidDataException();
         if (_folder != null)
         {
-            Directory.CreateDirectory(_folder);
+            if (!Directory.Exists(_folder)) Directory.CreateDirectory(_folder);
+            if (!WorkspaceTarget.AvailableFolder(_folder)) throw new InvalidDataException();
             string path = Path.Combine(_folder, FileName);
             byte[] bytes = JsonSerializer.SerializeToUtf8Bytes(new Document(1, next));
             using var guard = new FileStream(path + ".lock", FileMode.CreateNew, FileAccess.Write,

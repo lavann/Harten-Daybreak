@@ -27,6 +27,7 @@ internal static class TaskbarPinsChecks
         expect(!File.Exists(file) && pins.Items.Count == 0, "taskbar pins require explicit opt-in");
         expect(pins.Add(app) && !pins.Add(app with { Name = "Renamed" }) && pins.Add(chrome) &&
             new TaskbarPins(root).Items.SequenceEqual([app, chrome]), "pin order persists without duplicate app keys");
+        VerifyWorkspacePins(root,pins,app,chrome,expect);
         var open = new SwitchGroup[] { new("Other", "Other", [], false), new(app.Key, "Sample", [], true) };
         expect(TaskbarPins.Order(pins.Items, open).SequenceEqual([app.Key, chrome.Key, "Other"]) &&
             TaskbarPins.Order(pins.Items, []).SequenceEqual([app.Key, chrome.Key]),
@@ -53,5 +54,60 @@ internal static class TaskbarPinsChecks
         File.WriteAllText(file, "{");
         var damaged = new TaskbarPins(root);
         expect(!damaged.Add(app) && File.ReadAllText(file) == "{", "never overwrite a damaged taskbar pin store");
+    }
+
+    private static void VerifyWorkspacePins(string root, TaskbarPins defaults, TaskbarPin app, TaskbarPin chrome,
+        Action<bool,string> expect)
+    {
+        var id = Guid.NewGuid();
+        string gallery = Path.Combine(root, WidgetCatalogue.FileName);
+        var firstFolder = Path.Combine(root, $"workspace-{id:N}");
+        var secondId = Guid.NewGuid();
+        var secondFolder = Path.Combine(root, $"workspace-{secondId:N}");
+        bool Refused(Guid value)
+        {
+            try { WorkspaceLibraries.Open(root,value); }
+            catch (InvalidDataException) { return true; }
+            return false;
+        }
+        try
+        {
+            expect(Refused(Guid.Empty) && !Directory.Exists(Path.Combine(root,$"workspace-{Guid.Empty:N}")),
+                "empty workspace ID never creates a local settings folder");
+            var global = new WidgetCatalogue(root);
+            global.SetVisible("clock",true);
+            global.Move("clock",.1,.4);
+            var first = WorkspaceLibraries.Open(root,id);
+            expect(first.Id==id && first.Pins.Items.SequenceEqual(defaults.Items) &&
+                first.Gallery.Slots.SequenceEqual(global.Slots), "seed only validated global pins and gallery");
+            expect(first.Pins.Remove(app) && defaults.Items.SequenceEqual([app,chrome]),
+                "workspace unpin leaves standard taskbar untouched");
+            first.Gallery.Move("clock",.6,.7);
+            first.Gallery.SetVisible("clock",false);
+            var second = WorkspaceLibraries.Open(root,secondId);
+            expect(second.Pins.Items.SequenceEqual([app,chrome]) && second.Gallery.Slots.SequenceEqual(global.Slots),
+                "new workspace starts from the standard stores");
+            global.SetVisible("week",true);
+            var restored = WorkspaceLibraries.Open(root,id);
+            expect(restored.Pins.Items.SequenceEqual([chrome]) &&
+                restored.Gallery.Slots.Single(s=>s.Key=="clock") is { Visible:false,X:.6,Y:.7 } &&
+                !restored.Gallery.Slots.Single(s=>s.Key=="week").Visible,
+                "returning to the workspace preserves its independent pin, visibility and position changes");
+            string damaged = Path.Combine(firstFolder,TaskbarPins.FileName);
+            File.WriteAllText(damaged,"{");
+            expect(Refused(id) && File.ReadAllText(damaged)=="{" &&
+                new TaskbarPins(root).Items.SequenceEqual(defaults.Items), "never replace malformed workspace pins");
+        }
+        finally
+        {
+            File.Delete(gallery);
+            foreach (var path in new[] { firstFolder,secondFolder })
+            {
+                if (!Directory.Exists(path)) continue;
+                File.Delete(Path.Combine(path,TaskbarPins.FileName));
+                File.Delete(Path.Combine(path,WidgetCatalogue.FileName));
+                Directory.Delete(path);
+            }
+        }
     }
 }

@@ -26,6 +26,7 @@ internal sealed class DesktopTaskbar : Window
     private readonly WindowPreviewHover _previews;
     private readonly Dictionary<string, RunningApps.AppButton> _buttons = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Button> _launchers = new(StringComparer.Ordinal);
+    private TaskbarPinController? _buttonOwner;
     private readonly StackPanel _items = Row();
     private readonly Grid _lane = new() { ClipToBounds = true };
     private readonly ScrollViewer _scroll = new()
@@ -332,6 +333,21 @@ internal sealed class DesktopTaskbar : Window
         bool shortcut, bool unavailable, TaskbarPinController? pins = null)
     {
         if (_released) return;
+        // Menus, pending icon reads and launch callbacks capture the old
+        // controller. Retire those controls even if the new store has the
+        // same keys, so a delayed click can't affect the previous workspace.
+        if (!ReferenceEquals(_buttonOwner, pins))
+        {
+            foreach (string key in _buttons.Keys.ToArray()) Retire(key);
+            foreach (var button in _launchers.Values)
+            {
+                Disable(button);
+                _items.Children.Remove(button);
+            }
+            _launchers.Clear();
+            _buttonOwner = pins;
+            _active = null;
+        }
         _picker.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
         if (!enabled || unavailable) groups = [];
         int total = groups.Sum(group => group.Windows.Count);

@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.10.0
+## Shipped through 2.11.0
 
 | Version | What changed |
 | --- | --- |
@@ -62,6 +62,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.8.0 | [Desktop and personalisation](README.md#desktop-and-personalisation) brings desktop icons, wallpaper choices, taskbar position and auto-hide, shortcuts and a [widget gallery](docs/widgets.md) to both desktops. |
 | 2.9.0 | [Performance](README.md#performance), [system controls](docs/devices.md), incremental file search, optional Task Manager shortcut, tray compatibility and desktop icon visibility. |
 | 2.10.0 | [Agent Activity](README.md#agent-activity) combines local Codex and Claude Code sessions, VS Code tasks, debugging, status feeds and [automation rules](docs/automation.md) in both desktops. |
+| 2.11.0 | [Sessions](README.md#sessions) saves app layouts, Files tabs, optional workspace pins and gallery widgets, and supports opt-in recovery at Windows sign-in. Preview and VM sessions stay separate. |
 
 ## Where we’re heading
 

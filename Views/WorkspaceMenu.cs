@@ -21,6 +21,7 @@ internal partial class Launcher
     internal Workspace? InitialRestore { get; set; }
     internal WorkspaceActivity Activity { get; set; } = new();
     internal Action<string>? Restored { get; set; }
+    internal Action<string>? RestoreSessionTabs { get; set; }
     internal WorkspaceFocus AgentFocus { get; set; } = new();
     internal WorkSession Work { get; set; } = new();
     internal Action? FocusChanged { get; set; }
@@ -313,6 +314,8 @@ internal partial class Launcher
                     message += " · Conversation not opened";
                 WorkspaceRestore.Report(message);
                 Restored?.Invoke(message);
+                if (workspace!=null && !layoutOnly && !itemsOnly && !_profile.PrivateWindows)
+                    RestoreSessionTabs?.Invoke(workspace.Id);
             }
         }
         catch (OperationCanceledException) { }

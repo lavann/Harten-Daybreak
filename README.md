@@ -8,6 +8,36 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Sessions
+
+Open **Sessions** in Daybreak Start, the sidebar menu or the system tray. Arrange your apps, open the folders you need in Daybreak Files and select **Save current**. Enter a name, choose which apps and tabs to include and select **Save**. Use the session name to switch between saved layouts. **Restore selected** brings the checked items back. Untick **Reopen missing apps** to arrange only apps that are already running.
+
+![Session checklist with fictional apps and two Files tabs, including a split view](docs/sessions.png)
+
+**After a reboot.** Open **Sessions → Sign-in** in Command Centre, choose an option and select **Apply**. Upgrades default to manual recovery.
+
+| Option | Behaviour |
+| --- | --- |
+| Manual only | Save named sessions when you choose. Stops automatic checkpoints and removes Daybreak’s own startup entry. Existing saved sessions remain available. |
+| Review before restoring | Start Daybreak when you sign in and show the last session as a checklist. Close the checklist to skip the restore. |
+| Restore automatically | Start Daybreak, wait seven seconds for other startup apps, then restore eligible apps, layouts and local Files tabs. If Daybreak is recovering from an interruption, it offers a checklist first. |
+
+The two sign-in options use a [Windows startup entry for your account](https://learn.microsoft.com/en-us/windows/win32/setupapi/run-and-runonce-registry-keys). Keep the executable at the same location. Before moving or uninstalling it, choose **Manual only**. Windows can delay or disable startup. Opening Daybreak yourself does not trigger automatic restoration.
+
+**What gets restored**
+
+- Daybreak reuses matching windows and remaps layouts to available displays. It can reopen a verified Windows app catalogue entry or an exact Chrome Stable profile. A supported installed executable identified by its path and fingerprint can reopen only during a manual restore. Other windows are layout-only. A missing app is launched at most once per identity. Ambiguous matches are skipped.
+- Browsers and editors manage their own tabs, documents and unsaved work. Daybreak never saves passwords, command lines, terminal jobs, browser pages or file contents in a session. A restored Chrome profile can open with a blank window.
+- Daybreak Files restores up to 16 local tabs, split views, active pane, sorting and thumbnail size. Existing tabs are reused where possible. Active edits or transfers can postpone restoration. Missing folders, network shares and mapped drives are skipped. Reconnect a missing drive and retry. Folder scans have a combined limit of 100,000 entries, 32 million path characters and 15 seconds.
+- Use **Win+Tab** to choose a Windows virtual desktop before restoring. Daybreak works on the active desktop. It keeps up to eight earlier desktop layouts when Windows supplies distinct desktop IDs. It does not switch desktops automatically or recreate Windows virtual desktops at sign-in.
+- With sign-in recovery on, Daybreak checks for a new snapshot about every 30 seconds and checks for tab changes more frequently. A stable snapshot survives an empty scan. **Before sign-in** preserves a copy from the start of the last recovery. When a previously observed app exits with an error code, Daybreak can preserve a **Before app exit** copy for manual recovery. An error code can also mean cancellation. Daybreak never automatically restarts a crashed app mid-session.
+
+**Workspace links.** Choose a workspace while saving or editing a named session. A successful full workspace restore brings back the linked Files tabs. Its own app and work-profile choices still govern what the workspace launches. Tick **Keep separate taskbar pins and gallery widgets** to start that workspace with a copy of your usual pins and gallery. Subsequent changes stay separate. Switching to an unlinked workspace restores your defaults. **…** lets you edit, replace, copy or forget a session.
+
+**Independent shell.** Choose **Start → Sessions** or press **Ctrl+Shift+S**. Save a named collection of built-in tools and local Files tabs. You can include shell appearance and the supervised VM’s approved apps. The windowed preview skips native apps. Reopen a saved session explicitly the next time you enter the shell. Scratchpad text, agent history, account settings and unsaved documents are excluded. These sessions never register the shell with Windows or change Command Centre’s sign-in behaviour.
+
+**Privacy and storage.** Private display and numbered windows pause desktop session capture and restoration. Daybreak saves up to 32 named sessions per mode under `%LOCALAPPDATA%\Harten\Daybreak`. Treat `sessions.json` and `shell-sessions.json` as private. They can contain local paths, app names, hashed matching keys, window geometry and, when requested, shell wallpaper paths. Workspace-specific copies live under `workspace-<id>`. Forgetting a session never deletes the underlying files or these separate customisations.
+
 ## Agent Activity
 
 Click **Activity** on the right sidebar or search for **Agent Activity** in Daybreak Start. In the shell preview and independent desktop choose **Start → Agent Activity** or press **Ctrl+0**. You can also open Activity from the tray or assign a custom shortcut in **Personalise**.
@@ -233,7 +263,7 @@ Open **Network → Open share** or use **Ctrl+L** to enter a trusted path such a
 
 ## Daybreak Shell
 
-**Daybreak 2.10** includes [Agent Activity](#agent-activity), [Performance](#performance), [Control Centre](docs/devices.md), [Desktop and personalisation](#desktop-and-personalisation), [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with seven built-in tools.
+**Daybreak 2.11** includes [Sessions](#sessions), [Agent Activity](#agent-activity), [Performance](#performance), [Control Centre](docs/devices.md), [Desktop and personalisation](#desktop-and-personalisation), [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with eight built-in tools.
 
 ![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
 
@@ -244,7 +274,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v2.10.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v2.11.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -506,7 +536,7 @@ These controls apply to the full sidebar. If you choose both the right sidebar a
 
 Command Centre starts with a copy of your Classic positions. Each profile remembers its own layout. Widget sizes, content, weather, privacy and the thread selection are shared. Resetting positions affects only the selected profile.
 
-Command Centre resumes when you next launch Daybreak. **Open preview** temporarily releases the toolbar and shortcut. **Show desktop widgets** brings them back. Use `Harten.Daybreak.exe --preview` to start in Preview even with Command Centre saved. Selecting **Classic** or quitting also releases the reserved space. Daybreak does not register itself to start at Windows sign-in.
+Command Centre resumes when you next launch Daybreak. **Open preview** temporarily releases the toolbar and shortcut. **Show desktop widgets** brings them back. Use `Harten.Daybreak.exe --preview` to start in Preview even with Command Centre saved. Selecting **Classic** or quitting also releases the reserved space. Windows startup is optional in [Sessions](#sessions).
 
 ### Windows taskbar and system tray
 

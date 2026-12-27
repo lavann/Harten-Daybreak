@@ -89,6 +89,8 @@ internal static class ShellTrial
                 log.Add("RECYCLE verified · delete, undo, redo and restore through the Windows Recycle Bin");
                 log.Add("SHARE loopback · " + await FileShareExercise.Run());
                 await CommandBar.ExerciseTaskbar();
+                await AppSessionWindows.ExerciseAsync();
+                log.Add("SESSIONS Command Centre · editor reopened, placed, reused and cleaned up");
                 DesktopHost.ExerciseOrder();
                 log.Add("DESKTOP layers · mouse activation and weekday ordering verified");
                 log.Add("DESKTOP controls · Win+E Files, Ctrl+Shift+Esc, Windows key, chord pass-through, Alt+Tab, reverse, cancel, external app activation, previews and jump lists verified");
@@ -223,6 +225,7 @@ internal static class ShellTrial
                 log.Add("PERSONALISE shell · icon layout, context menu, reset, wallpaper and taskbar styles verified");
                 log.Add("PERFORMANCE shell · live sample, pause, read-only processes, mixer and displays verified");
                 log.Add("ACTIVITY shell · multi-provider timeline, search, commands, automatic bookmark, notification and privacy verified");
+                log.Add("SESSIONS shell · trial app, built-in tool and split Files tabs restored");
                 log.Add("TRAY return · taskbar above maximised Notepad, system tray, unread count, banner, quiet mode, dismiss and clear verified");
             }
             log.Add($"PASS {scenario} · shell tools exercised, original Explorer desktop and window verified");

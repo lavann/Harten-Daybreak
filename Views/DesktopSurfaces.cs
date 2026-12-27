@@ -179,6 +179,7 @@ public partial class App
     private void WorkspaceDesktopChanged()
     {
         UpdateWorkIndicator();
+        SyncWorkspaceLibrary();
         RefreshHeading();
         var p = DesktopPreferences.Current;
         if (p.Enabled && !_terminating)

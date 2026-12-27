@@ -82,18 +82,24 @@ internal sealed partial class FilesWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _tabRestore?.Cancel();
             _previewJob?.Cancel();
             foreach (var pane in _pages.SelectMany(tab => tab.Panes())) pane.Dispose();
         };
-        Loaded += async (_, _) =>
-        {
-            if (_pages.Count != 0) return;
-            var tab = AddPage();
-            _ = LoadDrives();
-            await tab.First.Navigate(StartFolder, InitialSelection);
-            if (folder == null && !tab.First.Loading && tab.First.Folder == null && !_closed)
-                await tab.First.Navigate(_home);
-        };
+        Loaded += (_, _) => _opening ??= OpenFirstPage(folder == null);
+    }
+
+    private async Task OpenFirstPage(bool useFallback)
+    {
+        if (_closed || _pages.Count != 0) return;
+        var tab = AddPage();
+        _ = LoadDrives();
+        // A saved path must never go through interactive share resolution.
+        // RestoreSessionAsync supplies the first verified listing directly.
+        if (SessionStart) { _sessionSeed = tab; return; }
+        await tab.First.Navigate(StartFolder, InitialSelection);
+        if (useFallback && !tab.First.Loading && tab.First.Folder == null && !_closed)
+            await tab.First.Navigate(_home);
     }
 
     private static string? LocalFolder(Environment.SpecialFolder folder)
@@ -142,7 +148,7 @@ internal sealed partial class FilesWindow : Window
 
     private void NewPage(string path, string? select = null)
     {
-        if (_pages.Count >= 16) { ShowNotice("Close a tab before opening more than 16."); return; }
+        if (_pages.Count >= FilesSession.Limit) { ShowNotice("Close a tab before opening more than 16."); return; }
         var page = AddPage();
         _ = page.First.Navigate(path, select);
     }

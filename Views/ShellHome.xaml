@@ -312,6 +312,13 @@
        <StackPanel><TextBlock Text="Agent Activity" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Sources, timeline and rules"/></StackPanel>
       </DockPanel>
      </Button>
+     <Button Name="StartSessions" Tag="sessions" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Sessions" AutomationProperties.AcceleratorKey="Ctrl+Shift+S">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="Ctrl+Shift+S" Style="{StaticResource Muted}"/>
+       <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE81C;"/>
+       <StackPanel><TextBlock Text="Sessions" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Save and restore windows and tabs"/></StackPanel>
+      </DockPanel>
+     </Button>
      <StackPanel Name="AppMenuItems" Visibility="Collapsed">
       <TextBlock Text="Windows apps" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource DbInk}"
                  Margin="5,12,0,5"/>

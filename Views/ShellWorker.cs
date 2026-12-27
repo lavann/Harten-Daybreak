@@ -236,6 +236,8 @@ internal static class ShellWorker
                 throw new InvalidOperationException();
             signals.FilesExercised.Set();
             await ExerciseArrange(view, apps, name, stage);
+            stage(275);
+            await view.ExerciseShellSessionAsync();
             signals.Arranged.Set();
         }
         stage(0);
@@ -447,6 +449,7 @@ internal static class ShellWorker
         nint handle = new WindowInteropHelper(files).Handle;
         stage(233);
         await files.ExerciseAsync();
+        await files.ExerciseSessionAsync();
         stage(234);
         Press(view.HomeButton);
         await Task.Delay(120);
