@@ -44,6 +44,7 @@ if ($info.FileVersion -cne "$Version.0" -or $info.ProductVersion -cne "$Version+
 
 $expected = [Collections.Generic.HashSet[string]]::new(
     [string[]]@('Harten.Daybreak.exe', 'Readme.txt', 'LICENSE.txt', 'Artwork.md'), [StringComparer]::Ordinal)
+if ([version]$Version -ge [version]'2.10.0') { $null = $expected.Add('Harten.Daybreak.Code.vsix') }
 $archive = [IO.Compression.ZipFile]::OpenRead($zip)
 try {
     foreach ($entry in $archive.Entries) {
@@ -60,6 +61,31 @@ try {
                     [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($stream)) -ne $exeHash) {
                     throw 'The packaged executable differs from the standalone download.'
                 }
+            } elseif ($name -ceq 'Harten.Daybreak.Code.vsix') {
+                if ($entry.Length -gt 1MB) { throw 'Unexpected extension size.' }
+                $memory = [IO.MemoryStream]::new()
+                try {
+                    $stream.CopyTo($memory)
+                    $memory.Position = 0
+                    $vsix = [IO.Compression.ZipArchive]::new($memory,[IO.Compression.ZipArchiveMode]::Read)
+                    try {
+                        $contents = [Collections.Generic.HashSet[string]]::new([string[]]@(
+                            '[Content_Types].xml','extension.vsixmanifest','extension/package.json','extension/extension.js',
+                            'extension/README.md','extension/LICENSE.txt'), [StringComparer]::Ordinal)
+                        foreach ($part in $vsix.Entries) {
+                            if (!$contents.Remove($part.FullName) -or $part.Length -le 0 -or $part.Length -gt 512KB) {
+                                throw 'Unexpected extension contents.'
+                            }
+                            if ($part.FullName -ceq 'extension/package.json') {
+                                $reader = [IO.StreamReader]::new($part.Open())
+                                try { $package = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+                                if ($package.publisher -cne 'harten' -or $package.name -cne 'daybreak-activity' -or
+                                    $package.main -cne './extension.js') { throw 'Unexpected VS Code extension identity.' }
+                            }
+                        }
+                        if ($contents.Count) { throw 'Incomplete VS Code extension.' }
+                    } finally { $vsix.Dispose() }
+                } finally { $memory.Dispose() }
             } else {
                 if ($entry.Length -gt 1MB) { throw "Oversized ZIP document $name." }
                 $reader = [IO.StreamReader]::new($stream)

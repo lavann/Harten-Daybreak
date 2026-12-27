@@ -21,9 +21,11 @@ internal sealed class AgentProviders
     private readonly Dictionary<string, IAgentProvider> _providers = new(StringComparer.Ordinal);
 
     // Explicit registration only. No extension directory, dynamic loading or executable configuration.
-    internal AgentProviders(string? home = null, string? folder = null)
-        : this([new CodexProvider(home, folder ?? (home == null ? Profile.Folder : null)),
-            new LocalJsonProvider(folder ?? Profile.Folder)]) { }
+    internal AgentProviders(string? home = null, string? folder = null, bool shell = false)
+        : this([new CodexProvider(home, shell ? null : folder ?? (home == null ? Profile.Folder : null)),
+            new LocalJsonProvider(folder ?? Profile.Folder),
+            new ClaudeCodeProvider(home == null ? null : Path.Combine(home, ".claude")),
+            new VsCodeProvider(folder ?? Profile.Folder)]) { }
 
     internal AgentProviders(IEnumerable<IAgentProvider> providers)
     {
@@ -59,6 +61,12 @@ internal sealed class AgentProviders
 
     private static string Bare(string id) => id[(id.IndexOf(':') + 1)..];
 
+    internal static string Source(string id) => PrefixOf(id) switch
+    {
+        "" => "Codex", "claude" => "Claude Code", "vscode" => "VS Code", "local" => "Local",
+        var other => other
+    };
+
     internal IReadOnlyList<ThreadChoice> Choices()
     {
         var choices = new List<ThreadChoice>();
@@ -84,6 +92,7 @@ internal sealed class AgentProviders
     internal PulseSnapshot Read(IReadOnlyList<string> selected, bool privacy, DateTimeOffset now)
     {
         var rows = new List<AgentEntry>();
+        var recent = new List<AgentEntry>();
         bool available = false;
         string? error = null;
         foreach (var group in selected.Where(ValidId).Distinct().GroupBy(PrefixOf))
@@ -100,6 +109,11 @@ internal sealed class AgentProviders
                     foreach (var row in snapshot.Agents) found.TryAdd(row.Id, row);
                     problem = privacy && snapshot.Error != null ? "Agent source unavailable." : snapshot.Error;
                     if (problem == null) available = true;
+                    if (!privacy && provider is VsCodeProvider editor && problem == null)
+                        foreach (string id in ids)
+                            foreach (var item in editor.Recent(now,id).Take(64))
+                                if (item.Id == id && item.Updated <= now && recent.Count < 512)
+                                    recent.Add(item with { Id = "vscode:" + id, Questions = [], QuestionCheckIncomplete = false });
                 }
                 catch (Exception ex) when (ex is not OutOfMemoryException)
                 {
@@ -124,7 +138,7 @@ internal sealed class AgentProviders
             "Waiting" => 0, "Error" => 1, "Active" => 2, "Stale" => 3, "Unknown" => 4, _ => 5
         };
         return new PulseSnapshot(rows.OrderBy(Priority).ThenByDescending(x => x.Updated).ThenBy(x => x.Name).ToArray(),
-            now, available ? null : error);
+            now, available ? null : error) { Recent = recent };
     }
 }
 

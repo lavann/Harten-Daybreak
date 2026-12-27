@@ -1,0 +1,24 @@
+{
+  "name": "daybreak-activity",
+  "displayName": "Daybreak Activity",
+  "description": "Share task, debug and workspace activity with Harten Daybreak locally on Windows.",
+  "publisher": "harten",
+  "version": "1.0.0",
+  "license": "MIT",
+  "engines": { "vscode": "^1.85.0" },
+  "extensionKind": ["ui"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": true },
+    "virtualWorkspaces": { "supported": false }
+  },
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "harten.daybreak.workspaceCode",
+        "title": "Daybreak: Show Workspace Code"
+      }
+    ]
+  }
+}

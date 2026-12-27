@@ -169,7 +169,7 @@ internal sealed partial class Personalise : Window
         var panel = Card(KeysSection,"Keyboard shortcuts");
         panel.Children.Add(Hint(_shell ? "These work while the shell or a built-in tool has focus. Recovery shortcuts stay available." :
             "Custom keys work while Command Centre is running. Keys already in use stay with their current app."));
-        var actions = new Dictionary<string,string> { ["search"]="Start", ["daybreak-files"]="Daybreak Files",
+        var actions = new Dictionary<string,string> { ["search"]="Start", ["daybreak-files"]="Daybreak Files", ["activity"]="Agent Activity",
             ["note"]=_shell ? "Scratchpad" : "Notes", ["personalise"]="Personalise", ["gallery"]="Widget gallery" };
         if (_shell) { actions["calc"]="Calculator"; actions["monitor"]="Performance"; actions["controls"]="Control Centre"; }
         else { actions["attention"]="My Attention"; actions["project-centre"]="Project Centre"; actions["controls"]="Control Centre"; }

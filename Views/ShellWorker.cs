@@ -228,6 +228,8 @@ internal static class ShellWorker
             await controls.ExerciseDevicesAsync();
             controls.Close();
             monitor.Close();
+            stage(273);
+            await view.ExerciseActivity();
             signals.TrayExercised.Set();
             stage(239);
             if (apps.Count != 1 || apps.Check("notepad", minimised: true) != 0)

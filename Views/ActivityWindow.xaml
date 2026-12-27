@@ -1,0 +1,133 @@
+<Window x:Class="Daybreak.ActivityWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Agent Activity · Harten Daybreak" Icon="/Assets/Daybreak.ico"
+ Width="874" Height="754" MinWidth="460" MinHeight="405" WindowStartupLocation="CenterScreen"
+ Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}"
+ FontFamily="Segoe UI" FontSize="14" TextOptions.TextFormattingMode="Display" UseLayoutRounding="True">
+ <Window.Resources>
+  <Style TargetType="Button" x:Key="Small" BasedOn="{StaticResource Pill}">
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Padding" Value="12,8"/>
+   <Setter Property="Margin" Value="5,0,0,0"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Muted">
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Glyph">
+   <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="FontSize" Value="16"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Background="{DynamicResource DbSurface}">
+  <StackPanel DockPanel.Dock="Top" Margin="20,17,20,0">
+   <DockPanel>
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+     <Button x:Name="Rules" Style="{StaticResource Small}" Click="RulesClick" AutomationProperties.Name="Local automation rules" ToolTip="Local automation rules">
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Style="{StaticResource Glyph}" Text="&#xE945;"/>
+       <TextBlock Name="RulesCaption" Text="Rules" Margin="7,0,0,0"/>
+      </StackPanel>
+     </Button>
+     <Button Name="Choose" Style="{StaticResource Small}" Click="ChooseClick" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" AutomationProperties.Name="Choose activity sources">
+      <StackPanel Orientation="Horizontal">
+       <TextBlock Style="{StaticResource Glyph}" Text="&#xE8FA;"/>
+       <TextBlock Name="ChooseCaption" Text="Choose sources" Margin="7,0,0,0"/>
+      </StackPanel>
+     </Button>
+    </StackPanel>
+    <Border Background="{DynamicResource DbSoft}" DockPanel.Dock="Left" Width="38" Height="38" CornerRadius="11" Margin="0,0,11,0">
+     <Path Stroke="{DynamicResource DbAccent}" StrokeThickness="2" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+           Data="M1,12 H6 L9,4 L14,20 L17,10 L20,12 H23" VerticalAlignment="Center" HorizontalAlignment="Center"/>
+    </Border>
+    <TextBlock Name="TitleLabel" Text="Agent Activity" FontSize="24" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <UniformGrid x:Name="Counts" Rows="1" Columns="4" Margin="-4,16,-4,12"/>
+   <Border Name="SearchFrame" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="10" Padding="13,0,7,0">
+    <DockPanel Height="43">
+     <TextBlock DockPanel.Dock="Left" Text="&#xE721;" Style="{StaticResource Glyph}" Foreground="{DynamicResource DbAccent}" Margin="0,0,11,0"/>
+     <Button DockPanel.Dock="Right" x:Name="Commands" Content="Commands   Ctrl+K" Style="{StaticResource Small}" Padding="9,5" VerticalAlignment="Center" Click="CommandsClick"/>
+     <Grid>
+      <TextBox x:Name="Query" MaxLength="140" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource DbInk}" CaretBrush="{DynamicResource DbInk}" VerticalContentAlignment="Center" AutomationProperties.Name="Search activity or type a command"/>
+      <TextBlock x:Name="Prompt" Style="{StaticResource Muted}" Text="Search activity, sources and agents" IsHitTestVisible="False" Margin="3,0,0,0"/>
+     </Grid>
+    </DockPanel>
+   </Border>
+   <WrapPanel Name="Sources" Margin="-4,10,0,0"/>
+   <WrapPanel Name="Views" Margin="-4,4,0,7"/>
+   <WrapPanel Name="CompactFilters" Margin="-5,9,0,9" Visibility="Collapsed">
+    <Button Name="PickSource" Click="PickSourceClick" Style="{StaticResource Small}" ToolTip="Filter by source"/>
+    <Button Name="PickView" Click="PickViewClick" Style="{StaticResource Small}" ToolTip="Choose a view"/>
+   </WrapPanel>
+  </StackPanel>
+  <Border DockPanel.Dock="Bottom" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="0,1,0,0" Padding="20,12">
+   <DockPanel>
+    <Button Name="Clear" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="ClearClick" Content="Clear history" ToolTip="Clear unsaved events in this session"/>
+    <Button Name="Refresh" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="RefreshClick" ToolTip="Refresh now (F5)" AutomationProperties.Name="Refresh activity">
+     <TextBlock Text="&#xE72C;" Style="{StaticResource Glyph}"/>
+    </Button>
+    <TextBlock x:Name="Status" Style="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
+   </DockPanel>
+  </Border>
+  <Grid Margin="20,0,15,10">
+   <ListBox Name="Feed" Background="Transparent" Foreground="{DynamicResource DbInk}" BorderThickness="0" Padding="0"
+            ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True"
+            HorizontalContentAlignment="Stretch" VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel"
+            AutomationProperties.Name="Agent activity, newest first">
+    <ListBox.ItemContainerStyle>
+     <Style TargetType="ListBoxItem">
+      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="Template"><Setter.Value>
+       <ControlTemplate TargetType="ListBoxItem">
+        <Border x:Name="Frame" Margin="0,0,5,7" CornerRadius="11" Padding="14,11,12,11" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Background="{DynamicResource DbCard}">
+         <ContentPresenter/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+         <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+         <Trigger Property="IsSelected" Value="True"><Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate>
+      </Setter.Value></Setter>
+     </Style>
+    </ListBox.ItemContainerStyle>
+    <ListBox.ItemTemplate>
+     <DataTemplate>
+      <DockPanel>
+       <Border DockPanel.Dock="Left" Width="4" Background="{Binding Colour}" CornerRadius="2" Margin="0,1,12,1"/>
+       <StackPanel>
+        <DockPanel>
+         <Button DockPanel.Dock="Right" Style="{StaticResource Flat}" Padding="6,4" Visibility="{Binding SaveVisible}" Click="SaveClick" ToolTip="{Binding SaveTip}" AutomationProperties.Name="{Binding SaveTip}">
+          <TextBlock Style="{StaticResource Glyph}" Text="{Binding Star}" Foreground="{Binding StarColour}"/>
+         </Button>
+         <TextBlock DockPanel.Dock="Right" Text="{Binding Time}" ToolTip="{Binding Exact}" Style="{StaticResource Muted}" Margin="9,0,7,0"/>
+         <TextBlock DockPanel.Dock="Left" Text="{Binding Provider}" Foreground="{DynamicResource DbMuted}" FontWeight="SemiBold" FontSize="13" Margin="0,0,10,0" VerticalAlignment="Center"/>
+         <TextBlock Text="{Binding State}" Foreground="{Binding Colour}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,2,0,3"/>
+        <TextBlock Text="{Binding Detail}" ToolTip="{Binding Detail}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="44" LineHeight="21" Foreground="{DynamicResource DbMuted}"/>
+        <WrapPanel Name="RowActions" Margin="0,0,0,0">
+         <Button Style="{StaticResource Small}" Margin="0,8,7,0" Padding="10,5" Content="{Binding OpenLabel}" Click="OpenClick" Visibility="{Binding OpenVisible}" Foreground="{DynamicResource DbAccent}"/>
+         <ItemsControl ItemsSource="{Binding Offers}">
+          <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate><DataTemplate>
+           <Button Content="{Binding Label}" Style="{StaticResource Small}" Margin="0,8,6,0" Padding="10,5" Click="OfferClick"/>
+          </DataTemplate></ItemsControl.ItemTemplate>
+         </ItemsControl>
+        </WrapPanel>
+       </StackPanel>
+      </DockPanel>
+     </DataTemplate>
+    </ListBox.ItemTemplate>
+   </ListBox>
+   <StackPanel Name="Blank" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="435" Margin="18,0">
+    <TextBlock Name="EmptyTitle" TextAlignment="Center" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
+    <TextBlock Name="EmptyText" TextAlignment="Center" FontSize="14" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="0,9,0,0"/>
+   </StackPanel>
+  </Grid>
+ </DockPanel>
+</Window>

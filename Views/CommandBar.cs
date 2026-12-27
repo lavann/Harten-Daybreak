@@ -247,6 +247,8 @@ internal sealed partial class CommandBar : Window
             return item;
         }
         Add("Agent Pulse", "pulse");
+        Add("Agent Activity", "activity");
+        Add("Local automation", "automation");
         Add("Daybreak Start", "search");
         Add("Switch windows", "switch-windows");
         Add("Arrange windows", "arrange");
@@ -403,7 +405,8 @@ internal sealed partial class CommandBar : Window
         }
         Reveal(true);
         _collapse.Stop();
-        var panel = new PulseDetails(null, _profile.PulsePrivate, () => Queue("choose"), flyout: true);
+        var panel = new PulseDetails(null, _profile.PulsePrivate, () => Queue("choose"), flyout: true,
+            activity: () => Queue("activity"));
         panel.ShowAll = ShowAllAgents;
         _panel = panel;
         panel.Update(_snapshot);

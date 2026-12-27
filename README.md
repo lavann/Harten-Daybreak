@@ -8,6 +8,29 @@ A Windows 11 desktop with [application switching](#application-switching), [name
 
 *The preview is rendered by the app with fictional activity. Agent Pulse and weather start off. Notes and reminders start empty.*
 
+## Agent Activity
+
+Click **Activity** on the right sidebar or search for **Agent Activity** in Daybreak Start. In the shell preview and independent desktop choose **Start → Agent Activity** or press **Ctrl+0**. You can also open Activity from the tray or assign a custom shortcut in **Personalise**.
+
+![Activity timeline showing a Claude Code approval request, a bookmarked Codex completion and a failed VS Code task with a suggested action](docs/activity.png)
+
+*The examples here use fictional activity. Monitoring uses local data without an API key, subscription or inference call.*
+
+**Choose sources** opens the Agent Pulse picker. Select the sources to follow and press **Save**. Command Centre uses the same selection as Agent Pulse across workspaces. The independent shell starts empty. Its selection and automation rules expire when you close the shell.
+
+| Source | Getting started |
+| --- | --- |
+| [Codex](#agent-pulse-for-codex) | Choose local conversations under **Threads**, or open **Subagents** or **Reviews**. Command Centre can open a Codex conversation directly. |
+| [Claude Code](docs/claude-code.md) | Under **Sources**, choose the latest session or a session identifier. Status is inferred from local transcript markers or an optional exported status list. Answer questions and grant permissions in Claude Code. |
+| [VS Code](docs/vs-code.md) | Install **Harten.Daybreak.Code.vsix** from the Windows release ZIP. Choose **VS Code · All windows** or a workspace code under **Sources**. The extension reports task and debugger events. It does not read Copilot chat, source code or terminal output. |
+| [Local JSON](docs/agent-providers.md) | Add a status feed to the Daybreak folder and select its entries. |
+
+**Timeline** shows the first reading and changes observed during this session. **Now** shows the current selection. Filter by source, status or text. Use the star to save an event. The last 400 events include up to 100 bookmarks. **Clear history** keeps bookmarks. Disconnecting a source clears its rows. Private display clears all history and suppresses automation. A picker still shows source names when you open it.
+
+**Rules** opens [local automation](docs/automation.md). For example, choose **Work completed**, select **VS Code**, test the rule and save it to bookmark future successful builds. Rules can also send a notification or suggest opening a Daybreak tool. Click the suggestion to open it. No rule sends a reply, approves an action or executes a supplied command.
+
+**Ctrl+K** searches a fixed set of local commands. Type a tool name and press **Enter**. **Ctrl+F** focuses search, **F5** refreshes and **Esc** clears a query or closes the window. The shell keeps external conversations closed.
+
 ## Performance
 
 Open **Performance** in Daybreak Start, Control Centre or the [tray](docs/tray-compatibility.md). In the independent shell use **Ctrl+3** for Performance, **Ctrl+8** for Control Centre and **Ctrl+9** for the read-only Task Manager. Use **Ctrl+Tab** in the shell to return to a minimised tool.
@@ -210,7 +233,7 @@ Open **Network → Open share** or use **Ctrl+L** to enter a trusted path such a
 
 ## Daybreak Shell
 
-**Daybreak 2.9** includes [Performance](#performance), [Control Centre](docs/devices.md), [Desktop and personalisation](#desktop-and-personalisation), [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with six built-in tools.
+**Daybreak 2.10** includes [Agent Activity](#agent-activity), [Performance](#performance), [Control Centre](docs/devices.md), [Desktop and personalisation](#desktop-and-personalisation), [Arrange windows](#arrange-windows), the taskbar, tray, notifications and [Daybreak Files](#daybreak-files) on the independent desktop and in the windowed preview. Normal startup still uses your existing Classic or Command Centre settings. Open **Daybreak Start → Tools → Daybreak Shell preview**, or use the sidebar or tray menu. You can also run `Harten.Daybreak.exe --shell-preview Harten` using your downloaded EXE’s actual filename. This preview runs in a normal window with seven built-in tools.
 
 ![Daybreak Shell prototype in its VM trial layout with Start open and sample readings](docs/shell.png)
 
@@ -221,7 +244,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v2.9.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v2.10.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -244,7 +267,7 @@ The trial uses a fixed set of installed Windows utilities. It cannot run arbitra
 
 ## Getting started
 
-On Windows 11 x64, download the **win-x64.exe** from the [latest release](https://github.com/lavann/Harten-Daybreak/releases/latest) and install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) if needed. The EXE is unsigned and runs without an installer. The **win-x64.zip** includes the same app, the licence and artwork notes. For a ZIP, extract the files before running the app.
+On Windows 11 x64, download the **win-x64.exe** from the [latest release](https://github.com/lavann/Harten-Daybreak/releases/latest) and install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) if needed. The EXE is unsigned and runs without an installer. The **win-x64.zip** includes the same app, the optional VS Code extension, the licence and artwork notes. For a ZIP, extract the files before running the app.
 
 To verify a download, run `Get-FileHash -Algorithm SHA256 .\your-downloaded-file.exe` in PowerShell with the actual filename and compare the result with **SHA256SUMS.txt** from that release. Exit the running version before switching. Back up `%LOCALAPPDATA%\Harten\Daybreak` privately before a downgrade because older versions may discard newer settings.
 
@@ -646,7 +669,7 @@ To recover a hidden or overlapping widget, right-click the sunrise tray icon and
 
 ## Agent Pulse for Codex
 
-Follow up to 100 agents across Codex and local feeds. The tile shows totals above a scrollable list with priority updates first. Click the **Agent Pulse** heading or **Open** for longer updates, timestamps and a search field. The list refreshes while open.
+Follow up to 100 agents across Codex, Claude Code, VS Code and local feeds. The tile shows totals above a scrollable list with priority updates first. Click the **Agent Pulse** heading or **Open** for longer updates, timestamps and a search field. The list refreshes while open. Choose **Activity** for the [timeline and local rules](#agent-activity).
 
 **Other tools** can report status through an optional [local JSON feed](docs/agent-providers.md). Try the [example file](examples/agents.json) without a Codex account. Feed entries only display activity. Daybreak never runs commands or follows links supplied by a feed.
 

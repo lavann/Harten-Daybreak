@@ -53,6 +53,7 @@ Copy-Item -LiteralPath $exe -Destination (Join-Path $assets "$base.exe")
 $portable = Join-Path $stage 'portable'
 $null = New-Item -ItemType Directory -Path $portable
 Copy-Item -LiteralPath $exe -Destination $portable
+& (Join-Path $src 'extensions/vscode/Pack.ps1') -OutputPath (Join-Path $portable 'Harten.Daybreak.Code.vsix')
 Copy-Item -LiteralPath (Join-Path $src 'LICENSE') -Destination (Join-Path $portable 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $src 'Assets/README.md') -Destination (Join-Path $portable 'Artwork.md')
 @"
@@ -61,6 +62,8 @@ Source commit $commit
 
 Install the .NET 10 Desktop Runtime for Windows x64, then run Harten.Daybreak.exe.
 The app is unsigned. No installation of Daybreak is required.
+Optional VS Code activity: install Harten.Daybreak.Code.vsix using Extensions > Install from VSIX.
+Open Agent Activity in Daybreak and choose your sources.
 
 Exit Daybreak before switching versions. Before a downgrade, back up
 %LOCALAPPDATA%\Harten\Daybreak privately. Older versions may drop newer settings.

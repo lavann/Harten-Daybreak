@@ -13,6 +13,9 @@ workspaces.json
 /agents.json
 attention.json
 questions.json
+activity-rules.json
+*.vsix
+node_modules/
 reply-status.json
 wallpaper-restore.json
 taskbar-restore.json

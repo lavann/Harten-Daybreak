@@ -1,0 +1,121 @@
+using System;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Threading;
+
+namespace Daybreak;
+
+internal static class ActivityDelivery
+{
+    internal static void Accept(ActivityTimeline timeline, PulseSnapshot snapshot, DaybreakNotifications feed,
+        ActivityWindow? window)
+    {
+        var matches = timeline.Observe(snapshot);
+        // A burst produces a single alert. The timeline keeps the individual
+        // suggestions. A notification can only take the user to Activity.
+        if (matches.Count != 0)
+        {
+            var one = matches[0];
+            feed.Post("rule-" + one.RuleId + "-" + one.At.UtcTicks,
+                matches.Count == 1 ? one.Title : $"{matches.Count} automation matches",
+                matches.Count == 1 ? one.Message : "Review the updates in Agent Activity.", "activity");
+        }
+        window?.Update();
+    }
+}
+
+public partial class App
+{
+    private ActivityTimeline _timeline = null!;
+    private ActivityWindow? _activityWindow;
+
+    private void StartActivity()
+    {
+        _timeline = new ActivityTimeline(Profile.Folder);
+        _timeline.Configure(_profile.PulseThreads,_profile.PulsePrivate);
+    }
+
+    private void ShowActivity(bool rules)
+    {
+        if (_activityWindow == null)
+        {
+            var view = new ActivityWindow(_timeline,false,ChooseActivitySources,Dispatch,RefreshActivity);
+            _activityWindow = view;
+            view.Closed += (_,_) => { if (_activityWindow == view) _activityWindow = null; };
+            view.Show();
+        }
+        _activityWindow?.BringForward();
+        if (rules) Dispatcher.InvokeAsync(() => _activityWindow?.EditRules());
+    }
+
+    private async Task ChooseActivitySources(Window owner)
+    {
+        if (_dialogOpen || _terminating) return;
+        _dialogOpen = true;
+        try
+        {
+            var next = await Settings.SelectPulse(owner,_profile,sources:true);
+            if (next == null || _terminating || !owner.IsVisible) return;
+            if (Commit(_profile with { PulseThreads=next.PulseThreads, PulsePrivate=next.PulsePrivate }))
+            {
+                if (Desktop) ShowDesktop();
+                RefreshActivity();
+            }
+        }
+        finally { _dialogOpen = false; }
+    }
+
+    private void RefreshActivity()
+    {
+        _nextPulse = DateTimeOffset.MinValue;
+        RefreshAgents();
+    }
+}
+
+internal sealed partial class ShellHome
+{
+    // A fresh shell starts with no providers, no rules and no file polling.
+    // The ordinary Daybreak profile, answer journal and workspace stay separate.
+    private readonly ActivityTimeline _shellEvents = new(null);
+    private AgentProviders? _shellProviders;
+    private DispatcherTimer? _activityTimer;
+    private string[] _selection = [];
+    private bool _samplingActivity;
+
+    private ActivityWindow ActivityTool() => new(_shellEvents,true,ChooseShellSources,
+        command => OpenTool(command switch
+        {
+            "performance" => "monitor", "daybreak-files" => "files", _ => command
+        }), ReadShellActivity);
+
+    private async Task ChooseShellSources(Window owner)
+    {
+        var choices = await Task.Run(new AgentProviders(shell:true).Choices);
+        if (_closing || !owner.IsVisible) return;
+        var picker = new PulseSetup(owner,choices,_selection,_shellEvents.Private,sources:true);
+        if (picker.ShowDialog()!=true || _closing) return;
+        _selection = picker.Selected.ToArray();
+        if (_shellEvents.Configure(_selection,picker.Privacy)) _feed.ClearActivity();
+        _shellProviders = _selection.Length == 0 ? null : new AgentProviders(shell:true);
+        _activityTimer ??= new(TimeSpan.FromSeconds(5), DispatcherPriority.Background,
+            (_,_) => ReadShellActivity(), Dispatcher);
+        _activityTimer.IsEnabled = _shellProviders != null;
+        ReadShellActivity();
+    }
+
+    private async void ReadShellActivity()
+    {
+        if (_closing || _shellProviders is not { } source || _selection.Length==0) return;
+        if (_samplingActivity) return;
+        _samplingActivity = true;
+        var ids = _selection;
+        bool privacy = _shellEvents.Private;
+        try
+        {
+            var snapshot = await Task.Run(() => source.Read(ids,privacy,DateTimeOffset.UtcNow));
+            if (_closing || source != _shellProviders) return;
+            ActivityDelivery.Accept(_shellEvents,snapshot,_feed,Tool("activity") as ActivityWindow);
+        }
+        finally { _samplingActivity = false; }
+    }
+}

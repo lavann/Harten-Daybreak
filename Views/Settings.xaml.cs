@@ -152,13 +152,13 @@ internal partial class Settings : Window
         finally { Configure.IsEnabled = true; }
     }
 
-    internal static async Task<Profile?> SelectPulse(Window? owner, Profile current)
+    internal static async Task<Profile?> SelectPulse(Window? owner, Profile current, bool sources = false)
     {
         try
         {
             var choices = await Task.Run(new AgentProviders().Choices);
             if (owner != null && !owner.IsVisible) return null;
-            var picker = new PulseSetup(owner, choices, current.PulseThreads, current.PulsePrivate);
+            var picker = new PulseSetup(owner, choices, current.PulseThreads, current.PulsePrivate, sources);
             return picker.ShowDialog() == true
                 ? current with { PulseThreads = picker.Selected.ToArray(), PulsePrivate = picker.Privacy }
                 : null;

@@ -113,6 +113,12 @@ internal sealed class DaybreakNotifications
         _items.RemoveAt(index);
     }
 
+    internal void ClearActivity()
+    {
+        if (_items.RemoveAll(n => n.Action == "activity" && n.Key.StartsWith("rule-",StringComparison.Ordinal)) > 0)
+            Changed?.Invoke();
+    }
+
     internal void Clear()
     {
         // Keep baselines so clearing the feed does not replay outstanding work.

@@ -24,13 +24,13 @@ internal sealed class PulseSetup : Window
     private readonly CheckBox _privacy = new();
 
     internal PulseSetup(Window? owner, IReadOnlyList<ThreadChoice> choices,
-        IReadOnlyList<string> selected, bool privacy)
+        IReadOnlyList<string> selected, bool privacy, bool sources = false)
     {
         Title = "Agent Pulse · Harten Daybreak";
         if (owner?.IsVisible == true) Owner = owner;
         ShowInTaskbar = Owner is null;
         WindowStartupLocation = Owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
-        Width = Math.Min(650, SystemParameters.WorkArea.Width);
+        Width = Math.Min(728, SystemParameters.WorkArea.Width);
         Height = Math.Min(700, SystemParameters.WorkArea.Height);
         MinWidth = Math.Min(450, Width);
         MinHeight = Math.Min(505, Height);
@@ -132,10 +132,12 @@ internal sealed class PulseSetup : Window
         var ids = selected.ToHashSet(StringComparer.Ordinal);
         var available = ThreadChoice.ForPicker(choices, suffix: true).ToList();
         var missing = ids.Except(available.Select(choice => choice.Id)).ToArray();
-        var view = ThreadView.Threads;
+        var view = sources ? ThreadView.Sources : ThreadView.Threads;
         var order = ThreadSort.Recent;
         var filters = new Dictionary<ThreadView, Button>();
         var totals = available.GroupBy(c => c.Kind).ToDictionary(g => g.Key, g => g.Count());
+        int sourceCount = available.Count(c => c.Id.Contains(':'));
+        int threadsCount = ThreadPicker.Visible(available, ids, ThreadView.Threads, order, "").Count;
         bool filtering = false;
         foreach (var category in Enum.GetValues<ThreadView>())
         {
@@ -171,10 +173,11 @@ internal sealed class PulseSetup : Window
                 int total = key switch
                 {
                     ThreadView.Selected => ids.Count,
+                    ThreadView.Sources => sourceCount,
                     ThreadView.Reviews => totals.GetValueOrDefault(ThreadKind.Guardian),
                     ThreadView.Subagents => totals.GetValueOrDefault(ThreadKind.Subagent),
                     ThreadView.All => available.Count,
-                    _ => totals.GetValueOrDefault(ThreadKind.Conversation)
+                    _ => threadsCount
                 };
                 tab.Content = body.ActualWidth < 510 ? key.ToString() : $"{key}  {total:N0}";
                 tab.ToolTip = $"{key}  {total:N0}";
@@ -210,8 +213,9 @@ internal sealed class PulseSetup : Window
                 ThreadView.Reviews => "Click a review to see what Guardian checked and why. Use the checkbox to follow the session in Pulse.",
                 ThreadView.Subagents => "Subagents are helpers started by another Codex conversation. Each has its own activity.",
                 ThreadView.Selected => "Your choices across all tabs. Deselect a row to stop following it.",
-                ThreadView.All => "All conversations, local feeds, subagents and Guardian reviews.",
-                _ => "Choose Codex conversations and local feeds. Recent first uses the latest recorded activity."
+                ThreadView.All => "All conversations, status sources, subagents and Guardian reviews.",
+                ThreadView.Sources => "Follow Claude Code sessions, VS Code tasks and debug sessions, or local feeds. VS Code requires the Daybreak Activity extension.",
+                _ => "Choose Codex conversations and local feeds. For Claude Code and VS Code, open Sources."
             };
             var matches = ThreadPicker.Visible(available, ids, view, order, query);
             filtering = true;
@@ -347,7 +351,7 @@ internal sealed class PulseSetup : Window
             {
                 ThreadKind.Guardian => "Guardian review · automatic action check",
                 ThreadKind.Subagent => "Codex subagent",
-                _ => thread.Id.Contains(':') ? "Local status feed" : "Codex conversation"
+                _ => thread.Id.Contains(':') ? AgentProviders.Source(thread.Id) + " · Read-only status" : "Codex conversation"
             };
             row.ToolTip = $"{name}\n{source}\n{thread.Id}";
             AutomationProperties.SetHelpText(row, source);

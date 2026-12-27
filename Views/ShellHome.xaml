@@ -305,6 +305,13 @@
        <StackPanel><TextBlock Text="Task Manager" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Inspect running processes"/></StackPanel>
       </DockPanel>
      </Button>
+     <Button Name="StartActivity" Tag="activity" Style="{StaticResource MenuTool}" AutomationProperties.Name="Open Agent Activity" AutomationProperties.AcceleratorKey="Ctrl+0">
+      <DockPanel>
+       <TextBlock DockPanel.Dock="Right" Text="Ctrl+0" Style="{StaticResource Muted}"/>
+       <TextBlock Style="{StaticResource MenuGlyph}" Text="&#xE9D2;"/>
+       <StackPanel><TextBlock Text="Agent Activity" FontWeight="SemiBold"/><TextBlock Style="{StaticResource Muted}" Text="Sources, timeline and rules"/></StackPanel>
+      </DockPanel>
+     </Button>
      <StackPanel Name="AppMenuItems" Visibility="Collapsed">
       <TextBlock Text="Windows apps" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource DbInk}"
                  Margin="5,12,0,5"/>

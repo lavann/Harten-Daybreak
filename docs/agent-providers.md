@@ -1,5 +1,7 @@
 # Agent Pulse providers
 
+See [Agent Activity](../README.md#agent-activity), [Claude Code](claude-code.md), [VS Code](vs-code.md) and [local automation](automation.md) for the built-in integrations. The registry reserves the prefixes `claude`, `vscode` and `local`. The empty prefix identifies Codex.
+
 Daybreak can display status from your own tools alongside local Codex threads. The simplest integration is a small JSON file. A tool can update it without modifying Daybreak, installing a plugin or running a local server.
 
 ## Try the local feed

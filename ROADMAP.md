@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 2.9.0
+## Shipped through 2.10.0
 
 | Version | What changed |
 | --- | --- |
@@ -61,6 +61,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 2.7.1 | Files opens local exFAT and FAT drives and handles unavailable folders without leaving stale actions enabled. |
 | 2.8.0 | [Desktop and personalisation](README.md#desktop-and-personalisation) brings desktop icons, wallpaper choices, taskbar position and auto-hide, shortcuts and a [widget gallery](docs/widgets.md) to both desktops. |
 | 2.9.0 | [Performance](README.md#performance), [system controls](docs/devices.md), incremental file search, optional Task Manager shortcut, tray compatibility and desktop icon visibility. |
+| 2.10.0 | [Agent Activity](README.md#agent-activity) combines local Codex and Claude Code sessions, VS Code tasks, debugging, status feeds and [automation rules](docs/automation.md) in both desktops. |
 
 ## Where we’re heading
 
@@ -69,8 +70,7 @@ These are directions for exploration. Version numbers indicate the intended orde
 | Target | Direction |
 | --- | --- |
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
-| Upcoming | Expand provider support and investigate Claude Code and VS Code integrations |
-| Upcoming | Explore natural-language commands and automation with review before consequential actions |
+| Upcoming | Explore broader provider support and natural-language commands with review before consequential actions |
 | Shell research | Explore additional Daybreak tools on the trial desktop, independent accessibility testing and multi-display recovery before considering a persistent shell. |
 
 Linux and operating-system research are longer-term questions. [Contributions](CONTRIBUTING.md) can start with a small improvement to the Windows app.

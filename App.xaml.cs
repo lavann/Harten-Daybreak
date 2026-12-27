@@ -138,6 +138,7 @@ public partial class App : Application
         }
 
         LoadPersonalisation();
+        StartActivity();
         CreateBoard();
         _notices.Quiet = _profile.QuietNotifications;
         _work.Changed = WorkChanged;
@@ -288,6 +289,8 @@ public partial class App : Application
         AddProfileMenu(menu);
         Add("My Attention", "attention");
         Add("Agent Pulse", "pulse");
+        Add("Agent Activity", "activity");
+        Add("Local automation", "automation");
         Add("Show all selected agents", "all-agents");
         Add("Choose agents", "choose");
         Add("Reset widget positions", "reset-positions");
@@ -330,6 +333,9 @@ public partial class App : Application
                     }
                     if (_shellPreview?.WindowState == WindowState.Minimized) _shellPreview.WindowState = WindowState.Normal;
                     _shellPreview?.Activate();
+                    break;
+                case "activity": case "automation":
+                    ShowActivity(key == "automation");
                     break;
                 case "performance":
                     if (_performance == null)
@@ -399,7 +405,8 @@ public partial class App : Application
                 case "attention" when _profile.PulseThreads.Length > 0: ShowAttention(); break;
                 case "all-agents": ShowAllAgents(); break;
                 case "pulse" when _profile.PulseThreads.Length > 0:
-                    _details = new PulseDetails(DialogOwner, _profile.PulsePrivate, () => Dispatch("choose"));
+                    _details = new PulseDetails(DialogOwner, _profile.PulsePrivate, () => Dispatch("choose"),
+                        activity: () => Dispatch("activity"));
                     _details.ShowAll = ShowAllAgents;
                     if (!_profile.PulsePrivate)
                     {
@@ -552,8 +559,12 @@ public partial class App : Application
         if (repaint || next.PulsePrivate != _profile.PulsePrivate)
             foreach (var files in Windows.OfType<FilesWindow>().ToArray()) files.Close();
         if (resetAgents) _lastSend = null;
+        if (repaint) _activityWindow?.Close();
         if (resetAgents)
         {
+            _timeline.Configure(next.PulseThreads, next.PulsePrivate);
+            _notices.ClearActivity();
+            _activityWindow?.Update(true);
             _reader = new AgentProviders();
             _focus.Reset();
             _nextPulse = DateTimeOffset.MinValue;
@@ -702,6 +713,7 @@ public partial class App : Application
         finally { _readingPulse = false; }
         if (_reader != reader || Dispatcher.HasShutdownStarted) return;
         _allAgents = snapshot;
+        ActivityDelivery.Accept(_timeline,snapshot,_notices,_activityWindow);
         PresentAgents();
     }
 

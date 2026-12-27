@@ -28,6 +28,7 @@ internal sealed class CodexRail : Grid
     };
     private readonly TextBlock _total = Text("–", 13, Theme.BarInk);
     private readonly TextBlock _active = Text("–", 13, Theme.BarCool);
+    private readonly TextBlock _provider = Text("Codex", 12, Theme.BarInk);
     private readonly TextBlock _count = Text("0", 14, Theme.BarMuted);
     private readonly TextBlock _empty = Text("No\nagents", 11, Theme.BarMuted);
     private readonly Dictionary<string, ThreadButton> _buttons = new(StringComparer.Ordinal);
@@ -58,7 +59,7 @@ internal sealed class CodexRail : Grid
         };
         PulseButton = Command("pulse", "Open Agent Pulse", new StackPanel
         {
-            Children = { badge, Text("Codex", 12, Theme.BarInk), Counter("All", _total), Counter("Active", _active) }
+            Children = { badge, _provider, Counter("All", _total), Counter("Active", _active) }
         }, 96);
         PulseButton.Background = Theme.BarAlt;
         _attention = Command("attention", "My Attention", Fit(new StackPanel
@@ -105,7 +106,12 @@ internal sealed class CodexRail : Grid
         var projects = Command("project-centre", "Project Centre", Glyph(
             "M4,7 H20 Q22,7 22,9 V19 Q22,21 20,21 H4 Q2,21 2,19 V9 Q2,7 4,7 Z " +
             "M8,7 V4 Q8,3 9,3 H15 Q16,3 16,4 V7 M2,12 Q12,16 22,12 M12,12 V16", Theme.BarAccent), 42);
-        var footer = new StackPanel { Margin = new Thickness(0, 0, 0, 4), Children = { Rule(), choose, projects } };
+        var activity = Command("activity", "Agent Activity", new StackPanel
+        {
+            Children = { Glyph("M3,5 H8 M3,12 H8 M3,19 H8 M12,5 H21 M12,12 H19 M12,19 H21", Theme.BarCool),
+                Text("Activity",11,Theme.BarInk) }
+        }, 46);
+        var footer = new StackPanel { Margin = new Thickness(0, 0, 0, 4), Children = { Rule(), activity, choose, projects } };
         SetRow(footer, 2);
         _body.Children.Add(footer);
     }
@@ -114,7 +120,7 @@ internal sealed class CodexRail : Grid
     {
         // At very short work heights the entire rail can scroll, retaining
         // the full-size buttons. Typically only the agent list scrolls.
-        _body.Height = double.IsFinite(availableSize.Height) ? Math.Max(304, availableSize.Height) : 304;
+        _body.Height = double.IsFinite(availableSize.Height) ? Math.Max(350, availableSize.Height) : 350;
         return base.MeasureOverride(availableSize);
     }
 
@@ -132,6 +138,8 @@ internal sealed class CodexRail : Grid
     {
         bool error = snapshot.Error != null;
         var selected = profile.PulseThreads.Where(AgentProviders.ValidId).ToHashSet(StringComparer.Ordinal);
+        _provider.Text = selected.Any(id => id.Contains(':')) ? "Agents" : "Codex";
+        AutomationProperties.SetName(this, _provider.Text == "Agents" ? "Selected agents" : "Codex agents");
         var agents = snapshot.Agents.Where(a => selected.Remove(a.Id)).ToArray();
         int active = agents.Count(a => a.Status == "Active");
         _total.Text = error ? "!" : agents.Length.ToString();

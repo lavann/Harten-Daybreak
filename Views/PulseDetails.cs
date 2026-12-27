@@ -77,7 +77,7 @@ internal sealed class PulseDetails : Window
         }
     }
 
-    internal PulseDetails(Window? owner, bool privacy, Action configure, bool flyout = false)
+    internal PulseDetails(Window? owner, bool privacy, Action configure, bool flyout = false, Action? activity = null)
     {
         this.privacy = privacy;
         this.flyout = flyout;
@@ -156,6 +156,13 @@ internal sealed class PulseDetails : Window
         };
         Place(footer, close, Dock.Right);
         Place(footer, choose, Dock.Right);
+        if (activity != null)
+        {
+            var history = new Button { Style = TryFindResource("Pill") as Style, Content = "Activity",
+                Background = Theme.Soft, Foreground = Ink, Margin = new Thickness(0,0,7,0) };
+            history.Click += (_, _) => { Close(); Dispatcher.BeginInvoke(activity); };
+            Place(footer,history,Dock.Right);
+        }
         footer.Children.Add(checkedAt);
         Place(root, new Border
         {

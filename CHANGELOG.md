@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 2.10.0 - 2026-12-27
+
+### Added
+
+- **Agent Activity** brings Codex, Claude Code, VS Code and local feeds into one searchable timeline in Command Centre and Daybreak Shell. Use **Activity** on the right sidebar or **Ctrl+0** in the shell. Choose **Now** for live status or **Saved** for bookmarks. **Ctrl+K** finds local commands.
+- **Claude Code** can follow the latest session or individual local sessions. The optional **Daybreak Activity** extension for VS Code reports task outcomes and debug activity. Install **Harten.Daybreak.Code.vsix** from the release ZIP, then select the source. The extension does not read editor text, prompts or terminal output.
+- **Rules** can notify you, bookmark matching updates or suggest a tool to open. Suggested tools require a click. Rules start disabled until you create one. Private display clears the timeline and suspends automation.
+- Command Centre stores the selection and rules locally. The independent shell starts with no selected sources, keeps choices in memory and never launches a conversation. Monitoring and automation make no model calls.
+
+[Activity guide](https://github.com/lavann/Harten-Daybreak/blob/v2.10.0/README.md#agent-activity) · [Claude Code](https://github.com/lavann/Harten-Daybreak/blob/v2.10.0/docs/claude-code.md) · [VS Code](https://github.com/lavann/Harten-Daybreak/blob/v2.10.0/docs/vs-code.md) · [Local automation](https://github.com/lavann/Harten-Daybreak/blob/v2.10.0/docs/automation.md)
+
 ## 2.9.0 - 2026-12-27
 
 ### Added

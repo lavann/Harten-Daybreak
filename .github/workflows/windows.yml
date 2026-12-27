@@ -60,6 +60,8 @@ jobs:
       - name: Test the version gate and publishing logic offline
         shell: pwsh
         run: ./scripts/Test-ReleaseAutomation.ps1
+      - name: Test the local VS Code extension
+        run: node --test extensions/vscode/test.js
       - name: Check Windows desktop availability without changing the shell
         shell: pwsh
         run: ./scripts/Test-ShellEnvironment.ps1

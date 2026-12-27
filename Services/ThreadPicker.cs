@@ -7,7 +7,7 @@ using System.Text.Json;
 namespace Daybreak;
 
 internal enum ThreadKind { Conversation, Subagent, Guardian }
-internal enum ThreadView { Threads, Selected, Subagents, Reviews, All }
+internal enum ThreadView { Threads, Sources, Selected, Subagents, Reviews, All }
 internal enum ThreadSort { Recent, Oldest, Name }
 
 internal static class ThreadPicker
@@ -21,10 +21,12 @@ internal static class ThreadPicker
         var matches = choices.Where(c => (view switch
         {
             ThreadView.Selected => selected.Contains(c.Id),
+            ThreadView.Sources => c.Id.Contains(':'),
             ThreadView.Subagents => c.Kind == ThreadKind.Subagent,
             ThreadView.Reviews => c.Kind == ThreadKind.Guardian,
             ThreadView.All => true,
-            _ => c.Kind == ThreadKind.Conversation
+            _ => c.Kind == ThreadKind.Conversation && !c.Id.StartsWith("claude:",StringComparison.Ordinal) &&
+                !c.Id.StartsWith("vscode:",StringComparison.Ordinal)
         }) && c.Name.Contains(term, StringComparison.OrdinalIgnoreCase));
         var names = StringComparer.CurrentCultureIgnoreCase;
         return (sort switch

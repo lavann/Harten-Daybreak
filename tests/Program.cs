@@ -64,6 +64,10 @@ try
     ThreadPickerChecks.Run(folder, Expect);
     GuardianReviewChecks.Run(folder, Expect);
     AgentProviderChecks.Run(folder, Expect);
+    ClaudeCodeChecks.Run(folder, Expect);
+    VsCodeChecks.Run(folder, Expect);
+    ActivityRulesChecks.Run(folder, Expect);
+    ActivityTimelineChecks.Run(Expect);
     AttentionSourceChecks.Run(folder, Expect);
     AttentionChecks.Run(folder, Expect);
     AnsweredQuestionChecks.Run(folder, Expect);

@@ -56,7 +56,10 @@ internal static class AgentProviderChecks
             string[] ids = [Thread, Local, "absent:one"];
             new Profile { PulseThreads = ids }.Save(root);
             expect(Profile.Load(root).PulseThreads.SequenceEqual(ids), "retain unavailable provider IDs across restarts");
-            expect(providers.Choices() is [{ Id: Thread }], "Codex discovery without a feed");
+            var discovered = providers.Choices();
+            expect(discovered.Count == 3 && discovered.Any(c => c.Id == Thread) &&
+                discovered.Any(c => c.Id == "claude:latest") && discovered.Any(c => c.Id == "vscode:all"),
+                "Codex discovery and optional source choices without a feed");
             expect(providers.Read([Local], false, Now).Agents is [{ Status: "Unknown" }], "missing feed fallback");
 
             File.WriteAllText(feed, Feed());
@@ -94,7 +97,8 @@ internal static class AgentProviderChecks
             {
                 File.WriteAllText(feed, invalid);
                 var snapshot = providers.Read([Local, Thread], false, Now);
-                expect(providers.Choices() is [{ Id: Thread }] && snapshot.Error == null && snapshot.Agents is
+                expect(providers.Choices().Where(c => !c.Id.Contains(':') || c.Id.StartsWith("local:")).ToArray()
+                    is [{ Id: Thread }] && snapshot.Error == null && snapshot.Agents is
                     [{ Id: Local, Status: "Unknown" }, { Id: Thread, Status: "Idle" }],
                     "invalid or oversized feed leaves Codex usable");
             }

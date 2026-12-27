@@ -58,6 +58,7 @@ internal sealed record AgentEntry(string Id, string Name, string Status, string 
 internal sealed record PulseSnapshot(IReadOnlyList<AgentEntry> Agents, DateTimeOffset Checked, string? Error)
 {
     internal string? Scope { get; init; }
+    internal IReadOnlyList<AgentEntry> Recent { get; init; } = [];
 }
 
 // This reader observes local Codex rollouts only. It never opens the state database,

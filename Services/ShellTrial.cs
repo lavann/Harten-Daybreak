@@ -222,6 +222,7 @@ internal static class ShellTrial
                 log.Add("FILES return · Start, split view, navigation, preview, copy, minimise, restore, close and fixture cleanup verified");
                 log.Add("PERSONALISE shell · icon layout, context menu, reset, wallpaper and taskbar styles verified");
                 log.Add("PERFORMANCE shell · live sample, pause, read-only processes, mixer and displays verified");
+                log.Add("ACTIVITY shell · multi-provider timeline, search, commands, automatic bookmark, notification and privacy verified");
                 log.Add("TRAY return · taskbar above maximised Notepad, system tray, unread count, banner, quiet mode, dismiss and clear verified");
             }
             log.Add($"PASS {scenario} · shell tools exercised, original Explorer desktop and window verified");
