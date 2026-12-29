@@ -57,6 +57,14 @@ internal sealed partial class CommandBar
             await WaitFor("notification area order", () => HostsTray(Environment.ProcessId));
             await WaitFor("Explorer preference", () => windows.ReadAutoHide() == true);
             await ExerciseTaskbarResize(WaitFor);
+            // Closing the maximised fixture activates another window. Require
+            // stable ownership again before launching the separate tray client.
+            int stable = 0;
+            await WaitFor("tray after closing maximised app", () =>
+            {
+                stable = HostsTray(Environment.ProcessId) ? stable + 1 : 0;
+                return stable >= 6;
+            });
             await ExerciseTrayClient(_deskTray, host, WaitFor);
             await ExerciseDesktopKeys(guard, host);
             guard.SimulateDisconnect();
