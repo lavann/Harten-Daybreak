@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.4.5 - 2026-12-29
+
+### Fixed
+
+- Maximised windows reclaim space when the Daybreak taskbar switches to auto-hide and make room when it returns to fixed. Hovering over the strip leaves windows in place.
+- Daybreak recalculates the work area when it takes over the tray so the Windows taskbar’s former height does not leave a second gap. This release includes the fixes from the unpublished 3.4.3 and 3.4.4 builds.
+
 ## 3.4.4 - 2026-12-29
 
 ### Fixed

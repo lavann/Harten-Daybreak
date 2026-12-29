@@ -73,6 +73,12 @@ internal sealed partial class CommandBar
     {
         var bar = _taskbar ?? throw new InvalidOperationException("No taskbar.");
         var saved = DesktopPreferences.Current;
+        double scale = System.Windows.Media.VisualTreeHelper.GetDpi(bar).DpiScaleY;
+        int screen = (int)Math.Round(SystemParameters.PrimaryScreenHeight * scale);
+        int fixedHeight = (int)Math.Round(DesktopTaskbar.HeightDip * scale);
+        int gain = fixedHeight - (int)Math.Round(TaskbarStyle.Grip * scale);
+        await waitFor("no old Windows taskbar reservation", () =>
+            Math.Abs(screen - fixedHeight - TaskbarProbe.Work().Bottom) <= TaskbarClearance.RevealEdge);
         var app = new Window { Title = "Layout check", ShowInTaskbar = false, WindowState = WindowState.Maximized };
         try
         {
@@ -80,8 +86,6 @@ internal sealed partial class CommandBar
             await Task.Delay(200);
             var before = TaskbarProbe.Work();
             int bottom = TaskbarProbe.Bottom(app);
-            double scale = System.Windows.Media.VisualTreeHelper.GetDpi(bar).DpiScaleY;
-            int gain = (int)Math.Round(DesktopTaskbar.HeightDip * scale) - (int)Math.Round(TaskbarStyle.Grip * scale);
             bool Aligned(int expected) => Math.Abs(TaskbarProbe.Work().Bottom - before.Bottom - expected) <= 2 &&
                 Math.Abs(TaskbarProbe.Bottom(app) - bottom - expected) <= 2 && app.WindowState == WindowState.Maximized &&
                 HostsTray(Environment.ProcessId);

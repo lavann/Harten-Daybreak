@@ -38,6 +38,7 @@ internal sealed class ShellBar : IDisposable
     private nint _handle;
     private int _callback, _taskbarCreated;
     private bool _revealed, _disposed, _placing, _notifying, _restart, _lowered;
+    private bool _reservedWithTray;
     private Bounds? _placed, _requested, _granted;
 
     internal event Action? PlacementChanged;
@@ -363,8 +364,19 @@ internal sealed class ShellBar : IDisposable
     {
         // ConfigureTaskbar clears the cached request on a change of edge,
         // size or auto-hide. Pointer reveals keep the existing reservation.
-        if (_horizontal && _requested == null && NativeTrayHost.Hosting)
-            return NativeTrayHost.WithExplorerAppBar(() => Negotiate(display, size));
+        if (_horizontal)
+        {
+            // Our first reservation can predate the guard hiding Explorer.
+            // The old Windows bar must not leave a second strip behind.
+            bool hosting = NativeTrayHost.Hosting;
+            if (_reservedWithTray != hosting)
+            {
+                _requested = _granted = null;
+                _reservedWithTray = hosting;
+            }
+            if (hosting && _requested == null)
+                return NativeTrayHost.WithExplorerAppBar(() => Negotiate(display, size));
+        }
         return Negotiate(display, size);
     }
 
