@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -198,11 +199,17 @@ internal sealed class AgentPulse
         int bytes = 64 * 1024;
         while (true)
         {
-            var chunk = new byte[Math.Min(size, bytes)];
-            input.Position = size - chunk.Length;
-            input.ReadExactly(chunk);
-            sample = TurnSample.Parse(chunk, chunk.Length < size, privacy);
-            if (sample.Sufficient || chunk.Length == size || bytes >= 1024 * 1024) break;
+            int length = (int)Math.Min(size, bytes);
+            var buffer = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                var chunk = buffer.AsSpan(0, length);
+                input.Position = size - length;
+                input.ReadExactly(chunk);
+                sample = TurnSample.Parse(chunk, length < size, privacy);
+            }
+            finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
+            if (sample.Sufficient || length == size || bytes >= 1024 * 1024) break;
             bytes *= 4;
         }
         _cache[id] = new Cached(source.File, size, file.LastWriteTimeUtc, privacy, sample);

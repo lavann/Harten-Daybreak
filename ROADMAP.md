@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 3.3.0
+## Shipped through 3.3.1
 
 | Version | What changed |
 | --- | --- |
@@ -70,15 +70,16 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.1.1 | [Arrange taskbar apps](README.md#organise-taskbar-apps) by dragging, using the context menu or pressing Ctrl+Shift+Left or Right. |
 | 3.2.0 | [Native Rust filename search](docs/file-search.md) across both desktops, visible engine and query timings, and a [reproducible WinRust comparison](docs/search-comparison.md). |
 | 3.3.0 | [Live agent updates and interactive decisions](docs/agent-connections.md) for Codex and Claude Code, with provider fallback and user-confirmed choices. |
+| 3.3.1 | Windows app icons in both desktops and lower allocation during large Codex session updates. |
 
 ## Where we’re heading
 
-These are directions for exploration. Version numbers indicate the intended order and carry no release dates.
+We prioritise everyday desktop use. As features grow, we document the parts contributors can reuse and extend.
 
 | Target | Direction |
 | --- | --- |
 | Ongoing | Measure idle and active resource use, then reduce the largest costs |
-| 3.4 | Define a contributor SDK for new providers and widgets with explicit capabilities and local data boundaries. |
+| Contributions | Share small, tested components across both desktops. Document permissions and local data boundaries when adding providers or widgets. |
 | Windows integration | Use measured workloads to decide where native code helps. Test broader indexing and event-driven updates against the current scoped search before expanding access. |
 | Shell validation | Verify actual sign-in and reboot, updates, sleep and resume, extended workloads, more app and tray clients, assistive technology and physical display changes before recommending daily use. |
 

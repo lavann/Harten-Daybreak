@@ -310,7 +310,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.3.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.3.1-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -501,7 +501,7 @@ Workspace links are saved as IDs in `workspaces.json`. Activity text stays out o
 Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key opens Windows Start unless you enable [Daybreak’s Windows key option](#daybreak-shortcuts-and-previews).
 
 - **Files** searches the local folders you choose by name and, optionally, [inside files](#search-inside-files).
-- **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Press **F5** to refresh. Type part of a name, initials or an approximate spelling, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
+- **Apps** includes the Windows AppsFolder catalogue, local Start menu shortcuts and common Windows utilities. Start loads Windows app icons in the background as you browse. Unavailable icons keep their fallback symbol. Press **F5** to refresh. Type part of a name, initials or an approximate spelling, move with **↑** or **↓**, and press **Enter** to open. Use **Esc** to dismiss. Search text is never run as a command.
 - **Agents** searches the agents selected in Pulse. Search for **Active** to find running agents. A name like “Reviewer 12” also matches “R12”. A Codex result opens its conversation. A local feed result shows a read-only status report. Private display hides agents and linked projects, even under Pinned or Recent.
 - **Projects and folders** are opt-in. Choose **Add place**, browse to a folder on a local drive and give it a display name. A project can also link to one selected Codex conversation. Opening a linked project opens the folder in Explorer and the conversation in Codex. Use the **…** menu to edit or remove a place. This leaves the folder and its contents intact.
 - **Pinned** holds starred results. Use the star or **Ctrl+D**. New places start pinned. **Recent** remembers the last 20 distinct items opened from Start. File hits are excluded from pins and history. Select **Clear history** there to remove these entries.

@@ -58,17 +58,19 @@ internal static class InstalledShell
     // Check the selected local Start shortcut before passing the original link
     // to Windows. Folder shortcuts can otherwise bring Explorer back. Do not
     // resolve missing links, open arbitrary documents or reconstruct arguments.
-    internal static bool AppShortcut(string shortcut)
+    internal static bool AppShortcut(string shortcut) => ShortcutProgram(shortcut) != null;
+
+    internal static string? ShortcutProgram(string shortcut)
     {
         var link = (IShellLink)new ShellLink();
         try
         {
             ((IPersistFile)link).Load(shortcut, 0);
             var path = new StringBuilder(260);
-            if (link.GetPath(path, path.Capacity, 0, 4) != 0) return false; // SLGP_RAWPATH
+            if (link.GetPath(path, path.Capacity, 0, 4) != 0) return null; // SLGP_RAWPATH
             string file = Environment.ExpandEnvironmentVariables(path.ToString());
             return LocalProgram(file) && new DriveInfo(Path.GetPathRoot(file)!).DriveType == DriveType.Fixed &&
-                File.Exists(file);
+                File.Exists(file) ? file : null;
         }
         finally { Marshal.ReleaseComObject(link); }
     }

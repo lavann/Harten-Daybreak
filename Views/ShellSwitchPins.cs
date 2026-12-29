@@ -81,7 +81,8 @@ internal sealed partial class ShellHome
         {
             Style = (Style)FindResource("DockAction"), Width = WindowButtonWidth,
             Tag = "pin:" + app.Id, Padding = new Thickness(4,0,4,0), TabIndex = 6,
-            Content = SwitchIcon(app.Glyph), ToolTip = "Open " + app.Name,
+            Content = new StartIcon { IconKey = AppCatalog.IconFor(app.Id), Fallback = SwitchIcon(app.Glyph) },
+            ToolTip = "Open " + app.Name,
             ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { unpin } }
         };
         AddMoveChoices(button,button.ContextMenu);

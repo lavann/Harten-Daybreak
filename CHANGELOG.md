@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.3.1 - 2026-12-29
+
+### Changed
+
+- Daybreak Start, the independent shell’s installed app list and its taskbar pins now show Windows app icons. Icons load as you browse. A small cache keeps repeat searches fast and a symbol remains available when an icon is missing.
+- Agent Pulse reuses cleared buffers when reading long Codex sessions, reducing temporary memory allocations during live updates.
+
 ## 3.3.0 - 2026-12-27
 
 ### Added

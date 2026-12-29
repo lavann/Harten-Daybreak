@@ -20,6 +20,7 @@ internal partial class Launcher : Window
 {
     private sealed record Row(StartEntry Entry, bool Pinned)
     {
+        public AppCatalog.IconKey? AppIcon => Entry.Kind == "Apps" ? AppCatalog.IconFor(Entry.Key) : null;
         public string? Excerpt => Entry.File?.Preview;
         public Visibility ExcerptVisibility => Excerpt == null ? Visibility.Collapsed : Visibility.Visible;
         public double RowHeight => Excerpt == null ? 59 : 76;

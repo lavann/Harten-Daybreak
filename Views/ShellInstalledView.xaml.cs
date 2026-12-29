@@ -10,7 +10,10 @@ namespace Daybreak;
 
 internal sealed partial class ShellInstalledView : Window
 {
-    private sealed record Row(InstalledApp App, string Label);
+    private sealed record Row(InstalledApp App, string Label)
+    {
+        public AppCatalog.IconKey? AppIcon => AppCatalog.IconFor(App.Id);
+    }
     private readonly HashSet<string> _pins;
     private readonly Func<InstalledApp, bool> _open;
     private readonly Action<InstalledApp, bool> _pinChanged;

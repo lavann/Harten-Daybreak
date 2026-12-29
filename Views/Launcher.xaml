@@ -1,4 +1,5 @@
 <Window x:Class="Daybreak.Launcher" x:ClassModifier="internal"
+ xmlns:d="clr-namespace:Daybreak"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Daybreak Start" ShowInTaskbar="False" WindowStyle="None" ResizeMode="NoResize"
@@ -132,7 +133,9 @@
        <Button Style="{StaticResource Flat}" Click="EntryClick" ToolTip="{Binding Hint}" AutomationProperties.Name="{Binding Hint}" Padding="6,0,4,0" FontSize="14" VerticalContentAlignment="Center">
         <DockPanel>
          <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Width="36" Height="36" CornerRadius="9" Margin="0,0,10,0">
-          <TextBlock Text="{Binding Entry.Icon}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="17" Foreground="{Binding StatusInk}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          <d:StartIcon IconKey="{Binding AppIcon}">
+           <TextBlock Text="{Binding Entry.Icon}" FontSize="17" Foreground="{Binding StatusInk}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </d:StartIcon>
          </Border>
          <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" Foreground="{Binding StatusInk}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
          <StackPanel VerticalAlignment="Center">

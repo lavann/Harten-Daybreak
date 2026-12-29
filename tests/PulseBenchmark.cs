@@ -22,6 +22,47 @@ internal static class PulseBenchmark
     {
         Compare(folder, 20);
         Compare(folder, 100);
+        LargeSession(folder);
+    }
+
+    // Frequent tool updates can push the latest visible message past both
+    // short tail reads. Count transient allocations separately from live RAM.
+    private static void LargeSession(string folder)
+    {
+        const string id = "00000000-0000-4000-8000-000000000001";
+        string home = Path.Combine(folder, Path.GetRandomFileName());
+        string sessions = Path.Combine(home, "sessions");
+        string path = Path.Combine(sessions, $"rollout-sample-{id}.jsonl");
+        Directory.CreateDirectory(sessions);
+        try
+        {
+            File.WriteAllText(path, Active + JsonSerializer.Serialize(new {
+                timestamp = Now, type = "response_item",
+                payload = new { type = "function_call_output", output = new string('x', 320 * 1024) }
+            }) + "\n");
+            var pulse = new AgentPulse(home, home);
+            string[] ids = [id];
+            var updates = new Sample();
+            for (int i = 0; i <= 20; i++)
+            {
+                File.AppendAllText(path, Active.Replace("agent_message", "exec_command_begin"));
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                long start = Stopwatch.GetTimestamp();
+                var snapshot = pulse.Read(ids, false, Now);
+                if (i > 0) updates.Record(start, before);
+                Check(snapshot, ids, false);
+                if (snapshot.Agents[0].Summary != "Checking example files")
+                    throw new InvalidOperationException("Lost the message before a large tool result.");
+            }
+            updates.Report(1, "Large tail");
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(Path.Combine(home, QuestionTracker.FileName));
+            Directory.Delete(sessions);
+            Directory.Delete(home);
+        }
     }
 
     private static void Compare(string folder, int count)
@@ -85,17 +126,22 @@ internal static class PulseBenchmark
             long before = GC.GetAllocatedBytesForCurrentThread();
             long start = Stopwatch.GetTimestamp();
             var snapshot = providers.Read(ids, false, at);
+            Record(start, before);
+            Check(snapshot, ids, completed);
+        }
+
+        internal void Record(long start, long before)
+        {
             _ticks += Stopwatch.GetTimestamp() - start;
             _bytes += GC.GetAllocatedBytesForCurrentThread() - before;
             _reads++;
-            Check(snapshot, ids, completed);
         }
 
         internal void Report(int count, string scenario)
         {
             double milliseconds = _ticks * 1000d / Stopwatch.Frequency / _reads;
             Console.WriteLine(FormattableString.Invariant(
-                $"{count,3} threads | {scenario,-11} | {_reads,2} reads | {milliseconds,8:F3} ms/read | {_bytes / _reads,9} B/read"));
+                $"{count,3} {(count == 1 ? "thread " : "threads")} | {scenario,-11} | {_reads,2} reads | {milliseconds,8:F3} ms/read | {_bytes / _reads,9} B/read"));
         }
     }
 }

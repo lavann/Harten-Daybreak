@@ -13,6 +13,13 @@ internal static class InstalledShellChecks
         var editor = new InstalledApp("app:sample", "Sample Editor", "Start", "");
         var link = new InstalledApp("lnk:sample", "Sample Editor Plus", "My shortcuts", "");
         InstalledApp[] apps = [editor, maps, link];
+        expect(AppCatalog.IconFor(maps.Id) is { } known &&
+            AppCatalog.IconSource(known) == (null, InstalledShell.UtilityPath("charmap")),
+            "the independent app list can display a built-in utility before the catalogue loads");
+        expect(AppCatalog.IconFor(@"C:\Example\Editor.exe") == null &&
+            AppCatalog.IconFor("system:../unknown") == null && AppCatalog.IconFor("agent:example") == null &&
+            AppCatalog.IconSource(new("lnk:unknown", -1)) == default,
+            "unrecognised app identities and search paths cannot supply icon sources");
         HashSet<string> pins = [link.Id];
         expect(InstalledShell.Search(apps, "  CHARMAP ", pins).First() == maps &&
             InstalledShell.Search(apps, "Sample Editor", pins).First() == editor,

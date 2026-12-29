@@ -22,6 +22,11 @@ internal sealed partial class ShellHome
         if (!_installedPins.Contains("system:charmap") || !_windowPins.TryGetValue("system:charmap", out var pin) ||
             pin.Launcher.Parent == null || (string)pin.Launcher.Tag != "pin:system:charmap")
             throw new InvalidOperationException("The selected application was not pinned to the taskbar.");
+        for (int retry = 0; retry < 60 && pin.Launcher.Content is StartIcon { Source: null }; retry++)
+            await Task.Delay(50);
+        if (pin.Launcher.Content is not StartIcon { IconKey.Id: "system:charmap", Source.IsFrozen: true,
+            Fallback.Visibility: Visibility.Collapsed })
+            throw new InvalidOperationException("The pinned Windows utility did not display its icon.");
         picker.PinApp.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if (_installedPins.Contains("system:charmap") || _windowPins.ContainsKey("system:charmap") ||
             pin.Launcher.Parent != null)

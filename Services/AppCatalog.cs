@@ -213,6 +213,37 @@ internal static class AppCatalog
                 e.WindowKey == appKey && e.App.Id == catalogId)?.ShellId?.ToArray();
     }
 
+    internal readonly record struct IconKey(string Id, long Generation);
+
+    internal static IconKey? IconFor(string id)
+    {
+        if (id.StartsWith("system:", StringComparison.Ordinal))
+            return InstalledShell.UtilityPath(id[7..]) != null ? new(id, 0) : null;
+        lock (Gate)
+            return _current != null && _current.Entries.ContainsKey(id) ? new(id, _current.Created) : null;
+    }
+
+    // Only catalogue identities reach the icon reader. Inspect local shortcut
+    // targets on the worker, without following a link's custom icon location.
+    internal static (byte[]? Item, string? Program) IconSource(IconKey key)
+    {
+        if (key.Id.StartsWith("system:", StringComparison.Ordinal))
+            return (null, InstalledShell.UtilityPath(key.Id[7..]));
+        Entry? entry;
+        lock (Gate)
+            if (_current == null || key.Generation != _current.Created ||
+                !_current.Entries.TryGetValue(key.Id, out entry)) return default;
+        if (entry.ShellId != null) return (entry.ShellId.ToArray(), null);
+        if (entry.Path == null || !Path.IsPathFullyQualified(entry.Path)) return default;
+        if (!key.Id.StartsWith("lnk:", StringComparison.Ordinal)) return (null, entry.Path);
+        var link = new FileInfo(entry.Path);
+        if (!LocalDirectory(link.Directory) || !link.Exists || (link.Attributes & FileAttributes.ReparsePoint) != 0 ||
+            InstalledShell.ShortcutProgram(link.FullName) is not string file) return default;
+        var program = new FileInfo(file);
+        return LocalDirectory(program.Directory) && (program.Attributes & FileAttributes.ReparsePoint) == 0
+            ? (null, program.FullName) : default;
+    }
+
     private static Entry? ShellEntry(InstalledApp app)
     {
         lock (Gate)
