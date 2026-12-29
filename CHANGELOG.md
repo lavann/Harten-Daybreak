@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.4.4 - 2026-12-29
+
+### Fixed
+
+- In Daybreak-only mode, switching the taskbar to auto-hide gives maximised windows the released space. Switching to fixed restores the full reservation. Hovering reveals the bar without resizing apps.
+- The Windows check now opens a maximised test window with a supported activation setting. The 3.4.3 build stopped at this check before publication.
+
 ## 3.4.3 - 2026-12-29
 
 ### Fixed

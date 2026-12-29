@@ -73,7 +73,7 @@ internal sealed partial class CommandBar
     {
         var bar = _taskbar ?? throw new InvalidOperationException("No taskbar.");
         var saved = DesktopPreferences.Current;
-        var app = new Window { Title = "Layout check", ShowActivated = false, WindowState = WindowState.Maximized };
+        var app = new Window { Title = "Layout check", ShowInTaskbar = false, WindowState = WindowState.Maximized };
         try
         {
             app.Show();
@@ -85,10 +85,19 @@ internal sealed partial class CommandBar
             bool Aligned(int expected) => Math.Abs(TaskbarProbe.Work().Bottom - before.Bottom - expected) <= 2 &&
                 Math.Abs(TaskbarProbe.Bottom(app) - bottom - expected) <= 2 && app.WindowState == WindowState.Maximized &&
                 HostsTray(Environment.ProcessId);
+            async Task Verify(string stage, int delta)
+            {
+                try { await waitFor(stage, () => Aligned(delta)); }
+                catch (InvalidOperationException ex)
+                {
+                    throw new InvalidOperationException($"{ex.Message} Expected change {delta}, " +
+                        $"desktop {before.Bottom} to {TaskbarProbe.Work().Bottom}, window {bottom} to {TaskbarProbe.Bottom(app)}.");
+                }
+            }
             DesktopPreferences.Current = saved with { BarAutoHide = true };
             ApplyTaskbarStyle();
             bar.ExerciseReveal(false);
-            await waitFor("maximised window fills released taskbar area", () => Aligned(gain));
+            await Verify("maximised window fills released taskbar area", gain);
             var expanded = TaskbarProbe.Work();
             bar.ExerciseReveal(true);
             await Task.Delay(150);
@@ -96,7 +105,7 @@ internal sealed partial class CommandBar
                 throw new InvalidOperationException("Hover changed the desktop work area.");
             DesktopPreferences.Current = saved;
             ApplyTaskbarStyle();
-            await waitFor("maximised window clears fixed taskbar", () => Aligned(0));
+            await Verify("maximised window clears fixed taskbar", 0);
         }
         finally
         {
