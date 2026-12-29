@@ -310,7 +310,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.4.0-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.4.1-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.

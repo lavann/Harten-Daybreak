@@ -48,13 +48,18 @@ internal sealed partial class CommandBar
                 throw new InvalidOperationException("Expected a live, compositor-backed thumbnail.");
             card.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             if (selected != example) throw new InvalidOperationException("Preview chose the wrong window.");
+            // Model a second dismissal during a native or owner-driven close.
+            int closed = 0;
+            popup.Closing += (sender, _) => ((WindowPreview)sender!).Dismiss();
+            popup.Closed += (_, _) => closed++;
             popup.Close();
-            if (popup.LiveCount != 0) throw new InvalidOperationException("Closed preview retained a thumbnail.");
+            popup.Dismiss();
+            if (popup.LiveCount != 0 || closed != 1) throw new InvalidOperationException("Preview close was not idempotent.");
             popup = null;
         }
         finally
         {
-            popup?.Close();
+            popup?.Dismiss();
             source.Close();
             bar.PreviewsEnabled = enabled;
         }

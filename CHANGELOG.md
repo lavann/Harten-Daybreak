@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.4.1 - 2026-12-29
+
+### Fixed
+
+- Closing an active taskbar preview could close Daybreak unexpectedly if the preview lost focus during dismissal. Repeated close requests now release its thumbnails once.
+
 ## 3.4.0 - 2026-12-29
 
 ### Added

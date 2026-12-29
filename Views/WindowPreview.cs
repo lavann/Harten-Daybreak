@@ -67,10 +67,20 @@ internal sealed class WindowPreview : Window
         PreviewMouseWheel += (_, e) => { Page(-Math.Sign(e.Delta)); e.Handled = true; };
         PreviewKeyDown += (_, e) =>
         {
-            if (e.Key == Key.Escape) { e.Handled = true; Close(); }
+            if (e.Key == Key.Escape) { e.Handled = true; Dismiss(); }
         };
-        Deactivated += (_, _) => { if (!_closed) Close(); };
+        // Closing the active HWND can synchronously raise Deactivated before
+        // Closed. Mark the preview retired before any nested window messages.
+        Closing += (_, _) => _closed = true;
+        Deactivated += (_, _) => Dismiss();
         Closed += (_, _) => { _closed = true; ReleaseThumbnails(); };
+    }
+
+    internal void Dismiss()
+    {
+        if (_closed) return;
+        _closed = true;
+        Close();
     }
 
     internal bool Open()

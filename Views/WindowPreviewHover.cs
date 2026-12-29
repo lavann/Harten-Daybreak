@@ -117,6 +117,6 @@ internal sealed class WindowPreviewHover
     {
         var popup = _popup;
         Reset();
-        popup?.Close();
+        popup?.Dismiss();
     }
 }
