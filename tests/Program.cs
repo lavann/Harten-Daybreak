@@ -43,6 +43,7 @@ try
     WidgetAlignmentChecks.Run(folder, Expect);
     WorkPrioritiesChecks.Run(Expect);
     ResourceChecks.Run(Expect);
+    DaybreakCpuChecks.Run(Expect);
     WorkProfileChecks.Run(folder, Expect);
     WorkspaceActivityChecks.Run(Expect);
     WorkSessionChecks.Run(Expect).GetAwaiter().GetResult();

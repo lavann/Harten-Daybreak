@@ -9,6 +9,12 @@ internal static class ResourceChecks
     internal static void Run(Action<bool,string> expect)
     {
         const long m = ResourceLine.MiB;
+        var budget = new MemoryBudget(3000*m, 16000*m, 9600*m, 10000*m);
+        expect(budget.HighCommit && !budget.LowRam && budget.Critical && budget.Remaining == 400*m,
+            "commit pressure is visible even when plenty of physical RAM is free");
+        expect((budget with { Committed=6000*m, Available=1400*m }) is { LowRam:true, HighCommit:false, Critical:false } &&
+            (budget with { Committed=11000*m }).Remaining == 0,
+            "physical and commit thresholds are separate and remaining capacity cannot go negative");
         var reader = new ResourceAdvice();
         var now = DateTimeOffset.UnixEpoch;
         ProcessRow Row(int pid, string name, long? ram, long? commit, long? start = 8) =>
@@ -50,5 +56,14 @@ internal static class ResourceChecks
         expect(Line(500,300) is { Growing:false, Seconds:300 }, "history bounded to five minutes and one jump is not a trend");
         expect(Read(510,[main,helper],new()).Lines.Single().Change == null &&
             Read(520,[main],new()).Lines.Single().Change == null, "changes in group membership restart history");
+        ResourceLine RamLine(int second, long? ram) =>
+            Read(second,[Row(301,"Worker.exe",ram,256)],new()).Lines.Single();
+        for (int i=0;i<6;i++) RamLine(530+i*10,10+i*20);
+        expect(RamLine(590,100) is { RamChange:90*m, PeakRam:110*m, Change:0, RamRising:true, Growing:false },
+            "a rising private working set is distinct from rising commit and preserves its peak");
+        RamLine(600,null);
+        expect(RamLine(610,205).RamChange == null && !RamLine(620,206).RamRising,
+            "missing RAM samples do not become zero or a misleading trend");
+        expect(RamLine(670,20) is { RamChange:null, PeakRam:20*m }, "a long pause resets RAM history");
     }
 }

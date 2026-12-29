@@ -63,6 +63,7 @@ internal sealed partial class ShellHome
         {
             var result = await Task.Run(() =>
             {
+                using var cpuScope = DaybreakCpu.Measure(CpuArea.Windows);
                 var captured = WorkspaceWindows.CaptureInstalled(privacy);
                 var groups = SwitchList.Build(captured, WorkspaceWindows.Foreground, privacy, prior);
                 bool same = SwitchList.Same(prior, groups);

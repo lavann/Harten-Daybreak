@@ -50,6 +50,7 @@ internal sealed partial class PerformanceWindow : Window
     private void PauseClick(object sender, RoutedEventArgs e)
     {
         _paused = !_paused;
+        Breakdown.Reset.IsEnabled = !_paused;
         Pause.Content = _paused ? "Resume" : "Pause";
         Sync();
     }
@@ -109,6 +110,7 @@ internal sealed partial class PerformanceWindow : Window
 
     internal void Present(PerformanceReading data, SearchIndexStats? start, SearchIndexStats? files)
     {
+        Breakdown.Refresh();
         var now = data.At;
         if (_previous?.At > now) _history.Clear();
         while (_history.TryPeek(out var first) && ((now - first.At).TotalSeconds > 60 || _history.Count >= 31))
@@ -158,8 +160,10 @@ internal sealed partial class PerformanceWindow : Window
         for (int i = 0; i < 60 && _history.Count == 0; i++) await Task.Delay(50);
         if (_history.Count == 0 || _history.Last().Working <= 0 || !_timer.IsEnabled)
             throw new InvalidOperationException("No resource reading.");
+        if (Breakdown.Areas.Items.Count < 2) throw new InvalidOperationException("CPU details missing.");
         Pause.RaiseEvent(new(System.Windows.Controls.Button.ClickEvent));
-        if (_timer.IsEnabled || _reader != null) throw new InvalidOperationException("Sampler did not pause.");
+        if (_timer.IsEnabled || _reader != null || Breakdown.Reset.IsEnabled)
+            throw new InvalidOperationException("Sampler did not pause.");
         Pause.RaiseEvent(new(System.Windows.Controls.Button.ClickEvent));
         if (!_timer.IsEnabled) throw new InvalidOperationException("Sampler did not resume.");
     }

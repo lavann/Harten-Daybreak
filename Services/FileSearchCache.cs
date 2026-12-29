@@ -245,6 +245,7 @@ internal sealed class FileSearchCache : IDisposable
 
         private Index Build(Index? previous, Change[]? paths)
         {
+            using var cpuScope = DaybreakCpu.Measure(CpuArea.Index);
             long start = Stopwatch.GetTimestamp();
             try
             {

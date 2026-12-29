@@ -149,6 +149,7 @@ internal sealed partial class CommandBar
         {
             var next = await Task.Run(() =>
             {
+                using var cpuScope = DaybreakCpu.Measure(CpuArea.Windows);
                 var apps = SwitchList.Build(WorkspaceWindows.CaptureForSwitching(privacy), foreground, privacy, old);
                 bool same = SwitchList.Same(old, apps);
                 return (Groups: apps, Images: same ? icons : SwitchIcons.Capture(apps, icons), Same: same);

@@ -31,6 +31,7 @@ internal sealed class ProcessMonitor(bool background = false, bool includeGpu = 
     // Called by the window's background sampler. No timers or process handles survive a sample.
     internal ProcessSnapshot Sample()
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Diagnostics);
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);

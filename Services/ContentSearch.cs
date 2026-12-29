@@ -45,6 +45,7 @@ internal static class ContentSearch
     internal static ContentMatches FindCore(IReadOnlyList<SearchFile> files, SearchFolders scope, string query,
         int limit, CancellationToken token, Func<SearchFile, SearchFolders, CancellationToken, string?> read)
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Search);
         token.ThrowIfCancellationRequested();
         if (FileMatcher.Parse(query, out var terms, content: true) is string error)
             return new([], 0, 0, 0, false, error);

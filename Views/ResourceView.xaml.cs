@@ -21,12 +21,13 @@ internal sealed partial class ResourceView : UserControl
     private Button _filter, _sort;
     private bool _acting, _undo, _closed, _ascending;
     internal bool HasReading => _report != null;
+    internal bool ShowingCpu => CpuPane.Visibility == Visibility.Visible;
 
     internal ResourceView(Func<bool> canFocus)
     {
         InitializeComponent();
         _canFocus = canFocus;
-        _filter = Review;
+        _filter = MemoryTab;
         _sort = ByMemory;
         Query.TextChanged += (_, _) =>
         {
@@ -37,11 +38,25 @@ internal sealed partial class ResourceView : UserControl
         _timer.Tick += (_, _) => Read();
         SizeChanged += (_, _) =>
         {
-            bool compact = ActualHeight < 385;
+            bool compact = ActualHeight < 490;
             Overview.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+            Advice.Visibility = ActualHeight < 350 ? Visibility.Collapsed : Visibility.Visible;
+            Footer.Visibility = ActualHeight < 350 ? Visibility.Collapsed : Visibility.Visible;
             Heading.Margin = new Thickness(0,0,0,compact ? 0 : 12);
         };
         Headers();
+    }
+
+    private void SwitchPage(object sender, RoutedEventArgs e)
+    {
+        if (_closed || _acting) return;
+        SetLive(false);
+        bool cpu = sender == CpuPage;
+        CpuPane.Visibility = cpu ? Visibility.Visible : Visibility.Collapsed;
+        MemoryPane.Visibility = cpu ? Visibility.Collapsed : Visibility.Visible;
+        SetLive(true);
+        if (cpu) Back.Focus();
+        else CpuPage.Focus();
     }
 
     internal void SetLive(bool live)
@@ -60,12 +75,21 @@ internal sealed partial class ResourceView : UserControl
             Empty.Visibility = Visibility.Visible;
             Available.Text = Possible.Text = Pressure.Text = "—";
             Installed.Text = Limit.Text = OptionalCount.Text = "";
+            Headroom.Text = "";
             FocusButton.IsEnabled = _undo;
             Status.Text = "Checking…";
             Describe();
             return;
         }
+        if (ShowingCpu)
+        {
+            _timer.Interval = TimeSpan.FromSeconds(2);
+            _timer.Start();
+            CpuDetail.Refresh();
+            return;
+        }
         if (_probe != null) return;
+        _timer.Interval = TimeSpan.FromSeconds(10);
         _probe = new();
         _timer.Start();
         Read();
@@ -80,12 +104,17 @@ internal sealed partial class ResourceView : UserControl
 
     private async void Read()
     {
+        if (ShowingCpu) { CpuDetail.Refresh(); return; }
         if (_readingFrom != null || _acting || _probe is not { } source) return;
         _readingFrom = source;
         var history = _history;
         try
         {
-            var report = await Task.Run(() => history.Read(source.Read()));
+            var report = await Task.Run(() =>
+            {
+                using var cpuScope = DaybreakCpu.Measure(CpuArea.Diagnostics);
+                return history.Read(source.Read());
+            });
             if (_probe == source && !_acting) Present(report);
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -97,6 +126,7 @@ internal sealed partial class ResourceView : UserControl
             Available.Text = Possible.Text = Pressure.Text = "—";
             Installed.Text = Limit.Text = OptionalCount.Text = "";
             Empty.Text = "Couldn’t read resource counters. Retrying…";
+            Headroom.Text = "";
             Empty.Visibility = Visibility.Visible;
             Status.Text = "Retrying";
             FocusButton.IsEnabled = _undo;
@@ -114,7 +144,13 @@ internal sealed partial class ResourceView : UserControl
     {
         _report = report;
         var memory = report.Memory;
+        Headroom.Text = memory == null ? "Memory limits unavailable" :
+            $"{memory.Status}  ·  {ResourceLine.Size(memory.Remaining)} to the current commit limit" +
+            (memory.HighCommit ? "  ·  Sort by Commit to review." : "");
+        Headroom.SetResourceReference(ForegroundProperty, memory?.Critical == true ? "DbDanger" :
+            memory is { LowRam: true } or { HighCommit: true } ? "DbWarning" : "DbMuted");
         Available.Text = ResourceLine.Size(memory?.Available);
+        Available.SetResourceReference(ForegroundProperty, memory?.LowRam == true ? "DbWarning" : "DbPositive");
         Installed.Text = memory == null ? "System total unavailable" : $"of {ResourceLine.Size(memory.Physical)} installed";
         double? pressure = memory is { Limit: > 0 } ? 100d * memory.Committed / memory.Limit : null;
         Pressure.Text = pressure.HasValue ? $"{pressure:F0}%" : "—";
@@ -139,14 +175,14 @@ internal sealed partial class ResourceView : UserControl
 
     private void Headers()
     {
-        foreach (var tab in new[] { Review, Apps, Services, Growth })
+        foreach (var tab in new[] { MemoryTab, Review, Apps, Services, Growth })
         {
             tab.SetResourceReference(BackgroundProperty, tab == _filter ? "DbAccent" : "DbSoft");
             tab.SetResourceReference(ForegroundProperty, tab == _filter ? "DbAccentInk" : "DbInk");
             AutomationProperties.SetItemStatus(tab, tab == _filter ? "Selected" : "");
         }
         foreach (var (button, text) in new[] { (ByName,"Name"), (ByCpu,"CPU"), (ByMemory,"Private RAM"),
-            (ByCommit,"Commit"), (ByChange,"Change") })
+            (ByCommit,"Commit"), (ByChange,"Δ commit") })
         {
             button.Content = text + (button != _sort ? "" : _ascending ? " ↑" : " ↓");
             button.SetResourceReference(ForegroundProperty, button == _sort ? "DbAccent" : "DbMuted");
@@ -176,10 +212,10 @@ internal sealed partial class ResourceView : UserControl
         string text = Query.Text.Trim();
         bool Match(ResourceLine row) => row.Title.Contains(text, StringComparison.OrdinalIgnoreCase) ||
             row.Names.Contains(text, StringComparison.OrdinalIgnoreCase);
-        var matches = _report.Lines.Where(r => Match(r) && (_filter == Growth ? r.Growing :
+        var matches = _report.Lines.Where(r => Match(r) && (_filter == MemoryTab || (_filter == Growth ? r.Rising :
             _filter == Services ? r.Kind == ResourceKind.Service :
             _filter == Apps ? r.Kind != ResourceKind.Service :
-            r.Kind is ResourceKind.Optional or ResourceKind.Review or ResourceKind.Keep));
+            r.Kind is ResourceKind.Optional or ResourceKind.Review or ResourceKind.Keep)));
         double? Number(ResourceLine row) => _sort == ByCpu ? row.Cpu : _sort == ByCommit ? row.Commit :
             _sort == ByChange ? row.Change : row.Ram;
         var lines = matches.OrderBy(r => _filter == Review ? (int)r.Kind : 0)
@@ -208,16 +244,21 @@ internal sealed partial class ResourceView : UserControl
         if (Rows.SelectedItem is ResourceLine row)
         {
             Selected.Text = $"{row.Title}   ·   {row.Memory} private RAM   ·   {row.Committed} commit";
-            Selected.ToolTip = row.Title + Environment.NewLine + row.Names;
+            Selected.ToolTip = row.Title + Environment.NewLine + row.Names + Environment.NewLine + row.Reason;
+            History.Text = !row.CanTrack ? "Windows did not provide a stable process identity or commit reading for the history." :
+                row.Seconds == 0 ? "Waiting for comparable readings for the same processes." :
+                $"{row.Seconds}s   ·   RAM {ResourceLine.Delta(row.RamChange)}  (peak {ResourceLine.Size(row.PeakRam)})" +
+                $"   ·   Commit {row.Trend}  (peak {ResourceLine.Size(row.PeakCommit)})";
             Advice.Text = row.Reason + (row.Kind == ResourceKind.Optional && row.Ram.HasValue ?
                 $" Exiting could free up to {row.Memory}." : "") +
-                (row.Growing ? " Commit is rising. Check the workload before assuming a leak." : "");
+                (row.Rising ? " Memory is rising. Check the workload before assuming a leak." : "");
         }
         else
         {
-            Selected.Text = _filter == Growth ? "Watching private commit" : "Working in Codex";
+            Selected.Text = _filter == Growth ? "Watching memory growth" : "Review memory use";
             Selected.ToolTip = null;
-            Advice.Text = _filter == Growth ? "Flags at least 64 MiB of growth over 60 seconds or more with three increases. Restarted processes start a new baseline." :
+            History.Text = "";
+            Advice.Text = _filter == Growth ? "Flags RAM or commit growth of at least 64 MiB over 60 seconds or more with three increases. Restarted processes start a new baseline." :
                 "Review optional apps first. Keep development tools, security software and services running.";
         }
     }

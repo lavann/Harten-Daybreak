@@ -107,6 +107,7 @@ internal sealed class StartIcon : Grid
             {
                 try
                 {
+                    using var cpuScope = DaybreakCpu.Measure(CpuArea.Catalogue);
                     var (item, program) = AppCatalog.IconSource(key);
                     icon = item != null ? ShellIcon.Item(item) : program != null ? ShellIcon.Program(program) : null;
                 }

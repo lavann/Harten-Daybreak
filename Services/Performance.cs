@@ -77,6 +77,7 @@ internal sealed class PerformanceSampler
 
     internal PerformanceReading? Read(int? guardId)
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Diagnostics);
         var main = ProcessCost.Read(Environment.ProcessId);
         if (!main.HasValue) return null;
         var guard = guardId is int id && id != Environment.ProcessId ? ProcessCost.Read(id) : null;

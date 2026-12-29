@@ -6,7 +6,20 @@ using static Daybreak.PerformanceCounters;
 
 namespace Daybreak;
 
-internal sealed record MemoryBudget(long Available, long Physical, long Committed, long Limit);
+internal sealed record MemoryBudget(long Available, long Physical, long Committed, long Limit)
+{
+    internal long Remaining => Math.Max(0, Limit - Committed);
+    internal bool LowRam => Physical > 0 && Available <= Physical * .10;
+    internal bool HighCommit => Limit > 0 && Committed >= Limit * .90;
+    internal bool Critical => (Physical > 0 && Available <= Physical * .05) || (Limit > 0 && Committed >= Limit * .95);
+    internal string Status => (LowRam,HighCommit) switch
+    {
+        (true,true) => "Low RAM and high commit",
+        (true,false) => "Low available RAM",
+        (false,true) => "High commit",
+        _ => "Memory headroom"
+    };
+}
 internal sealed record ResourceSample(ProcessSnapshot Snapshot, MemoryBudget? Memory,
     IReadOnlyDictionary<int, string>? Services);
 

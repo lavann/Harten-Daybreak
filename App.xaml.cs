@@ -82,6 +82,7 @@ public partial class App : Application
             return;
         }
         if (e.Args is ["--taskbar-guard", ..]) { Shutdown(TaskbarGuard.Run(e.Args)); return; }
+        DaybreakCpu.Restart();
         if (e.Args is ["--shell-session", ..]) { ReplacementWorker.Start(this, e.Args); return; }
         // A prototype session never enters the regular sidebar, tray,
         // personal settings, search, weather or agent startup path.

@@ -23,6 +23,7 @@ internal sealed class MachineMeter
     internal double?[] Sample() => SampleDesktop(true);
     internal double?[] SampleDesktop(bool detailed)
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Meters);
         lock (gate)
         {
             if (detailed) { _drive = SystemDrive(); _network = Network(); }

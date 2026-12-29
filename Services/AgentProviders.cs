@@ -96,6 +96,7 @@ internal sealed class AgentProviders
 
     internal PulseSnapshot Read(IReadOnlyList<string> selected, bool privacy, DateTimeOffset now)
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Agents);
         var rows = new List<AgentEntry>();
         var recent = new List<AgentEntry>();
         bool available = false;

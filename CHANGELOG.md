@@ -4,6 +4,18 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.7.0 - 2026-12-29
+
+### Added
+
+- **Resource Intelligence II** in Command Centre and the independent shell shows which apps and service hosts use the most private RAM and commit. Separate warnings show when physical RAM is low or Windows is approaching its commit limit.
+- **Daybreak CPU** in Resources and Performance shows processor time, cycle share and worker calls by activity. Choose **Measure from now** to isolate a workload. Counters stay in memory and require no new permissions.
+
+### Changed
+
+- Resources opens on **Memory**. Select a group to see changes and peaks over up to five minutes. **Growth** now watches private RAM as well as commit and starts a fresh history when processes change.
+- **For Codex** still offers optional apps to review. Reading diagnostics leaves processes, services and priorities unchanged.
+
 ## 3.6.0 - 2026-12-29
 
 This release includes the window and sidebar improvements from the local 3.5 preview.

@@ -93,6 +93,15 @@ internal partial class TaskManagerWindow : Window
         {
             if (_scope == Scope.Resources && _resources != null)
             {
+                if (_resources.ShowingCpu)
+                {
+                    if (e.Key == Key.Escape)
+                    {
+                        _resources.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        e.Handled = true;
+                    }
+                    return;
+                }
                 if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
                 { _resources.Query.Focus(); _resources.Query.SelectAll(); e.Handled = true; }
                 else if (e.Key == Key.Escape)
@@ -288,11 +297,22 @@ internal partial class TaskManagerWindow : Window
         for (int i = 0; i < 100 && _resources?.HasReading != true; i++) await Task.Delay(100);
         if (_resources is not { HasReading: true } view || !view.IsVisible || view.Available.Text == "—" ||
             readOnly && view.FocusButton.IsEnabled) throw new InvalidOperationException("Resource sample unavailable.");
+        if (view.Rows.Items.Count == 0 || !view.MemoryTab.IsVisible || string.IsNullOrEmpty(view.Headroom.Text))
+            throw new InvalidOperationException("Memory overview unavailable.");
+        view.ByCommit.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        var committed = view.Rows.Items.OfType<ResourceLine>().Select(row => row.Commit).ToArray();
+        if (!committed.SequenceEqual(committed.OrderByDescending(value => value)))
+            throw new InvalidOperationException("Combined memory ranking is incorrect.");
         view.Services.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if (view.Services.IsEnabled && view.Rows.Items.Count == 0) throw new InvalidOperationException("Missing service hosts.");
         view.Apps.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         view.Query.Text = "Daybreak";
         if (view.Rows.Items.Count == 0) throw new InvalidOperationException("Resource search unavailable.");
+        view.CpuPage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (view.HasReading || !view.ShowingCpu || !view.CpuDetail.IsVisible ||
+            !view.CpuDetail.Areas.Items.OfType<CpuPart>().Any(p => p.Area == CpuArea.Diagnostics && p.Calls > 0))
+            throw new InvalidOperationException("Daybreak CPU counters unavailable.");
+        view.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         AllProcesses.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if (view.HasReading || _shell && (CloseApp.IsVisible || EndTask.IsVisible || StartupTab.IsVisible))
             throw new InvalidOperationException("Resource lifecycle or shell controls.");

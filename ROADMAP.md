@@ -78,6 +78,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.4.7 | Restore hover access when a maximised window covers the auto-hide strip. |
 | 3.5 preview | [Event-driven window updates](docs/window-updates.md), selective redraws, Performance counters and a choice of sidebar edge on both desktops. Included in 3.6.0. |
 | 3.6.0 | [Compact filename index](docs/index-comparison-3.6.md), shared directory prefixes, incremental block updates and visible index size. |
+| 3.7.0 | [Resource Intelligence II](README.md#resource-intelligence) ranks memory use, separates RAM and commit pressure and measures Daybreak CPU by activity in both desktops. |
 
 ## Where we’re heading
 

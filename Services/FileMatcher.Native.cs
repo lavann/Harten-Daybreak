@@ -124,6 +124,7 @@ internal sealed partial class FileMatcher
             int workers = Math.Clamp(input.Length / 8000, 1, Math.Min(Environment.ProcessorCount, 8));
             void Build(int worker)
             {
+                using var cpuScope = DaybreakCpu.Measure(CpuArea.Index);
                 byte[] scratch = [];
                 for (int i = worker; i < parts.Length; i += workers)
                 {
@@ -267,6 +268,7 @@ internal sealed partial class FileMatcher
             var batches=new Results?[workers];
             void Search(int part)
             {
+                using var cpuScope = DaybreakCpu.Measure(CpuArea.Search);
                 int first = part * blocks.Length / workers, end = (part + 1) * blocks.Length / workers;
                 var result = new Results(Math.Min(capacity, (end - first) * Batch));
                 Span<uint> scores = stackalloc uint[Batch];

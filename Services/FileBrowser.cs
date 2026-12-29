@@ -68,6 +68,7 @@ internal static class FileBrowser
 
     internal static FolderListing ReadBounded(string path, CancellationToken token, int limit)
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Files);
         token.ThrowIfCancellationRequested();
         string folder = Normalize(path);
         if (!Local(new DriveInfo(folder[..3]).DriveType))

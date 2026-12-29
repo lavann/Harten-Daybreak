@@ -648,12 +648,23 @@ To run this window on its own, use `Harten.Daybreak.exe --tasks Harten` with the
 
 Open **Start → Resource Intelligence** or **Daybreak Task Manager → Resources**. In the independent shell, press **Ctrl+9** and choose **Resources**. Opening the tab only reads local counters.
 
-![Resource Intelligence with illustrative app groups and memory figures](docs/resources.png)
+![Resource Intelligence II with fictional RAM and commit readings](docs/resource-memory.png)
+
+- **Memory** ranks app groups and service hosts by private RAM. Choose **Commit** to find the largest commitments. Select a row for changes and peaks. Group totals exclude shared memory and cannot account for everything Windows uses.
+- The warning appears at 10% available RAM or 90% of the commit limit. At 5% available or 95% committed it becomes urgent. You can have RAM available and still be close to the commit limit.
 
 - **For Codex** puts optional game launchers, overlays and music apps first. Select a row for advice. Check downloads, sync, recordings and unsaved work yourself. Daybreak recognises executable names and cannot tell whether an app is safe to close. The estimate counts the group's current private RAM. Exiting through the app may free less.
 - **Apps** shows the wider process list. **Services** shows the Windows service hosts available to this account. A shared host has a single row for its combined use. Services are read-only. Choose a column heading to sort within each section or use **Ctrl+F** to filter.
 - **Available RAM** measures physical headroom. **Commit** shows memory Windows has promised to back. Compare it with the current system limit, which can change. The [Windows process counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex2) distinguish private RAM from committed bytes. A dash means a measurement is unavailable.
-- **Growth** flags groups whose private commit has grown by at least 64 MiB over at least a minute with three or more increases. A flag is a reason to investigate. It cannot diagnose a leak. History requires known process creation times, resets when group membership changes and covers up to five minutes. Sampling runs every ten seconds while the tab is visible. Switching tabs, minimising or closing clears the samples.
+- **Growth** flags groups whose private RAM or commit has grown by at least 64 MiB over at least a minute with three or more increases. Growth alone cannot diagnose a leak. History requires stable process identities, resets when membership changes and covers up to five minutes. The memory page samples every ten seconds. Leaving the page, minimising or closing clears the samples.
+
+Choose **Daybreak CPU** in Resources or scroll down in **Performance**. Select **Measure from now**, try a search or open a folder, then compare the results with an equally long quiet period. Resetting starts a new interval in both views. The recovery helper runs separately.
+
+![Daybreak CPU showing fictional worker calls, processor time and cycle share](docs/daybreak-cpu.png)
+
+- **CPU time** adds up [processor time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadtimes) across the main process. **Cycle %** is a share of [Daybreak’s cycles](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime). It can show brief work below one CPU time tick. A 50% share means half of Daybreak’s cycles, even when the computer is nearly idle.
+- **Calls** counts completed sections of worker code. Nested work counts once. The interface thread includes all work on the main dispatcher. **Other threads** includes rendering, runtime work and tasks still running or outside measured sections. A partial reading means some counters were unavailable or sampled at different instants.
+- The counters contain no filenames, prompts or call stacks. They accumulate in memory from launch or reset. Pausing Performance stops its refresh while counters continue to accumulate.
 
 **Coding focus** offers temporary CPU priority changes in Command Centre and the supervised replacement shell. Preview and trial stay read-only. Choose the optional background apps you recognise, review the process IDs and confirm **Apply focus**. Nothing is preselected. Daybreak rechecks the same running processes and skips windowed, elevated, service, protected or ineligible instances. It never lowers browsers, developer tools or arbitrary processes from this view.
 

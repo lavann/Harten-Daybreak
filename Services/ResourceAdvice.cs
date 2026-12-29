@@ -10,6 +10,13 @@ internal sealed record ResourceLine(string Key, string Title, ResourceKind Kind,
     long? Ram, long? Commit, double? Cpu, long? Change, int Seconds, bool Growing, ProcessRow[] Eligible, int Count)
 {
     internal const long MiB = 1024 * 1024;
+    internal long? RamChange { get; init; }
+    internal long? PeakRam { get; init; }
+    internal long? PeakCommit { get; init; }
+    internal bool RamRising { get; init; }
+    internal bool CanTrack { get; init; }
+    internal static string Delta(long? value) => value is not long delta ? "—" :
+        delta == 0 ? "Stable" : (delta > 0 ? "+" : "−") + Size(Math.Abs(delta));
     internal static string Size(long? value) => value switch
     {
         null => "—", >= 1024 * MiB => $"{value / (1024d * MiB):N2} GiB",
@@ -20,12 +27,11 @@ internal sealed record ResourceLine(string Key, string Title, ResourceKind Kind,
     public string Memory => Size(Ram);
     public string Committed => Size(Commit);
     public string Processor => ProcessLine.Percent(Cpu);
-    public string Trend => Change is not long delta ? "—" :
-        delta == 0 ? "Stable" : (delta > 0 ? "+" : "−") + Size(Math.Abs(delta));
+    public string Trend => Delta(Change);
     public string TrendHint => Change == null ? "Collecting a baseline for the same processes" :
         $"Change in private commit over {Seconds} seconds. Growth alone does not establish a leak.";
     public string Advice => Reason;
-    public bool Rising => Growing;
+    public bool Rising => Growing || RamRising;
     public string Type => Kind switch
     {
         ResourceKind.Optional => "Optional", ResourceKind.Keep => "Keep", ResourceKind.Service => "Service",
@@ -88,7 +94,7 @@ internal sealed class ResourceAdvice
 
     // Keep at most 61 observations per current group. Never bridge gaps, a
     // recycled PID, a missing counter or a change of group membership.
-    private sealed record History((int Id, long? Started)[] Members, Queue<(DateTimeOffset Time, long Bytes)> Points);
+    private sealed record History((int Id, long? Started)[] Members, Queue<(DateTimeOffset Time, long Bytes, long? Ram)> Points);
     private Dictionary<string, History> _history = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _last;
 
@@ -114,29 +120,46 @@ internal sealed class ResourceAdvice
             long? ram = Total(rows.Select(p => p.PrivateRam)), commit = Total(rows.Select(p => p.Commit));
             double? cpu = rows.All(p => p.Cpu.HasValue) ? rows.Sum(p => p.Cpu) : null;
             long? change = null;
+            long? ramChange = null, peakRam = ram, peakCommit = commit;
+            bool ramRising = false;
             int seconds = 0;
             bool rising = false;
-            if (commit is long bytes && rows.All(p => p.Started > 0))
+            bool canTrack = commit.HasValue && rows.All(p => p.Started > 0);
+            if (canTrack && commit is long bytes)
             {
                 var members = rows.Select(p => (p.Id, p.Started)).ToArray();
                 if (!_history.TryGetValue(group.Key, out var history) || !history.Members.SequenceEqual(members))
                     history = new(members, new());
                 var points = history.Points;
-                points.Enqueue((now, bytes));
+                points.Enqueue((now, bytes, ram));
                 while (points.Count > 61 || (now - points.Peek().Time).TotalMinutes > 5) points.Dequeue();
                 next[group.Key] = history;
                 if (points.Count > 1)
                 {
                     change = bytes - points.Peek().Bytes;
                     seconds = (int)(now - points.Peek().Time).TotalSeconds;
-                    rising = seconds >= 60 && change >= 64 * ResourceLine.MiB &&
-                        points.Zip(points.Skip(1), (a,b) => b.Bytes > a.Bytes).Count(increase => increase) >= 3;
+                    int increases = 0, ramIncreases = 0;
+                    bool continuous = true;
+                    var prior = points.Peek();
+                    foreach (var point in points)
+                    {
+                        if (point.Bytes > prior.Bytes) increases++;
+                        if (point.Ram > prior.Ram) ramIncreases++;
+                        if (point.Bytes > peakCommit) peakCommit = point.Bytes;
+                        if (point.Ram > peakRam) peakRam = point.Ram;
+                        if (point.Ram == null) continuous = false;
+                        prior = point;
+                    }
+                    if (continuous) ramChange = ram - points.Peek().Ram;
+                    rising = seconds >= 60 && change >= 64 * ResourceLine.MiB && increases >= 3;
+                    ramRising = seconds >= 60 && ramChange >= 64 * ResourceLine.MiB && ramIncreases >= 3;
                 }
             }
             var eligible = rule.Kind == ResourceKind.Optional && services != null
                 ? rows.Where(p => p.IsBackground && p.Priority == 0x20 && p.Started > 0).ToArray() : [];
             lines.Add(new(group.Key, rule.Title, rule.Kind, rule.Hint, labels, ram, commit, cpu, change, seconds,
-                rising, eligible, rows.Length));
+                rising, eligible, rows.Length)
+                { RamChange = ramChange, PeakRam = peakRam, PeakCommit = peakCommit, RamRising = ramRising, CanTrack = canTrack });
         }
         _history = next;
         return new(lines.OrderByDescending(l => l.Ram).ThenBy(l => l.Title).ToArray(), sample.Memory, services != null, now);

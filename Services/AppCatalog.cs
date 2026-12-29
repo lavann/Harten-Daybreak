@@ -45,6 +45,7 @@ internal static class AppCatalog
 
     private static void Load(TaskCompletionSource<IReadOnlyList<InstalledApp>> completion)
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Catalogue);
         Catalog? snapshot = null;
         try
         {

@@ -1,5 +1,6 @@
 <UserControl x:Class="Daybreak.ResourceView" x:ClassModifier="internal"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ xmlns:d="clr-namespace:Daybreak"
  Foreground="{DynamicResource DbInk}" FontFamily="Segoe UI" FontSize="14">
  <UserControl.Resources>
   <Style x:Key="Tab" TargetType="Button" BasedOn="{StaticResource Pill}">
@@ -26,6 +27,16 @@
   </Style>
  </UserControl.Resources>
  <Grid>
+ <DockPanel Name="CpuPane" Visibility="Collapsed">
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+   <Button Name="Back" DockPanel.Dock="Left" Style="{StaticResource Tab}" Click="SwitchPage">← Memory</Button>
+   <TextBlock Name="CpuStatus" Text="Live  ·  Every 2 s" Style="{StaticResource Muted}" TextAlignment="Right" VerticalAlignment="Center"/>
+  </DockPanel>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <d:CpuPanel x:Name="CpuDetail"/>
+  </ScrollViewer>
+ </DockPanel>
+ <Grid Name="MemoryPane">
   <Grid.RowDefinitions>
    <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
    <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
@@ -33,6 +44,7 @@
   <DockPanel Name="Heading" Margin="0,0,0,12">
    <Button Name="FocusButton" DockPanel.Dock="Right" Style="{StaticResource Tab}" Click="FocusClick"
       Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" IsEnabled="False">Coding focus…</Button>
+   <Button Name="CpuPage" DockPanel.Dock="Right" Style="{StaticResource Tab}" Margin="0,0,8,0" Click="SwitchPage">Daybreak CPU</Button>
    <TextBlock Text="Resource Intelligence" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
   </DockPanel>
   <Border Name="Overview" Grid.Row="1" Background="{DynamicResource DbCard}" CornerRadius="12" Padding="15,10" BorderBrush="{DynamicResource DbLine}" BorderThickness="1">
@@ -58,13 +70,16 @@
     </StackPanel>
    </Grid>
   </Border>
-  <DockPanel Grid.Row="2" Margin="0,12,0,5">
+  <StackPanel Grid.Row="2">
+   <TextBlock Name="Headroom" Style="{StaticResource Muted}" FontWeight="SemiBold" Margin="3,7,3,0" TextWrapping="Wrap"/>
+  <DockPanel Margin="0,9,0,5">
    <Border DockPanel.Dock="Left" Background="{DynamicResource DbSoft}" CornerRadius="10" Margin="0,0,10,0">
     <StackPanel Orientation="Horizontal">
+     <Button Name="MemoryTab" Style="{StaticResource Tab}" Click="FilterClick" ToolTip="Rank all apps and service hosts together">Memory</Button>
      <Button Name="Review" Style="{StaticResource Tab}" Click="FilterClick">For Codex</Button>
      <Button Name="Apps" Style="{StaticResource Tab}" Click="FilterClick">Apps</Button>
      <Button Name="Services" Style="{StaticResource Tab}" Click="FilterClick">Services</Button>
-     <Button Name="Growth" Style="{StaticResource Tab}" Click="FilterClick" ToolTip="Commit up at least 64 MiB across a minute or longer, with three or more increases">Growth</Button>
+     <Button Name="Growth" Style="{StaticResource Tab}" Click="FilterClick" ToolTip="RAM or commit up at least 64 MiB across a minute or longer, with three or more increases">Growth</Button>
     </StackPanel>
    </Border>
    <Border Background="{DynamicResource DbCard}" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Padding="10,0">
@@ -74,6 +89,7 @@
     </Grid>
    </Border>
   </DockPanel>
+  </StackPanel>
   <Grid Grid.Row="3" Margin="13,0,31,0">
    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="67"/><ColumnDefinition Width="92"/><ColumnDefinition Width="92"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
    <Button Style="{StaticResource Sort}" HorizontalContentAlignment="Left" Name="ByName">Name</Button>
@@ -136,12 +152,14 @@
   </Border>
   <StackPanel Grid.Row="5" Margin="3,10,3,8">
    <TextBlock Name="Selected" Foreground="{DynamicResource DbAccent}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Working in Codex"/>
+   <TextBlock Name="History" Style="{StaticResource Muted}" Margin="0,3,0,0" TextWrapping="Wrap"/>
    <TextBlock Name="Advice" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="13" Text="Check what’s running before closing an app. Services are read-only."/>
    <TextBlock Name="Result" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{DynamicResource DbPositive}"/>
   </StackPanel>
-  <DockPanel Grid.Row="6">
+  <DockPanel Name="Footer" Grid.Row="6">
    <TextBlock Name="Status" DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="Checking…"/>
    <TextBlock Name="Legend" Style="{StaticResource Muted}" Text="Private memory  ·  — unavailable  ·  Services are read-only"/>
   </DockPanel>
+ </Grid>
  </Grid>
 </UserControl>

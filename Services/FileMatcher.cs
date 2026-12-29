@@ -105,6 +105,7 @@ internal sealed partial class FileMatcher
 
     internal FileMatches Find(string query, int limit, CancellationToken token)
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Search);
         token.ThrowIfCancellationRequested();
         if (Parse(query, out var terms) is string error) return new([], 0, error);
         var words = terms.Where(t => !t.Negative && t.Field == Field.Any).ToArray();

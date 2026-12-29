@@ -204,6 +204,7 @@ internal sealed class NativeTrayHost : IDisposable
 
     private void Check()
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Tray);
         if (_closing || _recovering()) { _closing = true; return; }
         if (!_replacement && Volatile.Read(ref _appbarDepth) != 0) return;
         // Explorer can reassert its window order several times while it
@@ -263,6 +264,7 @@ internal sealed class NativeTrayHost : IDisposable
 
     private nint Receive(nint hwnd, uint message, nint w, nint l)
     {
+        using var cpuScope = DaybreakCpu.Measure(CpuArea.Tray);
         try
         {
             if (message == Timer && w == 1) { Check(); return 0; }

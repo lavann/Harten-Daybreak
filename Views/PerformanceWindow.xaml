@@ -83,6 +83,7 @@
       </Border>
      </StackPanel>
     </Border>
+    <d:CpuPanel x:Name="Breakdown" Margin="0,0,0,12"/>
     <Border Style="{StaticResource Card}">
      <StackPanel>
       <TextBlock Style="{StaticResource Heading}" Text="Whole PC" Margin="0,0,0,6"/>
