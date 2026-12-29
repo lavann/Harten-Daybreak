@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.4.6 - 2026-12-29
+
+### Fixed
+
+- Switching the Daybreak taskbar to auto-hide now gives maximised windows the released space. Switching back to fixed makes room for the full bar.
+- Daybreak updates Windows when it takes over the tray. Hovering over the reveal strip now moves only the visible controls, leaving maximised windows in place.
+- This release includes the work-area fixes from the unpublished 3.4.3–3.4.5 builds. No settings changes are required.
+
 ## 3.4.5 - 2026-12-29
 
 ### Fixed

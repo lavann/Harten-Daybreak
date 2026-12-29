@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 3.4.5
+## Shipped through 3.4.6
 
 | Version | What changed |
 | --- | --- |
@@ -74,7 +74,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.4.0 | [Resource Intelligence](README.md#resource-intelligence) groups optional apps, tracks memory growth, explains service use and offers temporary Coding focus in both desktops. |
 | 3.4.1 | Taskbar previews ignore duplicate dismissal requests during window close. |
 | 3.4.2 | Toggle auto-hide directly from the Daybreak taskbar’s right-click menu in both desktops. |
-| 3.4.5 | Maximised windows reclaim the available space on taskbar auto-hide and tray handoff. |
+| 3.4.6 | Maximised windows reclaim the available space on taskbar auto-hide and tray handoff. |
 
 ## Where we’re heading
 

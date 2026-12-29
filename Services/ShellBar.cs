@@ -108,6 +108,24 @@ internal sealed class ShellBar : IDisposable
     {
         if ((!_autoHide && !_style.AutoHide) || _revealed == show || _disposed) return;
         _revealed = show;
+        // The drawer is an overlay. Don't negotiate a new work area just
+        // because the pointer entered or left the already reserved strip.
+        if (_horizontal && IsRegistered && !_placing && !_restart && _placed != null)
+        {
+            var dpi = GetDpiForWindow(_handle);
+            if (dpi == 0) { RequestRefresh(); return; }
+            _expandedHeight = show ? (int)Math.Round(_style.Height(false) * dpi / 96d) : 0;
+            var strip = _nativeTray == 0 ? _baseline : DrawerTarget();
+            try { MarkGrip(strip); }
+            catch (InvalidOperationException) { Fail(); return; }
+            if (MoveVisual(Expand(strip)))
+            {
+                if (show) UnmarkGrip();
+                NativeLiftPixels = _baseline.Top - strip.Top;
+                VisualPositionChanged?.Invoke();
+            }
+            return;
+        }
         Refresh();
     }
 
@@ -364,18 +382,24 @@ internal sealed class ShellBar : IDisposable
     {
         // ConfigureTaskbar clears the cached request on a change of edge,
         // size or auto-hide. Pointer reveals keep the existing reservation.
-        if (_horizontal)
+        bool hosting = NativeTrayHost.Hosting;
+        if (_reservedWithTray != hosting)
         {
             // Our first reservation can predate the guard hiding Explorer.
             // The old Windows bar must not leave a second strip behind.
-            bool hosting = NativeTrayHost.Hosting;
-            if (_reservedWithTray != hosting)
-            {
-                _requested = _granted = null;
-                _reservedWithTray = hosting;
-            }
-            if (hosting && _requested == null)
-                return NativeTrayHost.WithExplorerAppBar(() => Negotiate(display, size));
+            _requested = _granted = null;
+            _reservedWithTray = hosting;
+        }
+        if (hosting)
+        {
+            // A paired sidebar can also get a position notification during
+            // a taskbar change. Keep its grant while the edge still matches.
+            if (display.Monitor == _monitor && _granted is { } grant && _requested is { } request &&
+                (_horizontal ? request.Height : request.Width) == size &&
+                (_horizontal ? (_style.Top ? display.Work.Top == grant.Bottom : display.Work.Bottom == grant.Top) :
+                 _right ? display.Work.Right == grant.Left : display.Work.Left == grant.Right))
+                return grant;
+            return NativeTrayHost.WithExplorerAppBar(() => Negotiate(display, size));
         }
         return Negotiate(display, size);
     }

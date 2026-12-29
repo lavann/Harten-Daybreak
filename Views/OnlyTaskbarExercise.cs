@@ -87,11 +87,10 @@ internal sealed partial class CommandBar
             var before = TaskbarProbe.Work();
             int bottom = TaskbarProbe.Bottom(app);
             bool Aligned(int expected) => Math.Abs(TaskbarProbe.Work().Bottom - before.Bottom - expected) <= 2 &&
-                Math.Abs(TaskbarProbe.Bottom(app) - bottom - expected) <= 2 && app.WindowState == WindowState.Maximized &&
-                HostsTray(Environment.ProcessId);
+                Math.Abs(TaskbarProbe.Bottom(app) - bottom - expected) <= 2 && app.WindowState == WindowState.Maximized;
             async Task Verify(string stage, int delta)
             {
-                try { await waitFor(stage, () => Aligned(delta)); }
+                try { await waitFor(stage, () => Aligned(delta) && HostsTray(Environment.ProcessId)); }
                 catch (InvalidOperationException ex)
                 {
                     throw new InvalidOperationException($"{ex.Message} Expected change {delta}, " +
@@ -103,10 +102,18 @@ internal sealed partial class CommandBar
             bar.ExerciseReveal(false);
             await Verify("maximised window fills released taskbar area", gain);
             var expanded = TaskbarProbe.Work();
+            int maxBottom = TaskbarProbe.Bottom(app);
             bar.ExerciseReveal(true);
-            await Task.Delay(150);
-            if (TaskbarProbe.Work() != expanded || !Aligned(gain))
-                throw new InvalidOperationException("Hover changed the desktop work area.");
+            for (int i = 0; i < 5; i++)
+            {
+                await Task.Delay(50);
+                if (TaskbarProbe.Work() != expanded || TaskbarProbe.Bottom(app) != maxBottom ||
+                    !Aligned(gain) || !bar.StartButton.IsVisible)
+                    throw new InvalidOperationException($"Hover changed layout. Work {expanded} to {TaskbarProbe.Work()}, " +
+                        $"window {maxBottom} to {TaskbarProbe.Bottom(app)}, Start visible {bar.StartButton.IsVisible}.");
+            }
+            await waitFor("tray after hover", () => HostsTray(Environment.ProcessId) && TaskbarProbe.Work() == expanded &&
+                TaskbarProbe.Bottom(app) == maxBottom);
             DesktopPreferences.Current = saved;
             ApplyTaskbarStyle();
             await Verify("maximised window clears fixed taskbar", 0);
