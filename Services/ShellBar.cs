@@ -361,6 +361,15 @@ internal sealed class ShellBar : IDisposable
 
     private Bounds Reserve(MonitorInfo display, int size)
     {
+        // ConfigureTaskbar clears the cached request on a change of edge,
+        // size or auto-hide. Pointer reveals keep the existing reservation.
+        if (_horizontal && _requested == null && NativeTrayHost.Hosting)
+            return NativeTrayHost.WithExplorerAppBar(() => Negotiate(display, size));
+        return Negotiate(display, size);
+    }
+
+    private Bounds Negotiate(MonitorInfo display, int size)
+    {
         var data = Data();
         if (!IsRegistered)
         {

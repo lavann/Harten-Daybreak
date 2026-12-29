@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.4.3 - 2026-12-29
+
+### Fixed
+
+- Maximised windows now gain the space released when you switch the Daybreak taskbar to auto-hide in Daybreak-only mode. Switching back to fixed reserves the full height again. Hovering over the reveal strip leaves the work area unchanged.
+
 ## 3.4.2 - 2026-12-29
 
 ### Added

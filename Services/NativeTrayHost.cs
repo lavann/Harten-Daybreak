@@ -38,7 +38,38 @@ internal sealed class NativeTrayHost : IDisposable
     private nint _window, _explorer;
     private int _signal, _tick, _revision;
     private static nint _attached;
+    private static int _appbarDepth;
     internal static bool Hosting => Volatile.Read(ref _attached) != 0;
+
+    // Explorer owns the desktop work area. A relayed SHAppBarMessage can
+    // report success without changing an existing reservation when our own
+    // tray is first in Shell_TrayWnd lookup order. Yield only our invisible
+    // host during the synchronous negotiation. Keep its icons and guard live.
+    internal static T WithExplorerAppBar<T>(Func<T> negotiate)
+    {
+        nint tray = Volatile.Read(ref _attached);
+        nint explorer = WindowsTaskbar.ShellTaskbar();
+        if (tray == 0 || explorer == 0) return negotiate();
+        bool Ours() => Volatile.Read(ref _attached) == tray &&
+            GetWindowThreadProcessId(tray, out var pid) != 0 && pid == Environment.ProcessId;
+        const uint noMoveSizeOrActivate = 0x13;
+        bool restore = false;
+        Interlocked.Increment(ref _appbarDepth);
+        try
+        {
+            if (FindWindowW(Class, null) == tray && Ours())
+                restore = SetWindowPos(tray, 1, 0, 0, 0, 0, noMoveSizeOrActivate); // HWND_BOTTOM
+            if (FindWindowW(Class, null) != explorer || WindowsTaskbar.ShellTaskbar() != explorer)
+                throw new InvalidOperationException("Explorer is unavailable for the taskbar reservation.");
+            return negotiate();
+        }
+        finally
+        {
+            if (restore && Ours())
+                SetWindowPos(tray, -1, 0, 0, 0, 0, noMoveSizeOrActivate); // HWND_TOPMOST
+            Interlocked.Decrement(ref _appbarDepth);
+        }
+    }
     private (TrayApp? App, int X, int Y) _last;
 
     private NativeTrayHost(Func<bool> recovering, bool replacement, Action? notify)
@@ -174,6 +205,7 @@ internal sealed class NativeTrayHost : IDisposable
     private void Check()
     {
         if (_closing || _recovering()) { _closing = true; return; }
+        if (!_replacement && Volatile.Read(ref _appbarDepth) != 0) return;
         // Explorer can reassert its window order several times while it
         // processes the change to auto-hide. Recheck promptly during handoff.
         _tick++;

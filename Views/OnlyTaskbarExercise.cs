@@ -56,6 +56,7 @@ internal sealed partial class CommandBar
                 _taskbar is { Reserved: true, IsVisible: true } && IsReserved);
             await WaitFor("notification area order", () => HostsTray(Environment.ProcessId));
             await WaitFor("Explorer preference", () => windows.ReadAutoHide() == true);
+            await ExerciseTaskbarResize(WaitFor);
             await ExerciseTrayClient(_deskTray, host, WaitFor);
             await ExerciseDesktopKeys(guard, host);
             guard.SimulateDisconnect();
@@ -64,6 +65,45 @@ internal sealed partial class CommandBar
                 throw new InvalidOperationException("Missing UI heartbeat did not restore Explorer and its original preference.");
         }
         finally { SetNativeTray(null); }
+    }
+
+    // A visually collapsed bar alone does not prove that Explorer gave
+    // maximised apps their space back. Check a real window across both toggles.
+    private async Task ExerciseTaskbarResize(Func<string, Func<bool>, Task> waitFor)
+    {
+        var bar = _taskbar ?? throw new InvalidOperationException("No taskbar.");
+        var saved = DesktopPreferences.Current;
+        var app = new Window { Title = "Layout check", ShowActivated = false, WindowState = WindowState.Maximized };
+        try
+        {
+            app.Show();
+            await Task.Delay(200);
+            var before = TaskbarProbe.Work();
+            int bottom = TaskbarProbe.Bottom(app);
+            double scale = System.Windows.Media.VisualTreeHelper.GetDpi(bar).DpiScaleY;
+            int gain = (int)Math.Round(DesktopTaskbar.HeightDip * scale) - (int)Math.Round(TaskbarStyle.Grip * scale);
+            bool Aligned(int expected) => Math.Abs(TaskbarProbe.Work().Bottom - before.Bottom - expected) <= 2 &&
+                Math.Abs(TaskbarProbe.Bottom(app) - bottom - expected) <= 2 && app.WindowState == WindowState.Maximized &&
+                HostsTray(Environment.ProcessId);
+            DesktopPreferences.Current = saved with { BarAutoHide = true };
+            ApplyTaskbarStyle();
+            bar.ExerciseReveal(false);
+            await waitFor("maximised window fills released taskbar area", () => Aligned(gain));
+            var expanded = TaskbarProbe.Work();
+            bar.ExerciseReveal(true);
+            await Task.Delay(150);
+            if (TaskbarProbe.Work() != expanded || !Aligned(gain))
+                throw new InvalidOperationException("Hover changed the desktop work area.");
+            DesktopPreferences.Current = saved;
+            ApplyTaskbarStyle();
+            await waitFor("maximised window clears fixed taskbar", () => Aligned(0));
+        }
+        finally
+        {
+            DesktopPreferences.Current = saved;
+            ApplyTaskbarStyle();
+            app.Close();
+        }
     }
 
     internal static async Task ExerciseTrayClient(TraySession session, NativeTrayHost host,
@@ -184,7 +224,14 @@ internal sealed partial class CommandBar
         using var owner = Process.Start(start) ?? throw new InvalidOperationException("No disposable owner.");
         await owner.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(22));
         if (owner.ExitCode != 53 || !TaskbarGuard.RecoveryPending)
-            throw new InvalidOperationException($"The recovery exercise did not reach simulated owner loss ({owner.ExitCode}).");
+        {
+            string stage = owner.ExitCode switch
+            {
+                54 => "guard startup", 55 => "tray startup", 56 => "collapsed strip",
+                57 => "revealed work area", _ => "owner startup or recovery marker"
+            };
+            throw new InvalidOperationException($"The recovery exercise did not reach simulated owner loss ({owner.ExitCode}, {stage}).");
+        }
         for (int n = 0; n < 100; n++)
         {
             await Task.Delay(80);
@@ -198,6 +245,7 @@ internal sealed partial class CommandBar
     {
         if (!ShellTrial.Hosted || !int.TryParse(parent, out int pid) || pid <= 0 || pid == Environment.ProcessId ||
             !TrialDesktop.Active(TrialDesktop.Home)) { app.Shutdown(50); return; }
+        int failure = 52;
         try
         {
             using var supervisor = Process.GetProcessById(pid);
@@ -209,14 +257,18 @@ internal sealed partial class CommandBar
             var bar = new DesktopTaskbar();
             bar.Start();
             await Task.Delay(250);
+            failure = 54;
             using var guard = TaskbarGuard.Start([new WindowInteropHelper(bar).Handle], out _) ??
                 throw new InvalidOperationException("No guard.");
+            failure = 55;
             using var tray = NativeTrayHost.Start(() => guard.Releasing) ?? throw new InvalidOperationException("No tray.");
+            failure = 56;
             bar.ExerciseReveal(false);
             await Task.Delay(450);
             if (NativeVisible(WindowsTaskbar.ShellTaskbar()) || !tray.Running || !bar.Reserved || guard.Releasing ||
                 bar.StartButton.IsVisible || bar.ActualHeight is < 4 or > 10)
                 throw new InvalidOperationException("Expected a functioning replacement.");
+            failure = 57;
             var reserve = TaskbarProbe.Work();
             bar.ExerciseReveal(true);
             for (int i = 0; i < 12 && !TaskbarProbe.Reachable(bar.StartButton, bar); i++) await Task.Delay(40);
@@ -227,6 +279,6 @@ internal sealed partial class CommandBar
             // this expendable child. Only the out-of-process guard can recover.
             Environment.Exit(53);
         }
-        catch (Exception) { app.Shutdown(52); }
+        catch (Exception) { app.Shutdown(failure); }
     }
 }

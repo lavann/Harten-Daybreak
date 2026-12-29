@@ -209,6 +209,10 @@ internal sealed partial class CommandBar
         internal static string Geometry(Window? window) => window?.IsVisible == true &&
             GetWindowRect(new WindowInteropHelper(window).Handle, out var area) ? area.ToString() : "not visible";
 
+        internal static int Bottom(Window window) =>
+            GetWindowRect(new WindowInteropHelper(window).Handle, out var rect) ? rect.Bottom :
+                throw new InvalidOperationException("Missing window during work-area check.");
+
         internal static bool Placed(CommandBar bar, Area before, bool both)
         {
             if (!bar.IsReserved || !bar.IsVisible || bar.HasTaskbar != both || bar._appTimer.IsEnabled ||
