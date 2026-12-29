@@ -14,7 +14,9 @@ $repo = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $commit = git -C $repo rev-parse --verify --end-of-options "$Revision^{commit}"
 if ($commit -notmatch '^[a-f0-9]{40}$') { throw 'Expected a Git commit.' }
 $project = [xml]((git -C $repo show "$commit`:Daybreak.csproj") -join "`n")
-$version = [string]$project.Project.PropertyGroup.Version
+$versions = $project.SelectNodes('/Project/PropertyGroup/Version')
+if ($versions.Count -ne 1) { throw 'Daybreak must declare exactly one version.' }
+$version = $versions[0].InnerText
 if ($version -notmatch '^\d+\.\d+\.\d+$') { throw 'Invalid Daybreak version.' }
 if ((dotnet --version) -notmatch '^10\.') { throw 'Use the .NET 10 SDK to produce release builds.' }
 
