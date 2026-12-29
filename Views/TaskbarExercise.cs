@@ -264,8 +264,18 @@ internal sealed partial class CommandBar
             var edge = new Pixel(x, strip.Bottom - 1);
             if (!SetTestCursor(x, strip.Top - 140) || !SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x213))
                 throw new InvalidOperationException("Cannot displace test strip.");
-            await waitFor("strip above maximised app", () => Safe() &&
-                (GetWindowLongW(hwnd, -20) & 8) != 0 && GetAncestor(WindowFromPoint(edge), 2) == hwnd);
+            try
+            {
+                await waitFor("strip above maximised app", () => Safe() &&
+                    (GetWindowLongW(hwnd, -20) & 8) != 0 && GetAncestor(WindowFromPoint(edge), 2) == hwnd);
+            }
+            catch (InvalidOperationException ex)
+            {
+                var result = SHQueryUserNotificationState(out int state);
+                throw new InvalidOperationException($"{ex.Message} Desktop {result}/{state}, safe={Safe()}, " +
+                    $"style={GetWindowLongW(hwnd,-20):X}, edge {edge}, strip {Geometry(bar)}, " +
+                    $"hit={GetAncestor(WindowFromPoint(edge),2)==hwnd}.");
+            }
             nint active = WorkspaceWindows.Foreground;
             if (!Safe() || !SetTestCursor(edge.X, edge.Y))
                 throw new InvalidOperationException("Could not hover over the guest taskbar.");
@@ -275,6 +285,7 @@ internal sealed partial class CommandBar
         }
 
         [DllImport("user32.dll", ExactSpelling = true)] private static extern uint GetWindowLongW(nint hwnd, int index);
+        [DllImport("shell32.dll")] private static extern int SHQueryUserNotificationState(out int state);
         [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
 
         internal static bool Reachable(Button button, Window window)

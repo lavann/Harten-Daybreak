@@ -523,7 +523,9 @@ internal sealed class ShellBar : IDisposable
         if (!_disposed && SHQueryUserNotificationState(out int state) == 0)
         {
             if (_autoHide) Lower(state is 2 or 3 or 4);
-            else if (state == 5) Lower(false); // QUNS_ACCEPTS_NOTIFICATIONS
+            // Quiet time suppresses notifications on a new Windows account
+            // but is still a normal desktop. Full-screen states take priority.
+            else if (state is 5 or 6) Lower(false);
             if (!_autoHide && !_lowered && AboveApps) _fullScreen.Stop();
         }
     }
