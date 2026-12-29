@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using System.Windows;
@@ -146,6 +147,16 @@ internal sealed partial class CommandBar
             stage = "restore taskbar";
             bar.Update(profile, snapshot, [], DateTime.Now);
             await Settle(stage, () => bar._taskbar != previous && TaskbarProbe.Placed(bar, before, true));
+            stage = "taskbar auto-hide menu";
+            var toggle = bar._taskbar!.ContextMenu!.Items.OfType<MenuItem>().Single(i =>
+                Equals(i.Header, TaskbarReveal.MenuLabel));
+            if (!toggle.IsCheckable || toggle.IsChecked != DesktopPreferences.Current.BarAutoHide)
+                throw new InvalidOperationException("Taskbar auto-hide state is incorrect.");
+            commands.Clear();
+            toggle.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await bar.Dispatcher.InvokeAsync(() => { });
+            if (commands is not ["toggle-taskbar-auto-hide"] || !bar.HasTaskbar || bar.AutoHide)
+                throw new InvalidOperationException("Taskbar auto-hide changed a different control.");
             // Input and persistence have their own checks outside the timed
             // work-area reservation tests.
             stage = "pin and reorder apps";

@@ -168,6 +168,8 @@ The independent VM desktop creates a background and compact controls on each ext
 
 Right-click the sidebar or empty space on the primary taskbar for **Use Daybreak taskbar only** or **Restore Windows taskbar**. You can also restore Windows from **System tray**. Start, Files, Arrange, grouped app buttons, Open windows, the tray, notifications and clock share the primary display. Extra bars use the same window scan.
 
+Right-click **empty space** on any Daybreak taskbar and select **Auto-hide Daybreak taskbar**. Point at the thin strip on its screen edge to bring it back. Select the checked item again to keep the bar visible. This affects all Daybreak taskbars on that desktop. The sidebar and Windows taskbar have separate settings. Command Centre remembers the same choice as **Personalise desktop**. The independent shell keeps its own session setting.
+
 ### Pin to taskbar
 
 With application switching enabled, **right-click a running app → Pin to taskbar**. This also works on a row in **Open windows** while the Daybreak taskbar is on. Use **Shift+F10** on a focused app for the same menu. Pins stay on the bar after the app closes or Daybreak restarts. A click switches to an open instance, minimises the active window, offers a choice of windows or reopens the app. Right-click again for **Unpin from taskbar**. Start favourites are separate.
@@ -310,7 +312,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.4.1-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.4.2-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.

@@ -113,15 +113,24 @@ public partial class App
         WidgetBoard.OpenGallery(owner, false, () => { if (Desktop) RefreshSurfaces(); });
     }
 
+    private void ToggleTaskbarAutoHide()
+    {
+        if (_desktopDamaged) { ShowPersonalise(DialogOwner); return; }
+        var current = DesktopPreferences.Current;
+        if (SavePersonalisation(current with { BarAutoHide = !current.BarAutoHide }) is { } error)
+            MessageBox.Show(error, "Daybreak taskbar", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
     private string? SavePersonalisation(DesktopPreferences next)
     {
         bool running = Desktop && _profile.CommandCentre;
-        if (running && BindCustomKeys(next.Shortcuts) is { } conflict) return conflict;
         var previous = DesktopPreferences.Current;
+        bool keysChanged = running && next.Shortcuts != previous.Shortcuts;
+        if (keysChanged && BindCustomKeys(next.Shortcuts) is { } conflict) return conflict;
         try { next.Save(Profile.Folder); }
         catch (Exception ex) when (FilesWindow.Expected(ex))
         {
-            if (running) BindCustomKeys(previous.Shortcuts);
+            if (keysChanged) BindCustomKeys(previous.Shortcuts);
             return "Couldn’t save desktop.json. Check your settings folder.";
         }
         DesktopPreferences.Current = next;
@@ -129,6 +138,9 @@ public partial class App
         {
             if (previous.BarTop != next.BarTop || previous.BarSize != next.BarSize || previous.BarAutoHide != next.BarAutoHide)
                 _bar?.ApplyTaskbarStyle();
+            // A taskbar-only change keeps the wallpaper and widget windows alive.
+            if (next with { BarTop = previous.BarTop, BarSize = previous.BarSize, BarAutoHide = previous.BarAutoHide } == previous)
+                return null;
             if (!next.Hidden.SequenceEqual(previous.Hidden)) ShowDesktop();
             else RefreshSurfaces();
         }

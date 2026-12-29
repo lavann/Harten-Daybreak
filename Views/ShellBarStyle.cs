@@ -45,6 +45,13 @@ internal sealed partial class ShellHome
         var item = new MenuItem { Header = "Personalise desktop…" };
         item.Click += (_, _) => OpenPersonalise();
         var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { item } };
+        TaskbarReveal.AddToggle(menu, () => DesktopPreferences.Shell.BarAutoHide, () =>
+        {
+            if (_closing || _personalise != null) return;
+            var current = DesktopPreferences.Shell;
+            DesktopPreferences.Shell = current with { BarAutoHide = !current.BarAutoHide };
+            ApplyShellBarStyle();
+        });
         AddSwitchOptions(menu);
         return menu;
     }
@@ -114,8 +121,14 @@ internal sealed partial class ShellHome
         }
         try
         {
-            DesktopPreferences.Shell = prior with { BarTop = true, BarSize = "Compact", BarAutoHide = true };
+            var toggle = DockFrame.ContextMenu!.Items.OfType<MenuItem>().Single(i =>
+                Equals(i.Header, TaskbarReveal.MenuLabel));
+            var companion = DesktopPreferences.Current;
+            DesktopPreferences.Shell = prior with { BarTop = true, BarSize = "Compact", BarAutoHide = false };
             ApplyShellBarStyle();
+            toggle.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            if (!_barStyle.AutoHide || DesktopPreferences.Current != companion)
+                throw new InvalidOperationException("Shell taskbar auto-hide did not stay local.");
             await Task.Delay(90);
             var compact = _usable.ToArray();
             _primaryReveal.Set(false);
@@ -126,6 +139,9 @@ internal sealed partial class ShellHome
             await Reach(StartButton);
             if (!compact.SequenceEqual(_usable))
                 throw new InvalidOperationException("Revealing the taskbar disturbed the desktop.");
+            toggle.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            if (_barStyle.AutoHide || DesktopPreferences.Current != companion)
+                throw new InvalidOperationException("Shell taskbar auto-hide could not be turned off.");
             DesktopPreferences.Shell = prior with { BarTop = false, BarSize = "Large", BarAutoHide = false };
             ApplyShellBarStyle();
             await Reach(FilesButton);

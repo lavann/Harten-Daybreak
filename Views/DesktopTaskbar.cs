@@ -200,6 +200,8 @@ internal sealed class DesktopTaskbar : Window
         var hide = new MenuItem { Header = device == null ? "Hide Daybreak taskbar" : "Hide secondary taskbars" };
         hide.Click += (_, _) => HideRequested();
         ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { personalise, arrangeItem, hide } };
+        TaskbarReveal.AddToggle(ContextMenu, () => DesktopPreferences.Current.BarAutoHide,
+            () => Command?.Invoke("toggle-taskbar-auto-hide", null));
         if (device == null)
         {
             var mode = new MenuItem();

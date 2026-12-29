@@ -408,6 +408,7 @@ public partial class App : Application
                     if (key == "resources") _tasks?.ShowResources();
                     _tasks?.BringForward();
                     break;
+                case "toggle-taskbar-auto-hide": ToggleTaskbarAutoHide(); break;
                 case "toggle-taskbar":
                     Commit(_profile with { ShowTaskbar = !_profile.ShowTaskbar });
                     break;

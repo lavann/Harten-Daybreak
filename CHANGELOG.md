@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.4.2 - 2026-12-29
+
+### Added
+
+- Right-click empty space on a Daybreak taskbar and choose **Auto-hide Daybreak taskbar**. Move to its screen edge to reveal it. Choose the same item again to keep it visible. All Daybreak taskbars follow the setting, independently of the sidebar and Windows taskbar.
+- Command Centre remembers the choice in desktop personalisation. The independent shell keeps it with its own session.
+
 ## 3.4.1 - 2026-12-29
 
 ### Fixed

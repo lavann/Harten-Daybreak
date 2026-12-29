@@ -1,5 +1,6 @@
 using System;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -9,6 +10,21 @@ namespace Daybreak;
 // while the strip is collapsed or the pointer is resting on the taskbar.
 internal sealed class TaskbarReveal : IDisposable
 {
+    internal const string MenuLabel = "Auto-hide Daybreak taskbar";
+
+    internal static void AddToggle(ContextMenu menu, Func<bool> enabled, Action toggle)
+    {
+        var item = new MenuItem
+        {
+            Header = MenuLabel, IsCheckable = true, IsChecked = enabled(),
+            ToolTip = "Move to the screen edge to reveal the taskbar. Applies to all Daybreak taskbars."
+        };
+        // Personalise or another monitor may have changed the shared setting.
+        menu.Opened += (_, _) => item.IsChecked = enabled();
+        item.Click += (_, _) => toggle();
+        menu.Items.Insert(0, item);
+    }
+
     private readonly UIElement _target;
     private readonly Func<bool> _busy;
     private readonly Action<bool> _paint;
