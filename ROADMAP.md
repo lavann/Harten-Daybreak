@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 3.3.1
+## Shipped through 3.4.0
 
 | Version | What changed |
 | --- | --- |
@@ -71,6 +71,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.2.0 | [Native Rust filename search](docs/file-search.md) across both desktops, visible engine and query timings, and a [reproducible WinRust comparison](docs/search-comparison.md). |
 | 3.3.0 | [Live agent updates and interactive decisions](docs/agent-connections.md) for Codex and Claude Code, with provider fallback and user-confirmed choices. |
 | 3.3.1 | Windows app icons in both desktops and lower allocation during large Codex session updates. |
+| 3.4.0 | [Resource Intelligence](README.md#resource-intelligence) groups optional apps, tracks memory growth, explains service use and offers temporary Coding focus in both desktops. |
 
 ## Where we’re heading
 

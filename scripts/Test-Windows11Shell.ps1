@@ -75,6 +75,7 @@ function Invoke-GuestShell([string]$Mode,[int]$Expected) {
         if ($logs -notcontains 'supervisor-lost') { throw 'The worker did not observe supervisor loss.' }
     } elseif ($p.ExitCode -ne $Expected) { throw "$Mode exited with $($p.ExitCode), expected $Expected." }
     if ($Mode -eq 'apps' -and $logs -notcontains 'success') { throw 'Replacement UI checks did not finish.' }
+    if ($Mode -eq 'apps' -and $logs -notcontains 'resources-ready') { throw 'Independent resource checks did not finish.' }
     if ($Mode -eq 'apps' -and $logs -notcontains 'decisions-ready') { throw 'Independent permission checks did not finish.' }
     if ($Mode -eq 'apps' -and $env:DAYBREAK_REQUIRE_NATIVE -eq '1' -and $logs -notcontains 'search-ready Rust') {
         throw 'The independent shell did not exercise native filename search.'

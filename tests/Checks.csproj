@@ -72,7 +72,10 @@
     <Compile Include="../Services/ControlRadios.cs" Link="ControlRadios.cs" />
     <Compile Include="../Services/Performance.cs" Link="Performance.cs" />
     <Compile Include="../Services/ProcessMonitor.cs" Link="ProcessMonitor.cs" />
+    <Compile Include="../Services/ResourceProbe.cs" Link="ResourceProbe.cs" />
+    <Compile Include="../Services/ResourceAdvice.cs" Link="ResourceAdvice.cs" />
     <Compile Include="../Services/GpuMonitor.cs" Link="GpuMonitor.cs" />
+    <Compile Include="../Services/PerformanceCounters.cs" Link="PerformanceCounters.cs" />
     <Compile Include="../Services/ProcessActions.cs" Link="ProcessActions.cs" />
     <Compile Include="../Services/BackgroundApps.cs" Link="BackgroundApps.cs" />
     <Compile Include="../Services/StartupApps.cs" Link="StartupApps.cs" />

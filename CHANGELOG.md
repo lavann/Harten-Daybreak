@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.4.0 - 2026-12-29
+
+### Added
+
+- **Task Manager → Resources** brings Resource Intelligence to Command Centre and the independent shell. Review optional apps while working in Codex, see available RAM and system commit, inspect read-only service hosts and spot rising memory use.
+- **Coding focus** lets you choose eligible background processes and confirm a temporary change to Below normal CPU priority. Use **Undo focus** or close Task Manager normally to request restoration. This leaves services, startup settings and saved profiles alone. The preview and timed shell trial stay read-only.
+
+- Estimates use private RAM. Actual savings depend on what exits. Lowering priority does not free memory. After a crash or a denied restore, a process can retain its lower priority until it exits.
+- Sampling runs only while the Resources tab is visible. No administrator access, account or AI service is required.
+
 ## 3.3.1 - 2026-12-29
 
 ### Changed

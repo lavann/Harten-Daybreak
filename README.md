@@ -87,7 +87,7 @@ Click **Activity** on the right sidebar or search for **Agent Activity** in Dayb
 
 ## Performance
 
-Open **Performance** in Daybreak Start, Control Centre or the [tray](docs/tray-compatibility.md). In the independent shell use **Ctrl+3** for Performance, **Ctrl+8** for Control Centre and **Ctrl+9** for the read-only Task Manager. Use **Ctrl+Tab** in the shell to return to a minimised tool.
+Open **Performance** in Daybreak Start, Control Centre or the [tray](docs/tray-compatibility.md). In the independent shell use **Ctrl+3** for Performance, **Ctrl+8** for Control Centre and **Ctrl+9** for Task Manager and [Resource Intelligence](#resource-intelligence). Use **Ctrl+Tab** in the shell to return to a minimised tool.
 
 ![Daybreak Performance with fictional resource readings and index statistics](docs/performance.png)
 
@@ -310,7 +310,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.3.1-win-x64.exe --shell-lab
+.\Harten.Daybreak-v3.4.0-win-x64.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -611,7 +611,7 @@ For a standalone window, use `Harten.Daybreak.exe --controls Harten` with your e
 
 ### Daybreak Task Manager
 
-Under **Settings → Command Centre → Daybreak only**, you can opt into **Ctrl+Shift+Esc** for Daybreak Task Manager. The choice defaults to off. While the taskbar and recovery guard are running, Daybreak handles the shortcut when ready. The shortcut remains with Windows when Daybreak releases its keyboard handler. To switch back, untick the option or press **Ctrl+Alt+Shift+F11** to restore Companion. In the shell, **Ctrl+9** opens a read-only process view.
+Under **Settings → Command Centre → Daybreak only**, you can opt into **Ctrl+Shift+Esc** for Daybreak Task Manager. The choice defaults to off. While the taskbar and recovery guard are running, Daybreak handles the shortcut when ready. The shortcut remains with Windows when Daybreak releases its keyboard handler. To switch back, untick the option or press **Ctrl+Alt+Shift+F11** to restore Companion. In the shell, **Ctrl+9** opens Task Manager. The process list stays read-only.
 
 Click the **CPU and memory meters** on the sidebar or the desktop. You can also choose **Daybreak Task Manager** in Daybreak Start → Tools, the sidebar’s right-click menu or the tray menu. Open it again to bring the same window back. In **Settings → Daybreak Task Manager**, you can enable **Ctrl+Alt+T** if it’s free. The tray menu shows the shortcut when registered.
 
@@ -632,6 +632,21 @@ Both actions require an ordinary desktop app running as the same user in this se
 Process names, IDs, creation times and counters stay in memory. The process view doesn’t collect command lines or window titles. If Windows denies a request to restore a minimised Windows Task Manager, Daybreak can ask the system copy of Task Manager to show itself. It verifies that the same window returns.
 
 To run this window on its own, use `Harten.Daybreak.exe --tasks Harten` with the actual filename of your download. The theme argument is optional. This mode skips the saved profile, tray, desktop, global shortcuts and Agent Pulse.
+
+#### Resource Intelligence
+
+Open **Start → Resource Intelligence** or **Daybreak Task Manager → Resources**. In the independent shell, press **Ctrl+9** and choose **Resources**. Opening the tab only reads local counters.
+
+![Resource Intelligence with illustrative app groups and memory figures](docs/resources.png)
+
+- **For Codex** puts optional game launchers, overlays and music apps first. Select a row for advice. Check downloads, sync, recordings and unsaved work yourself. Daybreak recognises executable names and cannot tell whether an app is safe to close. The estimate counts the group's current private RAM. Exiting through the app may free less.
+- **Apps** shows the wider process list. **Services** shows the Windows service hosts available to this account. A shared host has a single row for its combined use. Services are read-only. Choose a column heading to sort within each section or use **Ctrl+F** to filter.
+- **Available RAM** measures physical headroom. **Commit** shows memory Windows has promised to back. Compare it with the current system limit, which can change. The [Windows process counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex2) distinguish private RAM from committed bytes. A dash means a measurement is unavailable.
+- **Growth** flags groups whose private commit has grown by at least 64 MiB over at least a minute with three or more increases. A flag is a reason to investigate. It cannot diagnose a leak. History requires known process creation times, resets when group membership changes and covers up to five minutes. Sampling runs every ten seconds while the tab is visible. Switching tabs, minimising or closing clears the samples.
+
+**Coding focus** offers temporary CPU priority changes in Command Centre and the supervised replacement shell. Preview and trial stay read-only. Choose the optional background apps you recognise, review the process IDs and confirm **Apply focus**. Nothing is preselected. Daybreak rechecks the same running processes and skips windowed, elevated, service, protected or ineligible instances. It never lowers browsers, developer tools or arbitrary processes from this view.
+
+This change moves eligible Normal processes to Below normal. It does not free RAM, disable startup entries or edit your saved Coding work profile. Use **Undo focus** or close Task Manager normally to request restoration. After a crash or a failed restore, an affected process may keep its lower priority until exit. New instances never inherit an approval from Daybreak.
 
 #### Startup and background controls
 

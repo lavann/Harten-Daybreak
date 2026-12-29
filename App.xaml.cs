@@ -199,6 +199,7 @@ public partial class App : Application
         _pulse.Start();
         Pulse(null, EventArgs.Empty);
         StartSessions(signingIn,recovered);
+        if (e.Args is ["--desktop", "--resources"]) Dispatch("resources");
     }
 
     private void CreateBoard()
@@ -396,7 +397,7 @@ public partial class App : Application
                     Guid.TryParseExact(project["project-centre:".Length..], "D", out _):
                     ShowProjectCentre(project["project-centre:".Length..]);
                     break;
-                case "tasks":
+                case "tasks": case "resources":
                     if (_tasks == null)
                     {
                         _tasks = new TaskManagerWindow(() => (_allAgents, _profile.PulsePrivate), () => Dispatch("pulse"),
@@ -404,6 +405,7 @@ public partial class App : Application
                         _tasks.Closed += (_, _) => _tasks = null;
                         _tasks.Show();
                     }
+                    if (key == "resources") _tasks?.ShowResources();
                     _tasks?.BringForward();
                     break;
                 case "toggle-taskbar":

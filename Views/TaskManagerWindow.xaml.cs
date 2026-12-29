@@ -21,7 +21,9 @@ internal partial class TaskManagerWindow : Window
     private readonly Func<(PulseSnapshot? Pulse, bool Private)>? _readPulse;
     private readonly Action? _openPulse;
     private CodexActivity? _codex;
-    private enum Scope { All, Codex, Background, Startup }
+    private enum Scope { All, Codex, Background, Startup, Resources }
+    private ResourceView? _resources;
+    private readonly Func<bool> _canFocus;
     private Scope _scope;
     private bool _acting, _refreshingRows;
     private bool _reading, _closed, _paused, _group = true, _descending = true;
@@ -30,10 +32,11 @@ internal partial class TaskManagerWindow : Window
     private readonly bool _shell;
 
     internal TaskManagerWindow(Func<(PulseSnapshot? Pulse, bool Private)>? readPulse = null, Action? openPulse = null,
-        bool shell = false, Action? performance = null, Action? switcher = null)
+        bool shell = false, Action? performance = null, Action? switcher = null, Func<bool>? canFocus = null)
     {
         InitializeComponent();
         _shell = shell;
+        _canFocus = canFocus ?? (() => !shell);
         if (shell)
         {
             Title = "Daybreak Task Manager · Shell";
@@ -48,8 +51,12 @@ internal partial class TaskManagerWindow : Window
             }
         }
         Dashboard.Click += (_, _) => performance?.Invoke();
-        void FitDashboard() => Dashboard.Visibility = performance != null && (_shell || ActualWidth >= 775)
-            ? Visibility.Visible : Visibility.Collapsed;
+        void FitDashboard()
+        {
+            WindowsLabel.Visibility = ActualWidth > 790 ? Visibility.Visible : Visibility.Collapsed;
+            Dashboard.Visibility = performance != null && (_shell || ActualWidth >= 700)
+                ? Visibility.Visible : Visibility.Collapsed;
+        }
         SizeChanged += (_,_) => FitDashboard();
         FitDashboard();
         _readPulse = readPulse;
@@ -84,6 +91,18 @@ internal partial class TaskManagerWindow : Window
         };
         PreviewKeyDown += (_, e) =>
         {
+            if (_scope == Scope.Resources && _resources != null)
+            {
+                if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
+                { _resources.Query.Focus(); _resources.Query.SelectAll(); e.Handled = true; }
+                else if (e.Key == Key.Escape)
+                {
+                    if (_resources.Query.Text.Length > 0) _resources.Query.Clear();
+                    else Close();
+                    e.Handled = true;
+                }
+                return;
+            }
             if (_scope == Scope.Startup)
             {
                 if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
@@ -111,7 +130,7 @@ internal partial class TaskManagerWindow : Window
             if (WindowState != WindowState.Minimized) _restore = WindowState;
             RefreshMode();
         };
-        Closed += (_, _) => { _closed = true; RefreshMode(); };
+        Closed += (_, _) => { _closed = true; RefreshMode(); _resources?.Shutdown(); };
     }
 
     internal void BringForward()
@@ -123,8 +142,9 @@ internal partial class TaskManagerWindow : Window
     private void RefreshMode()
     {
         bool visible = !_closed && IsVisible && WindowState != WindowState.Minimized;
+        _resources?.SetLive(visible && _scope == Scope.Resources);
         if (!visible || _scope != Scope.Startup) StartupPanel.Clear();
-        if (!visible || _scope == Scope.Startup || _paused)
+        if (!visible || _scope is Scope.Startup or Scope.Resources || _paused)
         {
             StopSampling();
             if (visible && _scope == Scope.Startup) StartupPanel.Refresh();
@@ -247,7 +267,8 @@ internal partial class TaskManagerWindow : Window
             AutomationProperties.SetItemStatus(button, key != _sort ? "" : _descending ? "Descending" : "Ascending");
         }
         foreach (var (button, active) in new[] { (Grouped, _group), (Individual, !_group), (AllProcesses, _scope == Scope.All),
-            (Codex, _scope == Scope.Codex), (BackgroundTab, _scope == Scope.Background), (StartupTab, _scope == Scope.Startup) })
+            (Codex, _scope == Scope.Codex), (BackgroundTab, _scope == Scope.Background), (StartupTab, _scope == Scope.Startup),
+            (ResourceTab, _scope == Scope.Resources) })
         {
             button.SetResourceReference(BackgroundProperty, active ? "DbAccent" : "DbSoft");
             button.SetResourceReference(ForegroundProperty, active ? "DbAccentInk" : "DbInk");
@@ -256,15 +277,35 @@ internal partial class TaskManagerWindow : Window
     }
 
     private void UpdateLiveStatus() =>
-        LiveStatus.Visibility = _scope == Scope.Startup || ActualWidth < 734 ? Visibility.Collapsed : Visibility.Visible;
+        LiveStatus.Visibility = _scope is Scope.Startup or Scope.Resources || (!_shell && ActualWidth < 960) ? Visibility.Collapsed : Visibility.Visible;
+
+    internal void ShowResources() => ScopeClick(ResourceTab, new RoutedEventArgs());
+
+    internal async Task ExerciseResourcesAsync(bool readOnly)
+    {
+        if (!ShellTrial.Hosted) throw new InvalidOperationException("Hosted desktop required.");
+        ShowResources();
+        for (int i = 0; i < 100 && _resources?.HasReading != true; i++) await Task.Delay(100);
+        if (_resources is not { HasReading: true } view || !view.IsVisible || view.Available.Text == "—" ||
+            readOnly && view.FocusButton.IsEnabled) throw new InvalidOperationException("Resource sample unavailable.");
+        view.Services.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (view.Services.IsEnabled && view.Rows.Items.Count == 0) throw new InvalidOperationException("Missing service hosts.");
+        view.Apps.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        view.Query.Text = "Daybreak";
+        if (view.Rows.Items.Count == 0) throw new InvalidOperationException("Resource search unavailable.");
+        AllProcesses.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (view.HasReading || _shell && (CloseApp.IsVisible || EndTask.IsVisible || StartupTab.IsVisible))
+            throw new InvalidOperationException("Resource lifecycle or shell controls.");
+    }
 
     private void ScopeClick(object sender, RoutedEventArgs e)
     {
-        if (_shell) return;
-        var next = sender == StartupTab ? Scope.Startup : sender == BackgroundTab ? Scope.Background :
+        if (_shell && sender != AllProcesses && sender != ResourceTab) return;
+        var next = sender == ResourceTab ? Scope.Resources : sender == StartupTab ? Scope.Startup : sender == BackgroundTab ? Scope.Background :
             sender == Codex ? Scope.Codex : Scope.All;
         if (_scope == next || _acting) return;
-        bool fresh = next is Scope.Startup or Scope.Background || _scope is Scope.Startup or Scope.Background;
+        bool fresh = next is Scope.Startup or Scope.Background or Scope.Resources ||
+            _scope is Scope.Startup or Scope.Background or Scope.Resources;
         _scope = next;
         bool background = next == Scope.Background;
         var lastColumn = background ? ProcessSort.Priority : ProcessSort.Threads;
@@ -282,11 +323,17 @@ internal partial class TaskManagerWindow : Window
             CodexTotals.Text = "Codex";
             Activity.Text = "";
         }
-        ProcessesPanel.Visibility = next == Scope.Startup ? Visibility.Collapsed : Visibility.Visible;
+        if (next == Scope.Resources && _resources == null)
+        {
+            _resources = new ResourceView(_canFocus);
+            ResourceHost.Children.Add(_resources);
+        }
+        ResourceHost.Visibility = next == Scope.Resources ? Visibility.Visible : Visibility.Collapsed;
+        ProcessesPanel.Visibility = next is Scope.Startup or Scope.Resources ? Visibility.Collapsed : Visibility.Visible;
         StartupPanel.Visibility = next == Scope.Startup ? Visibility.Visible : Visibility.Collapsed;
         CodexPanel.Visibility = next == Scope.Codex ? Visibility.Visible : Visibility.Collapsed;
         BackgroundHint.Visibility = ChangePriority.Visibility = next == Scope.Background ? Visibility.Visible : Visibility.Collapsed;
-        CloseApp.Visibility = next == Scope.Background ? Visibility.Collapsed : Visibility.Visible;
+        CloseApp.Visibility = _shell || next == Scope.Background ? Visibility.Collapsed : Visibility.Visible;
         if (next == Scope.Codex && _snapshot != null) ShowCodex(_snapshot);
         UpdateLiveStatus();
         Headers();

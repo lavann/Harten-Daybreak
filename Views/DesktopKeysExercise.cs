@@ -145,7 +145,8 @@ internal sealed partial class CommandBar
             await Key(shift, false);
             await Key(0xa2, false);
             await Wait("Ctrl+Shift+Esc opens Daybreak Task Manager", () => tasks is { IsVisible: true, IsActive: true });
-            tasks!.Close();
+            await tasks!.ExerciseResourcesAsync(readOnly:false);
+            tasks.Close();
             tasks = null;
             three.Activate();
             await Wait("original window focus", () => three.IsActive);

@@ -241,6 +241,7 @@ internal static class ShellWorker
             if (view.Tool("tasks") is not TaskManagerWindow tasks || tasks.StartupTab.IsVisible ||
                 tasks.EndTask.IsVisible || tasks.SystemTaskManager.IsVisible) throw new InvalidOperationException();
             await Visible(tasks, 276);
+            await tasks.ExerciseResourcesAsync(readOnly:true);
             tasks.Close();
             stage(272);
             Press(monitor.Controls);

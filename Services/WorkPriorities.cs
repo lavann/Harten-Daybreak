@@ -80,12 +80,36 @@ internal sealed class WorkPriorities
         }
     }
 
-    private WorkPriorityResult Update(IReadOnlyList<WorkApp> apps)
+    // One reviewed set of running instances. Never follow an executable name
+    // to a new process, even if another copy starts during the confirmation.
+    internal WorkPriorityResult Focus(IReadOnlyList<ProcessRow> approved)
+    {
+        lock (_gate)
+        {
+            if (_closing || _owned.Count > 0 || approved.Count is 0 or > 128 ||
+                approved.Any(p => !ResourceAdvice.Optional(p.Name) || !p.IsBackground ||
+                    p.Priority != Normal || !(p.Started > 0)) ||
+                approved.DistinctBy(p => p.Id).Count() != approved.Count)
+                return new(0, approved.Count, 0, _owned.Count);
+            var exact = approved.ToDictionary(p => p.Id);
+            return Update([], exact);
+        }
+    }
+
+    private WorkPriorityResult Update(IReadOnlyList<WorkApp> apps, Dictionary<int, ProcessRow>? exact = null)
     {
         int lowered = 0, skipped = 0, restored = 0, pending = 0;
         var selected = apps.ToDictionary(app => app.ImageKey, StringComparer.Ordinal);
         var targets = new Dictionary<WorkProcess, uint>();
-        if (selected.Count > 0)
+        if (exact != null)
+        {
+            foreach (var (process, priority) in _processes.Background())
+                if (exact.TryGetValue(process.Pid, out var expected) && expected.Started == process.Started &&
+                    process.App.Valid && process.App.Name.Equals(expected.Name, StringComparison.OrdinalIgnoreCase))
+                    targets.TryAdd(process, priority);
+            skipped = exact.Count - targets.Count;
+        }
+        else if (selected.Count > 0)
         {
             foreach (var (process, priority) in _processes.Background())
                 if (selected.TryGetValue(process.App.ImageKey, out var app) && app.Matches(process.App))

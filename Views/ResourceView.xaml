@@ -1,0 +1,147 @@
+<UserControl x:Class="Daybreak.ResourceView" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Foreground="{DynamicResource DbInk}" FontFamily="Segoe UI" FontSize="14">
+ <UserControl.Resources>
+  <Style x:Key="Tab" TargetType="Button" BasedOn="{StaticResource Pill}">
+   <Setter Property="FontSize" Value="13"/><Setter Property="Height" Value="33"/>
+   <Setter Property="Padding" Value="11,0"/>
+  </Style>
+  <Style x:Key="Muted" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="FontSize" Value="12.5"/><Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+  </Style>
+  <Style x:Key="Value" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="23"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Margin" Value="0,1,0,2"/>
+  </Style>
+  <Style x:Key="Metric" TargetType="TextBlock">
+   <Setter Property="FontSize" Value="13"/><Setter Property="VerticalAlignment" Value="Center"/>
+   <Setter Property="TextAlignment" Value="Right"/><Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+  </Style>
+  <Style x:Key="Sort" TargetType="Button" BasedOn="{StaticResource Flat}">
+   <Setter Property="Padding" Value="0,6"/><Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="HorizontalContentAlignment" Value="Right"/>
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <EventSetter Event="Click" Handler="SortClick"/>
+  </Style>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.RowDefinitions>
+   <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+   <RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+  <DockPanel Name="Heading" Margin="0,0,0,12">
+   <Button Name="FocusButton" DockPanel.Dock="Right" Style="{StaticResource Tab}" Click="FocusClick"
+      Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" IsEnabled="False">Coding focus…</Button>
+   <TextBlock Text="Resource Intelligence" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+  </DockPanel>
+  <Border Name="Overview" Grid.Row="1" Background="{DynamicResource DbCard}" CornerRadius="12" Padding="15,10" BorderBrush="{DynamicResource DbLine}" BorderThickness="1">
+   <Grid>
+    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+    <StackPanel Margin="0,0,8,0">
+     <TextBlock Text="Available RAM" Style="{StaticResource Muted}"/>
+     <TextBlock x:Name="Available" Text="—" Style="{StaticResource Value}" Foreground="{DynamicResource DbPositive}"/>
+     <TextBlock Name="Installed" Text="Physical memory" Style="{StaticResource Muted}"/>
+    </StackPanel>
+    <Border Grid.Column="1" BorderThickness="1,0" BorderBrush="{DynamicResource DbLine}" Padding="14,0"
+      ToolTip="Memory Windows has promised to back across the whole PC. The current limit can change.">
+     <StackPanel>
+      <TextBlock Text="System commit" Style="{StaticResource Muted}"/>
+      <TextBlock Name="Pressure" Text="—" Style="{StaticResource Value}"/>
+      <TextBlock Name="Limit" Text="Used of current limit" Style="{StaticResource Muted}"/>
+     </StackPanel>
+    </Border>
+    <StackPanel Grid.Column="2" Margin="14,0,0,0" ToolTip="Private RAM currently held by optional apps. Actual savings depend on what exits or restarts.">
+     <TextBlock Text="Potential RAM savings" Style="{StaticResource Muted}"/>
+     <TextBlock Name="Possible" Text="—" Style="{StaticResource Value}" Foreground="{DynamicResource DbAccent}"/>
+     <TextBlock Name="OptionalCount" Text="Potential RAM savings" Style="{StaticResource Muted}"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <DockPanel Grid.Row="2" Margin="0,12,0,5">
+   <Border DockPanel.Dock="Left" Background="{DynamicResource DbSoft}" CornerRadius="10" Margin="0,0,10,0">
+    <StackPanel Orientation="Horizontal">
+     <Button Name="Review" Style="{StaticResource Tab}" Click="FilterClick">For Codex</Button>
+     <Button Name="Apps" Style="{StaticResource Tab}" Click="FilterClick">Apps</Button>
+     <Button Name="Services" Style="{StaticResource Tab}" Click="FilterClick">Services</Button>
+     <Button Name="Growth" Style="{StaticResource Tab}" Click="FilterClick" ToolTip="Commit up at least 64 MiB across a minute or longer, with three or more increases">Growth</Button>
+    </StackPanel>
+   </Border>
+   <Border Background="{DynamicResource DbCard}" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Padding="10,0">
+    <Grid>
+     <TextBlock Name="Prompt" VerticalAlignment="Center" Style="{StaticResource Muted}" Text="Filter by name" IsHitTestVisible="False"/>
+     <TextBox Name="Query" AutomationProperties.Name="Filter resources by name" Background="Transparent" Foreground="{DynamicResource DbInk}" BorderThickness="0" CaretBrush="{DynamicResource DbAccent}" VerticalContentAlignment="Center" MaxLength="120"/>
+    </Grid>
+   </Border>
+  </DockPanel>
+  <Grid Grid.Row="3" Margin="13,0,31,0">
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="67"/><ColumnDefinition Width="92"/><ColumnDefinition Width="92"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+   <Button Style="{StaticResource Sort}" HorizontalContentAlignment="Left" Name="ByName">Name</Button>
+   <Button Style="{StaticResource Sort}" Grid.Column="1" Name="ByCpu">CPU</Button>
+   <Button Style="{StaticResource Sort}" Grid.Column="2" Name="ByMemory" ToolTip="Resident memory exclusive to these processes">Private RAM</Button>
+   <Button Style="{StaticResource Sort}" Grid.Column="3" Name="ByCommit" ToolTip="Private committed bytes, including pages outside RAM">Commit</Button>
+   <Button Style="{StaticResource Sort}" Grid.Column="4" Name="ByChange" ToolTip="Change in private commit over up to five minutes">Change</Button>
+  </Grid>
+  <Border Grid.Row="4" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="10" Padding="3,4">
+   <Grid>
+    <ListBox Name="Rows" AutomationProperties.Name="Resource readings" Background="Transparent" BorderThickness="0"
+      Foreground="{DynamicResource DbInk}" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Visible"
+      VirtualizingPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
+     <ListBox.ItemContainerStyle>
+      <Style TargetType="ListBoxItem">
+       <Setter Property="HorizontalContentAlignment" Value="Stretch"/><Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+       <Setter Property="AutomationProperties.Name" Value="{Binding Description}"/>
+       <Setter Property="Template">
+        <Setter.Value>
+         <ControlTemplate TargetType="ListBoxItem">
+          <Border Name="Row" Background="Transparent" CornerRadius="8" BorderThickness="1" Padding="9,7">
+           <ContentPresenter/>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+           <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+           <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </Setter.Value>
+       </Setter>
+      </Style>
+     </ListBox.ItemContainerStyle>
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="67"/><ColumnDefinition Width="92"/><ColumnDefinition Width="92"/><ColumnDefinition Width="96"/></Grid.ColumnDefinitions>
+        <StackPanel ToolTip="{Binding Description}">
+         <TextBlock Text="{Binding Label}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+         <DockPanel Margin="0,2,0,0">
+          <TextBlock Name="Category" Text="{Binding Type}" Style="{StaticResource Muted}" FontWeight="SemiBold" Margin="0,0,8,0"/>
+          <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}"/>
+         </DockPanel>
+        </StackPanel>
+        <TextBlock Grid.Column="1" Style="{StaticResource Metric}" Text="{Binding Processor}"/>
+        <TextBlock Grid.Column="2" Style="{StaticResource Metric}" Text="{Binding Memory}"/>
+        <TextBlock Grid.Column="3" Style="{StaticResource Metric}" Text="{Binding Committed}"/>
+        <TextBlock Grid.Column="4" Style="{StaticResource Metric}" Name="Delta" Text="{Binding Trend}" ToolTip="{Binding TrendHint}"/>
+       </Grid>
+       <DataTemplate.Triggers>
+        <DataTrigger Binding="{Binding Type}" Value="Optional"><Setter TargetName="Category" Property="Foreground" Value="{DynamicResource DbAccent}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Type}" Value="Keep"><Setter TargetName="Category" Property="Foreground" Value="{DynamicResource DbPositive}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Rising}" Value="True"><Setter TargetName="Delta" Property="Foreground" Value="{DynamicResource DbWarning}"/></DataTrigger>
+       </DataTemplate.Triggers>
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+    <TextBlock Name="Empty" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap" Margin="12,0" Text="Reading memory and Windows services…"/>
+   </Grid>
+  </Border>
+  <StackPanel Grid.Row="5" Margin="3,10,3,8">
+   <TextBlock Name="Selected" Foreground="{DynamicResource DbAccent}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Working in Codex"/>
+   <TextBlock Name="Advice" TextWrapping="Wrap" Margin="0,3,0,0" FontSize="13" Text="Check what’s running before closing an app. Services are read-only."/>
+   <TextBlock Name="Result" AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" Margin="0,5,0,0" TextWrapping="Wrap" Foreground="{DynamicResource DbPositive}"/>
+  </StackPanel>
+  <DockPanel Grid.Row="6">
+   <TextBlock Name="Status" DockPanel.Dock="Right" Style="{StaticResource Muted}" Text="Checking…"/>
+   <TextBlock Name="Legend" Style="{StaticResource Muted}" Text="Private memory  ·  — unavailable  ·  Services are read-only"/>
+  </DockPanel>
+ </Grid>
+</UserControl>

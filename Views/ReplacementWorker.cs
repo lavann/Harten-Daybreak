@@ -171,6 +171,12 @@ internal sealed partial class ShellHome
             !empty.Connect.IsVisible || empty.Mark.IsEnabled) throw new InvalidOperationException("Briefing onboarding.");
         empty.Close();
         ReplacementWorker.Trace("briefing-ready");
+        OpenTool("tasks");
+        if (Tool("tasks") is not TaskManagerWindow { IsVisible:true } tasks)
+            throw new InvalidOperationException("Missing Task Manager.");
+        await tasks.ExerciseResourcesAsync(readOnly:false);
+        tasks.Close();
+        ReplacementWorker.Trace("resources-ready");
         ReplacementWorker.Trace("search-ready " + await ExerciseNameSearchAsync());
         await DecisionExercise.Run(this);
         ReplacementWorker.Trace("decisions-ready");

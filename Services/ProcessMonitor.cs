@@ -13,12 +13,12 @@ internal sealed record ProcessSnapshot(IReadOnlyList<ProcessRow> Processes, doub
 
 // WorkingSet is in bytes. Started is the creation FILETIME, used to distinguish recycled process IDs.
 internal sealed record ProcessRow(int Id, string Name, double? Cpu, long? WorkingSet, int? Threads, long? Started = null,
-    double? Gpu = null, bool IsBackground = false, uint? Priority = null);
+    double? Gpu = null, bool IsBackground = false, uint? Priority = null, long? PrivateRam = null, long? Commit = null);
 
-internal sealed class ProcessMonitor(bool background = false, bool includeGpu = true) : IDisposable
+internal sealed class ProcessMonitor(bool background = false, bool includeGpu = true, bool resources = false) : IDisposable
 {
     internal readonly record struct Reading(int Id, string Name, long? Started, long? CpuTicks, long? WorkingSet,
-        int? Threads, uint? BackgroundPriority = null);
+        int? Threads, uint? BackgroundPriority = null, long? PrivateRam = null, long? Commit = null);
 
     private readonly MachineMeter _machine = new();
     private readonly GpuMonitor? _gpu = includeGpu ? new() : null;
@@ -43,7 +43,7 @@ internal sealed class ProcessMonitor(bool background = false, bool includeGpu = 
             var (cpu, memory) = _machine.SampleCpuMemory();
             var timestamp = Stopwatch.GetTimestamp();
             int processors = (int)GetActiveProcessorCount(ushort.MaxValue); // ALL_PROCESSOR_GROUPS
-            var rows = Calculate(ReadProcesses(background), timestamp, processors, gpu);
+            var rows = Calculate(ReadProcesses(background, resources), timestamp, processors, gpu);
             return new ProcessSnapshot(rows, cpu, memory, DateTimeOffset.UtcNow, gpu?.Total);
         }
         finally
@@ -89,7 +89,8 @@ internal sealed class ProcessMonitor(bool background = false, bool includeGpu = 
             }
             rows.Add(new ProcessRow(reading.Id, reading.Name, cpu, reading.WorkingSet, reading.Threads, reading.Started,
                 known ? gpu?.ForProcess(reading.Id, reading.Started, last.Started) : null,
-                IsBackground: reading.BackgroundPriority.HasValue, Priority: reading.BackgroundPriority));
+                IsBackground: reading.BackgroundPriority.HasValue, Priority: reading.BackgroundPriority,
+                PrivateRam: reading.PrivateRam, Commit: reading.Commit));
         }
         // Drop exited or inaccessible processes. A later observation needs its own new baseline.
         _previous = next;
@@ -98,21 +99,22 @@ internal sealed class ProcessMonitor(bool background = false, bool includeGpu = 
         return rows;
     }
 
-    private static IEnumerable<Reading> ReadProcesses(bool background)
+    private static IEnumerable<Reading> ReadProcesses(bool background, bool resources)
     {
         const uint processesOnly = 0x00000002, queryLimitedInformation = 0x1000;
         const int invalidParameter = 87, noMoreFiles = 18;
         using var snapshot = CreateToolhelp32Snapshot(processesOnly, 0);
         if (snapshot.IsInvalid) throw new Win32Exception(Marshal.GetLastPInvokeError());
         long captured = DateTime.UtcNow.ToFileTimeUtc();
-        var scan = background ? BackgroundApps.Capture() : null;
+        var scan = background || resources ? BackgroundApps.Capture() : null;
         var entry = new ProcessEntry { Size = (uint)Marshal.SizeOf<ProcessEntry>() };
         uint memorySize = (uint)Marshal.SizeOf<MemoryCounters>();
+        uint extendedSize = (uint)Marshal.SizeOf<ExtendedCounters>();
         if (!Process32FirstW(snapshot, ref entry)) throw new Win32Exception(Marshal.GetLastPInvokeError());
         do
         {
             if (entry.Id <= 0) continue;
-            long? started = null, cpu = null, workingSet = null;
+            long? started = null, cpu = null, workingSet = null, privateRam = null, commit = null;
             // A process can disappear or deny queries. Toolhelp still supplies its name and thread count.
             using var process = OpenProcess(queryLimitedInformation, false, entry.Id);
             if (process.IsInvalid)
@@ -127,13 +129,23 @@ internal sealed class ProcessMonitor(bool background = false, bool includeGpu = 
                     if (created > 0) started = created;
                     if (kernel >= 0 && user >= 0 && kernel <= long.MaxValue - user) cpu = kernel + user;
                 }
-                if (K32GetProcessMemoryInfo(process, out var memory, memorySize))
+                if (resources && ExtendedMemory(process, out var full, extendedSize) && full.Basic.Size == extendedSize)
+                {
+                    workingSet = (long)full.Basic.WorkingSet;
+                    if (full.PrivateWorkingSet <= full.Basic.WorkingSet) privateRam = (long)full.PrivateWorkingSet;
+                    commit = (long)full.PrivateUsage;
+                }
+                else if (K32GetProcessMemoryInfo(process, out var memory, memorySize))
+                {
                     workingSet = (long)memory.WorkingSet;
+                    if (resources) commit = (long)memory.PageFile;
+                }
             }
             string name = Path.GetFileName(entry.Executable) ?? "";
             yield return new Reading(entry.Id, string.IsNullOrWhiteSpace(name) ? "Unknown" : name,
                 started, cpu, workingSet, entry.Threads >= 0 ? entry.Threads : null,
-                scan?.Inspect(process, entry.Id, name, started));
+                background || resources && ResourceAdvice.Optional(name) ? scan?.Inspect(process, entry.Id, name, started) : null,
+                privateRam, commit);
         } while (Process32NextW(snapshot, ref entry));
         int error = Marshal.GetLastPInvokeError();
         if (error != noMoreFiles) throw new Win32Exception(error);
@@ -161,6 +173,18 @@ internal sealed class ProcessMonitor(bool background = false, bool includeGpu = 
         public nuint PageFile, PeakPageFile;
     }
 
+    // PROCESS_MEMORY_COUNTERS_EX2. Never substitute the total working set
+    // for private RAM if this counter is unavailable on an older build.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ExtendedCounters
+    {
+        public MemoryCounters Basic;
+        public nuint PrivateUsage, PrivateWorkingSet;
+        public ulong SharedCommitUsage;
+    }
+
+    [DllImport("kernel32.dll", EntryPoint="K32GetProcessMemoryInfo")]
+    private static extern bool ExtendedMemory(SafeProcessHandle process, out ExtendedCounters counters, uint size);
     [DllImport("kernel32.dll", SetLastError = true)]
     private static extern SafeFileHandle CreateToolhelp32Snapshot(uint flags, uint processId);
     [DllImport("kernel32.dll", ExactSpelling = true, SetLastError = true)]

@@ -35,9 +35,9 @@
  <Grid Margin="20,14,20,12">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
   <DockPanel Margin="0,0,0,14">
-   <Button Name="SystemTaskManager" DockPanel.Dock="Right" Style="{StaticResource Action}" Click="OpenWindows" ToolTip="Open Windows Task Manager for system actions">
+   <Button Name="SystemTaskManager" DockPanel.Dock="Right" Style="{StaticResource Action}" Click="OpenWindows" AutomationProperties.Name="Windows Task Manager" ToolTip="Open Windows Task Manager for system actions">
     <StackPanel Orientation="Horizontal">
-     <TextBlock Text="Windows Task Manager"/>
+     <TextBlock Name="WindowsLabel" Text="Windows Task Manager"/>
      <TextBlock Margin="8,1,0,0" FontSize="12" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE8A7;"/>
     </StackPanel>
    </Button>
@@ -45,7 +45,8 @@
    <Button Name="Dashboard" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Performance" Margin="6,0" ToolTip="Inspect Daybreak resource use"/>
    <Border DockPanel.Dock="Left" Background="{DynamicResource DbSoft}" CornerRadius="10">
     <StackPanel Orientation="Horizontal">
-     <Button x:Name="AllProcesses" Style="{StaticResource Action}" Click="ScopeClick">All processes</Button>
+     <Button x:Name="AllProcesses" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="All processes">All</Button>
+     <Button x:Name="ResourceTab" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="Resource Intelligence · review apps and services while working in Codex">Resources</Button>
      <Button x:Name="BackgroundTab" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="Your apps without visible or minimised windows">Background</Button>
      <Button x:Name="StartupTab" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="Manage what runs when you sign in">Startup</Button>
      <Button x:Name="Codex" Style="{StaticResource Action}" Click="ScopeClick" ToolTip="Show Codex processes and Agent Pulse activity">Codex</Button>
@@ -57,6 +58,7 @@
    </StackPanel>
   </DockPanel>
   <d:StartupView x:Name="StartupPanel" Grid.Row="1" Visibility="Collapsed"/>
+  <Grid x:Name="ResourceHost" Grid.Row="1" Visibility="Collapsed"/>
   <Grid Name="ProcessesPanel" Grid.Row="1">
    <Grid.RowDefinitions>
     <RowDefinition Height="Auto"/>

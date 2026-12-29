@@ -1,4 +1,4 @@
-using Microsoft.Win32.SafeHandles;
+using static Daybreak.PerformanceCounters;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -10,8 +10,6 @@ namespace Daybreak;
 internal sealed class GpuMonitor : IDisposable
 {
     private const string Path = @"\GPU Engine(*)\Utilization Percentage";
-    private const uint MoreData = 0x800007D2, FormatDouble = 0x200;
-    private const int MaxBytes = 16 * 1024 * 1024;
     private QueryHandle? _query;
     private nint _counter;
     private long _previousStart, _retryAt;
@@ -46,7 +44,7 @@ internal sealed class GpuMonitor : IDisposable
             long since = _previousStart;
             _previousStart = now;
             if (since == 0 || now <= since) return null;
-            return ReadArray(since);
+            return ReadArray(_counter, counters => Aggregate(counters, since));
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or
             BadImageFormatException or MarshalDirectiveException or UnauthorizedAccessException)
@@ -61,39 +59,6 @@ internal sealed class GpuMonitor : IDisposable
         // Missing provider or no accessible devices. Avoid opening a new query on every refresh.
         _retryAt = Environment.TickCount64 + 30_000;
         return null;
-    }
-
-    private Result? ReadArray(long since)
-    {
-        int stride = Marshal.SizeOf<FormattedItem>();
-        // GPU contexts can change between the size and data calls. Query the size again on a race.
-        for (int retry = 0; retry < 2; retry++)
-        {
-            uint bytes = 0;
-            if (PdhGetFormattedCounterArrayW(_counter, FormatDouble, ref bytes, out _, 0) != MoreData ||
-                bytes == 0 || bytes > MaxBytes) return null;
-            nint buffer = Marshal.AllocHGlobal((int)bytes);
-            try
-            {
-                uint capacity = bytes;
-                uint status = PdhGetFormattedCounterArrayW(_counter, FormatDouble, ref bytes, out uint count, buffer);
-                if (status == MoreData) continue;
-                if (status != 0 || count == 0 || count > capacity / stride) return null;
-                return Aggregate(ReadItems(buffer, (int)count, stride), since);
-            }
-            finally { Marshal.FreeHGlobal(buffer); }
-        }
-        return null;
-    }
-
-    private static IEnumerable<Counter> ReadItems(nint buffer, int count, int stride)
-    {
-        for (int i = 0; i < count; i++)
-        {
-            var item = Marshal.PtrToStructure<FormattedItem>(buffer + i * stride);
-            if (item.Value.Status <= 1 && Marshal.PtrToStringUni(item.Name) is string name)
-                yield return new Counter(name, item.Value.Usage, item.Value.Status);
-        }
     }
 
     internal static Result? Aggregate(IEnumerable<Counter> counters, long since)
@@ -155,35 +120,4 @@ internal sealed class GpuMonitor : IDisposable
         _counter = 0;
         _previousStart = 0;
     }
-
-    private sealed class QueryHandle : SafeHandleZeroOrMinusOneIsInvalid
-    {
-        public QueryHandle() : base(true) { }
-        protected override bool ReleaseHandle() => PdhCloseQuery(handle) == 0;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FormattedValue
-    {
-        public uint Status;
-        public double Usage;
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct FormattedItem
-    {
-        public nint Name;
-        public FormattedValue Value;
-    }
-
-    [DllImport("pdh.dll", ExactSpelling = true)]
-    private static extern uint PdhOpenQueryW(nint source, nint userData, out QueryHandle query);
-    [DllImport("pdh.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-    private static extern uint PdhAddEnglishCounterW(QueryHandle query, string path, nint userData, out nint counter);
-    [DllImport("pdh.dll")]
-    private static extern uint PdhCollectQueryData(QueryHandle query);
-    [DllImport("pdh.dll", ExactSpelling = true)]
-    private static extern uint PdhGetFormattedCounterArrayW(nint counter, uint format, ref uint bytes, out uint count, nint buffer);
-    [DllImport("pdh.dll")]
-    private static extern uint PdhCloseQuery(nint query);
 }

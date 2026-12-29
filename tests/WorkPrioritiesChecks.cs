@@ -113,6 +113,25 @@ internal static class WorkPrioritiesChecks
         expect(apply.GetAwaiter().GetResult().Lowered == 1 && shutdown.GetAwaiter().GetResult().Restored == 1 &&
             a.Priority == Normal, "shutdown serializes with a pending apply");
         expect(manager.Apply([One]).Lowered == 0 && a.Priority == Normal, "late work cannot run after shutdown");
+
+        table = new Table();
+        manager = new WorkPriorities(table);
+        var launcher = WorkApp.FromImage(@"C:\Fictional\steam.exe");
+        var approved = new ProcessRow(601, launcher.Name, 0, 0, 1, 1234, IsBackground:true, Priority:Normal);
+        a = table.Add(601, launcher);
+        b = table.Add(602, launcher);
+        expect(manager.Focus([approved with { Name = "codex.exe" }]).Lowered == 0 &&
+            manager.Focus([approved with { Started = 1233 }]).Lowered == 0 &&
+            manager.Focus([approved with { IsBackground = false }]).Lowered == 0 &&
+            manager.Focus([approved, approved]).Lowered == 0 && table.Writes.Count == 0,
+            "Coding focus rejects tools, stale instances, windowed rows and duplicates");
+        table.BeforeWrite = () => a.Background = false;
+        expect(manager.Focus([approved]).Skipped == 1 && a.Priority == Normal, "new window blocks Coding focus");
+        a.Background = true;
+        expect(manager.Focus([approved]).Lowered == 1 && a.Priority == Below && b.Priority == Normal,
+            "Coding focus applies only to the approved PID and start time, never another copy");
+        expect(manager.Shutdown().Restored == 1 && a.Priority == Normal && manager.Focus([approved]).Lowered == 0,
+            "closing Task Manager undoes focus and retires its authority");
     }
 
     private sealed class Row(WorkProcess process, uint priority)
