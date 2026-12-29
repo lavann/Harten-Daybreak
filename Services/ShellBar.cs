@@ -17,7 +17,9 @@ internal sealed class ShellBar : IDisposable
     private const int AbnStateChange = 0, AbnPosChanged = 1, AbnFullscreenApp = 2;
     private const int WmDestroy = 0x02, WmActivate = 0x06, WmSettingChange = 0x1A;
     private const int WmWindowPosChanged = 0x47, WmDisplayChange = 0x7E, WmDpiChanged = 0x02E0;
-    private const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 16;
+    private const uint NoSize = 1, NoMove = 2, NoZOrder = 4, NoActivate = 16, NoOwnerZOrder = 0x200;
+    private const int WmStyleChanged = 0x7D, ExStyle = -20;
+    private const uint Topmost = 8;
 
     private readonly Window _window;
     private readonly string? _device;
@@ -39,6 +41,7 @@ internal sealed class ShellBar : IDisposable
     private int _callback, _taskbarCreated;
     private bool _revealed, _disposed, _placing, _notifying, _restart, _lowered;
     private bool _reservedWithTray;
+    private bool _orderCheckPending;
     private Bounds? _placed, _requested, _granted;
 
     internal event Action? PlacementChanged;
@@ -96,6 +99,7 @@ internal sealed class ShellBar : IDisposable
             // Check again after WPF has applied its initial window layout.
             _refresh.Start();
             if (_autoHide) _fullScreen.Start();
+            CheckEdgeOrder();
         }
         catch
         {
@@ -455,6 +459,8 @@ internal sealed class ShellBar : IDisposable
             Dispose();
             return 0;
         }
+        if (message == WmWindowPosChanged || (message == WmStyleChanged && wParam == ExStyle))
+            CheckEdgeOrder();
         if (message == _taskbarCreated)
         {
             // Our own notification-area handoff also asks apps to register
@@ -488,31 +494,55 @@ internal sealed class ShellBar : IDisposable
         return 0;
     }
 
-    // Overlays receive no ABN_FULLSCREENAPP. Fixed bars also check while
-    // lowered so a lost end-of-fullscreen message cannot strand them behind apps.
+    // The native topmost bit can disappear without an appbar notification.
+    // A maximised window's transparent resize border then gets the mouse
+    // instead of the visible strip. Recheck after the native move completes.
+    private bool AboveApps => (GetWindowLongW(_handle, ExStyle) & Topmost) != 0;
+
+    private void CheckEdgeOrder()
+    {
+        if (_disposed || _lowered || _orderCheckPending || !(_horizontal || _autoHide) || AboveApps) return;
+        _orderCheckPending = true;
+        _window.Dispatcher.InvokeAsync(() =>
+        {
+            try
+            {
+                if (_disposed || _lowered || AboveApps) return;
+                CheckFullScreen();
+                // Retry a deferred promotion only while the edge is missing.
+                if (!_disposed && !AboveApps) _fullScreen.Start();
+            }
+            finally { _orderCheckPending = false; }
+        }, DispatcherPriority.Background);
+    }
+
+    // Overlays receive no ABN_FULLSCREENAPP. Registered bars also check
+    // during recovery in case Windows missed the end-of-fullscreen message.
     private void CheckFullScreen()
     {
         if (!_disposed && SHQueryUserNotificationState(out int state) == 0)
         {
             if (_autoHide) Lower(state is 2 or 3 or 4);
-            else if (_lowered && state == 5) Lower(false); // QUNS_ACCEPTS_NOTIFICATIONS
+            else if (state == 5) Lower(false); // QUNS_ACCEPTS_NOTIFICATIONS
+            if (!_autoHide && !_lowered && AboveApps) _fullScreen.Stop();
         }
     }
 
     private void Lower(bool lower)
     {
-        if (_lowered == lower) return;
+        if (_lowered == lower && (lower || AboveApps)) return;
         _lowered = lower;
         if (lower) _drawer?.Stop();
         else if (_nativeTray != 0) _drawer?.Start();
+        // Keep WPF's hidden owner in its original position. Moving the owner
+        // with the bar can immediately demote the strip again.
+        if (!SetWindowPos(_handle, lower ? 1 : -1, 0, 0, 0, 0, NoMove | NoSize | NoActivate | NoOwnerZOrder))
+            _window.Dispatcher.InvokeAsync(Fail);
         if (!_autoHide)
         {
-            if (lower) _fullScreen.Start();
+            if (lower || !AboveApps) _fullScreen.Start();
             else _fullScreen.Stop();
         }
-        // HWND_BOTTOM during full-screen activity, HWND_TOPMOST on return.
-        if (!SetWindowPos(_handle, lower ? 1 : -1, 0, 0, 0, 0, NoMove | NoSize | NoActivate))
-            _window.Dispatcher.InvokeAsync(Fail);
     }
 
     private void Fail()
@@ -592,6 +622,7 @@ internal sealed class ShellBar : IDisposable
     private static extern nint FindWindowW(string kind, string? title);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(nint hwnd, out uint pid);
     [DllImport("user32.dll")] private static extern bool IsWindowVisible(nint window);
+    [DllImport("user32.dll", ExactSpelling = true)] private static extern uint GetWindowLongW(nint window, int index);
     [DllImport("user32.dll")] private static extern bool IsIconic(nint window);
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(nint hwnd, int attribute, out uint value, int size);
     [DllImport("user32.dll")] private static extern bool GetWindowRect(nint window, out Bounds rect);

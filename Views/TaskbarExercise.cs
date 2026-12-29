@@ -251,6 +251,32 @@ internal sealed partial class CommandBar
             return null;
         }
 
+        // Simulate another window displacing the auto-hide strip. Require
+        // real mouse hit testing before moving the guest pointer to the edge.
+        internal static async Task HoverDisplacedStrip(DesktopTaskbar bar, Func<string, Func<bool>, Task> waitFor)
+        {
+            var hwnd = new WindowInteropHelper(bar).Handle;
+            bool Safe() => ShellTrial.Hosted && TrialDesktop.ConsoleAvailable() &&
+                bar.IsVisible && bar.Reserved && TestOwner(hwnd, out int pid) != 0 && pid == Environment.ProcessId;
+            if (!Safe() || !GetWindowRect(hwnd, out var strip) || strip.Bottom - strip.Top > 16)
+                throw new InvalidOperationException("No collapsed test strip.");
+            int x = (strip.Left + strip.Right) / 2;
+            var edge = new Pixel(x, strip.Bottom - 1);
+            if (!SetTestCursor(x, strip.Top - 140) || !SetWindowPos(hwnd, -2, 0, 0, 0, 0, 0x213))
+                throw new InvalidOperationException("Cannot displace test strip.");
+            await waitFor("strip above maximised app", () => Safe() &&
+                (GetWindowLongW(hwnd, -20) & 8) != 0 && GetAncestor(WindowFromPoint(edge), 2) == hwnd);
+            nint active = WorkspaceWindows.Foreground;
+            if (!Safe() || !SetTestCursor(edge.X, edge.Y))
+                throw new InvalidOperationException("Could not hover over the guest taskbar.");
+            await waitFor("hover without a click", () => bar.StartButton.IsVisible && Reachable(bar.StartButton, bar));
+            if (WorkspaceWindows.Foreground != active)
+                throw new InvalidOperationException("Hover changed the foreground window.");
+        }
+
+        [DllImport("user32.dll", ExactSpelling = true)] private static extern uint GetWindowLongW(nint hwnd, int index);
+        [DllImport("user32.dll")] private static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int cx, int cy, uint flags);
+
         internal static bool Reachable(Button button, Window window)
         {
             if (!button.IsEnabled || !button.IsVisible || button.ActualWidth < 32 || button.ActualHeight < 32) return false;

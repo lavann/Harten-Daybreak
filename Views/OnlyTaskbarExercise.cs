@@ -111,7 +111,7 @@ internal sealed partial class CommandBar
             await Verify("maximised window fills released taskbar area", gain);
             var expanded = TaskbarProbe.Work();
             int maxBottom = TaskbarProbe.Bottom(app);
-            bar.ExerciseReveal(true);
+            await TaskbarProbe.HoverDisplacedStrip(bar, waitFor);
             for (int i = 0; i < 5; i++)
             {
                 await Task.Delay(50);
@@ -122,6 +122,9 @@ internal sealed partial class CommandBar
             }
             await waitFor("tray after hover", () => HostsTray(Environment.ProcessId) && TaskbarProbe.Work() == expanded &&
                 TaskbarProbe.Bottom(app) == maxBottom);
+            if (!TrialDesktop.ConsoleAvailable() || !SetTestCursor(expanded.Left + 50, expanded.Top + 80))
+                throw new InvalidOperationException("Could not leave the guest taskbar.");
+            await waitFor("retract after hover", () => !bar.StartButton.IsVisible && TaskbarProbe.Work() == expanded);
             DesktopPreferences.Current = saved;
             ApplyTaskbarStyle();
             await Verify("maximised window clears fixed taskbar", 0);

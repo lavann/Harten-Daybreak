@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.4.7 - 2026-12-29
+
+### Fixed
+
+- Hovering over an auto-hidden Daybreak taskbar works again when a maximised app’s invisible window border overlaps the reveal strip. Daybreak restores the strip above ordinary windows without moving them or taking focus.
+
 ## 3.4.6 - 2026-12-29
 
 ### Fixed
