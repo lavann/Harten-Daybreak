@@ -15,6 +15,12 @@ internal static class ShellSessionChecks
         var look = new ShellLook(new DesktopPreferences { Enabled = true, Icons = false, BarTop = true,
             Hidden = ["Clock"], BarSize = "Compact" }.WithPicture("main", "", "Ocean"), "");
         var saved = new ShellSession([tool, app], null) { Look = look };
+        var onLeft = saved with { Look = look with { Sidebar = true, SidebarLeft = true } };
+        expect(JsonSerializer.Deserialize<ShellSession>(JsonSerializer.Serialize(onLeft))?.Look is
+            { Sidebar: true, SidebarLeft: true }, "shell appearance restores the selected sidebar edge");
+        var oldLook = JsonSerializer.Serialize(look with { Sidebar = true });
+        expect(!oldLook.Contains("SidebarLeft") && JsonSerializer.Deserialize<ShellLook>(oldLook)?.SidebarLeft == false,
+            "existing shell sessions keep the right sidebar");
         expect((look with { Pins=["sessions","keyboard","calc"], Sidebar=true }).Valid &&
             !(look with { Pins=["sessions","sessions"] }).Valid && !(look with { Pins=["external.exe"] }).Valid,
             "shell pins are distinct approved keys only");

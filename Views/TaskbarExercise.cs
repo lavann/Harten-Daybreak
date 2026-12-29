@@ -182,6 +182,30 @@ internal sealed partial class CommandBar
                 !bar.IsVisible && bottom?.Reserved != true && bottom?.IsVisible != true &&
                 TaskbarProbe.Work() == before, releasing: true);
         }
+
+        // Changing the edge should move the agent shortcuts and the hover
+        // target together. An auto-hidden sidebar never reserves a column.
+        bar = new CommandBar(profile with { BarRight = false, BarAutoHide = true }, snapshot, commands.Add);
+        stopwatch.Restart();
+        bar.Failed += () => failure = "left sidebar registration";
+        bar.TaskbarFailed += () => failure = "bottom registration with left sidebar";
+        try
+        {
+            bar.Start([]);
+            await Settle("left reveal strip", () => bar.CodexMode && TaskbarProbe.LeftRail(bar, false));
+            bar.Reveal(true);
+            await Settle("left Codex sidebar", () => TaskbarProbe.LeftRail(bar, true) &&
+                bar._codexRail != null && TaskbarProbe.Reachable(bar._codexRail.PulseButton, bar) &&
+                TaskbarProbe.Find(bar._taskbar!, "Show Windows On-Screen Keyboard") != null);
+            bar.Reveal(false);
+            await Settle("left retraction", () => TaskbarProbe.LeftRail(bar, false));
+        }
+        finally
+        {
+            bar.Release();
+            await Settle("release left sidebar", () => !bar.HasTaskbar && !bar.IsVisible &&
+                TaskbarProbe.Work() == before, releasing: true);
+        }
     }
 
     internal static class TaskbarProbe
@@ -213,9 +237,19 @@ internal sealed partial class CommandBar
             GetWindowRect(new WindowInteropHelper(window).Handle, out var rect) ? rect.Bottom :
                 throw new InvalidOperationException("Missing window during work-area check.");
 
+        internal static bool LeftRail(CommandBar bar, bool open)
+        {
+            nint hwnd = new WindowInteropHelper(bar).Handle;
+            var work = Work();
+            int width = (int)Math.Round((open ? BarWidth : 4) * GetDpiForWindow(hwnd) / 96d);
+            return bar.IsVisible && !bar.Right && bar.AutoHide && bar.HasTaskbar &&
+                GetWindowRect(hwnd, out var bounds) && bounds.Left == work.Left && bounds.Right == work.Left + width &&
+                bounds.Top == work.Top && bounds.Bottom == work.Bottom;
+        }
+
         internal static bool Placed(CommandBar bar, Area before, bool both)
         {
-            if (!bar.IsReserved || !bar.IsVisible || bar.HasTaskbar != both || bar._appTimer.IsEnabled ||
+            if (!bar.IsReserved || !bar.IsVisible || bar.HasTaskbar != both || bar._windows != null ||
                 bar._switchKeyRegistered || bar._capturing) return false;
             nint handle = new WindowInteropHelper(bar).Handle;
             double scale = GetDpiForWindow(handle) / 96d;

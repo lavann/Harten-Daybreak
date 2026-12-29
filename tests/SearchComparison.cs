@@ -25,15 +25,20 @@ internal static class SearchComparison
         new("apr", "apr", i => i % 8 == 7)
     ];
 
-    internal static void Run()
+    internal static SearchFile[] Fixture()
     {
         const string root = @"C:\Example\Documents";
         string[] names = ["Budget report", "Annual summary", "ReleaseChecklist", "ProjectPlan",
             "Quarterly accounts", "Budget draft", "Weekly report", "Annual Progress Report"];
         string[] extensions = ["pdf", "xlsx", "md", "txt", "docx"];
-        var files = Enumerable.Range(0, 100_000).Select(i =>
+        return Enumerable.Range(0, 100_000).Select(i =>
             new SearchFile(root, FormattableString.Invariant($@"{root}\Team {i % 37}\{names[i % names.Length]} {i}.{extensions[i % extensions.Length]}"),
                 DateTimeOffset.UnixEpoch.AddMinutes(i), 1000 + i)).ToArray();
+    }
+
+    internal static void Run()
+    {
+        var files = Fixture();
         var standard = Measure(files, native: false, reference: null);
         Measure(files, native: true, reference: standard);
     }

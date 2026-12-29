@@ -104,6 +104,7 @@
     <Compile Include="../Services/Workspace.cs" Link="Workspace.cs" />
     <Compile Include="../Services/WorkspaceWindows.cs" Link="WorkspaceWindows.cs" />
     <Compile Include="../Services/SwitchList.cs" Link="SwitchList.cs" />
+    <Compile Include="../Services/WindowSignals.cs" Link="WindowSignals.cs" />
     <Compile Include="../Services/DaybreakKeys*.cs" />
     <Compile Include="../Services/AltTabOrder.cs" Link="AltTabOrder.cs" />
     <Compile Include="../Services/Jump*.cs" />

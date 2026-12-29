@@ -376,7 +376,8 @@ public partial class App : Application
                     if (_performance == null)
                     {
                         _performance = new PerformanceWindow(false, () => Dispatch("tasks"), () => Dispatch("controls"),
-                            () => _guard?.ProcessId, () => _profile.PulsePrivate ? null : _fileSearch.Stats);
+                            () => _guard?.ProcessId, () => _profile.PulsePrivate ? null : _fileSearch.Stats,
+                            () => _bar?.WindowStats);
                         _performance.Closed += (_, _) => _performance = null;
                         _performance.Show();
                     }

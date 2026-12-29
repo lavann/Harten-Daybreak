@@ -4,7 +4,7 @@ Daybreak 3.0 adds an [opt-in Explorer replacement for a Windows 11 VM account](r
 
 ## Start here
 
-Open **Start → Shell settings** in the shell. The settings page brings together personalisation, the optional right sidebar, previews, keyboard choices, projects and sessions. The preview opened inside Command Centre uses the host theme. The standalone preview and independent VM can choose a different theme after you close other built-in tools.
+Open **Start → Shell settings** in the shell. The settings page brings together personalisation, the optional agent sidebar, previews, keyboard choices, projects and sessions. Choose **Place the agent sidebar on the left** or right-click the sidebar to switch edges. The preview opened inside Command Centre uses the host theme. The standalone preview and independent VM can choose a different theme after you close other built-in tools.
 
 | Shortcut | Action |
 | --- | --- |

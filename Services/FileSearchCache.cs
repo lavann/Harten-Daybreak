@@ -19,6 +19,7 @@ internal sealed record SearchIndexStats(int Files, int Watchers, bool Building, 
     int Changes, double Milliseconds)
 {
     internal string Engine { get; init; } = "";
+    internal long PackedBytes { get; init; }
     internal double QueryMilliseconds { get; init; } = -1;
 }
 
@@ -155,7 +156,7 @@ internal sealed class FileSearchCache : IDisposable
                 var timing=_timing;
                 return Ready.IsCompletedSuccessfully
                     ? new(Ready.Result.Count,_journal.Count,false,_changes>0,_changes,_milliseconds)
-                        {Engine=timing.Engine,QueryMilliseconds=timing.Milliseconds}
+                        {Engine=timing.Engine,QueryMilliseconds=timing.Milliseconds,PackedBytes=Ready.Result.Matcher.PackedBytes}
                     : new(0,_journal.Count,!Ready.IsCompleted,false,0,0);
             }
         }

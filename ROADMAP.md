@@ -14,7 +14,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 6. Support multiple AI providers.
 7. Keep the user in control of consequential actions.
 
-## Shipped through 3.4.7
+## Version history
 
 | Version | What changed |
 | --- | --- |
@@ -76,6 +76,8 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.4.2 | Toggle auto-hide directly from the Daybreak taskbar’s right-click menu in both desktops. |
 | 3.4.6 | Maximised windows reclaim the available space on taskbar auto-hide and tray handoff. |
 | 3.4.7 | Restore hover access when a maximised window covers the auto-hide strip. |
+| 3.5 preview | [Event-driven window updates](docs/window-updates.md), selective redraws, Performance counters and a choice of sidebar edge on both desktops. Included in 3.6.0. |
+| 3.6.0 | [Compact filename index](docs/index-comparison-3.6.md), shared directory prefixes, incremental block updates and visible index size. |
 
 ## Where we’re heading
 

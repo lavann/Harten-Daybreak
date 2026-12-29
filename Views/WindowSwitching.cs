@@ -11,10 +11,8 @@ namespace Daybreak;
 internal sealed partial class CommandBar
 {
     private const int SwitchKey = 0x4444;
-    private readonly DispatcherTimer _appTimer = new(DispatcherPriority.Background)
-    {
-        Interval = TimeSpan.FromMilliseconds(400)
-    };
+    private WindowWatch? _windows;
+    internal string? WindowStats => _windows?.Summary;
     private WindowSwitcher? _switcher;
     // null is the global sidebar/hotkey picker, empty is the primary taskbar.
     private string? _switcherDevice;
@@ -23,7 +21,7 @@ internal sealed partial class CommandBar
     private SwitchIcons _images = new();
     private bool _switchKeyRegistered, _capturing, _activating, _unavailable;
     private nint _lastExternal;
-    private long _lastScan;
+    private nint _presentedFront;
     private int _generation;
     private bool ShowAppLists => _shown || HasTaskbar;
 
@@ -72,21 +70,21 @@ internal sealed partial class CommandBar
         if (!_profile.ShowRunningApps || _closing || _source == null) return;
         _switchKeyRegistered = _profile.WindowShortcut && RegisterHotKey(_source.Handle, SwitchKey, 0x4003, 0x57);
         PresentRunningApps();
-        _appTimer.Tick += CheckWindows;
         if (ShowAppLists) ResumeSwitching();
     }
 
     private void ResumeSwitching()
     {
-        if (!_profile.ShowRunningApps || _closing || _appTimer.IsEnabled) return;
-        _appTimer.Start();
+        if (!_profile.ShowRunningApps || _closing || _windows != null) return;
+        _windows = new(RefreshRunningApps);
         RefreshRunningApps();
     }
 
     private void SuspendSwitching()
     {
         if (HasTaskbar) return;
-        _appTimer.Stop();
+        _windows?.Dispose();
+        _windows = null;
         _generation++;
         // Preserve the order, never the visible labels or stale click targets.
         // The active desktop might change while the bar is hidden.
@@ -99,7 +97,7 @@ internal sealed partial class CommandBar
                 }).ToArray()
             }).ToArray();
         _groups = [];
-        _lastScan = 0;
+        _presentedFront = 0;
         PresentRunningApps();
     }
 
@@ -107,8 +105,8 @@ internal sealed partial class CommandBar
     {
         CancelCycle();
         _generation++;
-        _appTimer.Stop();
-        _appTimer.Tick -= CheckWindows;
+        _windows?.Dispose();
+        _windows = null;
         if (_switchKeyRegistered && _source is { IsDisposed: false })
             UnregisterHotKey(_source.Handle, SwitchKey);
         _switchKeyRegistered = false;
@@ -116,7 +114,7 @@ internal sealed partial class CommandBar
         _groups = [];
         _hiddenOrder = [];
         _images = new SwitchIcons();
-        _lastScan = 0;
+        _presentedFront = 0;
         _lastExternal = 0;
         _unavailable = false;
         PresentRunningApps();
@@ -135,33 +133,30 @@ internal sealed partial class CommandBar
         return _lastExternal;
     }
 
-    private void CheckWindows(object? sender, EventArgs e)
-    {
-        if (!ShowAppLists || _closing || _activating || _capturing || !_profile.ShowRunningApps) return;
-        nint previous = _lastExternal;
-        int interval = _switcher != null || IsMouseOver || TaskbarHovered ? 1000 : 3000;
-        if (ExternalWindow() != previous || Environment.TickCount64 - _lastScan >= interval)
-            RefreshRunningApps();
-    }
-
     private async void RefreshRunningApps()
     {
-        if (!ShowAppLists || _closing || _capturing || !_profile.ShowRunningApps) return;
+        if (!ShowAppLists || _closing || !_profile.ShowRunningApps || _windows is not { } watch) return;
+        if (_capturing || _activating) { watch.Request(); return; }
         int generation = _generation;
         bool privacy = _profile.PrivateWindows;
         nint foreground = ExternalWindow();
         var old = _groups.Count == 0 ? _hiddenOrder : _groups;
         var icons = _images;
         _capturing = true;
+        watch.Begin(privacy);
+        bool changed = false;
         try
         {
             var next = await Task.Run(() =>
             {
                 var apps = SwitchList.Build(WorkspaceWindows.CaptureForSwitching(privacy), foreground, privacy, old);
-                return (Groups: apps, Images: SwitchIcons.Capture(apps, icons));
+                bool same = SwitchList.Same(old, apps);
+                return (Groups: apps, Images: same ? icons : SwitchIcons.Capture(apps, icons), Same: same);
             });
             if (_closing || generation != _generation || !ShowAppLists) return;
+            changed = _unavailable || !next.Same || _presentedFront != foreground || _hiddenOrder.Count != 0;
             _unavailable = false;
+            _presentedFront = foreground;
             _groups = next.Groups;
             _hiddenOrder = [];
             _images = next.Images;
@@ -169,17 +164,26 @@ internal sealed partial class CommandBar
         catch (Exception e) when (e is not OutOfMemoryException)
         {
             if (_closing || generation != _generation) return;
+            changed = !_unavailable;
             _groups = [];
             _images = new SwitchIcons();
             _unavailable = true;
+            watch.Retry();
         }
         finally
         {
             _capturing = false;
-            if (generation != _generation) _lastScan = 0;
+            if (generation == _generation && !_closing)
+            {
+                if (changed) PresentRunningApps();
+                else
+                {
+                    _cycleReady = !_unavailable && (_groups.Count != 0 || LocalTools().Any());
+                    _switcher?.Update(GroupsFor(_switcherDevice), _lastExternal, _unavailable);
+                }
+            }
+            watch.End(_groups, changed);
         }
-        _lastScan = Environment.TickCount64;
-        PresentRunningApps();
     }
 
     private void ChoosePrimaryApp(SwitchGroup? group) =>

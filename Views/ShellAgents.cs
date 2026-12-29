@@ -12,6 +12,7 @@ internal sealed partial class ShellHome
     private CodexRail? _agentRail;
     private Window? _agentWindow;
     private Thickness _beforeRail;
+    private bool _sidebarLeft;
     private bool _choosingAgents;
     private AgentConnections? _shellConnections;
     private ReplyLedger? _shellReplies;
@@ -21,6 +22,7 @@ internal sealed partial class ShellHome
 
     internal bool AgentSidebarVisible => _agentRail != null;
     internal double AgentInset => _agentRail?.Width ?? 0;
+    private double LeftAgentInset => _sidebarLeft ? AgentInset : 0;
     internal Profile ShellAgentProfile { get; private set; } = new();
     internal PulseSnapshot ShellPulseSnapshot { get; private set; } = new([],default,null);
     internal AttentionSnapshot ShellAttentionSnapshot { get; private set; } = AttentionSnapshot.Empty;
@@ -88,6 +90,7 @@ internal sealed partial class ShellHome
         }
         _agentRail?.Update(profile,snapshot);
         _agentRail?.UpdateAttention(ShellAttentionSnapshot);
+        SyncSummary();
         RefreshProjectAgents();
     }
 
@@ -179,7 +182,10 @@ internal sealed partial class ShellHome
             rail.Update(ShellAgentProfile,ShellPulseSnapshot);
             rail.UpdateAttention(ShellAttentionSnapshot);
             _beforeRail = Desktop.Margin;
-            Desktop.Margin = new Thickness(_beforeRail.Left,_beforeRail.Top,_beforeRail.Right+rail.Width,_beforeRail.Bottom);
+            var move = new MenuItem { Header = _sidebarLeft ? "Move to right edge" : "Move to left edge" };
+            move.Click += (_, _) => SetAgentEdge(!_sidebarLeft);
+            rail.ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { move } };
+            rail.ContextMenu.Opened += (_, _) => move.Header = _sidebarLeft ? "Move to right edge" : "Move to left edge";
             if (_trial)
             {
                 _agentWindow = NewTaskbar(rail);
@@ -189,12 +195,32 @@ internal sealed partial class ShellHome
             }
             else
             {
-                rail.HorizontalAlignment = HorizontalAlignment.Right;
                 Grid.SetRow(rail,1);
                 Home.Children.Add(rail);
             }
         }
         else RemoveAgentSidebar();
+        LayoutAgentSidebar();
+    }
+
+    private void SetAgentEdge(bool left)
+    {
+        if (_closing || _sidebarLeft == left) return;
+        _sidebarLeft = left;
+        if (_agentRail == null) return;
+        CloseStart();
+        CloseTray();
+        LayoutAgentSidebar();
+    }
+
+    private void LayoutAgentSidebar()
+    {
+        if (_agentRail is { } rail)
+        {
+            Desktop.Margin = new Thickness(_beforeRail.Left + LeftAgentInset, _beforeRail.Top,
+                _beforeRail.Right + (_sidebarLeft ? 0 : rail.Width), _beforeRail.Bottom);
+            if (!_trial) rail.HorizontalAlignment = _sidebarLeft ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+        }
         Home.UpdateLayout();
         if (_trial) RefreshDisplays();
         AvoidShellWidgets();
@@ -223,6 +249,7 @@ internal sealed partial class ShellHome
     {
         if (_agentRail is not { } rail) return;
         _agentRail = null;
+        if (rail.ContextMenu != null) rail.ContextMenu.IsOpen = false;
         rail.InvokeCommand -= AgentCommand;
         Desktop.Margin = _beforeRail;
         if (_agentWindow == null) Home.Children.Remove(rail);

@@ -136,6 +136,15 @@ internal sealed partial class ShellHome : Window
         Mode.Text = $"{label} {left / 60}:{left % 60:00}";
     }
 
+    private long _clockMinute = -1;
+    private void UpdateShellClock(DateTime now)
+    {
+        long minute = now.Ticks / TimeSpan.TicksPerMinute;
+        if (_clockMinute == minute) return;
+        _clockMinute = minute;
+        Clock.Text = TaskbarTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+    }
+
     // Shared with offscreen rendering. No device calls or windows opened here.
     internal void Present(DateTime now, double? cpu, double? memory)
     {
@@ -146,7 +155,7 @@ internal sealed partial class ShellHome : Window
             Date.Text = now.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
             TaskbarDate.Text = now.ToString("d MMM", CultureInfo.InvariantCulture);
         }
-        Clock.Text = TaskbarTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        UpdateShellClock(now);
         SetMeter(Cpu, CpuFill, cpu);
         SetMeter(Memory, MemoryFill, memory);
         AutomationProperties.SetHelpText(MetricsButton, $"CPU {Cpu.Text}, memory {Memory.Text}");
@@ -271,7 +280,7 @@ internal sealed partial class ShellHome : Window
             {
                 "apps" => CreateInstalledWindow(),
                 "monitor" => new PerformanceWindow(true, () => OpenTool("tasks"), () => OpenTool("controls"),
-                    index: () => _shellSearch?.Stats),
+                    index: () => _shellSearch?.Stats, windowStats: () => _installedWatch?.Summary),
                 "controls" => new ControlCentre(true) { OpenPerformance = () => OpenTool("monitor") },
                 "activity" => ActivityTool(),
                 "briefing" => CreateBriefingWindow(),
@@ -375,7 +384,7 @@ internal sealed partial class ShellHome : Window
             window.Height = Math.Min(window.Height, height);
         }
         double across = key switch { "note" => .29, "calc" => .71, _ => .5 };
-        window.Left = side + (width - window.Width) * across;
+        window.Left = LeftAgentInset + side + (width - window.Width) * across;
         window.Top = top + (height - window.Height) / 2;
         TrackTrialTool(window);
     }

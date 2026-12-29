@@ -64,7 +64,7 @@ The two sign-in options use a [Windows startup entry for your account](https://l
 
 ## Agent Activity
 
-Click **Activity** on the right sidebar or search for **Agent Activity** in Daybreak Start. In the shell preview and independent desktop choose **Start → Agent Activity** or press **Ctrl+0**. You can also open Activity from the tray or assign a custom shortcut in **Personalise**.
+Click **Activity** on the sidebar or search for **Agent Activity** in Daybreak Start. In the shell preview and independent desktop choose **Start → Agent Activity** or press **Ctrl+0**. You can also open Activity from the tray or assign a custom shortcut in **Personalise**.
 
 ![Activity timeline showing a Claude Code approval request, a bookmarked Codex completion and a failed VS Code task with a suggested action](docs/activity.png)
 
@@ -95,6 +95,11 @@ Open **Performance** in Daybreak Start, Control Centre or the [tray](docs/tray-c
 - RAM adds the working sets and can count shared pages twice. Private bytes measure committed memory. The [Windows memory counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex) differ from the managed heap and allocation rate for the app.
 - **Whole PC** shows system totals. **Search index** shows the last build time, watcher count and whether the update was incremental. It never lists file names. **Pause**, minimise or close to stop dashboard sampling. Session history stays in memory.
 - Default desktop CPU and memory gauges refresh every two seconds. Drive and network readings refresh every eight seconds while visible. Active work profiles retain their own cadence.
+- **Windows events** shows how many window changes arrived, how often Daybreak scanned for windows and how many results changed the app list. The latest duration includes discovery and updating the list. It excludes the batching delay and screen composition. These counters reset when window tracking restarts.
+
+Command Centre and the independent desktop batch window notifications for 30 ms and check again every 30 seconds for missed changes. **Polling fallback** means Windows could not register every required notification, so Daybreak checks once a second. Events only request a fresh inventory. Existing checks on identity, privacy and window eligibility still apply. The recovery heartbeat runs independently.
+
+See the [window benchmark](docs/window-updates.md) for the test method, limitations and comparison with WinRust.
 
 Every test run checks warmed-up search and sampler budgets with synthetic data. A median of 250 ms or more or allocations of 4 MiB per query for 10,000 names fail the search check. The sampler check requires a median below 10 ms and fewer than 64 KiB per reading. These checks catch major regressions. Actual usage depends on the machine, open apps and enabled features.
 
@@ -221,9 +226,13 @@ This mode uses Windows shell compatibility behaviour that can change across Wind
 
 ### Codex sidebar
 
-With the **right sidebar and Daybreak taskbar** both visible, the sidebar becomes a list of your agents. Select **Codex** for Agent Pulse or the bell for My Attention. Waiting and error items come first, followed by active agents. Scroll to see the rest. Hover over a shortcut to see the thread name and status. Click to open its Codex conversation. Status-only entries open Pulse. Private display hides the individual shortcuts.
+With the **Daybreak taskbar** enabled, the sidebar shows your agents on either edge. Right-click the sidebar and choose **Move to left edge** or **Move to right edge**. The reveal strip moves with the sidebar and your fixed or auto-hide setting stays the same. You can also choose **Settings → Desktop profile → Main display**.
 
-**Choose** changes your selection and the briefcase opens Project Centre. Right-click the sidebar for workspaces, notes, reminders, settings and other commands. The keyboard button moves down to the taskbar. Hide the Daybreak taskbar and the full sidebar returns automatically. A left sidebar keeps the original layout.
+Select **Codex** for Agent Pulse or the bell for My Attention. Waiting and error items come first, followed by active agents. Scroll to see the rest. Hover over a shortcut to see the thread name and status. Click to open its Codex conversation. Status-only entries open Pulse. Private display hides the individual shortcuts.
+
+**Choose** changes your selection and the briefcase opens Project Centre. Right-click the sidebar for workspaces, notes, reminders, settings and other commands. The keyboard button moves down to the taskbar. Hide the Daybreak taskbar and the full sidebar returns automatically.
+
+In the independent shell, right-click the agent sidebar to change sides, or choose **Shell settings → Place the agent sidebar on the left**. Saving a shell session with its appearance also saves the sidebar position.
 
 In Companion with Daybreak at the bottom, when the Windows auto-hide taskbar appears along the bottom of the primary display, Daybreak moves above it. When Windows hides again, Daybreak returns to its normal position. The available space for applications stays the same during this movement.
 
@@ -312,7 +321,7 @@ Choose **Start** or press **Ctrl+Space**. Use **Ctrl+1** for Scratchpad, **Ctrl+
 Use a disposable Windows x64 virtual machine with an interactive Explorer session and the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0). Keep the VM console and a checkpoint available. In the guest, open PowerShell in the download folder, run the following command and confirm the trial.
 
 ```powershell
-.\Harten.Daybreak-v3.4.7-win-x64.exe --shell-lab
+.\Harten.Daybreak.exe --shell-lab
 ```
 
 Daybreak supplies its own home, launcher, switching and meters on a separate desktop for up to three minutes. Explorer stays on the original desktop. The two desktops share Windows resources. **Use test data only. Ending the trial closes its applications and discards unsaved work.** Files you save and changes you make inside an app may persist in the VM.
@@ -511,9 +520,9 @@ Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classi
 
 ### File search
 
-**Daybreak 3.2** uses a native Rust filename matcher in Command Centre, Daybreak Files and the independent shell. Try **Start → Files**, **Ctrl+Shift+F** in a local folder in Files, or **Start → File search** in the shell. Look for **Rust**, **Rust + Unicode** or **Standard** beside the time for names. The shell starts with an empty, session-only selection.
+**Daybreak 3.6** uses a compact native Rust filename index in Command Centre, Daybreak Files and the independent shell. Try **Start → Files**, **Ctrl+Shift+F** in a local folder in Files, or **Start → File search** in the shell. Look for **Rust**, **Rust + Unicode** or **Standard** beside the time for names. The shell starts with an empty, session-only selection.
 
-Windows supplies file metadata in batches. The matcher scores those names in memory. It preserves fuzzy spelling, initials, exclusions and recency ranking. **Performance** shows build and lookup times separately. The [WinRust comparison](docs/search-comparison.md) covers the matching step on the same 100,000 synthetic paths.
+Windows supplies file metadata in batches. The matcher scores those names in memory. It preserves fuzzy spelling, initials, exclusions and recency ranking. **Performance** shows build and lookup times separately. **Packed names** measures the native row and path buffers, excluding original metadata, managed fallback data and application overhead. See the [3.6 index and WinRust comparison](docs/index-comparison-3.6.md) for the measurements and limitations.
 
 Open **Start → Files → Choose folders**. Documents is selected by default when it’s available on a local fixed drive. Expand the tree and tick folders to include them or untick subfolders to exclude them. A dash means the folder is partially included. Use the arrow keys and **Space** or click the checkboxes. Select **Save** to apply your choices. **Clear all → Save** turns the file index off.
 
@@ -566,7 +575,7 @@ In **Settings → Desktop profile**, select **Command Centre**, choose the left 
 
 ![Command Centre with a running app list, My Attention and a separate bell under the Pulse counters. All activity is fictional.](docs/command-centre.png)
 
-These controls apply to the full sidebar. If you choose both the right sidebar and the Daybreak taskbar, see [Codex sidebar](#codex-sidebar).
+These controls apply to the full sidebar. If you also enable the Daybreak taskbar, see [Codex sidebar](#codex-sidebar).
 
 - **Fixed** reserves a narrow strip using the [Windows appbar API](https://learn.microsoft.com/en-us/windows/win32/shell/application-desktop-toolbars). Maximised windows fit beside it. If the Windows taskbar already uses that side, Daybreak sits next to it.
 - **Auto-hide** releases the reservation. Hover over the thin strip at the edge of the work area to reveal the toolbar. It temporarily overlays the app and retracts after you move away. Use the pin or the pin command in **… More** to toggle modes. Right-click the toolbar to change sides or switch back to Classic.

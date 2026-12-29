@@ -33,6 +33,7 @@ internal sealed partial class CommandBar : Window
     private ContextMenu? _more;
     private Profile _profile;
     private PulseSnapshot _snapshot;
+    private double?[] _lastReadings = [];
     internal bool Right { get; }
     internal bool AutoHide { get; }
     internal bool ShortcutAvailable { get; private set; }
@@ -42,7 +43,7 @@ internal sealed partial class CommandBar : Window
     private void SyncRail()
     {
         if (_closing) return;
-        bool compact = Right && HasTaskbar && _taskbar?.IsVisible == true;
+        bool compact = HasTaskbar && _taskbar?.IsVisible == true;
         if (compact == CodexMode) return;
         if (_more != null) _more.IsOpen = false;
         _deskTray?.Close();
@@ -61,6 +62,7 @@ internal sealed partial class CommandBar : Window
         {
             _codexRail!.InvokeCommand -= Queue;
             _codexRail = null;
+            _strip.Update(_profile, _snapshot, _lastReadings, DateTime.Now);
             _strip.Visibility = _shown ? Visibility.Visible : Visibility.Collapsed;
             Content = _strip;
             PresentRunningApps();
@@ -72,7 +74,7 @@ internal sealed partial class CommandBar : Window
     {
         if (!_shown && !HasTaskbar) return;
         bool keyboard = OnScreenKeyboard.IsVisible();
-        _strip.KeyboardStatus(keyboard);
+        if (!CodexMode) _strip.KeyboardStatus(keyboard);
         _taskbar?.KeyboardStatus(CodexMode, keyboard);
     }
     internal Func<TaskbarStatus>? ReadTaskbar { get; set; }
@@ -163,6 +165,7 @@ internal sealed partial class CommandBar : Window
         // MOD_NOREPEAT | MOD_CONTROL | MOD_ALT. A conflicting shortcut is left alone.
         ShortcutAvailable = RegisterHotKey(hwnd, Shortcut, 0x4003, 0x50);
         _strip.ShortcutAvailable = ShortcutAvailable;
+        _lastReadings = readings;
         _strip.Update(_profile, _snapshot, readings, DateTime.Now);
         if (_shown) _strip.KeyboardStatus(OnScreenKeyboard.IsVisible());
         Show();
@@ -176,6 +179,10 @@ internal sealed partial class CommandBar : Window
 
     private nint WindowMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
+        // Refresh after display/DPI changes or resume, even if the foreground
+        // handle has not changed while the machine was asleep.
+        if (message is 0x007E or 0x02E0 || message == 0x218 && wParam is 7 or 18)
+            _windows?.Request();
         // Keep the insertion point in the user's app when clicking the keyboard.
         if (message == 0x0021 && _strip.OverKeyboard) // WM_MOUSEACTIVATE
         {
@@ -343,11 +350,12 @@ internal sealed partial class CommandBar : Window
         bool refreshRail = !ReferenceEquals(_profile, profile) || !ReferenceEquals(_snapshot, snapshot);
         _profile = profile;
         _snapshot = snapshot;
-        _strip.Update(profile, snapshot, readings, now);
+        _lastReadings = readings;
+        if (!CodexMode) _strip.Update(profile, snapshot, readings, now);
         if (previews || reconfigure) ConfigurePreviews();
         if (refreshRail) _codexRail?.Update(profile, snapshot);
         ShowKeyboardState();
-        _panel?.Update(snapshot);
+        if (refreshRail) _panel?.Update(snapshot);
         if (reconfigure) { ConfigureSwitching(); ConfigureArrange(); }
         else if (snap) _arrange?.EnableEdge(profile.ShiftSnap);
         if (resize) { _deskTray?.Close(); SyncTaskbar(); }
@@ -378,7 +386,7 @@ internal sealed partial class CommandBar : Window
         _shell.SetRevealed(show);
         if (show)
         {
-            _strip.KeyboardStatus(OnScreenKeyboard.IsVisible());
+            ShowKeyboardState();
             ResumeSwitching();
         }
         else SuspendSwitching();

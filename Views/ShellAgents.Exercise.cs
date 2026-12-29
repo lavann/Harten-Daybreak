@@ -50,6 +50,17 @@ internal sealed partial class ShellHome
             if (!AgentSidebarVisible || _agentWindow?.IsVisible != true ||
                 _usable.Single(s=>s.Primary).Area.Width >= original.Single(s=>s.Primary).Area.Width)
                 throw new InvalidOperationException("Sidebar did not reserve space.");
+            var full = original.Single(s => s.Primary).Area;
+            var right = _usable.Single(s => s.Primary).Area;
+            var move = _agentRail!.ContextMenu!.Items.OfType<MenuItem>().Single();
+            move.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var left = _usable.Single(s => s.Primary).Area;
+            if (right.Left != full.Left || left.Right != full.Right || left.Width != right.Width ||
+                _agentRail?.PulseButton.IsVisible != true || Desktop.Margin.Left <= _beforeRail.Left)
+                throw new InvalidOperationException("Moving the agent sidebar left lost space or controls.");
+            move.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            if (_usable.Single(s => s.Primary).Area != right || Desktop.Margin.Left != _beforeRail.Left)
+                throw new InvalidOperationException("The right sidebar did not return to its original position.");
             OpenTool("pulse");
             ObserveShellAgents(updated);
             if (Tool("pulse") is not PulseDetails { IsVisible:true } pulse ||

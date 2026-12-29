@@ -77,6 +77,8 @@
        <StackPanel>
         <TextBlock Name="Parts" Style="{StaticResource Label}" TextWrapping="Wrap"/>
         <TextBlock Name="Heap" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+        <TextBlock Name="WindowUpdates" Style="{StaticResource Label}" TextWrapping="Wrap" Margin="0,4,0,0"
+                   ToolTip="Window list since tracking started. A change updates the application buttons. Timing excludes the event batching delay and screen composition."/>
        </StackPanel>
       </Border>
      </StackPanel>

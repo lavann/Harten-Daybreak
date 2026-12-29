@@ -13,7 +13,7 @@
     <Nullable>enable</Nullable>
     <ApplicationIcon>Assets\Daybreak.ico</ApplicationIcon>
     <RollForward>LatestMajor</RollForward>
-    <Version>3.4.7</Version>
+    <Version>3.6.0</Version>
     <Description>Desktop widgets and an app launcher for Windows</Description>
     <Authors>Harten Daybreak contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -26,5 +26,13 @@
     <Resource Include="Assets\Daybreak.png" />
     <Compile Remove="tests/**/*.cs" />
     <Compile Remove="scripts/**/*.cs" />
+  </ItemGroup>
+  <PropertyGroup Condition="'$(WindowBenchmark)' == 'true'">
+    <AssemblyName>WindowBenchmark</AssemblyName>
+    <StartupObject>Daybreak.WindowBenchmark</StartupObject>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(WindowBenchmark)' == 'true'">
+    <Compile Include="scripts/WindowBenchmark.cs" />
   </ItemGroup>
 </Project>

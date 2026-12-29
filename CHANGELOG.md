@@ -4,6 +4,24 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.6.0 - 2026-12-29
+
+This release includes the window and sidebar improvements from the local 3.5 preview.
+
+### Added
+
+- **Performance → Search index** shows the space used by packed filename records in Command Centre, Daybreak Files and the independent shell.
+- Performance now reports window event counts, scans, changed lists, scheduled checks and the latest update time. These counters stay in memory.
+- Contributors can measure desktop event delivery and window list latency using the optional Windows benchmark.
+
+### Changed
+
+- Filename search shares folder data, stores only the word boundaries it uses and prepares large indexes in parallel. Ordinary edits and renames reuse unchanged blocks. The Unicode fallback can release its additional index under memory pressure.
+- Existing search folders, exclusions, content opt-ins and privacy settings carry over. No new drive access, service or administrator rights are required.
+- Command Centre and the independent shell update running apps from Windows events. Short bursts share a scan and unchanged results reuse existing buttons and icons. A periodic check catches missed events. Polling remains available automatically if notifications cannot be registered.
+- The independent desktop updates its clock only when the displayed minute changes. Command Centre skips meter updates for the hidden full toolbar when the compact sidebar is in use.
+- The compact Codex sidebar can sit on either edge when the Daybreak taskbar is visible. Right-click the sidebar to move it without changing auto-hide. The independent shell also remembers the edge in sessions saved with appearance.
+
 ## 3.4.7 - 2026-12-29
 
 ### Fixed

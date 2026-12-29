@@ -18,6 +18,34 @@ internal static class SwitchListChecks
     internal static void Run(Action<bool, string> expect)
     {
         var single = new SwitchGroup("editor","Editor",[Window(21, "editor", "Editor","Draft")], false);
+        var row = single.Windows[0];
+        var fresh = single with { Windows = [row with { Info = row.Info with { } }] };
+        expect(SwitchList.Same([single],[fresh]), "a new inventory containing the same values skips a repaint");
+        foreach (var different in new[]
+        {
+            single with { Active = true }, single with { WindowNumbers = [2] },
+            single with { Windows = [row with { Title = "New title" }] },
+            single with { Windows = [row with { ProcessStarted = 42 }] },
+            single with { Windows = [row with { Info = row.Info with { Device = "Other" } }] },
+            single with { Windows = [row with { Info = row.Info with { State = "Minimized" } }] }
+        }) expect(!SwitchList.Same([single],[different]), "changes in presentation or identity are never deduplicated");
+        expect(WindowSignals.Relevant(WindowSignals.Destroy,true,false,false,false) &&
+            !WindowSignals.Relevant(WindowSignals.Destroy,false,false,false,false),
+            "only tracked closures invalidate the stable inventory");
+        expect(WindowSignals.Relevant(WindowSignals.Show,false,true,false,false) &&
+            !WindowSignals.Relevant(WindowSignals.Show,false,false,false,false),
+            "new visible top-level windows request discovery");
+        expect(WindowSignals.Relevant(WindowSignals.Name,true,true,false,false) &&
+            !WindowSignals.Relevant(WindowSignals.Name,true,true,true,false),
+            "title changes are ignored for numbered windows");
+        expect(!WindowSignals.Relevant(WindowSignals.Location,true,true,false,true) &&
+            WindowSignals.Relevant(WindowSignals.MoveEnd,true,true,false,false),
+            "moving a window defers position refresh to the end of the drag");
+        expect(WindowSignals.Relevant(WindowSignals.Foreground,false,false,true,false) &&
+            WindowSignals.Relevant(WindowSignals.Desktop,false,false,true,false) &&
+            WindowSignals.Relevant(WindowSignals.Cloak,true,false,true,false) &&
+            WindowSignals.Relevant(WindowSignals.Uncloak,false,true,true,false),
+            "focus and desktop changes still work with private labels");
         expect(single.ShouldMinimise(21), "live taskbar target overrides stale inactive polling state");
         expect(!(single with { Active = true }).ShouldMinimise(22), "inactive taskbar window comes forward");
         expect(!single.ShouldMinimise(0), "ordinary switch, preview and jump requests cannot minimise");

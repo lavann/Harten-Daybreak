@@ -30,7 +30,7 @@ internal partial class Launcher
                     view.Results.SelectedItem is not Row {Entry.File: { } result} ||
                     result.File.FullPath!=file || result.Reason!="Similar spelling" ||
                     !view.FileStatus.Text.Contains(page.Engine) || page.Engine!=cache.Stats.Engine ||
-                    (NativeFileSearch.Required && page.Engine!="Rust"))
+                    (NativeFileSearch.Required && (page.Engine!="Rust" || cache.Stats.PackedBytes <= 0)))
                     throw new InvalidOperationException("Start filename search did not use the expected engine.");
                 return page.Engine;
             }
@@ -60,7 +60,7 @@ internal sealed partial class ShellHome
             var stats=view.Stats;
             if (view.Results.SelectedItem is not FileHit found || found.File.FullPath!=file ||
                 found.Reason!="Similar spelling" || stats.QueryMilliseconds<0 || !view.Status.Text.Contains(stats.Engine) ||
-                (NativeFileSearch.Required && stats.Engine!="Rust"))
+                (NativeFileSearch.Required && (stats.Engine!="Rust" || stats.PackedBytes <= 0)))
                 throw new InvalidOperationException("Shell filename search did not use the expected engine.");
             File.Move(file,next);
             for(int i=0;i<130 && view.Results.Items.Count!=0;i++) await Task.Delay(60);
@@ -69,7 +69,7 @@ internal sealed partial class ShellHome
             view.Find("apr");
             for(int i=0;i<100 && view.Results.Items.Count!=1;i++) await Task.Delay(45);
             if (view.Results.SelectedItem is not FileHit changed || changed.File.FullPath!=next ||
-                view.Stats.Engine!=stats.Engine)
+                view.Stats.Engine!=stats.Engine || (NativeFileSearch.Required && view.Stats.PackedBytes <= 0))
                 throw new InvalidOperationException("Search failed to find the renamed file.");
             return stats.Engine;
         }

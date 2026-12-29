@@ -11,6 +11,7 @@ namespace Daybreak;
 internal sealed unsafe class NativeFileSearch
 {
     internal const string Resource = "Daybreak.NativeSearch.dll";
+    internal const int RowBytes = 24;
     private static readonly Lazy<NativeFileSearch?> Instance = new(Load);
     internal static NativeFileSearch? Available => Instance.Value;
     internal static bool Required => Environment.GetEnvironmentVariable("DAYBREAK_REQUIRE_NATIVE")=="1";
@@ -18,26 +19,27 @@ internal sealed unsafe class NativeFileSearch
     [StructLayout(LayoutKind.Sequential)]
     internal struct Row
     {
-        internal ulong Letters, Folders;
-        internal uint Start;
-        internal ushort Directory, Scope, Length, Stem, Words, Reserved;
+        internal ulong Letters;
+        internal uint Start, Folder;
+        internal ushort Directory, Scope;
+        internal byte Length, Stem, Words, First;
     }
 
-    private readonly delegate* unmanaged[Cdecl]<Row*,int,byte*,int,int> _prepare;
+    private readonly delegate* unmanaged[Cdecl]<Row*,int,byte*,int,int,int> _prepare;
     private readonly delegate* unmanaged[Cdecl]<Row*,int,byte*,int,byte*,int,uint*,int> _match;
 
     private NativeFileSearch(nint module)
     {
         var abi = (delegate* unmanaged[Cdecl]<uint>)NativeLibrary.GetExport(module,"daybreak_search_abi");
-        if (sizeof(Row)!=32 || abi()!=0x00010020) throw new BadImageFormatException();
-        _prepare=(delegate* unmanaged[Cdecl]<Row*,int,byte*,int,int>)NativeLibrary.GetExport(module,"daybreak_prepare");
+        if (sizeof(Row)!=RowBytes || abi()!=0x00020018) throw new BadImageFormatException();
+        _prepare=(delegate* unmanaged[Cdecl]<Row*,int,byte*,int,int,int>)NativeLibrary.GetExport(module,"daybreak_prepare");
         _match=(delegate* unmanaged[Cdecl]<Row*,int,byte*,int,byte*,int,uint*,int>)NativeLibrary.GetExport(module,"daybreak_match");
     }
 
-    internal bool Prepare(Span<Row> rows,byte[] data)
+    internal int Prepare(Span<Row> rows,Span<byte> data,int directories)
     {
         fixed(Row* r=rows)
-        fixed(byte* payload=data) return _prepare(r,rows.Length,payload,data.Length)==0;
+        fixed(byte* payload=data) return _prepare(r,rows.Length,payload,data.Length,directories);
     }
 
     internal bool Match(ReadOnlySpan<Row> rows,byte[] data,byte[] request,Span<uint> output)

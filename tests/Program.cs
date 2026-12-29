@@ -7,6 +7,11 @@ using System.Text.Json;
 using Daybreak;
 
 // Offline checks. No UI, network calls, live wallpaper calls or user profile access.
+if (args is ["--benchmark-index"])
+{
+    IndexBenchmark.Run();
+    return;
+}
 int passed = 0;
 string folder = Directory.CreateTempSubdirectory("DaybreakChecks-").FullName;
 try

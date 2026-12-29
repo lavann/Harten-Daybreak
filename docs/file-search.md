@@ -35,6 +35,12 @@ Start and Find in subfolders each display results from an immutable snapshot. Wh
 
 A folder change, uncertain identity, overflow or incomplete inventory can require a fresh scan. The cache rechecks periodically even when notifications appear healthy. **Performance** shows file count, active watchers and the last build or update duration. This measures work on the index and excludes the typing delay, ranking and drawing time.
 
+The native matcher splits an inventory into immutable blocks of up to 1,024 files. Within each block, files can share a directory prefix and its character mask. Daybreak checks the full directory text before sharing, so a hash collision only costs space. Each row retains its own selected root and uses 24 bytes plus name data. Word offsets take two bytes per actual word. Large inventories use at most eight workers, each with its own temporary buffer.
+
+Content edits can replace metadata without changing ASCII name data. Renames and deletions rebuild affected blocks. Very sparse snapshots are compacted. Readers already using an older snapshot finish against that snapshot. A non-ASCII query can still build a managed reference index for exact ranking parity. Only a weak reference is retained, so the runtime can collect that index between queries.
+
+**Packed names** in Performance counts packed rows, directory masks, directory bytes, filenames and word offsets. It excludes the source file objects, managed Unicode entries, temporary buffers, watchers and runtime. See the [3.6 measurements](index-comparison-3.6.md).
+
 ## What happens when you type
 
 1. **Choose the scope.** Start → Files → Choose folders opens an Explorer-style checkbox tree. An included folder covers its descendants except unchecked subtrees. The tree loads children when expanded. It shows up to 1,024 folders per branch. Use **Browse** for additional locations.

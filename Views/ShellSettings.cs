@@ -72,6 +72,8 @@ internal sealed partial class ShellHome
         }
         var sidebar=Switch(tools,"Show the agent sidebar",AgentSidebarVisible);
         sidebar.Click+=(_,_)=>{ if((sidebar.IsChecked==true)!=AgentSidebarVisible)ToggleAgentSidebar(); };
+        var left=Switch(tools,"Place the agent sidebar on the left",_sidebarLeft);
+        left.Click+=(_,_)=>SetAgentEdge(left.IsChecked==true);
         var previews=Switch(tools,"Show live previews in the switcher and on hover",ShowShellPreviews);
         previews.Click+=(_,_)=>ShowShellPreviews=previews.IsChecked==true;
         var hotkeys=Switch(tools,"Use the Windows key, Win+E, Ctrl+Shift+Esc and Alt+Tab on this desktop",ShellShortcuts);
@@ -81,6 +83,7 @@ internal sealed partial class ShellHome
             hotkeys.IsEnabled=CanUseShellShortcuts;
             hotkeys.IsChecked=ShellShortcuts;
             sidebar.IsChecked=AgentSidebarVisible;
+            left.IsChecked=_sidebarLeft;
             previews.IsChecked=ShowShellPreviews;
         };
         tools.Children.Add(Help("Ctrl+Space opens Start. Ctrl+Shift+Tab switches windows. Ctrl+, opens these settings. Right-click a taskbar button to manage its pin. Small desktops show fewer widgets. All tools remain in Start."));

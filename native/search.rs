@@ -7,18 +7,18 @@ use std::slice;
 #[derive(Clone, Copy, Default)]
 pub struct Row {
     letters: u64,
-    folders: u64,
     start: u32,
+    folder: u32,
     directory: u16,
     scope: u16,
-    len: u16,
-    stem: u16,
-    count: u16,
-    reserved: u16,
+    len: u8,
+    stem: u8,
+    count: u8,
+    first: u8,
 }
 
-const _: () = assert!(std::mem::size_of::<Row>() == 32);
-const ABI: u32 = 0x0001_0020;
+const _: () = assert!(std::mem::size_of::<Row>() == 24);
+const ABI: u32 = 0x0002_0018;
 #[no_mangle]
 pub extern "C" fn daybreak_search_abi() -> u32 {
     ABI
@@ -28,24 +28,39 @@ fn mask(text: &[u8]) -> u64 {
     text.iter().fold(0, |bits, c| bits | (1u64 << (c & 63)))
 }
 
-// Each row holds a path followed by space for one pair of byte offsets per
-// character. Split before case folding so XMLReader and v2Beta retain edges.
-fn prepare(row: &mut Row, bytes: &mut [u8]) -> Option<()> {
+// Shared directories occupy the first part of a block. Compact each name and
+// its actual boundary pairs forward into the remaining space. Never overwrite
+// the next input name. Split before folding so XMLReader retains its edges.
+fn prepare(row: &mut Row, bytes: &mut [u8], directories: usize, cursor: &mut usize) -> Option<()> {
     let n = row.len as usize;
     if n == 0 {
         return Some(());
     }
-    if n > 255 || row.scope > row.directory {
+    if row.scope > row.directory || *cursor < directories {
         return None;
     }
-    let start = row.start as usize;
-    let d = row.directory as usize;
-    let block = bytes.get_mut(start..start + d + n * 3)?;
-    let (path, pairs) = block.split_at_mut(d + n);
-    if !path.is_ascii() {
+    let f = row.folder as usize;
+    let block = bytes.get_mut(..directories)?.get_mut(f..f + 8 + row.directory as usize)?;
+    if row.first != 0 {
+        let (header, folder) = block.split_at_mut(8);
+        if !folder.is_ascii() {
+            return None;
+        }
+        folder.make_ascii_uppercase();
+        header.copy_from_slice(&mask(folder).to_le_bytes());
+    }
+    let source = row.start as usize;
+    let start = *cursor;
+    if source < start || source + n * 3 > bytes.len() {
         return None;
     }
-    let name = &path[d..];
+    if start != source {
+        bytes.copy_within(source..source + n, start);
+    }
+    let (name, pairs) = bytes.get_mut(start..start + n * 3)?.split_at_mut(n);
+    if !name.is_ascii() {
+        return None;
+    }
     let stem = name.iter().rposition(|&c| c == b'.').filter(|&i| i > 0).unwrap_or(n);
     let mut begin = None;
     let mut count = 0;
@@ -68,30 +83,32 @@ fn prepare(row: &mut Row, bytes: &mut [u8]) -> Option<()> {
             begin = Some(i);
         }
     }
-    path.make_ascii_uppercase();
-    row.count = count as u16;
-    row.stem = stem as u16;
-    row.letters = mask(&path[d..]);
-    row.folders = mask(&path[..d]);
+    name.make_ascii_uppercase();
+    row.start = start as u32;
+    row.count = count as u8;
+    row.stem = stem as u8;
+    row.letters = mask(name);
+    *cursor += n + count * 2;
     Some(())
 }
 
 /// # Safety
 /// rows and data describe distinct writable allocations for the given lengths.
-/// Neither pointer is retained. A nonzero result discards the entire index.
+/// Neither pointer is retained. Returns the used prefix length, or -1 on failure.
 #[no_mangle]
-pub unsafe extern "C" fn daybreak_prepare(rows: *mut Row, count: u32, data: *mut u8, size: u32) -> i32 {
-    if rows.is_null() || data.is_null() || count > 100_000 || size > 100_663_296 {
-        return 1;
+pub unsafe extern "C" fn daybreak_prepare(rows: *mut Row, count: u32, data: *mut u8, size: u32, directories: u32) -> i32 {
+    if rows.is_null() || data.is_null() || count > 100_000 || size > 100_663_296 || directories > size {
+        return -1;
     }
     let rows = unsafe { slice::from_raw_parts_mut(rows, count as usize) };
     let data = unsafe { slice::from_raw_parts_mut(data, size as usize) };
+    let mut cursor = directories as usize;
     for row in rows {
-        if prepare(row, data).is_none() {
-            return 2;
+        if prepare(row, data, directories as usize, &mut cursor).is_none() {
+            return -1;
         }
     }
-    0
+    cursor as i32
 }
 
 #[derive(Clone, Copy, Default)]
@@ -306,20 +323,33 @@ fn score_name(row: &Row, name: &[u8], pairs: &[u8], term: &Term) -> u32 {
     }
 }
 
+// A path term can span the final separator. Do not allocate a joined path
+// for every candidate (including negative filters).
+fn in_path(folder: &[u8], name: &[u8], text: &[u8]) -> bool {
+    if locate(folder, text).is_some() || locate(name, text).is_some() {
+        return true;
+    }
+    let low = text.len().saturating_sub(name.len()).max(1);
+    let high = folder.len().min(text.len() - 1);
+    (low..=high).any(|i| folder.ends_with(&text[..i]) && name.starts_with(&text[i..]))
+}
+
 #[inline]
 fn score(row: &Row, data: &[u8], query: &Query) -> u32 {
     if row.len == 0 {
         return 0;
     }
     let start = row.start as usize;
-    let end = start + row.directory as usize + row.len as usize;
-    let path = &data[start..end];
-    let (folder, name) = path.split_at(row.directory as usize);
+    let end = start + row.len as usize;
+    let name = &data[start..end];
+    let f = row.folder as usize;
+    let folder = &data[f + 8..f + 8 + row.directory as usize];
+    let folder_mask = u64::from_le_bytes(data[f..f + 8].try_into().unwrap());
     for term in &query.terms[..query.filters] {
         let found = match term.field {
             1 => name.len() > term.text.len() && name.ends_with(term.text),
-            2 => term.letters & !row.folders == 0 && locate(folder, term.text).is_some(),
-            _ => locate(&path[row.scope as usize..], term.text).is_some(),
+            2 => term.letters & !folder_mask == 0 && locate(folder, term.text).is_some(),
+            _ => in_path(&folder[row.scope as usize..], name, term.text),
         };
         if found == term.negative {
             return 0;
@@ -345,13 +375,13 @@ fn score(row: &Row, data: &[u8], query: &Query) -> u32 {
         let mut value = score_name(row, name, pairs, term);
         if value == 0 {
             if term.path {
-                if locate(path, term.text).is_none() {
+                if !in_path(folder, name, term.text) {
                     return 0;
                 }
                 value = hit(940, 10);
             } else {
                 if (!term.literal && term.text.len() < 3)
-                    || term.letters & !row.folders != 0
+                    || term.letters & !folder_mask != 0
                     || locate(&folder[row.scope as usize..], term.text).is_none()
                 {
                     return 0;
@@ -424,9 +454,11 @@ mod tests {
     #[test]
     fn names_and_typo() {
         let mut data = [0u8; 90];
-        data[..16].copy_from_slice(b"BudgetReport.pdf");
-        let mut row = Row { len: 16, ..Row::default() };
-        prepare(&mut row, &mut data).unwrap();
+        data[8..24].copy_from_slice(b"BudgetReport.pdf");
+        let mut row = Row { start: 8, len: 16, first: 1, ..Row::default() };
+        let mut cursor = 8;
+        prepare(&mut row, &mut data, 8, &mut cursor).unwrap();
+        assert_eq!(cursor, 8 + 16 + 4);
         assert_eq!(row.count, 2);
         for (text, expected) in
             [("BR", hit(820, 5)), ("BUDGET", hit(910, 2)), ("BUDEGT", hit(670, 6)), ("Z", 0)]
@@ -437,9 +469,52 @@ mod tests {
         }
     }
     #[test]
+    fn shared_directory_and_crossing_terms() {
+        let mut data = [0u8; 96];
+        data[8..13].copy_from_slice(b"team\\");
+        data[13..18].copy_from_slice(b"a.txt");
+        data[28..33].copy_from_slice(b"B.txt");
+        let mut rows = [
+            Row { start: 13, directory: 5, len: 5, first: 1, ..Row::default() },
+            Row { start: 28, directory: 5, len: 5, ..Row::default() },
+        ];
+        let used = unsafe { daybreak_prepare(rows.as_mut_ptr(), 2, data.as_mut_ptr(), 96, 13) };
+        assert_eq!(used, 27);
+        assert_eq!(rows[1].start, 20);
+        assert_eq!(&data[8..13], b"TEAM\\");
+        let data = &data[..used as usize];
+        let q = Query::read(b"\x00\x01\x00\x00\x06\x00TEAM\\B").unwrap();
+        assert_eq!(score(&rows[0], data, &q), 0);
+        assert_eq!(score(&rows[1], data, &q), hit(940, 10));
+        let no_b = Query::read(b"\x01\x01\x04\x00\x06\x00TEAM\\B").unwrap();
+        assert_eq!(score(&rows[1], data, &no_b), 0);
+        assert_ne!(score(&rows[0], data, &no_b), 0);
+    }
+
+    #[test]
+    fn maximum_boundaries_fit_and_bad_offsets_fail() {
+        let mut data = [0u8; 8 + 255 * 3];
+        for i in 0..255 {
+            data[8 + i] = if i % 2 == 0 { b'a' } else { b'1' };
+        }
+        let mut row = Row { start: 8, len: 255, first: 1, ..Row::default() };
+        let mut cursor = 8;
+        prepare(&mut row, &mut data, 8, &mut cursor).unwrap();
+        assert_eq!(cursor, data.len());
+        assert_eq!(row.count, 255);
+        row.folder = 1;
+        assert!(prepare(&mut row, &mut data, 8, &mut 8).is_none());
+        row.folder = 0;
+        row.start = 7;
+        assert!(prepare(&mut row, &mut data, 8, &mut 8).is_none());
+        row.start = 9;
+        assert!(prepare(&mut row, &mut data, 8, &mut 8).is_none());
+    }
+
+    #[test]
     fn bounds() {
         let mut b = [0u8; 4];
-        assert!(prepare(&mut Row { len: 3, ..Row::default() }, &mut b).is_none());
+        assert!(prepare(&mut Row { len: 3, ..Row::default() }, &mut b, 0, &mut 0).is_none());
         assert!(Query::read(&[0, 1, 0, 0, 3, 0, 65]).is_none());
         assert!(Query::read(&[1, 1, 1, 0, 0, 0]).is_none());
         assert!(near(b"FIEL", b"FILE", 1));

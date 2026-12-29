@@ -88,6 +88,46 @@ internal static class NativeSearchChecks
             "ambiguous case variants require a fresh scan");
         CheckPatches(expect);
         CheckParallel(expect);
+        CheckCompactBlocks(expect);
+    }
+
+    private static void CheckCompactBlocks(Action<bool,string> expect)
+    {
+        var rows = Enumerable.Range(0, 4096).Select(i => File($@"Team\Budget{i}.pdf",i)).ToArray();
+        rows[4] = rows[4] with { Root = Root + @"\Team" };
+        // Fill an entire block with Unicode rows, then mix Unicode and ASCII
+        // in the next one. Verify scoped terms across a shared folder boundary.
+        for (int i=1024; i<=2048; i++) rows[i] = File($@"Été\Plan{i}.txt",i);
+        rows[4095] = File(@"Team\" + string.Concat(Enumerable.Repeat("a1",127)) + "b",4095);
+        var standard = new FileMatcher(rows,default,native:false);
+        var compact = new FileMatcher(rows,default);
+        foreach (var query in new[] { @"Team\Budget4", @"Studio\Team\Budget", @"-Team\Budget4",
+            @"-Studio\Team\Budget", @"in:Studio\Team", "Été", "plan1024", "a1b", "in:Team -ext:pdf", "" })
+            Check(expect,standard,compact,query,rows.Length);
+        var edit = new Dictionary<string,SearchFile?>(StringComparer.OrdinalIgnoreCase)
+            { [rows[0].FullPath] = rows[0] with { Size = 10_000 } };
+        var newer = compact.Patch(edit,default)!;
+        var latest = newer.Find("Budget0.pdf",1,default);
+        expect(latest.Hits[0].File.Size == 10_000 && compact.Find("Budget0.pdf",1,default).Hits[0].File == rows[0],
+            "old readers see the original metadata while a new reader gets the edit");
+        var added = File(@"Team\Renamed.pdf",5000);
+        var rename = new Dictionary<string,SearchFile?>(StringComparer.OrdinalIgnoreCase)
+            { [rows[3080].FullPath] = null, [added.FullPath] = added };
+        var renamed = newer.Patch(rename,default)!;
+        var reference = standard.Patch(edit,default)!.Patch(rename,default)!;
+        Check(expect,reference,renamed,"ext:pdf",rows.Length);
+        Check(expect,reference,renamed,"Été");
+        if (NativeFileSearch.Available != null)
+        {
+            expect(compact.PackedBytes > 0 && compact.PackedBytes < rows.Length * 64L,
+                "packed names count only the native rows and used payload");
+            expect(compact.SharedBlocks(newer) == 4 && newer.SharedBlocks(renamed) == 3,
+                "ASCII metadata shares every block and a local rename keeps unrelated blocks");
+        }
+        var cancelled = false;
+        try { compact.Patch(rename, new CancellationToken(true)); }
+        catch (OperationCanceledException) { cancelled = true; }
+        expect(cancelled, "cancellation prevents publishing partially rebuilt blocks");
     }
 
     private static void CheckPatches(Action<bool, string> expect)

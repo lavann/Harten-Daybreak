@@ -192,6 +192,8 @@ internal sealed partial class CommandBar
                 await Wait("external selection", () => _cycle?.Target.Handle == window.Handle);
                 await Key(alt, false);
                 await Wait("external activation", () => _cycle == null && WorkspaceWindows.Foreground == window.Handle);
+                ResumeSwitching();
+                if (_windows is not { Listening: true }) throw new InvalidOperationException("Missing window events.");
                 await Task.Delay(350);
 
                 // A routed Click alone skips Windows' mouse activation. Send
@@ -232,21 +234,21 @@ internal sealed partial class CommandBar
                 }
                 await Click(false);
                 await Wait("taskbar click minimises the active window", () => Current(true) && !_activating && !_capturing);
-                // This fixture keeps the normal window polling timer off.
-                RefreshRunningApps();
                 await Click(true);
                 await Wait("taskbar click restores the same window", () => Target(false) != null);
             }
             finally
             {
-                _groups = [];
                 if (!editor.HasExited) editor.CloseMainWindow();
                 await editor.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
+                await Wait("closed window removed by event", () =>
+                    _groups.All(group => group.Windows.All(row => row.ProcessId != editor.Id)));
             }
         }
         finally
         {
             heartbeat.Stop();
+            StopSwitching();
             ReleaseDesktopKeys();
             if (InVm()) foreach (ushort vk in held) SendTestKey(vk, false);
             if (bound) UnregisterHotKey(_source.Handle, testChord);

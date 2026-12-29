@@ -181,8 +181,7 @@ internal sealed partial class ShellHome
     {
         var now=DateTime.Now;
         _dashboard.Tick(now);
-        Clock.Text=TaskbarTime.Text=now.ToString("HH:mm");
-        SyncSummary();
+        UpdateShellClock(now);
         long stamp=Environment.TickCount64;
         if (!ShellAgentProfile.PulsePrivate && !ShellWeatherPaused && _organiser.Weather &&
             stamp>=_nextWeather && _forecastJob==null) CheckForecast();

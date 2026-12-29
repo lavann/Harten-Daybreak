@@ -4,17 +4,16 @@ using System.Diagnostics;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
-using System.Windows.Threading;
 
 namespace Daybreak;
 
 internal sealed partial class ShellHome
 {
-    private DispatcherTimer? _installedClock;
+    private WindowWatch? _installedWatch;
     private IReadOnlyList<SwitchGroup> _installedGroups = [];
     private readonly HashSet<string> _installedPins = new(StringComparer.Ordinal);
     private nint _installedFront;
-    private bool _installedBusy, _installedPrivate;
+    private bool _installedBusy, _installedPrivate, _installedReady;
     private bool InstalledReady => _replacement && !_closing && ReplacementActive;
     internal IReadOnlyList<LiveWindow> InstalledWindows { get; private set; } = [];
     private SwitchIcons InstalledIcons { get; set; } = new();
@@ -23,17 +22,15 @@ internal sealed partial class ShellHome
 
     private void InitInstalledApps()
     {
-        if (!_replacement || _closing || _installedClock != null) return;
-        _installedClock = new DispatcherTimer(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
-        _installedClock.Tick += (_, _) => RefreshInstalledApps();
-        _installedClock.Start();
+        if (!_replacement || _closing || _installedWatch != null) return;
+        _installedWatch = new(RefreshInstalledApps);
         RefreshInstalledApps();
     }
 
     private void DisposeInstalledApps()
     {
-        _installedClock?.Stop();
-        _installedClock = null;
+        _installedWatch?.Dispose();
+        _installedWatch = null;
         _installedPins.Clear();
         ClearInstalledWindows();
     }
@@ -50,38 +47,51 @@ internal sealed partial class ShellHome
 
     internal async void RefreshInstalledApps()
     {
-        if (_installedClock is not { } clock || _closing) return;
+        if (_installedWatch is not { } watch || _closing) return;
         bool privacy = _shellEvents.Private;
-        if (!InstalledReady || privacy != _installedPrivate) ClearInstalledWindows();
+        _installedReady = InstalledReady;
+        if (!_installedReady || privacy != _installedPrivate) ClearInstalledWindows();
         _installedPrivate = privacy;
-        if (_installedBusy || !InstalledReady) return;
+        if (!_installedReady) return;
+        if (_installedBusy) { watch.Request(); return; }
         _installedBusy = true;
+        watch.Begin(privacy);
         var prior = _installedGroups;
         var icons = InstalledIcons;
+        bool changed = false;
         try
         {
             var result = await Task.Run(() =>
             {
                 var captured = WorkspaceWindows.CaptureInstalled(privacy);
                 var groups = SwitchList.Build(captured, WorkspaceWindows.Foreground, privacy, prior);
-                return (Groups: groups, Icons: SwitchIcons.Capture(groups, icons));
+                bool same = SwitchList.Same(prior, groups);
+                return (Groups: groups, Icons: same ? icons : SwitchIcons.Capture(groups, icons), Same: same);
             });
-            if (clock != _installedClock || !InstalledReady || privacy != _shellEvents.Private) return;
-            var rows = result.Groups.SelectMany(group => group.Windows).ToArray();
+            if (watch != _installedWatch || !InstalledReady || privacy != _shellEvents.Private) return;
             nint foreground = WorkspaceWindows.Foreground;
-            bool changed = _installedFront != foreground || !InstalledWindows.SequenceEqual(rows);
+            if (_installedFront == foreground && result.Same) return;
+            changed = true;
             _installedGroups = result.Groups;
             _installedFront = foreground;
-            InstalledWindows = rows;
+            InstalledWindows = result.Groups.SelectMany(group => group.Windows).ToArray();
             InstalledIcons = result.Icons;
-            if (changed) InstalledWindowsChanged();
+            InstalledWindowsChanged();
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
             // The desktop can become temporarily inaccessible during lock or sign-out.
-            if (clock == _installedClock) ClearInstalledWindows();
+            if (watch == _installedWatch)
+            {
+                ClearInstalledWindows();
+                watch.Retry();
+            }
         }
-        finally { _installedBusy = false; }
+        finally
+        {
+            _installedBusy = false;
+            watch.End(_installedGroups, changed);
+        }
     }
 
     private static string InstalledKey(LiveWindow row) => InstalledShell.Key(row);

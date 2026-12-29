@@ -46,7 +46,7 @@ internal sealed partial class ShellHome
         var snapshot = new ShellSession(windows.OrderByDescending(w => w.Key == _front).ToArray(), files)
         {
             Look = includeLook ? new(DesktopPreferences.Shell, _shellWorkspace)
-                { Pins=_pinned.Where(k=>k!="apps").ToArray(),Sidebar=AgentSidebarVisible } : null
+                { Pins=_pinned.Where(k=>k!="apps").ToArray(),Sidebar=AgentSidebarVisible,SidebarLeft=_sidebarLeft } : null
         };
         return snapshot.Valid ? snapshot : null;
     }
@@ -77,7 +77,12 @@ internal sealed partial class ShellHome
                     _dockOrder.AddRange(_pinned);
                     RefreshSwitcher();
                 }
-                if(look.Sidebar!=AgentSidebarVisible)ToggleAgentSidebar();
+                if (look.Sidebar != AgentSidebarVisible)
+                {
+                    _sidebarLeft = look.SidebarLeft;
+                    ToggleAgentSidebar();
+                }
+                else SetAgentEdge(look.SidebarLeft);
                 ApplyShellBarStyle();
                 RefreshShellDesktop();
             }

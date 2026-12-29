@@ -40,6 +40,7 @@ internal sealed partial class ShellHome
     private nint DisplayMessage(nint hwnd, int message, nint wParam, nint lParam, ref bool handled)
     {
         if (message is 0x007E or 0x02E0) QueueDisplays(); // WM_DISPLAYCHANGE, WM_DPICHANGED
+        if (message == 0x218 && wParam is 7 or 18) _installedWatch?.Request(); // resume
         return 0;
     }
 
@@ -133,8 +134,9 @@ internal sealed partial class ShellHome
                 {
                     int inset = Math.Max(1, (int)Math.Round(AgentInset * scale));
                     if (space.Width <= inset) throw new InvalidOperationException();
-                    PlaceSurface(_agentWindow, space with {Left=space.Right-inset,Width=inset},taskbar:true);
-                    space = space with { Width=space.Width-inset };
+                    PlaceSurface(_agentWindow, space with { Left = _sidebarLeft ? space.Left : space.Right - inset,
+                        Width = inset }, taskbar:true);
+                    space = space with { Left = space.Left + (_sidebarLeft ? inset : 0), Width = space.Width - inset };
                 }
                 areas.Add(screen with { Area = space });
             }
@@ -143,6 +145,7 @@ internal sealed partial class ShellHome
             _usable = areas;
             if (_replacement)
             {
+                _installedWatch?.Request();
                 RefreshWindowButtons(InstalledTargets());
                 FitMaximisedApps();
             }

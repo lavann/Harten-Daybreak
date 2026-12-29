@@ -15,18 +15,20 @@ internal sealed partial class PerformanceWindow : Window
     private readonly Queue<PerformanceReading> _history = new();
     private readonly Func<int?> _guard;
     private readonly Func<SearchIndexStats?> _index;
+    private readonly Func<string?> _windowStats;
     private readonly bool _shell;
     private PerformanceSampler? _reader;
     private PerformanceReading? _previous;
     private bool _reading, _paused, _closed;
 
     internal PerformanceWindow(bool shell, Action tasks, Action controls, Func<int?>? guard = null,
-        Func<SearchIndexStats?>? index = null)
+        Func<SearchIndexStats?>? index = null, Func<string?>? windowStats = null)
     {
         InitializeComponent();
         _shell = shell;
         _guard = guard ?? (() => null);
         _index = index ?? (() => null);
+        _windowStats = windowStats ?? (() => null);
         Tasks.Click += (_,_) => tasks();
         Controls.Click += (_,_) => controls();
         var area = SystemParameters.WorkArea;
@@ -99,6 +101,9 @@ internal sealed partial class PerformanceWindow : Window
                 (!stats.Incremental ? "Full scan" : stats.Changes == 1 ? "1 change" : $"{stats.Changes:N0} changes") +
                 $" in {stats.Milliseconds:N1} ms" +
                 SearchFeedback.Timing(stats.Engine, stats.QueryMilliseconds);
+        if (stats.PackedBytes > 0)
+            state += "  ·  Packed names " + (stats.PackedBytes < 1024 ? $"{stats.PackedBytes} B" :
+                stats.PackedBytes < MiB ? $"{stats.PackedBytes/1024d:N1} KiB" : Mi(stats.PackedBytes));
         return label + "   ·   " + state;
     }
 
@@ -121,6 +126,7 @@ internal sealed partial class PerformanceWindow : Window
         RamPeak.Text = $"RAM peak {Mi(peak)}  ·  scale 0–{AppRam.Ceiling:0} MiB";
         Parts.Text = (_shell ? "Shell" : "App") + $"   {Percent(data.Cpu)} CPU   ·   {Mi(data.Main.Working)} RAM" +
             (data.Guard is { } guard ? $"      Guard   {Percent(data.GuardCpu)} CPU   ·   {Mi(guard.Working)} RAM" : "");
+        WindowUpdates.Text = _windowStats() ?? "Window tracking inactive";
         Heap.Text = $"Managed heap   {Mi(data.Managed)}";
         if (_previous is { } prev && data.Allocated >= prev.Allocated &&
             (now - prev.At).TotalSeconds is > .1 and < 12)
@@ -142,7 +148,7 @@ internal sealed partial class PerformanceWindow : Window
         if (files != null) lines.Add(Search("Files",files));
         Index.Text = lines.Count > 0 ? string.Join(Environment.NewLine,lines) :
             "No active index. Use Ctrl+Shift+F in Daybreak Files to search a folder.";
-        Index.ToolTip = SearchFeedback.TimingHint;
+        Index.ToolTip = SearchFeedback.TimingHint + "\nPacked names counts native rows and path data. File metadata, Unicode fallback and the rest of Daybreak are excluded.";
         Stamp.Text = $"Updated {now:HH:mm:ss}";
     }
 

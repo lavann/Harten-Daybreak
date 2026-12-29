@@ -50,6 +50,8 @@ internal sealed record ShellLook(DesktopPreferences Preferences, string Workspac
     [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingNull)]
     public string[]? Pins { get; init; }
     public bool Sidebar { get; init; }
+    [JsonIgnore(Condition=JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SidebarLeft { get; init; }
     internal bool Valid => Preferences is { Valid: true, Enabled: true } &&
         (Pins==null || Pins.Length<=22 && Pins.Distinct().Count()==Pins.Length &&
             Pins.All(key=>key=="sessions" || ShellSessionWindow.Label(key).Length>0)) &&

@@ -13,7 +13,7 @@ internal sealed partial class ShellHome
     // whole round trip and never act on a pre-existing copy of Character Map.
     internal async Task ExerciseInstalledAsync()
     {
-        if (!ShellTrial.Hosted || !InstalledReady || _installedClock == null)
+        if (!ShellTrial.Hosted || !InstalledReady || _installedWatch is not { Listening: true })
             throw new InvalidOperationException("A hosted replacement desktop is required.");
         OpenInstalled("charmap");
         if (Tool("apps") is not ShellInstalledView { IsVisible: true, Selection.Id: "system:charmap" } picker)
@@ -46,7 +46,6 @@ internal sealed partial class ShellHome
             for (int n = 0; n < 80 && InstalledReady; n++)
             {
                 if (ready()) return;
-                if (n % 3 == 0) RefreshInstalledApps();
                 await Task.Delay(100);
             }
             throw new InvalidOperationException(message);

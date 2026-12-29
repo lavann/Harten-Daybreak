@@ -61,7 +61,10 @@ internal sealed partial class FileMatcher
 
     private FileMatcher(Entry[] files) => _files = files;
     private FileMatcher(Packed packed) { _packed=packed; _files=[]; }
-    internal int Count => _packed?.Files.Length ?? _files.Length;
+    internal int Count => _packed?.Count ?? _files.Length;
+    internal long PackedBytes => _packed?.PayloadBytes ?? 0;
+    internal int SharedBlocks(FileMatcher other) => _packed != null && other._packed != null
+        ? _packed.SharedWith(other._packed) : 0;
 
     private static Entry Prepare(SearchFile file)
     {

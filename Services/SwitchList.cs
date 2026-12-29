@@ -18,6 +18,21 @@ internal sealed record SwitchGroup(string Key, string Name, IReadOnlyList<LiveWi
 
 internal static class SwitchList
 {
+    // Record equality alone compares the snapshot lists by reference.
+    // Include process creation time, display, privacy labels and window order.
+    internal static bool Same(IReadOnlyList<SwitchGroup> first, IReadOnlyList<SwitchGroup> second)
+    {
+        if (first.Count != second.Count) return false;
+        for (int i = 0; i < first.Count; i++)
+        {
+            var a = first[i];
+            var b = second[i];
+            if (a.Key != b.Key || a.Name != b.Name || a.Active != b.Active || a.Number != b.Number ||
+                !a.WindowNumbers.SequenceEqual(b.WindowNumbers) || !a.Windows.SequenceEqual(b.Windows)) return false;
+        }
+        return true;
+    }
+
     internal static int MoveSelection(int count, int selected, int delta)
     {
         if (count <= 0) return -1;

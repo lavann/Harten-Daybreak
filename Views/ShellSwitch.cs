@@ -86,6 +86,8 @@ internal sealed partial class ShellHome
 
     internal void ShellSwitchTick()
     {
+        // Keep lease loss/return independent of event delivery, including lock and resume.
+        if (_installedWatch != null && _installedReady != InstalledReady) RefreshInstalledApps();
         Interlocked.Exchange(ref _shellKeyBeat,Environment.TickCount64);
         if (_trialKeys is { Running:false })
         {
