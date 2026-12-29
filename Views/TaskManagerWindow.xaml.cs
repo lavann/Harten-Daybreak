@@ -309,8 +309,11 @@ internal partial class TaskManagerWindow : Window
         view.Query.Text = "Daybreak";
         if (view.Rows.Items.Count == 0) throw new InvalidOperationException("Resource search unavailable.");
         view.CpuPage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        if (view.HasReading || !view.ShowingCpu || !view.CpuDetail.IsVisible ||
-            !view.CpuDetail.Areas.Items.OfType<CpuPart>().Any(p => p.Area == CpuArea.Diagnostics && p.Calls > 0))
+        // The collapsed ScrollViewer creates its presenter on the next layout pass.
+        view.UpdateLayout();
+        if (view.HasReading || !view.ShowingCpu || !view.CpuDetail.IsVisible || view.CpuDetail.ActualHeight <= 0)
+            throw new InvalidOperationException("Daybreak CPU panel did not open.");
+        if (!view.CpuDetail.Areas.Items.OfType<CpuPart>().Any(p => p.Area == CpuArea.Diagnostics && p.Calls > 0))
             throw new InvalidOperationException("Daybreak CPU counters unavailable.");
         view.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         AllProcesses.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
