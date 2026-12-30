@@ -1,5 +1,5 @@
-# Compile against the inbox Windows .NET Framework so the supervisor and
-# recovery path do not require the app's .NET Desktop Runtime.
+# Managed reference for the disposable Windows 11 memory comparison only.
+# Build-Recovery.ps1 produces the Rust supervisor shipped with the application.
 param([Parameter(Mandatory)][string]$OutputPath)
 $ErrorActionPreference='Stop'
 $sdk = (dotnet --version).Trim()

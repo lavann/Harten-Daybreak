@@ -25,6 +25,7 @@ internal sealed partial class CommandBar
     private static extern uint TestOwner(nint hwnd, out int process);
     private static bool HostsTray(int pid) => TestOwner(FindWindowW("Shell_TrayWnd", null), out int process) != 0 && process == pid;
 
+    internal static string RecoveryMeasurements { get; private set; } = "";
     private async Task ExerciseOnly()
     {
         if (!ShellTrial.Hosted || _deskTray == null || !HasTaskbar) throw new InvalidOperationException("VM taskbar missing.");
@@ -33,7 +34,21 @@ internal sealed partial class CommandBar
         nint explorer = WindowsTaskbar.ShellTaskbar();
         if (original == null || explorer == 0 || !NativeVisible(explorer)) throw new InvalidOperationException("Explorer unavailable.");
 
+        if (NativeFileSearch.Required)
+        {
+            using var reference = TaskbarGuard.Start(ReplacementBars(), out var firstError,managedReference:true)
+                ?? throw new InvalidOperationException(firstError);
+            RecoveryMeasurements=await DaybreakMemory.CompareAsync();
+            if (reference.Stop()!=null || !NativeVisible(explorer) || windows.ReadAutoHide()!=original)
+                throw new InvalidOperationException("Managed reference did not release the taskbar.");
+            await Task.Delay(400);
+        }
         using var guard = TaskbarGuard.Start(ReplacementBars(), out var error) ?? throw new InvalidOperationException(error);
+        if(NativeFileSearch.Required)
+        {
+            if(!guard.Native)throw new InvalidOperationException("Missing embedded Rust recovery process.");
+            RecoveryMeasurements+=Environment.NewLine+await DaybreakMemory.CompareAsync();
+        }
         using var host = NativeTrayHost.Start(() => guard.Releasing) ?? throw new InvalidOperationException("Tray host unavailable.");
         SetNativeTray(host);
         async Task WaitFor(string step, Func<bool> test)

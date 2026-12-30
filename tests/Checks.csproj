@@ -59,6 +59,7 @@
     <Compile Include="../Services/TaskbarSession.cs" Link="TaskbarSession.cs" />
     <Compile Include="../Services/WindowsTaskbar.cs" Link="WindowsTaskbar.cs" />
     <Compile Include="../Services/TaskbarGuard*.cs" />
+    <Compile Include="../Services/DaybreakMemory.cs" Link="DaybreakMemory.cs" />
     <Compile Include="../Services/TaskbarPins.cs" Link="TaskbarPins.cs" />
     <Compile Include="../Services/TrayProtocol.cs" Link="TrayProtocol.cs" />
     <Compile Include="../Services/InstalledShell*.cs" />

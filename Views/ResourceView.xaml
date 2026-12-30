@@ -27,6 +27,13 @@
   </Style>
  </UserControl.Resources>
  <Grid>
+ <DockPanel Name="ProfilePane" Visibility="Collapsed">
+  <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+   <Button Name="ProfileBack" DockPanel.Dock="Left" Style="{StaticResource Tab}" Click="SwitchPage">← Resources</Button>
+   <TextBlock Name="ProfileStatus" Style="{StaticResource Muted}" TextAlignment="Right" VerticalAlignment="Center"/>
+  </DockPanel>
+  <ScrollViewer Name="ProfileHost" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+ </DockPanel>
  <DockPanel Name="CpuPane" Visibility="Collapsed">
   <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
    <Button Name="Back" DockPanel.Dock="Left" Style="{StaticResource Tab}" Click="SwitchPage">← Memory</Button>
@@ -45,7 +52,8 @@
    <Button Name="FocusButton" DockPanel.Dock="Right" Style="{StaticResource Tab}" Click="FocusClick"
       Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" IsEnabled="False">Coding focus…</Button>
    <Button Name="CpuPage" DockPanel.Dock="Right" Style="{StaticResource Tab}" Margin="0,0,8,0" Click="SwitchPage">Daybreak CPU</Button>
-   <TextBlock Text="Resource Intelligence" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   <Button Name="ProfilePage" DockPanel.Dock="Right" Style="{StaticResource Tab}" Margin="0,0,8,0" Click="SwitchPage">Daybreak memory</Button>
+   <TextBlock Name="ResourceTitle" Text="Resource Intelligence" FontSize="22" FontWeight="SemiBold" VerticalAlignment="Center"/>
   </DockPanel>
   <Border Name="Overview" Grid.Row="1" Background="{DynamicResource DbCard}" CornerRadius="12" Padding="15,10" BorderBrush="{DynamicResource DbLine}" BorderThickness="1">
    <Grid>

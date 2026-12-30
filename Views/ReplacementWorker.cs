@@ -43,6 +43,8 @@ internal static class ReplacementWorker
                 !string.Equals(supervisor.MainModule?.FileName,launcher,StringComparison.OrdinalIgnoreCase))
             { app.Shutdown(31); return; }
 
+            var reference=ShellTrial.Hosted && Environment.GetEnvironmentVariable("DAYBREAK_GUEST_TEST")=="baseline";
+            using var memoryTarget=DaybreakMemory.Attach(supervisor,reference?"Managed shell supervisor":"Rust shell supervisor");
             EventWaitHandle Open(string name)=>EventWaitHandle.OpenExisting($@"Local\Harten.Daybreak.{id}.{name}");
             using var ready=Open("ready");
             using var beat=Open("beat");
@@ -126,7 +128,9 @@ internal static class ReplacementWorker
         {
             if (mode=="exit") { Trace("worker-exit"); Environment.Exit(42); }
             if (mode=="stall") { Trace("worker-stall"); Thread.Sleep(30000); return; }
-            if (mode!="apps") return;
+            if (mode is not ("apps" or "baseline")) return;
+            Trace(await DaybreakMemory.CompareAsync());
+            if (mode=="baseline") { view.RequestDesktopReturn();return; }
             await view.ExerciseDesktopAsync();
             Trace("start-files");
             await view.ExerciseInstalledAsync();

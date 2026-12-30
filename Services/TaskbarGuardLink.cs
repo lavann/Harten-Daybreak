@@ -17,6 +17,10 @@ internal sealed class TaskbarGuardLink : IDisposable
     internal static bool VisibleHeight(int height, nint markedHeight, int onScreen) =>
         (height >= 20 && onScreen >= 20) || (markedHeight >= 4 && markedHeight == height && onScreen >= height);
     internal const long Timeout = 8000;
+    // Both implementations use this same sleep-excluding Windows clock.
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    private static extern bool QueryUnbiasedInterruptTime(out ulong value);
+    internal static long Now => QueryUnbiasedInterruptTime(out var value) ? (long)(value/10000) : 0;
     private const int Generation = 24, FirstBar = 32;
     private const int Hidden = FirstBar + (MaxDisplays + 1) * 2 * 8;
     private const int Size = Hidden + MaxDisplays * 8;
@@ -52,7 +56,7 @@ internal sealed class TaskbarGuardLink : IDisposable
         _view.Write(start, bars.Length);
         for (int i = 0; i < bars.Length; i++) _view.Write(start + (i + 1) * 8, (long)bars[i]);
         _view.Write(Generation, seq);
-        Heartbeat = Environment.TickCount64;
+        Heartbeat = Now;
         return true;
     }
 

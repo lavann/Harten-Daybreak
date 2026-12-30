@@ -23,6 +23,8 @@ internal sealed partial class ResourceView : UserControl
     private bool _acting, _undo, _closed, _ascending;
     internal bool HasReading => _report != null;
     internal bool ShowingCpu => CpuPane.Visibility == Visibility.Visible;
+    internal bool ShowingMemory => ProfilePane.Visibility == Visibility.Visible;
+    internal MemoryPanel? Profiler => ProfileHost.Content as MemoryPanel;
 
     internal ResourceView(Func<bool> canFocus)
     {
@@ -40,6 +42,8 @@ internal sealed partial class ResourceView : UserControl
         SizeChanged += (_, _) =>
         {
             bool compact = ActualHeight < 490;
+            ResourceTitle.Text = ActualWidth < 700 ? "Resources" : "Resource Intelligence";
+            ResourceTitle.Visibility = ActualWidth < 550 ? Visibility.Collapsed : Visibility.Visible;
             Overview.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
             Advice.Visibility = ActualHeight < 350 ? Visibility.Collapsed : Visibility.Visible;
             Footer.Visibility = ActualHeight < 350 ? Visibility.Collapsed : Visibility.Visible;
@@ -53,10 +57,15 @@ internal sealed partial class ResourceView : UserControl
         if (_closed || _acting) return;
         SetLive(false);
         bool cpu = sender == CpuPage;
+        bool profile = sender == ProfilePage;
+        if (profile) ProfileHost.Content ??= new MemoryPanel();
+        ProfilePane.Visibility = profile ? Visibility.Visible : Visibility.Collapsed;
         CpuPane.Visibility = cpu ? Visibility.Visible : Visibility.Collapsed;
-        MemoryPane.Visibility = cpu ? Visibility.Collapsed : Visibility.Visible;
+        MemoryPane.Visibility = cpu || profile ? Visibility.Collapsed : Visibility.Visible;
         SetLive(true);
         if (cpu) Back.Focus();
+        else if (profile) ProfileBack.Focus();
+        else if (sender == ProfileBack) ProfilePage.Focus();
         else CpuPage.Focus();
     }
 
@@ -83,7 +92,7 @@ internal sealed partial class ResourceView : UserControl
             Describe();
             return;
         }
-        if (ShowingCpu)
+        if (ShowingCpu || ShowingMemory)
         {
             _timer.Interval = TimeSpan.FromSeconds(2);
             _timer.Start();
@@ -104,8 +113,10 @@ internal sealed partial class ResourceView : UserControl
 
     private void SampleIfDue()
     {
-        if (_closed || _acting || (!ShowingCpu && (_readingFrom != null || _probe == null))) return;
-        bool due = _refresh.Due(Environment.TickCount64, ShowingCpu ? 2 : 10, VisualRefresh.Activity(this));
+        bool details = ShowingCpu || ShowingMemory;
+        if (_closed || _acting || (!details && (_readingFrom != null || _probe == null))) return;
+        bool due = _refresh.Due(Environment.TickCount64, details ? 2 : 10, VisualRefresh.Activity(this));
+        if (ShowingMemory) ProfileStatus.Text = _refresh.Label;
         if (ShowingCpu) CpuStatus.Text = _refresh.Label;
         else if (_report != null) Status.Text = $"{_report.At.LocalDateTime:HH:mm:ss}  ·  {_refresh.Label}";
         if (due) Read();
@@ -121,6 +132,7 @@ internal sealed partial class ResourceView : UserControl
     private async void Read()
     {
         if (ShowingCpu) { CpuDetail.Refresh(); return; }
+        if (ShowingMemory) { Profiler?.Refresh(); return; }
         if (_readingFrom != null || _acting || _probe is not { } source) return;
         _readingFrom = source;
         var history = _history;

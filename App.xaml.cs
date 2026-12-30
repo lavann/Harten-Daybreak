@@ -201,6 +201,7 @@ public partial class App : Application
         Pulse(null, EventArgs.Empty);
         StartSessions(signingIn,recovered);
         if (e.Args is ["--desktop", "--resources"]) Dispatch("resources");
+        if (e.Args is ["--desktop", "--memory"]) Dispatcher.InvokeAsync(() => Dispatch("memory"), DispatcherPriority.Background);
         if (e.Args is ["--desktop", "--pulse"] && _profile.PulseThreads.Length > 0)
             Dispatcher.InvokeAsync(() => Dispatch("pulse"), DispatcherPriority.Background);
         if (e.Args is ["--desktop","--agent-search"])
@@ -403,7 +404,7 @@ public partial class App : Application
                     Guid.TryParseExact(project["project-centre:".Length..], "D", out _):
                     ShowProjectCentre(project["project-centre:".Length..]);
                     break;
-                case "tasks": case "resources":
+                case "tasks": case "resources": case "memory":
                     if (_tasks == null)
                     {
                         _tasks = new TaskManagerWindow(() => (_allAgents, _profile.PulsePrivate), () => Dispatch("pulse"),
@@ -412,6 +413,7 @@ public partial class App : Application
                         _tasks.Show();
                     }
                     if (key == "resources") _tasks?.ShowResources();
+                    if (key == "memory") _tasks?.ShowDaybreakMemory();
                     _tasks?.BringForward();
                     break;
                 case "toggle-taskbar-auto-hide": ToggleTaskbarAutoHide(); break;

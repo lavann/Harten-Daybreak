@@ -21,6 +21,8 @@ internal sealed class TaskbarGuard : IDisposable
     private volatile bool _disposed;
     private bool _simulated;
     private string? _result;
+    private IDisposable? _profile;
+    internal bool Native { get; private set; }
 
     private TaskbarGuard(TaskbarGuardLink link, Process child, string id) => (_link, _child, _id) = (link, child, id);
 
@@ -76,7 +78,7 @@ internal sealed class TaskbarGuard : IDisposable
         }
     }
 
-    internal static TaskbarGuard? Start(nint[] bars, out string? error)
+    internal static TaskbarGuard? Start(nint[] bars, out string? error, bool managedReference=false)
     {
         error = Failed;
         if (!OperatingSystem.IsWindows() || Environment.ProcessPath is not { } exe ||
@@ -101,21 +103,39 @@ internal sealed class TaskbarGuard : IDisposable
             }
             link = new TaskbarGuardLink(id, true);
             link.Publish(bars);
-            var info = new ProcessStartInfo(exe)
+            FileStream? image=null;
+            if (!managedReference || !Hosted)
+            {
+                try { image=TaskbarGuardNative.Open(exe, Folder); }
+                catch (Exception ex) when (Recoverable(ex)) { }
+            }
+            using var held=image;
+            var info = new ProcessStartInfo(image?.Name ?? exe)
             {
                 UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
-                WorkingDirectory = Path.GetDirectoryName(exe)!,
+                WorkingDirectory = Path.GetDirectoryName(image?.Name ?? exe)!,
                 ArgumentList = { Switch, id, Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture) }
             };
-            var child = Process.Start(info) ?? throw new InvalidOperationException();
-            guard = new TaskbarGuard(link, child, id);
+            Process child;
+            bool native=image!=null;
+            try { child=Process.Start(info) ?? throw new InvalidOperationException(); }
+            catch (Win32Exception) when (native)
+            {
+                // Only fall back if no child was created. Never run two guards.
+                info.FileName=exe;
+                info.WorkingDirectory=Path.GetDirectoryName(exe)!;
+                child=Process.Start(info) ?? throw new InvalidOperationException();
+                native=false;
+            }
+            guard = new TaskbarGuard(link, child, id) { Native=native };
             link.ChildId = child.Id;
             var wait = Stopwatch.StartNew();
             while (wait.ElapsedMilliseconds < 5000 && !child.WaitForExit(30))
             {
                 TaskbarGuardWindows.ServiceRequests();
                 if (link.State != TaskbarGuardLink.Ready) continue;
-                link.Heartbeat = Environment.TickCount64;
+                link.Heartbeat = TaskbarGuardLink.Now;
+                guard._profile = DaybreakMemory.Attach(child, native ? "Rust taskbar guard" : "Managed taskbar guard");
                 error = null;
                 return guard;
             }
@@ -170,6 +190,7 @@ internal sealed class TaskbarGuard : IDisposable
         finally
         {
             _disposed = true;
+            _profile?.Dispose();
             _child.Dispose();
             _link.Dispose();
         }
@@ -230,6 +251,6 @@ internal sealed class TaskbarGuard : IDisposable
     private static bool Expired(TaskbarGuardLink link)
     {
         long beat = link.Heartbeat;
-        return TaskbarGuardLink.TimedOut(Environment.TickCount64, beat);
+        return TaskbarGuardLink.TimedOut(TaskbarGuardLink.Now, beat);
     }
 }

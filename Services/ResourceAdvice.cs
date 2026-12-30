@@ -71,7 +71,7 @@ internal sealed class ResourceAdvice
         Add("Microsoft Edge", ResourceKind.Review, browser, "msedge.exe");
         Add("Codex", ResourceKind.Keep, "Keep open for conversations, running agents and pending decisions.", "codex.exe", "codex-app-server.exe");
         Add("ChatGPT", ResourceKind.Keep, "May host your active work and conversations.", "ChatGPT.exe");
-        Add("Daybreak", ResourceKind.Keep, "Desktop and recovery processes.", "Harten.Daybreak.exe", "Daybreak.Shell.exe");
+        Add("Daybreak", ResourceKind.Keep, "Desktop and recovery processes.", "Harten.Daybreak.exe", "Daybreak.Shell.exe", "Daybreak.Guard.exe");
         Add("WSL virtual machine", ResourceKind.Keep, "Linux jobs, containers or development servers may depend on this machine.", "vmmemWSL", "vmmemWSL.exe", "vmmem");
         Add("Docker", ResourceKind.Keep, "May be running development services or builds.", "Docker Desktop.exe", "com.docker.backend.exe", "com.docker.build.exe");
         foreach (var image in new[] { "node", "python", "pythonw", "dotnet", "pwsh", "powershell", "cmd", "git", "Code", "devenv", "claude", "wsl", "WindowsTerminal" })

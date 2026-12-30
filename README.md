@@ -660,6 +660,12 @@ To run this window on its own, use `Harten.Daybreak.exe --tasks Harten` with the
 
 #### Resource Intelligence
 
+**Daybreak memory** in Task Manager → Resources profiles the desktop and its attached recovery process in either mode. In Command Centre, `Harten.Daybreak.exe --desktop --memory` opens it at launch. **Measure from now** sets a baseline without forcing garbage collection or trimming working sets. The chart retains up to 60 readings while the window remains open. The duration, change and sampled peak cover the full period since the baseline. It samples every two seconds while visible and less often while idle or covered.
+
+- **Private RAM** combines resident pages exclusive to each process. **Working set** also counts shareable pages, which can overlap between apps. **Commit** includes private pages outside RAM. A dash means a counter is unavailable.
+- The desktop breakdown shows estimated managed heap, allocation rate and the results of the last natural garbage collection. The heap is part of the process totals. Allocation counts include objects already reclaimed. Readings are local and never saved to disk.
+- The packaged Daybreak-only taskbar extracts its embedded Rust guard under the Daybreak profile's `native` directory and verifies the file before each launch. The managed guard remains the fallback for development builds and when Windows blocks a native launch. If recovery cannot be established, Windows keeps its taskbar. The portable independent shell uses a separate Rust launcher. Timed desktop trials keep their managed supervisor.
+
 Open **Start → Resource Intelligence** or **Daybreak Task Manager → Resources**. In the independent shell, press **Ctrl+9** and choose **Resources**. Opening the tab only reads local counters.
 
 ![Resource Intelligence II with fictional RAM and commit readings](docs/resource-memory.png)

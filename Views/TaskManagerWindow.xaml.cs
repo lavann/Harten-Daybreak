@@ -94,11 +94,11 @@ internal partial class TaskManagerWindow : Window
         {
             if (_scope == Scope.Resources && _resources != null)
             {
-                if (_resources.ShowingCpu)
+                if (_resources.ShowingCpu || _resources.ShowingMemory)
                 {
                     if (e.Key == Key.Escape)
                     {
-                        _resources.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                        (_resources.ShowingMemory?_resources.ProfileBack:_resources.Back).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                         e.Handled = true;
                     }
                     return;
@@ -304,6 +304,12 @@ internal partial class TaskManagerWindow : Window
         LiveStatus.Visibility = _scope is Scope.Startup or Scope.Resources || (!_shell && ActualWidth < 960) ? Visibility.Collapsed : Visibility.Visible;
 
     internal void ShowResources() => ScopeClick(ResourceTab, new RoutedEventArgs());
+    internal void ShowDaybreakMemory()
+    {
+        ShowResources();
+        if (_scope==Scope.Resources && _resources is { ShowingMemory:false } view)
+            view.ProfilePage.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+    }
 
     internal async Task ExerciseResourcesAsync(bool readOnly)
     {
@@ -332,6 +338,15 @@ internal partial class TaskManagerWindow : Window
             !view.CpuDetail.Readings.Any(p => p.Area == CpuArea.Diagnostics && p.Calls > 0))
             throw new InvalidOperationException("Daybreak CPU counters unavailable.");
         view.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        ShowDaybreakMemory();
+        UpdateLayout();
+        if (!view.ShowingMemory || view.Profiler is not { Last.Desktop.Resident: > 0 } memoryPanel ||
+            !memoryPanel.IsVisible || memoryPanel.ActualWidth<300)
+            throw new InvalidOperationException("Daybreak memory panel did not open.");
+        memoryPanel.Reset.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (memoryPanel.Last!.Helper != null && memoryPanel.Last.Recovery==null)
+            throw new InvalidOperationException("Attached recovery helper could not be measured.");
+        view.ProfileBack.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         AllProcesses.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if (view.HasReading || _shell && (CloseApp.IsVisible || EndTask.IsVisible || StartupTab.IsVisible))
             throw new InvalidOperationException("Resource lifecycle or shell controls.");

@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.11.0 - 2026-12-30
+
+### Added
+
+- **Task Manager → Resources → Daybreak memory** shows private RAM, working set and commit for the desktop and its recovery process. Track changes from a baseline, see a sampled peak and inspect .NET allocations, heap generations and collections. Readings stay in memory.
+- **Command Centre** uses a verified Rust recovery helper in Daybreak-only mode. The portable **independent shell** uses a Rust sign-in supervisor. Existing recovery shortcuts, Explorer fallback and sign-in choices stay the same. The managed taskbar guard remains available if the native helper cannot launch.
+- Open the report with `--desktop --memory`. To update an existing independent shell installation, replace the complete portable folder while the shell is disabled.
+
 ## 3.10.0 - 2026-12-30
 
 ### Added

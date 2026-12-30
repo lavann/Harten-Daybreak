@@ -40,6 +40,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       artifact: ${{ steps.bundle.outputs.artifact-id }}
+      reference: ${{ steps.reference.outputs.artifact-id }}
     env:
       VERSION: ${{ needs.changelog.outputs.version }}
       PACKAGE: ${{ needs.changelog.outputs.bumped == 'true' || github.event_name == 'workflow_dispatch' }}
@@ -124,6 +125,18 @@ jobs:
           path: ${{ runner.temp }}/daybreak-bundle/
           if-no-files-found: error
           retention-days: 14
+      - name: Build previous shell supervisor for the isolated memory comparison
+        if: env.PACKAGE == 'true'
+        shell: pwsh
+        run: ./scripts/Build-ShellLauncher.ps1 -OutputPath "$env:RUNNER_TEMP/ManagedReference.exe"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: env.PACKAGE == 'true'
+        id: reference
+        with:
+          name: shell-baseline-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ManagedReference.exe
+          if-no-files-found: error
+          retention-days: 1
 
   windows11:
     name: Windows 11 independent desktop
@@ -144,6 +157,12 @@ jobs:
           merge-multiple: true
           digest-mismatch: error
           path: ${{ runner.temp }}/daybreak-bundle
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.build-and-test.outputs.reference }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: ${{ runner.temp }}/baseline
       - name: Verify the portable package, app switching, tray and Explorer recovery
         shell: pwsh
         run: |
@@ -151,7 +170,7 @@ jobs:
           ./scripts/Test-ReleaseAssets.ps1 -AssetDirectory $assets -Version $env:VERSION -Commit $env:GITHUB_SHA
           $package = "$env:RUNNER_TEMP/Daybreak shell"
           [IO.Compression.ZipFile]::ExtractToDirectory("$assets/Harten.Daybreak-v$env:VERSION-win-x64.zip",$package)
-          ./scripts/Test-Windows11Shell.ps1 -Package $package
+          ./scripts/Test-Windows11Shell.ps1 -Package $package -Reference "$env:RUNNER_TEMP/baseline/ManagedReference.exe"
 
   publish:
     name: Publish GitHub Release

@@ -34,8 +34,10 @@ git -C $repo archive --format=zip "--output=$archive" $commit
 [IO.Compression.ZipFile]::ExtractToDirectory($archive, $src)
 $native = Join-Path $stage 'native'
 & (Join-Path $src 'scripts/Build-NativeSearch.ps1') -OutputDirectory $native
+& (Join-Path $src 'scripts/Build-Recovery.ps1') -OutputDirectory $native
 $options = @('-c', 'Release', '-warnaserror', '-p:UseSharedCompilation=false', "-p:SourceRevisionId=$commit")
 $options += "-p:NativeSearchPath=$native/daybreak_search.dll"
+$options += "-p:NativeGuardPath=$native/Daybreak.Guard.exe"
 if ($NuGetConfig) { $options += @('--configfile', (Resolve-Path -LiteralPath $NuGetConfig).Path) }
 dotnet build (Join-Path $src 'tests/Checks.csproj') @options
 $prior = $env:DAYBREAK_REQUIRE_NATIVE
@@ -64,7 +66,7 @@ Copy-Item -LiteralPath $exe -Destination (Join-Path $assets "$base.exe")
 $portable = Join-Path $stage 'portable'
 $null = New-Item -ItemType Directory -Path $portable
 Copy-Item -LiteralPath $exe -Destination $portable
-& (Join-Path $src 'scripts/Build-ShellLauncher.ps1') -OutputPath (Join-Path $portable 'Daybreak.Shell.exe')
+Copy-Item -LiteralPath (Join-Path $native 'Daybreak.Shell.exe') -Destination $portable
 Copy-Item -LiteralPath (Join-Path $src 'scripts/Set-DaybreakShell.ps1') -Destination $portable
 Copy-Item -LiteralPath (Join-Path $src 'docs/replacement.md') -Destination $portable
 & (Join-Path $src 'extensions/vscode/Pack.ps1') -OutputPath (Join-Path $portable 'Harten.Daybreak.Code.vsix')

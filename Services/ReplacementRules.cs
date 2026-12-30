@@ -4,8 +4,8 @@ using Microsoft.Win32;
 
 namespace Daybreak;
 
-// Compiled into both the desktop and the independent .NET Framework launcher.
-// The launcher must be able to recover even when the Desktop Runtime is missing.
+// The Rust sign-in supervisor mirrors these policy and timeout rules.
+// This code is shared by the desktop and the VM-only managed reference.
 internal static class ReplacementRules
 {
     internal const string Launcher = "Daybreak.Shell.exe";

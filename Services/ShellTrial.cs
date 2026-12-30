@@ -90,6 +90,7 @@ internal static class ShellTrial
                 log.Add("RECYCLE verified · delete, undo, redo and restore through the Windows Recycle Bin");
                 log.Add("SHARE loopback · " + await FileShareExercise.Run());
                 await CommandBar.ExerciseTaskbar();
+                if (NativeFileSearch.Required) log.Add(CommandBar.RecoveryMeasurements);
                 log.Add("SEARCH Command Centre · " + await Launcher.ExerciseNameSearch() + " name matching and timing verified");
                 await DecisionExercise.Run(null);
                 log.Add("DECISIONS Command Centre · Codex and Claude Code synthetic hooks, review and handoff verified");

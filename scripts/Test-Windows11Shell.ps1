@@ -1,7 +1,7 @@
 # Disposable GitHub-hosted VMs only. This test temporarily releases the
 # guest's Explorer desktop and restores it before the runner is discarded.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Package)
+param([Parameter(Mandatory)][string]$Package,[string]$Reference)
 $ErrorActionPreference='Stop'
 $os = Get-CimInstance Win32_OperatingSystem
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or
@@ -75,6 +75,8 @@ function Invoke-GuestShell([string]$Mode,[int]$Expected) {
         if ($logs -notcontains 'supervisor-lost') { throw 'The worker did not observe supervisor loss.' }
     } elseif ($p.ExitCode -ne $Expected) { throw "$Mode exited with $($p.ExitCode), expected $Expected." }
     if ($Mode -eq 'apps' -and $logs -notcontains 'success') { throw 'Replacement UI checks did not finish.' }
+    if ($Mode -eq 'apps' -and !($logs -like 'MEMORY Rust shell supervisor *')) {throw 'Shell supervisor memory unavailable.'}
+    if ($Mode -eq 'baseline' -and !($logs -like 'MEMORY Managed shell supervisor *')) {throw 'Reference measurement unavailable.'}
     if ($Mode -eq 'apps' -and $logs -notcontains 'resources-ready') { throw 'Independent resource checks did not finish.' }
     if ($Mode -eq 'apps' -and $logs -notcontains 'decisions-ready') { throw 'Independent permission checks did not finish.' }
     if ($Mode -eq 'apps' -and $env:DAYBREAK_REQUIRE_NATIVE -eq '1' -and $logs -notcontains 'search-ready Rust') {
@@ -89,6 +91,17 @@ function Invoke-GuestShell([string]$Mode,[int]$Expected) {
 try {
     & $setup -Action Enable -WhatIf
     if ($null -ne (Get-GuestPolicy)) { throw 'Dry run changed shell policy.' }
+    if ($Reference) {
+        $ref=(Resolve-Path -LiteralPath $Reference).Path
+        if (!$ref.StartsWith([IO.Path]::GetFullPath($env:RUNNER_TEMP).TrimEnd('\')+'\',[StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Expected the reference in the disposable runner folder.'
+        }
+        $rust=[IO.File]::ReadAllBytes($launcher)
+        try {
+            [IO.File]::Copy($ref,$launcher,$true)
+            Invoke-GuestShell baseline 0
+        } finally { [IO.File]::WriteAllBytes($launcher,$rust) }
+    }
     Invoke-GuestShell apps 0
     Invoke-GuestShell latched 0
     Invoke-GuestShell exit 15

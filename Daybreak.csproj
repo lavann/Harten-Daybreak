@@ -13,7 +13,7 @@
     <Nullable>enable</Nullable>
     <ApplicationIcon>Assets\Daybreak.ico</ApplicationIcon>
     <RollForward>LatestMajor</RollForward>
-    <Version>3.10.0</Version>
+    <Version>3.11.0</Version>
     <Description>Desktop widgets and an app launcher for Windows</Description>
     <Authors>Harten Daybreak contributors</Authors>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
@@ -22,6 +22,8 @@
   <ItemGroup>
     <EmbeddedResource Include="$(NativeSearchPath)" Condition="'$(NativeSearchPath)' != ''"
                       LogicalName="Daybreak.NativeSearch.dll" WithCulture="false" />
+    <EmbeddedResource Include="$(NativeGuardPath)" Condition="'$(NativeGuardPath)' != ''"
+                      LogicalName="Daybreak.Guard.exe" WithCulture="false" />
     <Resource Include="Assets\Daybreak.ico" />
     <Resource Include="Assets\Daybreak.png" />
     <Compile Remove="tests/**/*.cs" />

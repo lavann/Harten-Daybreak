@@ -35,6 +35,7 @@ internal static class ShellWorker
             if (supervisor.SessionId != self.SessionId || supervisor.StartTime > self.StartTime ||
                 !string.Equals(supervisor.MainModule?.FileName, Environment.ProcessPath, StringComparison.OrdinalIgnoreCase))
             { app.Shutdown(61); return; }
+            var memoryTarget=DaybreakMemory.Attach(supervisor,"Trial supervisor");
             var signals = new TrialSignals(id, false);
             var home = TrialDesktop.OpenHome();
             var name = ShellTrial.DesktopName(id);
@@ -92,6 +93,7 @@ internal static class ShellWorker
             };
             view.Closed += (_, _) =>
             {
+                memoryTarget.Dispose();
                 timer.Stop();
                 apps.Dispose();
                 app.Shutdown(exitCode);

@@ -2,7 +2,7 @@
 
 Daybreak 3.0 includes an optional sign-in shell for **a separate test account in a disposable Windows 11 VM**. Windows starts the Daybreak launcher for that user. The desktop, Start, Files, taskbar, tray and switcher run on the normal interactive desktop with no Explorer desktop underneath. There is no trial timer. The regular Daybreak executable still opens Classic or Command Centre.
 
-Keep a VM checkpoint, console access and another administrator account with its usual desktop. Use Windows 11 Pro, Education, Enterprise or IoT Enterprise. Install the [.NET 10 Desktop Runtime for x64](https://dotnet.microsoft.com/download/dotnet/10.0) and test the app first. The separate recovery launcher uses Windows’ .NET Framework.
+Keep a VM checkpoint, console access and another administrator account with its usual desktop. Use Windows 11 Pro, Education, Enterprise or IoT Enterprise. Install the [.NET 10 Desktop Runtime for x64](https://dotnet.microsoft.com/download/dotnet/10.0) and test the app first. The separate Rust recovery launcher works independently of the .NET runtime. For an upgrade, disable the shell and return to Explorer before replacing the complete portable package.
 
 ## Try it
 
