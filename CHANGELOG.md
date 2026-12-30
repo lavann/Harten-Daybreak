@@ -4,6 +4,8 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.8.1 - 2026-12-30
+
 ### Fixed
 
 - **Daybreak CPU** keeps measured rendering, maintenance and shortcut work under its original label when a thread exits. **Measure from now** still clears the interval.
