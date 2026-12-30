@@ -191,7 +191,7 @@ public partial class App : Application
         bool recovered = TaskbarGuard.RecoveryPending;
         RecoverTaskbar();
         bool signingIn = e.Args is [SessionStartup.Argument];
-        bool desktopStart = e.Args is ["--desktop"] or ["--desktop","--pulse"] || (_profile.CommandCentre && e.Args is not ["--preview"]);
+        bool desktopStart = e.Args is ["--desktop"] or ["--desktop","--pulse" or "--agent-search"] || (_profile.CommandCentre && e.Args is not ["--preview"]);
         if (desktopStart) _preview.ShowActivated = false;
         _preview.Show();
         ConfigureStartShortcut();
@@ -203,6 +203,8 @@ public partial class App : Application
         if (e.Args is ["--desktop", "--resources"]) Dispatch("resources");
         if (e.Args is ["--desktop", "--pulse"] && _profile.PulseThreads.Length > 0)
             Dispatcher.InvokeAsync(() => Dispatch("pulse"), DispatcherPriority.Background);
+        if (e.Args is ["--desktop","--agent-search"])
+            Dispatcher.InvokeAsync(() => ToggleStart(chats:true), DispatcherPriority.Background);
     }
 
     private void CreateBoard()
@@ -620,6 +622,7 @@ public partial class App : Application
         bool privacyChanged = next.PulsePrivate != _profile.PulsePrivate;
         if (next.PrivateWindows != _profile.PrivateWindows || privacyChanged)
             DisposeClassicTray();
+        if (next.PulsePrivate && !_profile.PulsePrivate) _chatSession?.Forget();
         _profile = next;
         _notices.Quiet = next.QuietNotifications;
         if (repaint || next.CommandCentre != (_bar != null)) DisposeClassicTray();
@@ -819,6 +822,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _chatSession?.Forget();
         _terminating = true;
         _connections?.Dispose();
         _sessionLife.Cancel();

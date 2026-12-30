@@ -56,6 +56,25 @@ internal partial class Launcher : Window
     private ContextMenu? _menu;
     private string? _error;
     internal bool Busy => _busy;
+    internal bool InitialChats { get; set; }
+    internal void ConnectChats(AgentSearchSession session)
+    {
+        ChatSearch.Connect(session, Query, () => Choose("Chats"), Close);
+        ChatSearch.ResultsChanged=PositionChatResults;
+    }
+    private void PositionChatResults()
+    {
+        if (_scope!="All") return;
+        bool onlyChats=ChatSearch.HasResults && Results.Items.Count==0;
+        ChatSearch.PositionPreview(onlyChats);
+        RegularResults.Visibility=onlyChats?Visibility.Collapsed:Visibility.Visible;
+        Caption.Visibility=onlyChats?Visibility.Collapsed:Visibility.Visible;
+        if (onlyChats) Feedback.Text="↑ ↓   Select      Enter   Read";
+    }
+    private void SearchChats(bool force=false)
+    {
+        if (!SwitchingWork && !_closed) ChatSearch.Show(_scope,_profile.PulsePrivate,force);
+    }
 
     internal Launcher(Profile profile, PulseSnapshot snapshot, Action<string> dispatch, string shortcut,
         Func<bool> overBar)
@@ -66,7 +85,7 @@ internal partial class Launcher : Window
         _snapshot = snapshot;
         _shortcut = shortcut;
         _overBar = overBar;
-        foreach (var name in new[] { "All", "Files", "Workspaces", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools" })
+        foreach (var name in new[] { "All", "Files", "Chats", "Workspaces", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools" })
         {
             var tab = new Button
             {
@@ -76,7 +95,7 @@ internal partial class Launcher : Window
             tab.Click += (_, _) => Choose(name);
             Scopes.Children.Add(tab);
         }
-        Query.TextChanged += (_, _) => { _navigated = false; SearchFiles(); Refresh(false); };
+        Query.TextChanged += (_, _) => { _navigated = false; SearchFiles(); SearchChats(); Refresh(false); };
         Results.LostMouseCapture += (_, _) =>
         {
             if (!_deferred) return;
@@ -103,7 +122,7 @@ internal partial class Launcher : Window
                 _workSwitcher?.FocusFirst();
                 return;
             }
-            Choose(InitialFiles ? "Files" : InitialSave || InitialWorkspaces ? "Workspaces" : "All");
+            Choose(InitialChats ? "Chats" : InitialFiles ? "Files" : InitialSave || InitialWorkspaces ? "Workspaces" : "All");
             if (InitialRestore is { } expected)
             {
                 InitialRestore = null;
@@ -123,6 +142,7 @@ internal partial class Launcher : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            ChatSearch.Stop();
             StopFileSearch();
             Results.ItemsSource = null;
             _stop.Cancel();
@@ -186,8 +206,9 @@ internal partial class Launcher : Window
 
     private void Choose(string scope)
     {
-        bool keepQuery = scope == "Files" || (scope == "All" && _scope == "Files");
+        bool keepQuery = scope is "Files" or "Chats" || (scope == "All" && _scope is "Files" or "Chats");
         _scope = scope;
+        RegularResults.Visibility=Caption.Visibility=scope=="Chats" ? Visibility.Collapsed : Visibility.Visible;
         _navigated = false;
         foreach (Button tab in Scopes.Children)
         {
@@ -197,7 +218,7 @@ internal partial class Launcher : Window
             AutomationProperties.SetItemStatus(tab, selected ? "Selected" : "");
         }
         if (!keepQuery && Query.Text.Length != 0) Query.Clear();
-        else SearchFiles();
+        else { SearchFiles(); SearchChats(); }
         Refresh(false);
         Query.Focus();
     }
@@ -224,7 +245,7 @@ internal partial class Launcher : Window
         var scroller = keepScroll ? Scroller(Results) : null;
         double offset = scroller?.VerticalOffset ?? 0;
         var previous = retain ? (Results.SelectedItem as Row)?.Entry.Key : null;
-        var matches = FileResults.Merge(_scope == "Files" ? [] : StartIndex.Find(Items(), _library, Query.Text, _scope),
+        var matches = FileResults.Merge(_scope is "Files" or "Chats" ? [] : StartIndex.Find(Items(), _library, Query.Text, _scope),
             _filePage?.Matches, Query.Text, _scope);
         var rows = matches.Select(t => new Row(t, _library.Pins.Contains(t.Key))).ToArray();
         Results.ItemsSource = rows;
@@ -235,14 +256,15 @@ internal partial class Launcher : Window
         Prompt.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearText.Visibility = Query.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         PrivateState.Content = _profile.PulsePrivate ? "Private display" : "Agent Pulse";
-        Prompt.Text = _scope == "All" ? "Search apps, files, workspaces and agents" : _scope == "Files" ?
+        Prompt.Text = _scope == "Chats" ? "Search all local Codex conversations…" :
+            _scope == "All" ? "Search apps, files, workspaces and chats" : _scope == "Files" ?
             FilePrompt : "Search " + _scope.ToLowerInvariant();
         UpdateWorkspaceStatus();
         ClearRecent.Visibility = _scope == "Recent" && _library.Recent.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         Feedback.Foreground = _error != null ? Theme.Warning : Theme.Muted;
         Feedback.Text = _error ?? (_loading ? "Loading Windows apps…" :
             (_shortcut == "" && _profile.StartShortcut != "Off") ? "Shortcut in use · change it in Settings" :
-            "↑ ↓   Select      Enter   Open      Ctrl+D   Pin");
+            _scope=="Chats" ? "↑ ↓   Select      Enter   Read      Esc   Back" : "↑ ↓   Select      Enter   Open      Ctrl+D   Pin");
         Caption.Text = Query.Text.Trim() != "" ? $"{rows.Length} matching" :
             _scope == "All" ? $"Quick access    ·    {_apps.Count} apps    ·    " +
                 (_profile.PulsePrivate ? "Agents hidden" : $"{_snapshot.Agents.Count} agents") :
@@ -250,6 +272,7 @@ internal partial class Launcher : Window
         Results.Visibility = rows.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         Empty.Visibility = rows.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowFileStatus(rows.Length);
+        PositionChatResults();
         if (rows.Length > 0) return;
         if (ShowFileEmpty()) return;
         var empty = Query.Text.Trim() != "" ? ("No matching items", "Try another name or a shorter search.", "Clear search") :
@@ -304,6 +327,8 @@ internal partial class Launcher : Window
             if (!e.IsRepeat) EditWorkspace(null, true);
             return;
         }
+        if (Keyboard.Modifiers==ModifierKeys.None && (_scope=="Chats" || Results.Items.Count==0) &&
+            ChatSearch.Navigate(e)) { e.Handled=true; return; }
         if (e.Key == Key.Escape) Close();
         else if (e.Key == Key.F && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         { if (!e.IsRepeat) Choose("Files"); }
@@ -344,6 +369,7 @@ internal partial class Launcher : Window
         if (_busy || _closed || !Results.Items.Contains(row)) return;
         if (row.Entry.File is { } hit) { FileAction(hit, FileIntent.Open); return; }
         if (row.Entry.Key == "cmd:files") { Query.Clear(); Choose("Files"); return; }
+        if (row.Entry.Key == "cmd:agent-search") { Query.Clear(); Choose("Chats"); return; }
         if (row.Entry.Key.StartsWith("status:", StringComparison.Ordinal))
         {
             var agentId = row.Entry.Key[7..];
@@ -484,6 +510,8 @@ internal partial class Launcher : Window
     private void ClearClick(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }
     private async void RefreshClick(object sender, RoutedEventArgs e)
     {
+        SearchChats(true);
+        if (_scope=="Chats") return;
         if (WantsFiles)
         {
             _error = null;

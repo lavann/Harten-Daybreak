@@ -117,6 +117,9 @@
    </DockPanel>
   </Border>
   <Grid Margin="10,0,10,8">
+   <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <d:AgentSearchPanel x:Name="ChatSearch" Grid.Row="1"/>
+   <Grid x:Name="RegularResults">
    <StackPanel x:Name="Empty" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="18,0">
     <TextBlock x:Name="EmptyTitle" TextAlignment="Center" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
     <TextBlock x:Name="EmptyHint" TextAlignment="Center" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap" Margin="0,6,0,12"/>
@@ -149,6 +152,7 @@
      </DataTemplate>
     </ListBox.ItemTemplate>
    </ListBox>
+   </Grid>
   </Grid>
  </DockPanel>
 </Window>

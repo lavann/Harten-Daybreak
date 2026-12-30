@@ -16,6 +16,7 @@ public partial class App
     private string _registeredShortcut = "";
     private Forms.ToolStripMenuItem? _startMenuItem;
     private Launcher? _start;
+    private AgentSearchSession? _chatSession;
 
     private void ConfigureStartShortcut()
     {
@@ -63,7 +64,7 @@ public partial class App
     }
 
     private void ToggleStart(bool saveWorkspace = false, bool switchWork = false, bool workspaces = false,
-        Workspace? restore = null, bool files = false, DesktopTaskbar? source = null)
+        Workspace? restore = null, bool files = false, DesktopTaskbar? source = null, bool chats = false)
     {
         var bar = _bar;
         if (!switchWork) source ??= bar?.DefaultStartTaskbar;
@@ -75,6 +76,8 @@ public partial class App
         }
         bar?.ClosePanel();
         var window = new Launcher(_profile, _allAgents, Dispatch, _registeredShortcut, () => bar?.PointerOverBars == true);
+        window.InitialChats=chats;
+        window.ConnectChats(_chatSession??=new(new(AgentPulse.LocalHome,Profile.Folder)));
         window.AgentFocus = _focus;
         window.Work = _work;
         window.Activity = _activity;

@@ -791,6 +791,25 @@ Drop Calendar or Weather within five logical pixels of the other tile’s top ed
 
 To recover a hidden or overlapping widget, right-click the sunrise tray icon and select **Reset widget positions**. You can also choose **Settings → Reset widget positions → Save settings**. This leaves sizes, the thread selection, notes and wallpaper intact.
 
+## Agent Search
+
+Open **Daybreak Start → Chats → Enable Agent Search**. Or launch with `Harten.Daybreak.exe --desktop --agent-search` to open that tab. After you opt in, typing at least two characters in **All** shows up to two matching messages alongside other results. Choose **All matches** or switch to **Chats** to keep the query and see up to 100 matches. An empty Chats search shows the latest message from each thread.
+
+Search covers local Codex conversations, their archives and subagent replies across workspaces, including conversations you do not follow in Pulse. Choose a match to read the full message. Press **Esc** to return to results. **Open in Codex** opens the conversation in Command Centre. In the independent shell, **Copy Codex link** provides the same conversation link without launching an external app.
+
+| Try this query | What it finds |
+| --- | --- |
+| `delivery process` | Both terms in a message or its title. Exact phrases, close spellings and recency influence ordering. |
+| `"delivery process"` | A literal phrase, ignoring case. |
+| `agent:"Studio 1" from:me` | Your messages in threads with a matching title. Use `from:codex` for replies and updates. |
+| `project:studio after:2026-12-01 before:2027-01-01` | Substrings of the session’s working folder name, from the first local date up to but excluding the second. Use `on:2026-12-15` for one day. |
+| `is:decision release` | Messages with decision wording, such as approved or declined. Check the original context before relying on it. |
+| `is:archived` or `is:subagent` | Archived conversations or subagent messages. |
+
+Daybreak reads completed local messages under `CODEX_HOME` (normally `%USERPROFILE%\.codex`). It skips automatic Guardian reviews, tool logs, reasoning and internal context. Images are not searched. Missing or inaccessible files, incomplete records and individual records over 16 MiB can leave gaps. This is local text matching. It does not send queries to a provider or generate an answer.
+
+The first scan runs in the background. Subsequent searches check for changes about every six seconds while open. **F5** refreshes. The local `agent-search` folder under Daybreak’s settings holds an opt-in marker and per-thread positions, with no message bodies or query history. Closing search releases its in-memory text cache after 90 seconds. **Private display** suspends search. **Turn off and clear** removes the index and opt-in marker without changing Codex or the Agent Pulse selection. Preview and timed shell trials use a session-only index.
+
 ## Agent Pulse for Codex
 
 Follow up to 100 agents across Codex, Claude Code, VS Code and local feeds. The tile shows totals above a scrollable list with priority updates first. Click the **Agent Pulse** heading or **Open** for longer updates, timestamps and a search field. The list refreshes while open. Choose **Activity** for the [timeline and local rules](#agent-activity).

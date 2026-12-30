@@ -219,6 +219,7 @@ internal sealed partial class ShellHome : Window
 
     private void CloseStart([System.Runtime.CompilerServices.CallerMemberName] string caller="")
     {
+        ShellChats.Stop();
         if (_replacement && ShellTrial.Hosted && _start?.IsOpen==true) ReplacementWorker.Trace("Start closed by "+caller);
         if (_start?.PlacementTarget is Button anchor) anchor.ClearValue(BackgroundProperty);
         if (_start != null) _start.IsOpen = false;

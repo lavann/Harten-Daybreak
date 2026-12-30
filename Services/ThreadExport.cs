@@ -19,7 +19,7 @@ internal sealed class ExportProblem(string message) : IOException(message);
 // tool results. The writer seeks back to the visible messages in the snapshot.
 internal static class ThreadExport
 {
-    private const int MaxLine = 16 * 1024 * 1024;
+    internal const int MaxLine = 16 * 1024 * 1024;
     private readonly record struct Row(long Offset, int Length, int Turn, bool User, int Rank);
     private static readonly string[] InternalPrefixes = ["# AGENTS.md instructions for ", "<environment_context>",
         "<permissions instructions>", "<skills_instructions>", "<app-context>", "<turn_aborted>", "<system-reminder>"];
@@ -164,37 +164,9 @@ internal static class ThreadExport
                 var record = doc.RootElement;
                 var (message,user,rank) = Select(record);
                 if (rank != row.Rank || user != row.User) throw new ExportProblem("The session changed. Try exporting again.");
-                var text = new StringBuilder();
                 var images = new List<string>();
-                if (rank == 2)
-                {
-                    text.Append(Field(message,"message"));
-                    if (Get(message,"images") is { ValueKind: JsonValueKind.Array } pictures)
-                        foreach (var image in pictures.EnumerateArray())
-                            if (image.ValueKind == JsonValueKind.String) images.Add(image.GetString()!);
-                }
-                else if (Get(message,"content") is { ValueKind: JsonValueKind.Array } content)
-                {
-                    foreach (var part in content.EnumerateArray())
-                    {
-                        string partType = Field(part,"type");
-                        if (partType is "Text" or "text" or "input_text" or "output_text")
-                        {
-                            string block = Field(part,"text");
-                            if (user && InternalPrefixes.Any(p => block.AsSpan().TrimStart().StartsWith(p, StringComparison.Ordinal))) continue;
-                            if (text.Length > 0) text.AppendLine();
-                            text.Append(block);
-                        }
-                        else if (partType is "image" or "input_image" or "Image") images.Add(Field(part,"image_url"));
-                    }
-                }
-                string body = text.ToString().Trim();
-                if (user && InternalPrefixes.Any(p => body.StartsWith(p,StringComparison.Ordinal))) continue;
-                if (user && body.StartsWith("<send_user_message_question_reply>",StringComparison.Ordinal))
-                {
-                    body = Answers(body);
-                    if (body.Length == 0) { skipped++; continue; }
-                }
+                string? body = MessageText(message,user,rank,images);
+                if (body == null) { skipped++; continue; }
                 if (body.Length == 0 && images.Count == 0) continue;
                 DateTimeOffset? stamp = DateTimeOffset.TryParse(Field(record,"timestamp"),CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal,out var time) ? time.ToUniversalTime() : null;
@@ -208,12 +180,48 @@ internal static class ThreadExport
         return result;
     }
 
+    // The search index uses the same text allowlist, without decoding image data.
+    internal static string? MessageText(JsonElement message,bool user,int rank,List<string>? images=null)
+    {
+        var text = new StringBuilder();
+        if (rank == 2)
+        {
+            text.Append(Field(message,"message"));
+            if (images != null && Get(message,"images") is { ValueKind: JsonValueKind.Array } pictures)
+                foreach (var image in pictures.EnumerateArray())
+                    if (image.ValueKind == JsonValueKind.String) images.Add(image.GetString()!);
+        }
+        else if (Get(message,"content") is { ValueKind: JsonValueKind.Array } content)
+        {
+            foreach (var part in content.EnumerateArray())
+            {
+                string partType = Field(part,"type");
+                if (partType is "Text" or "text" or "input_text" or "output_text")
+                {
+                    string block = Field(part,"text");
+                    if (user && InternalPrefixes.Any(p => block.AsSpan().TrimStart().StartsWith(p, StringComparison.Ordinal))) continue;
+                    if (text.Length > 0) text.AppendLine();
+                    text.Append(block);
+                }
+                else if (images != null && partType is "image" or "input_image" or "Image") images.Add(Field(part,"image_url"));
+            }
+        }
+        string body = text.ToString().Trim();
+        if (user && InternalPrefixes.Any(p => body.StartsWith(p,StringComparison.Ordinal))) return "";
+        if (user && body.StartsWith("<send_user_message_question_reply>",StringComparison.Ordinal))
+        {
+            body = Answers(body);
+            if (body.Length == 0) return null;
+        }
+        return body;
+    }
+
     private static JsonElement Get(JsonElement obj,string name) =>
         obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name,out var v) ? v : default;
 
     // Prefer visible completed items per speaker and turn. Older Codex builds
     // can mirror a message in several shapes. Never include calls or reasoning.
-    private static (JsonElement Message,bool User,int Rank) Select(JsonElement record)
+    internal static (JsonElement Message,bool User,int Rank) Select(JsonElement record)
     {
         string type = Field(record,"type");
         var p = Get(record,"payload");
@@ -251,12 +259,12 @@ internal static class ThreadExport
         catch (Exception ex) when (ex is JsonException or ArgumentOutOfRangeException) { return ""; }
     }
 
-    private static void Scan(Stream file, long length, Action<long,ReadOnlyMemory<byte>> index, Action<int> report,
-        CancellationToken cancel)
+    internal static long Scan(Stream file, long length, Action<long,ReadOnlyMemory<byte>> index, Action<int> report,
+        CancellationToken cancel, bool completeOnly=false)
     {
         byte[] page = ArrayPool<byte>.Shared.Rent(128*1024);
         using var carry = new MemoryStream();
-        long offset = 0;
+        long offset = file.Position;
         bool oversized = false;
         try
         {
@@ -286,8 +294,9 @@ internal static class ThreadExport
                 }
                 report((int)(75d*file.Position/length));
             }
-            if (oversized || carry.Length>0)
+            if (!completeOnly && (oversized || carry.Length>0))
                 index(offset,oversized ? default : carry.GetBuffer().AsMemory(0,(int)carry.Length));
+            return offset;
         }
         finally { ArrayPool<byte>.Shared.Return(page,clearArray:true); }
     }

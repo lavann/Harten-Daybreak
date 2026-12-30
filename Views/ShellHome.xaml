@@ -274,13 +274,16 @@
        <TextBlock DockPanel.Dock="Left" Style="{StaticResource MenuGlyph}" FontSize="17" Width="28" Text="&#xE721;"/>
        <Grid>
         <TextBox Name="ShellQuery" FontSize="15" MaxLength="120" Background="Transparent" Foreground="{DynamicResource DbInk}" CaretBrush="{DynamicResource DbInk}" BorderThickness="0" AutomationProperties.Name="Search shell tools and apps" VerticalContentAlignment="Center"/>
-        <TextBlock Name="QueryHint" IsHitTestVisible="False" Style="{StaticResource Muted}" Margin="4,0,0,0" Text="Find tools and apps or search your files"/>
+        <TextBlock Name="QueryHint" IsHitTestVisible="False" Style="{StaticResource Muted}" Margin="4,0,0,0" Text="Find tools, apps, files and chats"/>
        </Grid>
       </DockPanel>
      </Border>
      <WrapPanel Name="StartChoices" Margin="0,0,0,5"/>
     </StackPanel>
     <TextBlock Name="SwitchHint" DockPanel.Dock="Bottom" Text="Ctrl+Tab switches open tools" Style="{StaticResource Muted}" Margin="5,10,0,0" TextWrapping="Wrap"/>
+    <Grid>
+    <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <d:AgentSearchPanel x:Name="ShellChats" Grid.Row="1"/>
     <ScrollViewer Name="MenuScroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
     <StackPanel>
      <UniformGrid x:Name="MenuRows" Columns="2">
@@ -349,6 +352,7 @@
      <TextBlock Name="NoMatches" Style="{StaticResource Muted}" Text="No matching tools" Margin="6,6,0,0" Visibility="Collapsed"/>
     </StackPanel>
    </ScrollViewer>
+   </Grid>
    </DockPanel>
   </Border>
  </Grid>

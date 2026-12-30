@@ -75,7 +75,8 @@ internal sealed class AgentPulse
     private DateTimeOffset _indexed;
     private int _rediscover;
     private bool _private;
-    private sealed record Source(string File, ThreadChoice Choice);
+    internal sealed record Source(string File, ThreadChoice Choice, bool Archived=false);
+    internal IReadOnlyCollection<Source> SearchSources() => Discover(true, includeArchived:true).Values;
     private sealed record Cached(string Path, long Length, DateTime Written, bool Private, TurnSample Sample);
 
     internal static string LocalHome => Environment.GetEnvironmentVariable("CODEX_HOME") is { } path &&
@@ -96,11 +97,11 @@ internal sealed class AgentPulse
         Path.IsPathFullyQualified(path) && !path.StartsWith(@"\\", StringComparison.Ordinal) &&
         Directory.Exists(path) && (File.GetAttributes(path) & FileAttributes.ReparsePoint) == 0;
 
-    private Dictionary<string, Source> Discover(bool names, bool picker = false)
+    private Dictionary<string, Source> Discover(bool names, bool picker = false, bool includeArchived = false)
     {
         var result = new Dictionary<string, Source>();
         string root = Path.Combine(_home, "sessions");
-        if (!LocalFolder(_home) || !LocalFolder(root)) return result;
+        if (!LocalFolder(_home)) return result;
         var titles = new Dictionary<string, string>();
         string index = Path.Combine(_home, "session_index.jsonl");
         if (names && File.Exists(index) && (File.GetAttributes(index) & FileAttributes.ReparsePoint) == 0)
@@ -134,7 +135,9 @@ internal sealed class AgentPulse
             AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.System
         };
         var buffer = picker ? new byte[SessionMetadata.Limit] : null;
-        foreach (var file in new DirectoryInfo(root).EnumerateFiles("rollout-*.jsonl", options))
+        string[] roots = includeArchived ? [root, Path.Combine(_home,"archived_sessions")] : [root];
+        foreach (var location in roots.Where(LocalFolder))
+        foreach (var file in new DirectoryInfo(location).EnumerateFiles("rollout-*.jsonl", options))
         {
             var stem = Path.GetFileNameWithoutExtension(file.Name);
             if (stem.Length < 44 || !Guid.TryParseExact(stem[^36..], "D", out var uuid)) continue;
@@ -160,7 +163,7 @@ internal sealed class AgentPulse
             }
             if (!result.TryGetValue(id, out var previous) || previous.Choice.Updated < choice.Updated ||
                 (previous.Choice.Updated == choice.Updated && previous.Choice.Written < choice.Written))
-                result[id] = new Source(file.FullName, choice);
+                result[id] = new Source(file.FullName, choice, location != root);
         }
         return result;
     }

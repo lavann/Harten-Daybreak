@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.10.0 - 2026-12-30
+
+### Added
+
+- **Agent Search** in Daybreak Start searches visible messages across local Codex conversations, including archives and subagents outside your Agent Pulse selection. See matches in **All** or open **Chats** for filters and a message reader.
+- Find exact phrases, similar spellings, decision language, dates, project folders and named threads. Command Centre can open the conversation in Codex. The independent shell lets you read the passage and copy the link.
+- Search is opt-in. Daybreak saves message positions locally and refreshes changed sessions while searching. **Turn off and clear** removes the search index without changing conversations. Private display hides search. Shell previews and timed trials use memory only.
+- Launch with `--desktop --agent-search` to open the Chats tab. This does not enable indexing by itself.
+
 ## 3.9.0 - 2026-12-30
 
 ### Added

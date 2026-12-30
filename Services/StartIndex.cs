@@ -111,6 +111,8 @@ internal static class StartIndex
         }
         if (!profile.PulsePrivate)
             yield return new("cmd:files", "Search files", "Search folders and choose where to look", "Tools", "\uE721");
+        if (!profile.PulsePrivate)
+            yield return new("cmd:agent-search", "Agent Search", "Find messages across Codex conversations", "Tools", "\uE8BD");
         yield return new("cmd:daybreak-files", "Daybreak Files", "File explorer, tabs, split view and favourites", "Tools", "\uE8B7");
         if (profile.CommandCentre)
             yield return new("cmd:arrange", "Arrange windows", "Snap, centre, minimise or move windows across displays", "Tools", "\uE89F");

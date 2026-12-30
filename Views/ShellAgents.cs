@@ -31,6 +31,11 @@ internal sealed partial class ShellHome
     private void ConfigureShellAgents(string[] selection,bool privacy)
     {
         bool changedPrivacy = privacy != _shellEvents.Private;
+        if (privacy && changedPrivacy)
+        {
+            CloseStart();
+            _chatSession?.Forget();
+        }
         _selection = selection;
         if (!_shellEvents.Configure(selection,privacy)) return;
         _shellBriefing.Configure(selection,privacy);
@@ -264,6 +269,7 @@ internal sealed partial class ShellHome
 
     internal void DisposeShellAgents()
     {
+        _chatSession?.Forget();
         _shellConnections?.Dispose();
         _activityTimer?.Stop();
         _shellProviders = null;

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace Daybreak;
@@ -32,6 +33,9 @@ internal partial class Launcher
                     !view.FileStatus.Text.Contains(page.Engine) || page.Engine!=cache.Stats.Engine ||
                     (NativeFileSearch.Required && (page.Engine!="Rust" || cache.Stats.PackedBytes <= 0)))
                     throw new InvalidOperationException("Start filename search did not use the expected engine.");
+                view.FileCache=null;
+                await ChatExercise.Check(sample.FullName,view.ChatSearch,session=>view.ConnectChats(session),
+                    (scope,term)=>{ view.Choose(scope); view.Query.Text=term; });
                 return page.Engine;
             }
             finally { view.Close(); }
@@ -71,6 +75,18 @@ internal sealed partial class ShellHome
             if (view.Results.SelectedItem is not FileHit changed || changed.File.FullPath!=next ||
                 view.Stats.Engine!=stats.Engine || (NativeFileSearch.Required && view.Stats.PackedBytes <= 0))
                 throw new InvalidOperationException("Search failed to find the renamed file.");
+            try
+            {
+                await ChatExercise.Check(sample.FullName,ShellChats,session=>ShellChats.Connect(session,ShellQuery,
+                    ()=>SelectChats(false),null),(scope,term)=>{ _category=scope; ShellQuery.Text=term; FilterShellStart(); });
+            }
+            finally
+            {
+                _category="All";
+                ShellQuery.Clear();
+                ShellChats.Connect(_chatSession,ShellQuery,()=>SelectChats(false),null);
+                FilterShellStart();
+            }
             return stats.Engine;
         }
         finally
@@ -80,6 +96,46 @@ internal sealed partial class ShellHome
             File.Delete(file);
             File.Delete(next);
             sample.Delete();
+        }
+    }
+}
+
+// Run in each packaged desktop without opening a real user profile or
+// launching a conversation. The fixture is archived and absent from Pulse.
+internal static class ChatExercise
+{
+    internal static async Task Check(string folder,AgentSearchPanel panel,Action<AgentSearchSession> bind,
+        Action<string,string> find)
+    {
+        string dir=Directory.CreateDirectory(Path.Combine(folder,"archived_sessions")).FullName;
+        string id=Guid.NewGuid().ToString();
+        string file=Path.Combine(dir,"rollout-sample-"+id+".jsonl");
+        var session=new AgentSearchSession(new(folder,null));
+        try
+        {
+            File.WriteAllLines(file,[
+                JsonSerializer.Serialize(new{type="session_meta",payload=new{id}}),
+                JsonSerializer.Serialize(new{type="event_msg",payload=new{type="user_message",message="Approved the studio layout"}})
+            ]);
+            bind(session);
+            await session.Configure(true);
+            foreach(string scope in new[]{"All","Chats"})
+            {
+                find(scope,scope=="Chats" ? "is:decision stduio" : "studio");
+                for(int i=0;i<100 && panel.Hits.Items.Count==0;i++) await Task.Delay(50);
+                if (panel.Hits.Items.Count!=1 || panel.Hits.Items[0] is not ChatHit hit ||
+                    hit.Id!=id || !hit.Archived || hit.Approximate!=(scope=="Chats"))
+                    throw new InvalidOperationException("Missing Codex message in Start "+scope);
+            }
+            panel.Show("Chats",true);
+            if(panel.Hits.Items.Count!=0) throw new InvalidOperationException("Private search exposed a message.");
+        }
+        finally
+        {
+            panel.Stop();
+            await session.Configure(false);
+            File.Delete(file);
+            Directory.Delete(dir);
         }
     }
 }

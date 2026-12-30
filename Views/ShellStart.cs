@@ -18,10 +18,21 @@ internal sealed partial class ShellHome
     private readonly Dictionary<string,string> _categoriesByKey = [];
     private string _category="All";
     private string _initialSearch="";
+    private AgentSearchSession _chatSession=null!;
     private readonly ResourceDictionary _startStyles=new() { Source=new Uri("pack://application:,,,/Views/JumpStyles.xaml") };
 
     private void InitShellStart()
     {
+        _chatSession=new(new(AgentPulse.LocalHome,_replacement ? Profile.Folder : null));
+        ShellChats.Connect(_chatSession,ShellQuery,()=>SelectChats(false),null);
+        ShellChats.ResultsChanged=()=>
+        {
+            if (_category!="All") return;
+            bool onlyChats=MenuRows.Children.Count==0 && AppMenuItems.Visibility!=Visibility.Visible;
+            NoMatches.Visibility=onlyChats && !ShellChats.HasResults?Visibility.Visible:Visibility.Collapsed;
+            ShellChats.PositionPreview(false);
+            if (onlyChats && ShellChats.HasResults) ShellChats.Hits.SelectedIndex=0;
+        };
         void Add(string key,string title,string hint,string glyph,string group)
         {
             var label=new TextBlock { Text=title,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis };
@@ -39,6 +50,7 @@ internal sealed partial class ShellHome
         if (_replacement) Add("apps","Installed apps","Search Windows apps","\uECAA","Apps");
         Add("search","File search","Names and contents","\uE721","Tools");
         Add("pulse","Agent Pulse","Ctrl+Alt+P","\uE9D9","Agents");
+        Add("agent-search","Agent Search","Search local Codex conversations","\uE8BD","Agents");
         Add("briefing","Daily briefing","Progress and blockers","\uE8A1","Agents");
         Add("connections","Agent connections","Events and permissions","\uE774","Agents");
         Add("attention","My Attention","Decisions and reports","\uEA8F","Agents");
@@ -61,8 +73,8 @@ internal sealed partial class ShellHome
             b.Margin=new Thickness(2);
             if (b.Tag is string key && (Keys.Contains(key)||ExtraKeys.Contains(key))) AttachPin(b,key);
         }
-        foreach (string key in _replacement ? new[]{"All","Apps","Pinned","Recent","Agents","Tools"} :
-            new[]{"All","Pinned","Recent","Agents","Tools"})
+        foreach (string key in _replacement ? new[]{"All","Apps","Chats","Pinned","Recent","Agents","Tools"} :
+            new[]{"All","Chats","Pinned","Recent","Agents","Tools"})
         {
             var button=new Button {Content=key,Style=(Style)FindResource("Pill"),FontSize=13,
                 Margin=new Thickness(0,0,4,2),Padding=new Thickness(10,6,10,6)};
@@ -107,6 +119,9 @@ internal sealed partial class ShellHome
     private void FilterShellStart()
     {
         string query=ShellQuery.Text.Trim();
+        MenuScroll.Visibility=_category=="Chats"?Visibility.Collapsed:Visibility.Visible;
+        QueryHint.Text=_category=="Chats" ? "Search all local Codex conversations…" : "Find tools, apps, files and chats";
+        ShellChats.Show(_category,ShellAgentProfile.PulsePrivate);
         QueryHint.Visibility=query.Length==0?Visibility.Visible:Visibility.Collapsed;
         foreach(var (name,tab) in _categories)
         {
@@ -144,8 +159,17 @@ internal sealed partial class ShellHome
         MenuScroll.ScrollToTop();
     }
 
+    private void SelectChats(bool clear)
+    {
+        _category="Chats";
+        if (clear) ShellQuery.Clear();
+        FilterShellStart();
+        ShellQuery.Focus();
+    }
+
     private void LaunchShellChoice(string key)
     {
+        if (key=="agent-search") { SelectChats(true); return; }
         if (key=="apps" && ReplacementActive) { OpenInstalled(ShellQuery.Text.Trim()); return; }
         if (key=="search" && _start?.IsOpen==true) _initialSearch=ShellQuery.Text.Trim();
         OpenTool(key);
@@ -156,6 +180,14 @@ internal sealed partial class ShellHome
     private bool HandleShellNavigation(Key key,KeyEventArgs args)
     {
         var modifiers=Keyboard.Modifiers;
+        if (_start?.IsOpen==true && modifiers==ModifierKeys.None &&
+            (_category=="Chats" || _category=="All" && MenuRows.Children.Count==0 &&
+                AppMenuItems.Visibility!=Visibility.Visible && ShellChats.HasResults))
+        {
+            if (ShellChats.Navigate(args)) { args.Handled=true; return true; }
+            if (key==Key.F5) { ShellChats.Show(_category,ShellAgentProfile.PulsePrivate,true); args.Handled=true; return true; }
+            if (ShellQuery.IsKeyboardFocused && key is Key.Enter or Key.Down) { args.Handled=true; return true; }
+        }
         if (_start?.IsOpen==true && ShellQuery.IsKeyboardFocused && modifiers==ModifierKeys.None)
         {
             if (key==Key.Escape && ShellQuery.Text.Length>0) { args.Handled=true; ShellQuery.Clear(); return true; }
