@@ -61,28 +61,18 @@ internal sealed partial class ShellHome
                 if (device != null && !StringComparer.OrdinalIgnoreCase.Equals(app.Info.Device, device)) continue;
                 if (!existing.Remove(row.Key, out var button))
                 {
-                    var icon = new Image { Width = 26, Height = 26 };
-                    RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
-                    var mark = new Border { Style = (Style)FindResource("BarMark"), Visibility = Visibility.Visible };
                     button = new Button
                     {
                         Style = (Style)FindResource("DockAction"), Width = WindowButtonWidth,
                         Tag = row.Key, Padding = new Thickness(4,0,4,0), TabIndex = 6,
-                        Content = new Grid { Children = { SwitchIcon("\uE8A5"), icon, mark } }
+                        Content = new TaskbarTile(shell:true)
                     };
                     button.Click += InstalledWindowClick;
                     WireSwitchButton(button, row.Key, null);
                     strip.Children.Add(button);
                 }
-                var parts = ((Grid)button.Content).Children;
-                var source = InstalledIcons.Get(app);
-                ((Image)parts[1]).Source = source;
-                parts[0].Visibility = source == null ? Visibility.Visible : Visibility.Hidden;
-                var marker = (Border)parts[2];
                 bool active = row.State == "Active", minimised = row.State == "Minimised";
-                marker.Width = active ? 20 : 7;
-                marker.Background = active ? Theme.BarAccent : Theme.BarMuted;
-                marker.Opacity = minimised ? .5 : 1;
+                ((TaskbarTile)button.Content).Set(InstalledIcons.Get(app),"\uE8A5",active,minimised,1);
                 button.Background = active ? Theme.BarAlt : Brushes.Transparent;
                 string verb = active ? "Minimise" : minimised ? "Restore" : "Switch to";
                 button.ToolTip = $"{verb} {row.Name}";

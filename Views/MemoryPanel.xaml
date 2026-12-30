@@ -48,6 +48,7 @@
      <TextBlock Grid.Column="1" Name="Low" Style="{StaticResource Hint}" TextAlignment="Right" VerticalAlignment="Bottom"/>
     </Grid>
     <TextBlock Name="Period" Style="{StaticResource Hint}"/>
+    <TextBlock Name="Renderer" Style="{StaticResource Hint}" Margin="0,3,0,0"/>
    </StackPanel>
   </Border>
   <Border Style="{StaticResource Card}">

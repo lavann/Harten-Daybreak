@@ -134,27 +134,56 @@ internal sealed class RunningApps : DockPanel
     internal sealed class AppButton
     {
         internal Button Control { get; } = Flat();
-        private readonly Border _marker = new() { Width = 3, CornerRadius = new CornerRadius(2) };
-        private readonly Image _icon = new() { Width = 24, Height = 24 };
-        private readonly TextBlock _initial = Text("", 17, Theme.BarInk);
-        private readonly TextBlock _number = Text("", 10, Theme.Bar);
-        private readonly Border _badge;
+        private sealed class Vertical
+        {
+            private readonly Border _marker = new() { Width = 3, CornerRadius = new CornerRadius(2) };
+            private readonly Image _icon = new() { Width = 24, Height = 24 };
+            private readonly TextBlock _initial = Text("", 17, Theme.BarInk);
+            private readonly TextBlock _number = Text("", 10, Theme.Bar);
+            private readonly Border _badge;
+            internal Grid Content {get;}
+            internal Vertical()
+            {
+                RenderOptions.SetBitmapScalingMode(_icon, BitmapScalingMode.HighQuality);
+                _badge = new Border
+                {
+                    Background = Theme.BarCool, CornerRadius = new CornerRadius(8), Child = _number,
+                    Height = 16, MinWidth = 16, Padding = new Thickness(3, 0, 3, 0),
+                    HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
+                    BorderThickness = new Thickness(1), BorderBrush = Theme.Bar
+                };
+                Content = new Grid { Width = 46, Height = 38, Children = { _marker, _icon, _initial, _badge } };
+            }
+
+            internal void Show(SwitchGroup group,ImageSource? image,bool right,bool minimized,bool multiple)
+            {
+                double length = group.Active ? 23 : minimized ? 5 : 9;
+                _marker.HorizontalAlignment = right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
+                _marker.VerticalAlignment = VerticalAlignment.Stretch;
+                _marker.Width = 3;
+                _marker.Height = length;
+                _marker.Background = group.Active ? Theme.BarAccent : Theme.BarMuted;
+                _marker.Opacity = group.Active ? 1 : minimized ? .45 : .75;
+                _icon.Source = image;
+                _initial.Text = image == null ? System.Globalization.StringInfo.GetNextTextElement(group.Name).ToUpperInvariant() : "";
+                _number.Text = group.Windows.Count.ToString();
+                _badge.Visibility = multiple ? Visibility.Visible : Visibility.Collapsed;
+            }
+        }
+        private readonly Vertical? _vertical;
         private SwitchGroup? _group;
 
-        internal AppButton(Action<SwitchGroup> select)
+        internal AppButton(Action<SwitchGroup> select,bool taskbar=false)
         {
             Control.Height = SidebarLayout.Minimum;
             double gap = (RowHeight - Control.Height) / 2;
             Control.Margin = new Thickness(0, gap, 0, gap);
-            RenderOptions.SetBitmapScalingMode(_icon, BitmapScalingMode.HighQuality);
-            _badge = new Border
+            if(taskbar)Control.Content=new TaskbarTile();
+            else
             {
-                Background = Theme.BarCool, CornerRadius = new CornerRadius(8), Child = _number,
-                Height = 16, MinWidth = 16, Padding = new Thickness(3, 0, 3, 0),
-                HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top,
-                BorderThickness = new Thickness(1), BorderBrush = Theme.Bar
-            };
-            Control.Content = new Grid { Width = 46, Height = 38, Children = { _marker, _icon, _initial, _badge } };
+                _vertical=new Vertical();
+                Control.Content=_vertical.Content;
+            }
             Control.Click += (_, _) =>
             {
                 if (_group != null && Control.IsVisible && Control.Parent != null) select(_group);
@@ -180,18 +209,9 @@ internal sealed class RunningApps : DockPanel
             var first = group.Windows[0];
             bool minimized = group.Windows.All(w => w.Info.State == "Minimized");
             Control.Background = group.Active ? Theme.BarAlt : Brushes.Transparent;
-            double length = group.Active ? 23 : minimized ? 5 : 9;
-            _marker.HorizontalAlignment = horizontal ? HorizontalAlignment.Center :
-                right ? HorizontalAlignment.Left : HorizontalAlignment.Right;
-            _marker.VerticalAlignment = horizontal ? VerticalAlignment.Bottom : VerticalAlignment.Stretch;
-            _marker.Width = horizontal ? length : 3;
-            _marker.Height = horizontal ? 3 : length;
-            _marker.Background = group.Active ? Theme.BarAccent : Theme.BarMuted;
-            _marker.Opacity = group.Active ? 1 : minimized ? .45 : .75;
-            _icon.Source = image;
-            _initial.Text = image == null ? System.Globalization.StringInfo.GetNextTextElement(group.Name).ToUpperInvariant() : "";
-            _number.Text = group.Windows.Count.ToString();
-            _badge.Visibility = multiple ? Visibility.Visible : Visibility.Collapsed;
+            if(Control.Content is TaskbarTile tile)
+                tile.Set(image,System.Globalization.StringInfo.GetNextTextElement(group.Name).ToUpperInvariant(),group.Active,minimized,group.Windows.Count);
+            else _vertical!.Show(group,image,right,minimized,multiple);
             string action = multiple ? $"Choose from {group.Windows.Count} windows" :
                 minimized ? "Restore window" : group.Active ? (horizontal ? "Minimise window" : "Active window") : "Switch to window";
             string title = !multiple && first.Title != group.Name ? "\n" + first.Title : "";

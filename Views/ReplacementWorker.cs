@@ -162,6 +162,8 @@ internal sealed partial class ShellHome
         // Wait for the display-change notifications from the outgoing desktop
         // and the first window enumeration before exercising the live bar.
         await Task.Delay(1200);
+        await NativeTaskbar.VerifyAsync(_taskbar);
+        ReplacementWorker.Trace("direct2d-ready");
         StartButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
         await Task.Delay(250);
         if (_start?.IsOpen!=true || !StartPanel.IsVisible) throw new InvalidOperationException(

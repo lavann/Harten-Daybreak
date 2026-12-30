@@ -25,7 +25,8 @@ internal sealed partial class ShellHome
     {
         count = Math.Max(0, count);
         UnreadBadge.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        UnreadText.Text = count > 99 ? "99+" : count.ToString();
+        string label=count > 99 ? "99+" : count.ToString();
+        if(UnreadText.Text!=label){UnreadText.Text=label;NativeTaskbar.Changed(_taskbar);}
         string name = count == 0 ? "Notifications" : $"Notifications · {count} unread";
         NotificationsButton.ToolTip = name;
         AutomationProperties.SetName(NotificationsButton, name);
@@ -34,6 +35,7 @@ internal sealed partial class ShellHome
 
     private void AdaptDock(double width)
     {
+        NativeTaskbar.Changed(_taskbar);
         // Preserve the compact layout rules at the selected density. Large
         // bars stop growing horizontally on narrow windows.
         double scale = Math.Min(_barStyle.Height(true) / 64d, Math.Max(1, width / 520));
@@ -93,6 +95,8 @@ internal sealed partial class ShellHome
         DockFrame.PreviewMouseDown += ClickAway;
         var bar = NewTaskbar(DockFrame);
         _taskbar = bar;
+        DockFrame.ContextMenu ??= PersonaliseMenu();
+        NativeTaskbar.Attach(bar,DockFrame,DockFrame.ContextMenu);
         _primaryReveal = WatchShellBar(bar);
         _primaryReveal.Apply(_barStyle.AutoHide);
         PositionTaskbar();

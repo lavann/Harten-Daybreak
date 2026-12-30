@@ -87,6 +87,16 @@ public partial class App
             _notices.Post("personalise", "Desktop settings unavailable",
                 "Daybreak kept desktop.json unchanged and used defaults. Check the file in the Daybreak settings folder.", "settings");
         }
+        NativeTaskbar.UseNative(DesktopPreferences.Current.DirectTaskbar &&
+            Environment.GetEnvironmentVariable("DAYBREAK_TASKBAR")!="wpf");
+    }
+
+    internal bool StoreTaskbarRenderer(bool enabled)
+    {
+        if(_desktopDamaged || _terminating || _dialogOpen)return false;
+        if(SavePersonalisation(DesktopPreferences.Current with {DirectTaskbar=enabled}) is not {} error)return true;
+        MessageBox.Show(error,"Taskbar rendering",MessageBoxButton.OK,MessageBoxImage.Warning);
+        return false;
     }
 
     private void ShowPersonalise(Window? owner)
@@ -139,7 +149,8 @@ public partial class App
             if (previous.BarTop != next.BarTop || previous.BarSize != next.BarSize || previous.BarAutoHide != next.BarAutoHide)
                 _bar?.ApplyTaskbarStyle();
             // A taskbar-only change keeps the wallpaper and widget windows alive.
-            if (next with { BarTop = previous.BarTop, BarSize = previous.BarSize, BarAutoHide = previous.BarAutoHide } == previous)
+            if (next with { BarTop = previous.BarTop, BarSize = previous.BarSize, BarAutoHide = previous.BarAutoHide,
+                DirectTaskbar=previous.DirectTaskbar } == previous)
                 return null;
             if (!next.Hidden.SequenceEqual(previous.Hidden)) ShowDesktop();
             else RefreshSurfaces();

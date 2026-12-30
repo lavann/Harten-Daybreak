@@ -50,6 +50,8 @@ internal sealed partial class ShellHome
     private void SyncDockOrder()
     {
         if (_closing || !_reorders.ContainsKey(AppDockItems)) return;
+        NativeTaskbar.Changed(_taskbar);
+        foreach(var pair in _companions.Values)NativeTaskbar.Changed(pair.Bar);
         var available = AppDockItems.Children.OfType<Button>().Where(b=>b.Visibility==Visibility.Visible)
             .Select(b=>DockSlot((string)b.Tag)).ToHashSet(StringComparer.Ordinal);
         _dockOrder.RemoveAll(k=>!available.Contains(k));

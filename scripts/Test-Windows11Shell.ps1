@@ -78,6 +78,7 @@ function Invoke-GuestShell([string]$Mode,[int]$Expected) {
     if ($Mode -eq 'apps' -and !($logs -like 'MEMORY Rust shell supervisor *')) {throw 'Shell supervisor memory unavailable.'}
     if ($Mode -eq 'baseline' -and !($logs -like 'MEMORY Managed shell supervisor *')) {throw 'Reference measurement unavailable.'}
     if ($Mode -eq 'apps' -and $logs -notcontains 'resources-ready') { throw 'Independent resource checks did not finish.' }
+    if ($Mode -eq 'apps' -and $logs -notcontains 'direct2d-ready') { throw 'Independent native taskbar checks did not finish.' }
     if ($Mode -eq 'apps' -and $logs -notcontains 'decisions-ready') { throw 'Independent permission checks did not finish.' }
     if ($Mode -eq 'apps' -and $env:DAYBREAK_REQUIRE_NATIVE -eq '1' -and $logs -notcontains 'search-ready Rust') {
         throw 'The independent shell did not exercise native filename search.'

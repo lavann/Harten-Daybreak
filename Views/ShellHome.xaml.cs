@@ -143,6 +143,7 @@ internal sealed partial class ShellHome : Window
         if (_clockMinute == minute) return;
         _clockMinute = minute;
         Clock.Text = TaskbarTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        NativeTaskbar.Changed(_taskbar);
     }
 
     // Shared with offscreen rendering. No device calls or windows opened here.

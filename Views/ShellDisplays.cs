@@ -107,7 +107,9 @@ internal sealed partial class ShellHome
                 {
                     if (!_companions.TryGetValue(screen.Device, out var pair))
                     {
-                        var secondary = NewTaskbar(SecondaryControls(screen.Device));
+                        var controls=SecondaryControls(screen.Device);
+                        var secondary = NewTaskbar(controls);
+                        NativeTaskbar.Attach(secondary,controls,controls.ContextMenu);
                         pair = new Companion(NewTaskbar(new Grid { Background = Home.Background }, backdrop: true),
                             secondary, WatchShellBar(secondary));
                         _companions.Add(screen.Device, pair);

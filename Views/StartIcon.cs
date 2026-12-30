@@ -32,6 +32,7 @@ internal sealed class StartIcon : Grid
         private set
         {
             _image.Source = value;
+            NativeTaskbar.Changed(Window.GetWindow(this));
             if (Fallback is { } text) text.Visibility = value == null ? Visibility.Visible : Visibility.Collapsed;
         }
     }

@@ -33,6 +33,15 @@ internal sealed partial class TaskbarPinController(
 
     internal void Attach(Button button, string key, LiveWindow? window, ImageSource? image, TaskbarReorder? reorder=null)
     {
+        AutomationProperties.SetHelpText(button, reorder==null ?
+            "Right-click or press Shift+F10 to pin or unpin this app and see available actions." :
+            "Drag or use Ctrl+Shift+Left or Right to reorder. Right-click or press Shift+F10 for more actions.");
+        if(reorder==null)BuildMenu(button,key,window,image,null);
+        else TaskbarMenus.Defer(button,()=>BuildMenu(button,key,window,image,reorder));
+    }
+
+    private void BuildMenu(Button button,string key,LiveWindow? window,ImageSource? image,TaskbarReorder? reorder)
+    {
         // Keep the exact command the user saw while a popup is open. A
         // delayed click must never toggle a replacement pin.
         var menu = new ContextMenu { Style = (Style)MenuStyles["JumpMenu"] };
@@ -99,9 +108,6 @@ internal sealed partial class TaskbarPinController(
         };
         menu.Items.Add(item);
         button.ContextMenu = menu;
-        AutomationProperties.SetHelpText(button, reorder==null ?
-            "Right-click or press Shift+F10 to pin or unpin this app and see available actions." :
-            "Drag or use Ctrl+Shift+Left or Right to reorder. Right-click or press Shift+F10 for more actions.");
     }
 
     private static TextBlock PinGlyph(bool pinned) => new()
@@ -178,7 +184,7 @@ internal sealed partial class TaskbarPinController(
         return null;
     }
 
-    internal async void SetIcon(Button target, TaskbarPin pin, Image icon, TextBlock fallback)
+    internal async void SetIcon(Button target, TaskbarPin pin, TaskbarTile tile)
     {
         if (!_icons.TryGetValue(pin.Key, out var source))
         {
@@ -191,8 +197,8 @@ internal sealed partial class TaskbarPinController(
             }
             catch (Exception e) when (Unavailable(e)) { return; }
         }
-        icon.Source = source;
-        fallback.Visibility = Visibility.Collapsed;
+        tile.Icon(source);
+        NativeTaskbar.Changed(Window.GetWindow(target));
     }
 
     private static ImageSource? LoadIcon(TaskbarPin pin)

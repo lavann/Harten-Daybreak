@@ -132,6 +132,8 @@ internal sealed partial class ShellHome
             await Task.Delay(90);
             var compact = _usable.ToArray();
             _primaryReveal.Set(false);
+            if(NativeTaskbar.Find(_taskbar) is not {Active:false,Bitmaps:0})
+                throw new InvalidOperationException("Hidden shell taskbar retained native buffers.");
             if (TaskbarSlot.Height != TaskbarStyle.Grip || DockFrame.IsVisible ||
                 compact.Single(s => s.Primary).Area.Top <= original.Single(s => s.Primary).Area.Top)
                 throw new InvalidOperationException("The upper reveal strip did not collapse.");
@@ -154,6 +156,7 @@ internal sealed partial class ShellHome
             ApplyShellBarStyle();
         }
         await Reach(TrayButton);
+        await NativeTaskbar.VerifyAsync(_taskbar);
         if (!original.SequenceEqual(_usable)) throw new InvalidOperationException("The original taskbar was not restored.");
     }
 }

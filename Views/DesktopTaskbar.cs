@@ -231,6 +231,7 @@ internal sealed class DesktopTaskbar : Window
             HoldOpen?.Invoke() == true || ContextMenu?.IsOpen == true ||
             _items.Children.OfType<Button>().Any(b => b.ContextMenu?.IsOpen == true), ShowBar);
         Closed += (_, _) => { _reorder.Dispose(); _reveal.Dispose(); _shell.Dispose(); };
+        NativeTaskbar.Attach(this,_frame,ContextMenu);
         ApplyTaskbarStyle();
     }
 
@@ -247,6 +248,7 @@ internal sealed class DesktopTaskbar : Window
         _frame.BorderThickness = style.Top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0);
         _shell.ConfigureTaskbar(style);
         _reveal.Apply(style.AutoHide);
+        NativeTaskbar.Changed(this);
     }
 
     internal void HoldStart(bool open)
@@ -275,7 +277,8 @@ internal sealed class DesktopTaskbar : Window
     {
         _showKeyboard = enabled;
         _keyboard.Visibility = enabled && _frame.ActualWidth >= 574 ? Visibility.Visible : Visibility.Collapsed;
-        _keyboard.Background = visible ? Theme.BarAlt : Brushes.Transparent;
+        var background = visible ? Theme.BarAlt : Brushes.Transparent;
+        if(_keyboard.Background!=background){_keyboard.Background=background;NativeTaskbar.Changed(this);}
         Describe(_keyboard, visible ? "Windows On-Screen Keyboard is visible" : "Show Windows On-Screen Keyboard");
     }
 
@@ -362,6 +365,7 @@ internal sealed class DesktopTaskbar : Window
         if (_time.Text == time && _date.Text == date) return;
         _time.Text = time;
         _date.Text = date;
+        NativeTaskbar.Changed(this);
         Describe(_clock, $"{now:D} · {time} · Date and time settings");
     }
 
@@ -372,7 +376,8 @@ internal sealed class DesktopTaskbar : Window
     {
         count = Math.Max(0, count);
         _badge.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        _number.Text = count > 99 ? "99+" : count.ToString();
+        string label=count > 99 ? "99+" : count.ToString();
+        if (_number.Text!=label){_number.Text=label;NativeTaskbar.Changed(this);}
         Describe(_bell, $"Notifications · {count} unread");
     }
 
@@ -439,7 +444,7 @@ internal sealed class DesktopTaskbar : Window
             var image = icon(group.Windows[0]);
             if (!_buttons.TryGetValue(key, out var button))
             {
-                button = new RunningApps.AppButton(g => Selected?.Invoke(g));
+                button = new RunningApps.AppButton(g => Selected?.Invoke(g),taskbar:true);
                 button.Control.Margin = new Thickness(1, 0, 1, 0);
                 button.Control.CommandParameter = key;
                 pins?.Attach(button.Control, key, group.Windows[0], image, _reorder);
@@ -456,6 +461,7 @@ internal sealed class DesktopTaskbar : Window
             _buttons[active].Control.BringIntoView();
         _active = active;
         _previews.Update(groups);
+        NativeTaskbar.Changed(this);
     }
 
     private void Retire(string key)
@@ -483,35 +489,22 @@ internal sealed class DesktopTaskbar : Window
 
     private Button Launcher(TaskbarPinController pins, TaskbarPin pin)
     {
-        var icon = new Image { Width = 24, Height = 24 };
-        RenderOptions.SetBitmapScalingMode(icon, BitmapScalingMode.HighQuality);
-        var fallback = Label(StringInfo.GetNextTextElement(pin.Name).ToUpperInvariant(), 17);
-        var holder = new Grid { Width = 46, Height = 38, Children = { icon, fallback } };
+        var holder=new TaskbarTile();
+        holder.Set(null,StringInfo.GetNextTextElement(pin.Name).ToUpperInvariant(),false,false,0);
         var button = ActionButton(holder, $"{pin.Name} · Pinned · Open or switch");
         button.Padding = new Thickness(0);
         button.Margin = new Thickness(1, 0, 1, 0);
         button.Click += (_, _) => pins.Open(button, pin);
         button.CommandParameter = pin.Key;
         pins.Attach(button, pin.Key, null, null, _reorder);
-        pins.SetIcon(button, pin, icon, fallback);
+        pins.SetIcon(button, pin, holder);
         ShowPin(button, true);
         return button;
     }
 
     private static void ShowPin(Button button, bool pinned)
     {
-        if (button.Content is not Grid grid) return;
-        if (button.Tag is not TextBlock mark)
-        {
-            if (!pinned) return;
-            mark = Glyph("\uE718", Theme.BarCool, 10);
-            mark.HorizontalAlignment = HorizontalAlignment.Left;
-            mark.VerticalAlignment = VerticalAlignment.Top;
-            mark.IsHitTestVisible = false;
-            grid.Children.Add(mark);
-            button.Tag = mark;
-        }
-        mark.Visibility = pinned ? Visibility.Visible : Visibility.Collapsed;
+        if(button.Content is TaskbarTile tile)tile.Pin(pinned);
         AutomationProperties.SetItemStatus(button, pinned ? "Pinned" : "");
     }
 

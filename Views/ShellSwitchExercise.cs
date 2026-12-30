@@ -68,7 +68,7 @@ internal sealed partial class ShellHome
             foreach (bool pin in new[] { true, false })
             {
                 var button = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
-                var menu = button.ContextMenu;
+                var menu = TaskbarMenus.Prepare(button)??throw new InvalidOperationException("Window menu missing.");
                 menu.PlacementTarget = button;
                 try
                 {

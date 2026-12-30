@@ -123,10 +123,13 @@ internal sealed partial class CommandBar
             DesktopPreferences.Current = saved with { BarAutoHide = true };
             ApplyTaskbarStyle();
             bar.ExerciseReveal(false);
+            if(NativeTaskbar.Find(bar) is not {Active:false,Bitmaps:0})
+                throw new InvalidOperationException("Hidden taskbar retained its native buffers.");
             await Verify("maximised window fills released taskbar area", gain);
             var expanded = TaskbarProbe.Work();
             int maxBottom = TaskbarProbe.Bottom(app);
             await TaskbarProbe.HoverDisplacedStrip(bar, waitFor);
+            await waitFor("native reveal after auto-hide",()=>NativeTaskbar.Find(bar)?.Active==true);
             for (int i = 0; i < 5; i++)
             {
                 await Task.Delay(50);

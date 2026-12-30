@@ -30,6 +30,7 @@ internal sealed record DesktopPreferences
     public bool BarTop { get; init; }
     public string BarSize { get; init; } = "Standard";
     public bool BarAutoHide { get; init; }
+    public bool DirectTaskbar { get; init; } = true;
     public DesktopPicture[] Pictures { get; init; } = [];
     public string[] Hidden { get; init; } = [];
     public Dictionary<string, string> Shortcuts { get; init; } = new();

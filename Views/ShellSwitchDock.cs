@@ -79,6 +79,8 @@ internal sealed partial class ShellHome
     private void RefreshSwitcher()
     {
         if (_closing || _switchButton==null) return;
+        NativeTaskbar.Changed(_taskbar);
+        foreach(var pair in _companions.Values)NativeTaskbar.Changed(pair.Bar);
         _canCycle = CanCycle;
         _switchOrder.RemoveAll(k=>!_tools.ContainsKey(k) && !_appButtons.ContainsKey(k) &&
             (!_replacement || !InstalledWindows.Any(row=>InstalledKey(row)==k)));
@@ -169,47 +171,52 @@ internal sealed partial class ShellHome
             }, DispatcherPriority.Send);
         }
         bool installed = name == null;
-        var menu = new ContextMenu {Background=Theme.Card,Foreground=Theme.Ink};
-        var open = new MenuItem{Header="Open "+name,MinHeight=36};
-        var minimise = new MenuItem{Header="Minimise",MinHeight=36};
-        var close = new MenuItem{Header="Close window…",MinHeight=36};
-        var pin = new MenuItem{Header="Pin to taskbar",MinHeight=36};
-        var windows = new MenuItem{Header="Switch windows",MinHeight=36};
-        menu.Items.Add(open); menu.Items.Add(minimise); menu.Items.Add(close);
-        menu.Items.Add(new Separator());
-        if (installed) AddWindowPinChoice(menu, key);
-        else menu.Items.Add(pin);
-        AddMoveChoices(button,menu);
-        menu.Items.Add(windows);
-        ShellTarget? selected=null;
-        bool pinned=false;
-        menu.Opened += (_,_) =>
+        void AttachMenu()
         {
-            HideHover();
-            pinned=IsPinned(key);
-            pin.Header=pinned ? "Unpin from taskbar" : "Pin to taskbar";
-            selected=Targets().FirstOrDefault(t=>t.Key==key);
-            open.IsEnabled=!installed || selected!=null;
-            open.Header=(selected==null ? "Open " : selected.State=="Minimised" ? "Restore ":"Switch to ")+(name ?? "window");
-            minimise.IsEnabled=selected!=null && selected.State!="Minimised";
-            close.IsEnabled=selected!=null;
-        };
-        open.Click += (_,_)=>{ if (selected!=null) SwitchTo(selected); else if (!installed) OpenTool(key); };
-        minimise.Click += (_,_) =>
-        {
-            if (selected==null || !StillHere(selected)) return;
-            if (selected.Tool!=null) selected.Tool.WindowState=WindowState.Minimized;
-            else if (installed) MinimiseInstalled(selected);
-            else _apps?.Minimise(key);
-        };
-        close.Click += (_,_)=>{ if (selected!=null) ConfirmClose(selected); };
-        pin.Click += (_,_)=>{ if (pinned==IsPinned(key)) TogglePin(key); };
-        windows.Click += (_,_)=>Dispatcher.InvokeAsync(OpenSwitcher);
-        button.ContextMenu=menu;
+            var menu = new ContextMenu {Background=Theme.Card,Foreground=Theme.Ink};
+            var open = new MenuItem{Header="Open "+name,MinHeight=36};
+            var minimise = new MenuItem{Header="Minimise",MinHeight=36};
+            var close = new MenuItem{Header="Close window…",MinHeight=36};
+            var pin = new MenuItem{Header="Pin to taskbar",MinHeight=36};
+            var windows = new MenuItem{Header="Switch windows",MinHeight=36};
+            menu.Items.Add(open); menu.Items.Add(minimise); menu.Items.Add(close);
+            menu.Items.Add(new Separator());
+            if (installed) AddWindowPinChoice(menu, key);
+            else menu.Items.Add(pin);
+            AddMoveChoices(button,menu);
+            menu.Items.Add(windows);
+            ShellTarget? selected=null;
+            bool pinned=false;
+            menu.Opened += (_,_) =>
+            {
+                HideHover();
+                pinned=IsPinned(key);
+                pin.Header=pinned ? "Unpin from taskbar" : "Pin to taskbar";
+                selected=Targets().FirstOrDefault(t=>t.Key==key);
+                open.IsEnabled=!installed || selected!=null;
+                open.Header=(selected==null ? "Open " : selected.State=="Minimised" ? "Restore ":"Switch to ")+(name ?? "window");
+                minimise.IsEnabled=selected!=null && selected.State!="Minimised";
+                close.IsEnabled=selected!=null;
+            };
+            open.Click += (_,_)=>{ if (selected!=null) SwitchTo(selected); else if (!installed) OpenTool(key); };
+            minimise.Click += (_,_) =>
+            {
+                if (selected==null || !StillHere(selected)) return;
+                if (selected.Tool!=null) selected.Tool.WindowState=WindowState.Minimized;
+                else if (installed) MinimiseInstalled(selected);
+                else _apps?.Minimise(key);
+            };
+            close.Click += (_,_)=>{ if (selected!=null) ConfirmClose(selected); };
+            pin.Click += (_,_)=>{ if (pinned==IsPinned(key)) TogglePin(key); };
+            windows.Click += (_,_)=>Dispatcher.InvokeAsync(OpenSwitcher);
+            button.ContextMenu=menu;
+        }
+        if(installed)TaskbarMenus.Defer(button,AttachMenu);
+        else AttachMenu();
         AutomationProperties.SetHelpText(button,"Drag or use Ctrl+Shift+Left/Right to reorder. Right-click or press Shift+F10 for window actions.");
         button.MouseEnter += (_,_) =>
         {
-            if (_closing || !PreviewsAllowed || _switchView!=null || !button.IsEnabled || menu.IsOpen ||
+            if (_closing || !PreviewsAllowed || _switchView!=null || !button.IsEnabled || button.ContextMenu?.IsOpen==true ||
                 Mouse.LeftButton==MouseButtonState.Pressed) return;
             if (_hoverButton==button && _hover!=null) { _hoverTimer.Stop(); return; }
             HideHover();

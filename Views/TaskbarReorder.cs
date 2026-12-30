@@ -106,6 +106,7 @@ internal sealed class TaskbarReorder : IDisposable
             if (!_strip.CaptureMouse() || !Valid) { Cancel(); return; }
             _hidePreviews();
             _window=Window.GetWindow(_strip);
+            NativeTaskbar.Find(_window)?.Drag(true);
             if (_window!=null) _window.PreviewKeyDown+=Escape;
             _layer=AdornerLayer.GetAdornerLayer(_strip);
             if (_layer!=null) _layer.Add(_indicator=new Indicator(_strip,_button!));
@@ -187,6 +188,7 @@ internal sealed class TaskbarReorder : IDisposable
         _dragging=false;
         _timer.Stop();
         if (_window!=null) _window.PreviewKeyDown-=Escape;
+        NativeTaskbar.Find(_window)?.Drag(false);
         _window=null;
         if (_indicator!=null) _layer?.Remove(_indicator);
         _indicator=null;

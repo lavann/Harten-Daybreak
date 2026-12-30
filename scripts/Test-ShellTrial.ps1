@@ -36,6 +36,7 @@ foreach ($entry in 'TASKBAR Command Centre', 'TRAY return', 'ARRANGE Command Cen
         throw "Missing or duplicate evidence for $entry."
     }
 }
+if (!($lines -like 'DIRECT2D Command Centre *')) { throw 'Missing native taskbar checks.' }
 if ($env:DAYBREAK_REQUIRE_NATIVE -eq '1' -and !($lines -like 'SEARCH Command Centre · Rust *')) {
     throw 'The packaged Command Centre did not report native search.'
 }

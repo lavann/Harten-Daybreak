@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.12.0 - 2026-12-30
+
+### Added
+
+- Command Centre and the independent shell draw their taskbars using a native Win32 surface, Direct2D and DirectWrite. Existing keyboard controls, previews, pins and taskbar placement still use Daybreak's shared controls.
+- Right-click the taskbar and toggle **Use Direct2D taskbars** to switch renderers. Command Centre remembers your choice. The shell keeps it for the session. High contrast and graphics failures use WPF.
+- **Daybreak memory** shows renderer status. Auto-hide releases native drawing buffers. App buttons use a smaller visual tree and build their context menus on demand. Direct2D can increase total private RAM on small taskbars.
+
 ## 3.11.0 - 2026-12-30
 
 ### Added

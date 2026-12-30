@@ -53,7 +53,7 @@ internal sealed class WindowPreviewHover
             if (_popup == null) Hide();
             else if (!_popup.IsMouseOver) Wait(240);
         };
-        if (button.ContextMenu != null) button.ContextMenu.Opened += (_, _) => Hide();
+        button.AddHandler(ContextMenuService.ContextMenuOpeningEvent,new ContextMenuEventHandler((_,_)=>Hide()),true);
     }
 
     internal void Update(IReadOnlyList<SwitchGroup> groups)

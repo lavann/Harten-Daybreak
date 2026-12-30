@@ -64,7 +64,7 @@ internal sealed partial class CommandBar
         void Click(string name, string label)
         {
             var button = TaskbarProbe.Find(bar, name);
-            if (button?.ContextMenu?.Items[0] is not MenuItem item || !button.IsVisible ||
+            if (button==null || TaskbarMenus.Prepare(button)?.Items[0] is not MenuItem item || !button.IsVisible ||
                 !item.IsEnabled || item.Header as string != label)
                 throw new InvalidOperationException("Taskbar pin command unavailable: " + label);
             item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

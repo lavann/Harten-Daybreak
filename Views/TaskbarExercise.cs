@@ -63,6 +63,7 @@ internal sealed partial class CommandBar
             bar.AttachTray(feed, value => feed.Quiet = value);
             bar.Start([]);
             await Settle("reserve right and bottom", () => TaskbarProbe.Placed(bar, before, true));
+            await NativeTaskbar.VerifyAsync(bar._taskbar);
             stage = "Codex sidebar";
             const string selected = "00000000-0000-4000-8000-000000000104";
             var example = profile with { PulseThreads = [selected] };

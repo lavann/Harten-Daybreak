@@ -65,6 +65,7 @@ internal static class Theme
         foreach (var pair in Palettes[Name]) resources["Db" + pair.Key] = pair.Value;
         resources["Glass"] = Glass;
         resources["Ink"] = Ink;
+        NativeTaskbar.ChangedAll();
     }
 
     internal static Brush Ink => Swatch(Name, "Ink");

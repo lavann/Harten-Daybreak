@@ -10,12 +10,13 @@ internal static class DesktopPreferencesChecks
     {
         var path = Path.Combine(folder, "looks");
         var original = DesktopPreferences.Load(path);
+        expect(original.DirectTaskbar,"default Win32 taskbar renderer");
         expect(original.Valid && !original.Enabled && !original.BarTop && original.BarSize == "Standard" &&
             !original.BarAutoHide && original.Shortcuts.Count == 0, "upgrades leave desktop opt-in and preserve fixed taskbar");
         string workspace = Guid.NewGuid().ToString("D");
         var look = original.WithPicture("main", "", "Ocean").WithPicture("main", workspace, "Dusk")
             .WithPicture("external", "", @"C:\Samples\Sunrise.PNG") with
-            { Enabled = true, Hidden = ["Heading"], BarTop = true, BarSize = "Compact", BarAutoHide = true,
+            { Enabled = true, Hidden = ["Heading"], BarTop = true, BarSize = "Compact", BarAutoHide = true, DirectTaskbar=false,
               Shortcuts = new() { ["gallery"] = "G", ["daybreak-files"] = "E" } };
         expect(look.Valid && look.Picture("main", workspace) == "Dusk" && look.Picture("main", null) == "Ocean" &&
             look.Picture("external",workspace) == @"C:\Samples\Sunrise.PNG" && look.Picture("other",workspace) == "Sunrise",
@@ -33,6 +34,7 @@ internal static class DesktopPreferencesChecks
             !(look with { Pictures=[..look.Pictures,look.Pictures[0]] }).Valid,"validate taskbar, widgets and unique scopes");
         look.Save(path);
         var saved = DesktopPreferences.Load(path);
+        expect(!saved.DirectTaskbar,"taskbar compatibility mode survives reload");
         expect(saved.Enabled && saved.BarTop && saved.BarAutoHide && saved.BarSize == "Compact" &&
             saved.Shortcuts["gallery"] == "G" && saved.Hidden.SequenceEqual(["Heading"]) &&
             saved.Picture("main",workspace) == "Dusk", "desktop preferences survive a restart");
