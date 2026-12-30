@@ -94,12 +94,26 @@ Open **Performance** in Daybreak Start, Control Centre or the [tray](docs/tray-c
 - The first two graphs cover the last minute of Daybreak activity. They scale independently. The figures include the separate recovery guard when available. CPU is the share of total processor capacity since the preceding reading. A dash means a baseline or counter is missing.
 - RAM adds the working sets and can count shared pages twice. Private bytes measure committed memory. The [Windows memory counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex) differ from the managed heap and allocation rate for the app.
 - **Whole PC** shows system totals. **Search index** shows the last build time, watcher count and whether the update was incremental. It never lists file names. **Pause**, minimise or close to stop dashboard sampling. Session history stays in memory.
-- Default desktop CPU and memory gauges refresh every two seconds. Drive and network readings refresh every eight seconds while visible. Active work profiles retain their own cadence.
+- Desktop CPU and memory gauges follow the [adaptive refresh schedule](#adaptive-refresh). By default, detailed drive and network readings are at least eight seconds apart while visible. An active work profile sets the baseline for both.
 - **Windows events** shows how many window changes arrived, how often Daybreak scanned for windows and how many results changed the app list. The latest duration includes discovery and updating the list. It excludes the batching delay and screen composition. These counters reset when window tracking restarts.
 
 Command Centre and the independent desktop batch window notifications for 30 ms and check again every 30 seconds for missed changes. **Polling fallback** means Windows could not register every required notification, so Daybreak checks once a second. Events only request a fresh inventory. Existing checks on identity, privacy and window eligibility still apply. The recovery heartbeat runs independently.
 
 See the [window benchmark](docs/window-updates.md) for the test method, limitations and comparison with WinRust.
+
+### Adaptive refresh
+
+Look for **Live**, **Idle** or **Covered** and the interval beside it. Command Centre and the independent shell use the same rules.
+
+| View | Live | Idle after 60 s without input | Covered |
+| --- | ---: | ---: | ---: |
+| Performance, process list and Daybreak CPU | 2 s | 6 s | 12 s |
+| Resource Intelligence memory | 10 s | 10 s | 30 s |
+| Desktop meters | 2 s in Command Centre, 1 s in the shell, or the profile interval | At least 6 s | At least 12 s or three times the baseline, whichever is longer |
+
+Daybreak reads the [time of the last Windows input](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getlastinputinfo). It records no keys or pointer paths. A single foreground window must cover the whole monitored area for the slower rate. Partial overlaps and uncertain stacking order keep the visible rate. A hidden meter can also use the slower rate.
+
+Activating a slowed diagnostics window requests a fresh reading. Otherwise the next normal timer tick checks for activity and exposure. Minimising or pausing a diagnostics window stops its sampling. The rates leave the clock, keyboard shortcuts, agent notifications and recovery heartbeat on their existing schedules.
 
 Every test run checks warmed-up search and sampler budgets with synthetic data. A median of 250 ms or more or allocations of 4 MiB per query for 10,000 names fail the search check. The sampler check requires a median below 10 ms and fewer than 64 KiB per reading. These checks catch major regressions. Actual usage depends on the machine, open apps and enabled features.
 
@@ -630,7 +644,7 @@ Click the **CPU and memory meters** on the sidebar or the desktop. You can also 
 
 - **Grouped** combines processes with the same executable name. Click a group or press **Enter** to see its members. These groups can include unrelated processes with the same name. **Individual** lists each process separately.
 - Use **Ctrl+F** to filter by name or an exact process ID. Click a column heading to sort, then click again to reverse. Sorting by PID switches to individual processes. **Esc** clears the search, then closes the window.
-- **Pause** freezes the readings while you investigate. The charts show up to one minute of system CPU, physical memory and GPU use. Daybreak samples every two seconds while visible and stops on pause, minimise or close.
+- **Pause** freezes the readings while you investigate. The charts show up to one minute of system CPU, physical memory and GPU use. Daybreak [adapts the sample interval](#adaptive-refresh) and stops on pause, minimise or close.
 - Process CPU is a share of the machine’s logical processor capacity. The first reading needs two samples. Memory is the working set in MiB, including shared pages that can count towards several processes. A dash means a counter is unavailable. Group CPU and memory totals need readings for all members.
 - **GPU** shows the busiest engine across the PC or within a process. A group shows the highest available member reading. Windows may supply a system GPU reading without reporting a counter for an individual process.
 
@@ -656,14 +670,17 @@ Open **Start → Resource Intelligence** or **Daybreak Task Manager → Resource
 - **For Codex** puts optional game launchers, overlays and music apps first. Select a row for advice. Check downloads, sync, recordings and unsaved work yourself. Daybreak recognises executable names and cannot tell whether an app is safe to close. The estimate counts the group's current private RAM. Exiting through the app may free less.
 - **Apps** shows the wider process list. **Services** shows the Windows service hosts available to this account. A shared host has a single row for its combined use. Services are read-only. Choose a column heading to sort within each section or use **Ctrl+F** to filter.
 - **Available RAM** measures physical headroom. **Commit** shows memory Windows has promised to back. Compare it with the current system limit, which can change. The [Windows process counters](https://learn.microsoft.com/en-us/windows/win32/api/psapi/ns-psapi-process_memory_counters_ex2) distinguish private RAM from committed bytes. A dash means a measurement is unavailable.
-- **Growth** flags groups whose private RAM or commit has grown by at least 64 MiB over at least a minute with three or more increases. Growth alone cannot diagnose a leak. History requires stable process identities, resets when membership changes and covers up to five minutes. The memory page samples every ten seconds. Leaving the page, minimising or closing clears the samples.
+- **Growth** flags groups whose private RAM or commit has grown by at least 64 MiB over at least a minute with three or more increases. Growth alone cannot diagnose a leak. History requires stable process identities, resets when membership changes and covers up to five minutes. The memory page samples every ten seconds or every thirty seconds when covered. Leaving the page, minimising or closing clears the samples.
 
 Choose **Daybreak CPU** in Resources or scroll down in **Performance**. Select **Measure from now**, try a search or open a folder, then compare the results with an equally long quiet period. Resetting starts a new interval in both views. The recovery helper runs separately.
 
 ![Daybreak CPU showing fictional worker calls, processor time and cycle share](docs/daybreak-cpu.png)
 
 - **CPU time** adds up [processor time](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreadtimes) across the main process. **Cycle %** is a share of [Daybreak’s cycles](https://learn.microsoft.com/en-us/windows/win32/api/realtimeapiset/nf-realtimeapiset-querythreadcycletime). It can show brief work below one CPU time tick. A 50% share means half of Daybreak’s cycles, even when the computer is nearly idle.
-- **Calls** counts completed sections of worker code. Nested work counts once. The interface thread includes all work on the main dispatcher. **Other threads** includes rendering, runtime work and tasks still running or outside measured sections. A partial reading means some counters were unavailable or sampled at different instants.
+- **Calls** counts completed sections of worker code. Nested work counts once. The interface thread includes all work on the main dispatcher.
+- **WPF rendering** measures CPU on threads whose [entry point](https://learn.microsoft.com/en-us/windows/win32/api/winternl/nf-winternl-ntqueryinformationthread) belongs to the WPF graphics library. This excludes GPU time and Windows desktop composition. The query is optional and can be unavailable on some builds.
+- **.NET maintenance** and **Desktop shortcuts** use a small set of recognised [thread descriptions](https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-getthreaddescription). Pool workers can perform several kinds of work and never count as dedicated maintenance threads. Discovery runs on demand and repeats at most every thirty seconds while viewing diagnostics, or on reset.
+- **Other threads** is the remainder, including unrecognised, exited or unfinished work. A partial reading means some counters were unavailable or sampled at different instants.
 - The counters contain no filenames, prompts or call stacks. They accumulate in memory from launch or reset. Pausing Performance stops its refresh while counters continue to accumulate.
 
 **Coding focus** offers temporary CPU priority changes in Command Centre and the supervised replacement shell. Preview and trial stay read-only. Choose the optional background apps you recognise, review the process IDs and confirm **Apply focus**. Nothing is preselected. Daybreak rechecks the same running processes and skips windowed, elevated, service, protected or ineligible instances. It never lowers browsers, developer tools or arbitrary processes from this view.

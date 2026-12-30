@@ -20,6 +20,37 @@ internal static class DaybreakCpuChecks
             mismatched.Parts.Last().Usage == default, "mismatched readings have no fabricated percentages");
         expect(new CpuUse(1,3).Since(new(2,2)) == null && new CpuUse(4,1).Since(new(1,3)) == null,
             "regressing counters are unavailable");
+        expect(CpuThreads.Classify(true, null) == CpuArea.Graphics && CpuThreads.Classify(false,null) == null &&
+            CpuThreads.Classify(false,"WPF render guess") == null, "graphics requires a confirmed thread origin");
+        expect(CpuThreads.Classify(false,".NET TP Worker") == null &&
+            CpuThreads.Classify(false,"Daybreak notification area") == null &&
+            CpuThreads.Classify(false,".NET Finalizer") == CpuArea.Runtime &&
+            CpuThreads.Classify(false,"Daybreak desktop shortcuts") == CpuArea.Shortcuts,
+            "threads with measured worker sections are excluded from dedicated thread counts");
+        var split = CpuReport.Build(new(150,1000), new(50,300), [new(10,100)], [1], TimeSpan.FromMinutes(1),
+            false, new System.Collections.Generic.Dictionary<CpuArea,CpuUse>
+            { [CpuArea.Graphics] = new(40,400), [CpuArea.Runtime] = new(0,50) });
+        expect(!split.Partial && split.Parts.Sum(p => p.Percent) == 100 && split.Parts[0].Area == CpuArea.Graphics &&
+            split.Parts.Single(p => p.Area == CpuArea.Other).Usage == new CpuUse(50,150),
+            "dedicated thread time and cycles are each subtracted once");
+        expect(RefreshSchedule.Mode(false,59999) == ViewActivity.Live &&
+            RefreshSchedule.Mode(false,60000) == ViewActivity.Idle &&
+            RefreshSchedule.Mode(true,0) == ViewActivity.Covered, "inactivity threshold and foreground cover");
+        var gate = new RefreshSchedule();
+        expect(gate.Due(0,2,ViewActivity.Live) && !gate.Due(1000,2,ViewActivity.Live) &&
+            gate.Due(2000,2,ViewActivity.Live), "normal visible cadence");
+        expect(!gate.Due(4000,2,ViewActivity.Idle) && gate.Due(8000,2,ViewActivity.Idle) &&
+            !gate.Due(10000,2,ViewActivity.Covered) && gate.Due(20000,2,ViewActivity.Covered) &&
+            gate.Due(20001,2,ViewActivity.Live), "throttle, then wake without waiting for a slow sample");
+        expect(gate.Due(21000,10,ViewActivity.Idle) && !gate.Due(29000,10,ViewActivity.Idle) &&
+            gate.Due(31000,10,ViewActivity.Idle) && !gate.Due(41000,10,ViewActivity.Covered) &&
+            gate.Due(61000,10,ViewActivity.Covered), "respect slower profile and covered memory cadence");
+        gate.Reset();
+        expect(gate.Due(61001,10,ViewActivity.Covered) && gate.Due(1,10,ViewActivity.Covered),
+            "reopening and clock regression always get a fresh sample");
+        expect(!gate.Due(10001,10,ViewActivity.Covered) && gate.Due(20001,10,ViewActivity.Live) &&
+            gate.Seconds == 10 && gate.SampleSpacing == 30 && gate.Due(30001,10,ViewActivity.Live) &&
+            gate.SampleSpacing == 10, "a partial covered interval survives reveal without relaxing later gap checks");
         if (!OperatingSystem.IsWindows()) return;
         DaybreakCpu.Restart();
         using var began = new ManualResetEventSlim();
@@ -47,6 +78,7 @@ internal static class DaybreakCpuChecks
             !current.Parts.Any(p => p.Area is CpuArea.Search or CpuArea.Files),
             "worker scopes never double count nested work or cross a reset");
         DaybreakCpu.Restart();
-        expect(DaybreakCpu.Snapshot()?.Parts.Length == 2,"restart clears only the anonymous CPU sample");
+        expect(DaybreakCpu.Snapshot() is { } fresh && fresh.Parts.Length >= 2 &&
+            fresh.Parts.All(p => p.Calls == 0),"restart clears completed sections while live threads can still run");
     }
 }

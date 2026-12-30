@@ -24,7 +24,7 @@ public partial class App : Application
     private readonly WorkSession _work = new();
     private readonly FileSearchCache _fileSearch = new();
     private readonly WorkspaceActivity _activity = new();
-    private DateTimeOffset _nextMeter = DateTimeOffset.MinValue;
+    private readonly RefreshSchedule _meterSchedule = new();
     private PulseSnapshot _allAgents = new([], DateTimeOffset.MinValue, null);
     private PulseDetails? _details;
     private TaskManagerWindow? _tasks;
@@ -82,7 +82,7 @@ public partial class App : Application
             return;
         }
         if (e.Args is ["--taskbar-guard", ..]) { Shutdown(TaskbarGuard.Run(e.Args)); return; }
-        DaybreakCpu.Restart();
+        DaybreakCpu.Launch();
         if (e.Args is ["--shell-session", ..]) { ReplacementWorker.Start(this, e.Args); return; }
         // A prototype session never enters the regular sidebar, tray,
         // personal settings, search, weather or agent startup path.
@@ -704,7 +704,8 @@ public partial class App : Application
         // one-second clock allows odd sample intervals without rounding them up.
         _pulse.Interval = TimeSpan.FromSeconds(_work.Active != null &&
             (_work.MeterSeconds % 2 != 0 || _work.PulseSeconds % 2 != 0) ? 1 : 2);
-        _nextMeter = _nextPulse = DateTimeOffset.MinValue;
+        _meterSchedule.Reset();
+        _nextPulse = DateTimeOffset.MinValue;
         if (_work.PauseWeather)
         {
             if (_weather is { IsCancellationRequested: false }) _weather.Cancel();
@@ -724,12 +725,13 @@ public partial class App : Application
         var now = DateTimeOffset.UtcNow;
         if (_profile.Weather && !_work.PauseWeather && now >= _nextForecast) RefreshWeather();
         if (_sampling || (!Desktop && _preview.WindowState == WindowState.Minimized)) return;
-        if (!WorkSession.Due(now, _nextMeter, _work.MeterSeconds)) return;
-        _nextMeter = now.AddSeconds(_work.MeterSeconds);
+        _bar?.SetTaskbarClock(DateTime.Now);
+        long stamp = Environment.TickCount64;
+        var activity = VisualRefresh.Activity(_board.MeterTile, _bar?.ShowingMeters == true);
+        if (!_meterSchedule.Due(stamp, _work.MeterSeconds, activity)) return;
         _sampling = true;
         try
         {
-            long stamp = Environment.TickCount64;
             bool detailed = MeterSchedule.Detailed(stamp, _lastDetailed, _board.MeterTile.IsVisible, _work.Active != null);
             if (detailed) _lastDetailed = stamp;
             _readings = await Task.Run(() => _meter.SampleDesktop(detailed));

@@ -20,7 +20,8 @@ internal sealed partial class ShellHome
     private BriefingLink _briefingLink=null!;
     private string? _briefingSummary;
     private Profile _organiser=new() { CommandCentre=true };
-    private long _nextProbe, _nextWeather;
+    private readonly RefreshSchedule _meterSchedule = new();
+    private long _nextWeather;
     private bool _probing;
     private CancellationTokenSource? _forecastJob;
     private Forecast? _forecast;
@@ -186,8 +187,11 @@ internal sealed partial class ShellHome
         if (!ShellAgentProfile.PulsePrivate && !ShellWeatherPaused && _organiser.Weather &&
             stamp>=_nextWeather && _forecastJob==null) CheckForecast();
         if (ShellWeatherPaused && _forecastJob!=null) _forecastJob.Cancel();
-        if (_probing || (stamp<_nextProbe && now.Date==_lastDate)) return;
-        _nextProbe=stamp+Math.Max(1,ShellMeterSeconds)*1000;
+        if (_probing) return;
+        if (now.Date!=_lastDate) _meterSchedule.Reset();
+        bool tile = _dashboard.MeterTile.IsVisible;
+        var activity = VisualRefresh.Activity(MetricsButton, tile && VisualRefresh.Activity(_dashboard.MeterTile) != ViewActivity.Covered);
+        if (!_meterSchedule.Due(stamp, Math.Max(1,ShellMeterSeconds), activity)) return;
         _probing=true;
         try
         {

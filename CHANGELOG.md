@@ -4,6 +4,18 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.8.0 - 2026-12-30
+
+### Added
+
+- **Daybreak CPU** now separates identified WPF rendering, .NET maintenance and desktop shortcut threads. Work Windows cannot identify stays in **Other threads**. The counters use only Daybreak’s own process and require no new permissions.
+- **Live**, **Idle** and **Covered** labels show the current refresh interval in Performance and Daybreak Task Manager.
+
+### Changed
+
+- Command Centre and the independent shell sample meters and diagnostics less often after a minute of inactivity or when a foreground window covers them. Input, agent decisions, alerts and recovery checks keep their existing timing.
+- The CPU panel reuses its rows and bars. Memory growth history accounts for intentionally slower samples while covered.
+
 ## 3.7.0 - 2026-12-29
 
 ### Added

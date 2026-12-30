@@ -21,6 +21,7 @@ internal sealed partial class CommandBar : Window
     private CodexRail? _codexRail;
     private AttentionSnapshot _railAttention = AttentionSnapshot.Empty;
     private bool CodexMode => _codexRail != null && Content == _codexRail;
+    internal bool ShowingMeters => _shown && !CodexMode;
     private readonly Action<string> _dispatch;
     private readonly ShellBar _shell;
     private readonly DispatcherTimer _collapse = new() { Interval = TimeSpan.FromMilliseconds(550) };

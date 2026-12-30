@@ -23,6 +23,7 @@ internal partial class TaskManagerWindow : Window
     private CodexActivity? _codex;
     private enum Scope { All, Codex, Background, Startup, Resources }
     private ResourceView? _resources;
+    private readonly RefreshSchedule _refresh = new();
     private readonly Func<bool> _canFocus;
     private Scope _scope;
     private bool _acting, _refreshingRows;
@@ -132,7 +133,12 @@ internal partial class TaskManagerWindow : Window
                 e.Handled = true;
             }
         };
-        _timer.Tick += (_, _) => Read();
+        _timer.Tick += (_, _) => SampleIfDue();
+        Activated += (_,_) =>
+        {
+            if (_scope == Scope.Resources) _resources?.Wake();
+            else if (_refresh.Activity != ViewActivity.Live) SampleIfDue();
+        };
         IsVisibleChanged += (_, _) => RefreshMode();
         StateChanged += (_, _) =>
         {
@@ -161,9 +167,18 @@ internal partial class TaskManagerWindow : Window
         }
         if (_monitor != null) return;
         _monitor = new ProcessMonitor(_scope == Scope.Background);
+        _refresh.Reset();
         _timer.Start();
         // Standalone startup can make the window visible before the dispatcher loop starts.
-        Dispatcher.InvokeAsync(Read, DispatcherPriority.Background);
+        Dispatcher.InvokeAsync(SampleIfDue, DispatcherPriority.Background);
+    }
+
+    private void SampleIfDue()
+    {
+        if (_reading || _acting || _monitor == null) return;
+        bool due = _refresh.Due(Environment.TickCount64, 2, VisualRefresh.Activity(this));
+        Mode.Text = _refresh.Label;
+        if (due) Read();
     }
 
     private void StopSampling()
@@ -207,7 +222,7 @@ internal partial class TaskManagerWindow : Window
         RamGraph.Add(sample.Timestamp, sample.Memory);
         GpuGraph.Add(sample.Timestamp, sample.Gpu);
         if (_scope == Scope.Codex) ShowCodex(sample);
-        Mode.Text = "Live · 2 s";
+        Mode.Text = _refresh.Label;
         Indicator.SetResourceReference(Shape.FillProperty, "DbPositive");
         _expanded.RemoveWhere(name => !sample.Processes.Any(p => string.Equals(name, p.Name, StringComparison.OrdinalIgnoreCase)));
         Display();
@@ -313,7 +328,8 @@ internal partial class TaskManagerWindow : Window
         view.UpdateLayout();
         if (view.HasReading || !view.ShowingCpu || !view.CpuDetail.IsVisible || view.CpuDetail.ActualHeight <= 0)
             throw new InvalidOperationException("Daybreak CPU panel did not open.");
-        if (!view.CpuDetail.Areas.Items.OfType<CpuPart>().Any(p => p.Area == CpuArea.Diagnostics && p.Calls > 0))
+        if (view.CpuDetail.Areas.Items.Count != view.CpuDetail.Readings.Length ||
+            !view.CpuDetail.Readings.Any(p => p.Area == CpuArea.Diagnostics && p.Calls > 0))
             throw new InvalidOperationException("Daybreak CPU counters unavailable.");
         view.Back.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         AllProcesses.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));

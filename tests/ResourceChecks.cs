@@ -23,6 +23,10 @@ internal static class ResourceChecks
             reader.Read(new(new(rows, 10, 20, now.AddSeconds(second)), null, services));
 
         var main = Row(101,"Steam.exe",30,80);
+        var covered = new ResourceAdvice();
+        ResourceLine SlowLine(int second) => covered.Read(new(new([main],10,20,now.AddSeconds(second)),null,null),30).Lines.Single();
+        expect(SlowLine(0).Change == null && SlowLine(30).Seconds == 30 && SlowLine(70).Change == null,
+            "planned covered samples retain history, missed samples reset it");
         var helper = Row(102,"steamwebhelper.exe",50,140);
         var service = Row(103,"steam.exe",22,66);
         var sample = Read(0, [main, helper, helper, service, Row(104,"codex.exe",222,333),

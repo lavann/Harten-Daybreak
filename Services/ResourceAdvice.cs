@@ -98,10 +98,10 @@ internal sealed class ResourceAdvice
     private Dictionary<string, History> _history = new(StringComparer.OrdinalIgnoreCase);
     private DateTimeOffset _last;
 
-    internal ResourceReport Read(ResourceSample sample)
+    internal ResourceReport Read(ResourceSample sample, int sampleSeconds = 10)
     {
         var now = sample.Snapshot.Timestamp;
-        if (now <= _last || (now - _last).TotalSeconds > 15) _history.Clear();
+        if (now <= _last || (now - _last).TotalSeconds > (sampleSeconds == 30 ? 35 : 15)) _history.Clear();
         _last = now;
         var next = new Dictionary<string, History>(StringComparer.OrdinalIgnoreCase);
         var lines = new List<ResourceLine>();

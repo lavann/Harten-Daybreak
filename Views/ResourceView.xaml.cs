@@ -17,6 +17,7 @@ internal sealed partial class ResourceView : UserControl
     private ResourceProbe? _probe;
     private ResourceProbe? _readingFrom;
     private ResourceAdvice _history = new();
+    private readonly RefreshSchedule _refresh = new();
     private ResourceReport? _report;
     private Button _filter, _sort;
     private bool _acting, _undo, _closed, _ascending;
@@ -35,7 +36,7 @@ internal sealed partial class ResourceView : UserControl
             Display(true);
         };
         Rows.SelectionChanged += (_, _) => Describe();
-        _timer.Tick += (_, _) => Read();
+        _timer.Tick += (_, _) => SampleIfDue();
         SizeChanged += (_, _) =>
         {
             bool compact = ActualHeight < 490;
@@ -64,6 +65,7 @@ internal sealed partial class ResourceView : UserControl
         if (!live || _closed)
         {
             _timer.Stop();
+            _refresh.Reset();
             // A PDH array may still be in use. Its last reader closes the
             // retired query without blocking the dispatcher or a new tab.
             if (_probe != _readingFrom) _probe?.Dispose();
@@ -85,14 +87,28 @@ internal sealed partial class ResourceView : UserControl
         {
             _timer.Interval = TimeSpan.FromSeconds(2);
             _timer.Start();
-            CpuDetail.Refresh();
+            SampleIfDue();
             return;
         }
         if (_probe != null) return;
         _timer.Interval = TimeSpan.FromSeconds(10);
         _probe = new();
         _timer.Start();
-        Read();
+        SampleIfDue();
+    }
+
+    internal void Wake()
+    {
+        if (_timer.IsEnabled && _refresh.Activity != ViewActivity.Live) SampleIfDue();
+    }
+
+    private void SampleIfDue()
+    {
+        if (_closed || _acting || (!ShowingCpu && (_readingFrom != null || _probe == null))) return;
+        bool due = _refresh.Due(Environment.TickCount64, ShowingCpu ? 2 : 10, VisualRefresh.Activity(this));
+        if (ShowingCpu) CpuStatus.Text = _refresh.Label;
+        else if (_report != null) Status.Text = $"{_report.At.LocalDateTime:HH:mm:ss}  ·  {_refresh.Label}";
+        if (due) Read();
     }
 
     internal void Shutdown()
@@ -108,12 +124,13 @@ internal sealed partial class ResourceView : UserControl
         if (_readingFrom != null || _acting || _probe is not { } source) return;
         _readingFrom = source;
         var history = _history;
+        int seconds = _refresh.SampleSpacing;
         try
         {
             var report = await Task.Run(() =>
             {
                 using var cpuScope = DaybreakCpu.Measure(CpuArea.Diagnostics);
-                return history.Read(source.Read());
+                return history.Read(source.Read(), seconds);
             });
             if (_probe == source && !_acting) Present(report);
         }
@@ -161,7 +178,7 @@ internal sealed partial class ResourceView : UserControl
         Possible.Text = ResourceLine.Size(report.OptionalRam);
         int optional = report.Lines.Count(l => l.Kind == ResourceKind.Optional);
         OptionalCount.Text = optional == 0 ? "No optional apps found" : $"Private RAM in {optional} {(optional == 1 ? "app" : "apps")}";
-        Status.Text = $"{report.At.LocalDateTime:HH:mm:ss}  ·  Every 10 s";
+        Status.Text = $"{report.At.LocalDateTime:HH:mm:ss}  ·  {(_refresh.Seconds == 0 ? "Live · 10 s" : _refresh.Label)}";
         Services.IsEnabled = report.ServicesAvailable;
         FocusButton.Visibility = _canFocus() || _undo ? Visibility.Visible : Visibility.Collapsed;
         Legend.Text = !report.ServicesAvailable ? "Service list unavailable · priority changes disabled" :

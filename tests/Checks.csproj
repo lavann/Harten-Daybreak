@@ -72,6 +72,8 @@
     <Compile Include="../Services/ControlRadios.cs" Link="ControlRadios.cs" />
     <Compile Include="../Services/Performance.cs" Link="Performance.cs" />
     <Compile Include="../Services/DaybreakCpu.cs" Link="DaybreakCpu.cs" />
+    <Compile Include="../Services/CpuThreads.cs" Link="CpuThreads.cs" />
+    <Compile Include="../Services/RefreshSchedule.cs" Link="RefreshSchedule.cs" />
     <Compile Include="../Services/ProcessMonitor.cs" Link="ProcessMonitor.cs" />
     <Compile Include="../Services/ResourceProbe.cs" Link="ResourceProbe.cs" />
     <Compile Include="../Services/ResourceAdvice.cs" Link="ResourceAdvice.cs" />

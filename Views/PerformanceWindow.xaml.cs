@@ -20,6 +20,7 @@ internal sealed partial class PerformanceWindow : Window
     private PerformanceSampler? _reader;
     private PerformanceReading? _previous;
     private bool _reading, _paused, _closed;
+    private readonly RefreshSchedule _refresh = new();
 
     internal PerformanceWindow(bool shell, Action tasks, Action controls, Func<int?>? guard = null,
         Func<SearchIndexStats?>? index = null, Func<string?>? windowStats = null)
@@ -38,6 +39,7 @@ internal sealed partial class PerformanceWindow : Window
         Height = Math.Min(Height, area.Height);
         SizeChanged += (_,_) => Figures.Columns = ActualWidth < 641 ? 2 : 4;
         _timer.Tick += (_,_) => Sample();
+        Activated += (_,_) => { if (_refresh.Activity != ViewActivity.Live) Sample(); };
         IsVisibleChanged += (_,_) => Sync();
         StateChanged += (_,_) => Sync();
         Closed += (_,_) => { _closed = true; Sync(); };
@@ -67,7 +69,7 @@ internal sealed partial class PerformanceWindow : Window
         }
         if (_reader != null) return;
         _reader = new();
-        Live.Text = "Live  ·  2 s";
+        _refresh.Reset();
         var now = DateTimeOffset.Now;
         foreach (var graph in new[] { AppCpu, AppRam, SystemCpu, SystemMemory }) graph.Add(now,null);
         _timer.Start();
@@ -77,6 +79,9 @@ internal sealed partial class PerformanceWindow : Window
     private async void Sample()
     {
         if (_reading || _reader is not { } reader) return;
+        bool due = _refresh.Due(Environment.TickCount64, 2, VisualRefresh.Activity(this));
+        Live.Text = _refresh.Label;
+        if (!due) return;
         _reading = true;
         try
         {

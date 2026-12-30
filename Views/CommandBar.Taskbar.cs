@@ -159,7 +159,7 @@ internal sealed partial class CommandBar
         foreach (var bar in _extras.Values) bar.RefreshPlacement();
     }
 
-    private void SetTaskbarClock(DateTime now)
+    internal void SetTaskbarClock(DateTime now)
     {
         _taskbar?.SetClock(now);
         foreach (var bar in _extras.Values) bar.SetClock(now);

@@ -27,7 +27,7 @@ internal sealed partial class ShellHome
         {
             if (_activityTimer!=null) _activityTimer.Interval=TimeSpan.FromSeconds(ShellPulseSeconds);
             RefreshOrganiser();
-            _nextProbe=0;
+            _meterSchedule.Reset();
         };
         DesktopSession[] Sessions()
         {

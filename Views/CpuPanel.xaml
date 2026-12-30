@@ -56,7 +56,7 @@
    <TextBlock Style="{StaticResource Note}" Margin="0,12,0,0"
     Text="CPU time is processor time. Cycles show each activity’s share of this process. Short operations can use cycles before Windows records a time tick."/>
    <TextBlock Style="{StaticResource Note}" Margin="0,6,0,0"
-    Text="Calls count completed worker sections. Other threads include runtime work, rendering and unfinished or unmeasured tasks. The recovery helper runs separately."/>
+    Text="WPF rendering counts threads that start in the graphics library. Calls count completed worker sections. Other threads include unclassified, exited and unfinished work. The recovery helper runs separately."/>
   </StackPanel>
  </Border>
 </UserControl>
