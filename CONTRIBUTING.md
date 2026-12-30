@@ -36,7 +36,8 @@ Compare runs on the same machine. The samples exclude setup, file writes and the
 - **Agent activity** — Try the [provider guide](docs/agent-providers.md) with invented names and IDs. Exercise missing data and Private display.
 - **Desktop and Start** — Look in [Views](Views/) for controls and themes. For a layout issue, share the display size, Windows scale and a sample render.
 - **Workspaces** — [WorkspaceLayout](Services/WorkspaceLayout.cs) handles geometry and matching. Add synthetic cases to [its checks](tests/WorkspaceLayoutChecks.cs) without moving real windows.
-- **Independent desktop** — Read the [VM setup and recovery guide](docs/replacement.md). The portable ZIP includes a separate .NET Framework launcher built with the SDK compiler. Keep preview, timed trial and actual shell capabilities separate. The hosted Windows 11 job checks the same package that the workflow publishes. Never run the guest desktop handoff on a personal machine.
+- **Independent desktop** — Read the [VM setup and recovery guide](docs/replacement.md). The portable ZIP includes a Rust launcher. Keep preview, timed trial and actual shell capabilities separate. The hosted Windows 11 job checks the same package that the workflow publishes. Never run the guest desktop handoff on a personal machine.
+- **Recovery and memory** — Run `./scripts/Build-Recovery.ps1` with the same Windows x64 Rust toolchain as native search. Set `-p:NativeGuardPath=<absolute path to Daybreak.Guard.exe>` to embed the taskbar helper in a development build. Without it, development builds use managed taskbar recovery. Keep the Rust shared-memory layout in sync with `TaskbarGuardLink.cs` and the sign-in contract in sync with `ReplacementRules.cs`. The guest-only comparison builds the previous shell supervisor as a separate test artifact.
 
 The [checks project](tests/Checks.csproj) links service files directly. [Program.cs](tests/Program.cs) calls each group of checks and counts the results.
 
