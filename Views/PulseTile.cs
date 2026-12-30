@@ -416,10 +416,12 @@ internal sealed class PulseTile : Button
             Key = entry == null ? default : key;
             _canAnswer = canAnswer;
             bool attention = Key.Kind != null;
+            ThreadExportMenu.Attach(this,attention ? null : entry?.Id,entry?.Name ?? "");
             Tag = entry is { CanOpen: false } && !canAnswer ? attention ? "attention" : "pulse" : null;
             _launch.Visibility = entry?.CanOpen == true && !canAnswer ? Visibility.Visible : Visibility.Collapsed;
             string destination = canAnswer ? "My Attention" : entry?.CanOpen == true ? "Codex" : attention ? "My Attention" : "Agent Pulse";
             ToolTip = entry == null ? null : $"Open {entry.Name} in {destination}";
+            if (ContextMenu != null) ToolTip += "\nRight-click to export as HTML or Markdown.";
             if (Key.Question != null && entry != null) ToolTip += $"\n{entry.Summary}";
             IsEnabled = entry != null;
             Visibility = entry == null ? Visibility.Collapsed : Visibility.Visible;

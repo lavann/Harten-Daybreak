@@ -810,6 +810,23 @@ Follow up to 100 agents across Codex, Claude Code, VS Code and local feeds. The 
 
 Pulse checks files roughly every six seconds and refreshes the list of local names about once a minute. You can start the application directly in desktop mode with `Harten.Daybreak.exe --desktop`.
 
+### Export a Codex conversation
+
+When starting Daybreak with agents already selected, `Harten.Daybreak.exe --desktop --pulse` opens Agent Pulse alongside the desktop.
+
+Right-click a Codex thread in **Agent Pulse** and choose **Export as HTML…** or **Export as Markdown…**. With the row focused you can also press **Shift+F10**. To export a conversation you do not follow, open **Choose agents**, search for it and right-click the row. You can leave its checkbox untouched. The desktop Pulse widget and Codex sidebar offer the same menu. Left-click still uses the usual conversation action.
+
+| Format | What you get |
+| --- | --- |
+| HTML | One offline file with a light or dark reader, a progress toggle, a link to the latest message and screenshots embedded in the session. |
+| Markdown | UTF-8 text with headings, timestamps, questions, answers, progress updates and fenced code. Embedded images are marked as omitted. |
+
+Pick a new filename in a local folder outside Codex storage. Daybreak reads a snapshot in the background and reports how many messages it saved. Cancel to discard the unfinished file. For an active thread, export again under a new name to include later messages.
+
+The exporter reads local Codex session files on demand. It checks the thread ID and prefers completed user and assistant messages. It skips internal instructions, reasoning, tool calls and tool output. Incomplete or oversized records (over 16 MiB each) may be skipped. Only supported image data already embedded in the conversation can be included. Daybreak never fetches images or reads files named in a message.
+
+Private display hides the export commands. Automatic Guardian checks have their own **Inspect** view. Other providers, missing sessions and status feeds do not provide a Codex transcript. Review the saved file before sharing it. Visible text, links and screenshots may contain sensitive information.
+
 ### Inspect Guardian reviews
 
 In **Agent Pulse → Choose agents → Reviews**, search by the parent conversation title when available. Click a review name or **Inspect** to see its history. The checkbox controls whether you follow that session. You can also focus a review and press **Enter** to inspect it or **Space** to toggle the selection.

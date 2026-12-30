@@ -165,8 +165,8 @@ internal sealed class AgentPulse
         return result;
     }
 
-    // Resolve an ID through the same local-only discovery rules, never a path from a review.
-    internal FileStream? OpenReview(string id)
+    // Reviews and exports resolve an ID locally, never a path supplied in a message.
+    internal FileStream? OpenSession(string id)
     {
         if (!Discover(false).TryGetValue(id, out var source) ||
             (File.GetAttributes(source.File) & FileAttributes.ReparsePoint) != 0) return null;

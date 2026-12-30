@@ -302,6 +302,7 @@ internal sealed class CodexRail : Grid
 
         internal void Present(string label, AgentEntry agent)
         {
+            ThreadExportMenu.Attach(this,agent.Id,agent.Name);
             CanOpen = !_shell && agent.CanOpen;
             string state = agent.Status is "Active" or "Waiting" or "Error" or "Stale" or "Idle" ? agent.Status : "Unknown";
             string title = string.IsNullOrWhiteSpace(agent.Name) ? "Agent" : agent.Name.ReplaceLineEndings(" ").Trim();
@@ -324,6 +325,7 @@ internal sealed class CodexRail : Grid
 
         internal void Retire()
         {
+            ThreadExportMenu.Attach(this,null,"");
             IsEnabled = false;
             CanOpen = false;
             Tag = null;

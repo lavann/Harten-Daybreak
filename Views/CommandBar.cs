@@ -135,6 +135,7 @@ internal sealed partial class CommandBar : Window
         _collapse.Tick += (_, _) =>
         {
             _collapse.Stop();
+            if (ThreadExportMenu.Holding(this)) { DelayHide(); return; }
             if (!IsMouseOver && !_startOpen && _panel == null && _switcher == null && _arrange?.Panel == null && _deskTray?.Visible != true &&
                 ContextMenu?.IsOpen != true && _more?.IsOpen != true && !IsMouseCaptureWithin)
                 Reveal(false);
@@ -429,7 +430,8 @@ internal sealed partial class CommandBar : Window
         };
         panel.Deactivated += (_, _) => Dispatcher.InvokeAsync(() =>
         {
-            if (_panel == panel && !panel.IsActive && !IsMouseOver && ContextMenu?.IsOpen != true)
+            if (_panel == panel && !panel.IsActive && !IsMouseOver && ContextMenu?.IsOpen != true &&
+                !ThreadExportMenu.Holding(panel))
                 ClosePanel();
         }, DispatcherPriority.Background);
         panel.Show();

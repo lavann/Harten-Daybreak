@@ -66,6 +66,13 @@ internal sealed partial class ShellHome
             if (Tool("pulse") is not PulseDetails { IsVisible:true } pulse ||
                 ShellAttentionCount!=2 || !_feed.Items.Any(n=>n.Action=="attention"))
                 throw new InvalidOperationException("No live attention update.");
+            pulse.UpdateLayout();
+            var threads = Buttons(pulse).Where(b=>b.Tag is AgentEntry).ToArray();
+            var export = threads.Single(b=>b.Tag is AgentEntry { Id:id }).ContextMenu;
+            if (export == null || !export.Items.OfType<MenuItem>().Select(i=>i.Header as string)
+                .SequenceEqual(new[]{"Export as HTML…","Export as Markdown…"}) ||
+                threads.Single(b=>b.Tag is AgentEntry { Id:second }).ContextMenu != null)
+                throw new InvalidOperationException("Expected exports only on the local Codex row.");
             OpenTool("briefing");
             if (Tool("briefing") is not BriefingWindow { IsVisible:true } brief ||
                 brief.Report is not { Changed:2, Finished:1, Decisions:1, Reviews:1, Active:1 } ||

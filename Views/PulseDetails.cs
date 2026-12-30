@@ -353,8 +353,10 @@ internal sealed class PulseDetails : Window
             Style = rowStyle, Tag = entry, Content = ThreadRow(entry), TabIndex = 1,
             Cursor = link ? Cursors.Hand : Cursors.Arrow, Focusable = link || _shell,
             HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            ToolTip = link ? $"Open {entry.Name} in Codex" : "Read-only activity", ClickMode = ClickMode.Release
+            ToolTip = (link ? $"Open {entry.Name} in Codex" : "Read-only activity") +
+                (entry.CanOpen ? "\nRight-click to export as HTML or Markdown." : ""), ClickMode = ClickMode.Release
         };
+        if (!privacy) ThreadExportMenu.Attach(button,entry.Id,entry.Name);
         AutomationProperties.SetName(button, link ? $"Open {entry.Name} in Codex, {entry.Status}" : $"{entry.Name}, {entry.Status}, read-only");
         AutomationProperties.SetHelpText(button, entry.Summary);
         button.Click += (_, _) =>

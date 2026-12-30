@@ -80,6 +80,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.6.0 | [Compact filename index](docs/index-comparison-3.6.md), shared directory prefixes, incremental block updates and visible index size. |
 | 3.7.0 | [Resource Intelligence II](README.md#resource-intelligence) ranks memory use, separates RAM and commit pressure and measures Daybreak CPU by activity in both desktops. |
 | 3.8.0 | [Adaptive refresh](README.md#adaptive-refresh) and CPU reporting for WPF rendering, runtime maintenance and desktop shortcuts across both desktops. |
+| 3.9.0 | [Local conversation export](README.md#export-a-codex-conversation) from Agent Pulse to HTML and Markdown. |
 
 ## Where we’re heading
 

@@ -24,7 +24,7 @@ internal static class GuardianReviews
         if (choice.Kind != ThreadKind.Guardian || !Guid.TryParseExact(choice.Id, "D", out _)) return Unavailable;
         try
         {
-            using var file = new AgentPulse(home).OpenReview(choice.Id);
+            using var file = new AgentPulse(home).OpenSession(choice.Id);
             if (file == null) return Unavailable;
             long length = file.Length;
             var bytes = new byte[Math.Min(length, MaxBytes)];

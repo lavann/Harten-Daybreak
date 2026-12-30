@@ -215,7 +215,8 @@ internal sealed class PulseSetup : Window
                 ThreadView.Selected => "Your choices across all tabs. Deselect a row to stop following it.",
                 ThreadView.All => "All conversations, status sources, subagents and Guardian reviews.",
                 ThreadView.Sources => "Follow Claude Code sessions, VS Code tasks and debug sessions, or local feeds. VS Code requires the Daybreak Activity extension.",
-                _ => "Choose Codex conversations and local feeds. For Claude Code and VS Code, open Sources."
+                _ => Privacy ? "Choose Codex conversations and local feeds." :
+                    "Right-click a Codex conversation to export it. For Claude Code and VS Code, open Sources."
             };
             var matches = ThreadPicker.Visible(available, ids, view, order, query);
             filtering = true;
@@ -337,6 +338,7 @@ internal sealed class PulseSetup : Window
             base.PrepareContainerForItemOverride(element, item);
             var row = (ListBoxItem)element;
             var thread = (ThreadChoice)item;
+            ThreadExportMenu.Attach(row, _owner.Privacy || thread.Kind == ThreadKind.Guardian ? null : thread.Id, thread.Name);
             row.Padding = new Thickness(0);
             row.Foreground = Ink;
             row.Cursor = Cursors.Hand;
@@ -392,6 +394,12 @@ internal sealed class PulseSetup : Window
             content.Children.Add(new TextBlock { Text = name, Foreground = Ink, TextTrimming = TextTrimming.CharacterEllipsis });
             row.Content = new Border { Style = _itemStyle, Child = line,
                 Padding = thread.Kind == ThreadKind.Guardian ? new Thickness(8, 0, 3, 0) : new Thickness(8) };
+        }
+
+        protected override void ClearContainerForItemOverride(DependencyObject element, object item)
+        {
+            ThreadExportMenu.Attach((ListBoxItem)element,null,"");
+            base.ClearContainerForItemOverride(element,item);
         }
 
         // Native ListBox selection colours can make light text unreadable in a dark theme.

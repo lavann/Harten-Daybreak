@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.9.0 - 2026-12-30
+
+### Added
+
+- Right-click a local Codex conversation in **Agent Pulse**, **Choose agents**, the desktop widget or the Codex sidebar to export it as HTML or Markdown. Both desktops support export.
+- HTML includes embedded screenshots and a switch to hide progress updates. Markdown keeps text, code and timestamps. Both formats omit tool logs, hidden instructions and reasoning.
+- Choose a new file in a local folder. Export takes a snapshot, can be cancelled and never overwrites an existing file. Private display disables export. No new hooks, services or permissions are needed.
+- Launch with `--desktop --pulse` to open Agent Pulse when you already have agents selected.
+
 ## 3.8.1 - 2026-12-30
 
 ### Fixed
