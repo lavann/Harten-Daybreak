@@ -660,6 +660,8 @@ To run this window on its own, use `Harten.Daybreak.exe --tasks Harten` with the
 
 #### Resource Intelligence
 
+**3.12 taskbars** use Win32, Direct2D and DirectWrite for native rendering in Command Centre and the independent shell. Right-click a bar and toggle **Use Direct2D taskbars** to compare the WPF path. Check **Daybreak memory** for the active renderer. The [taskbar measurements](docs/native-taskbar.md) show the graphics overhead and the effect of building menus on demand.
+
 See the [3.11 recovery memory comparison](docs/recovery-memory.md) for the private RAM, commit and working set of each helper.
 
 **Daybreak memory** in Task Manager → Resources profiles the desktop and its attached recovery process in either mode. In Command Centre, `Harten.Daybreak.exe --desktop --memory` opens it at launch. **Measure from now** sets a baseline without forcing garbage collection or trimming working sets. The chart retains up to 60 readings while the window remains open. The duration, change and sampled peak cover the full period since the baseline. It samples every two seconds while visible and less often while idle or covered.
