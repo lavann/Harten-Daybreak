@@ -11,8 +11,12 @@ namespace Daybreak;
 // addresses or handles. Missing evidence stays in the process remainder.
 internal sealed class CpuThreads
 {
-    private readonly record struct Entry(long Created, CpuArea Area, CpuUse Baseline);
+    private sealed record Entry(long Created, CpuArea Area, CpuUse Baseline)
+    {
+        internal CpuUse Last;
+    }
     private readonly Dictionary<int, Entry> _entries = new();
+    private readonly Dictionary<CpuArea, CpuUse> _completed = new();
     private readonly long _since;
     private long? _lastScan;
 
@@ -20,7 +24,7 @@ internal sealed class CpuThreads
     {
         if (!reset) return;
         _since = DateTime.UtcNow.ToFileTimeUtc();
-        Discover(baseline: true);
+        Discover(Environment.TickCount64, baseline: true);
     }
 
     internal static CpuArea? Classify(bool graphics, string? name) => graphics ? CpuArea.Graphics : name switch
@@ -33,25 +37,34 @@ internal sealed class CpuThreads
         _ => null
     };
 
-    internal Dictionary<CpuArea, CpuUse> Read()
+    internal Dictionary<CpuArea, CpuUse> Read(long stamp)
     {
-        if (!_lastScan.HasValue || Environment.TickCount64 - _lastScan >= 30000)
-            Discover(baseline: false);
-        var result = new Dictionary<CpuArea, CpuUse>();
+        if (!_lastScan.HasValue || stamp - _lastScan >= 30000)
+            Discover(stamp, baseline: false);
+        var result = new Dictionary<CpuArea, CpuUse>(_completed);
         foreach (var (id, entry) in _entries)
         {
             using var handle = OpenThread(0x800, false, id);
-            if (handle.IsInvalid || GetProcessIdOfThread(handle) != Environment.ProcessId ||
-                !Reading(handle, out var created, out var now) || created != entry.Created ||
-                now.Since(entry.Baseline) is not { } delta) continue;
-            result[entry.Area] = CpuUse.Plus(result.GetValueOrDefault(entry.Area), delta);
+            if (!handle.IsInvalid && GetProcessIdOfThread(handle) == Environment.ProcessId &&
+                Reading(handle, out var created, out var now) && created == entry.Created &&
+                now.Since(entry.Baseline) is { } delta && delta.Since(entry.Last) != null)
+                entry.Last = delta;
+            result[entry.Area] = CpuUse.Plus(result.GetValueOrDefault(entry.Area), entry.Last);
         }
         return result;
     }
 
-    private void Discover(bool baseline)
+    // Keep the last confirmed totals, never the exited thread or its handle.
+    // CPU after the last successful reading remains in Other threads.
+    private void Retire(int id)
     {
-        _lastScan = Environment.TickCount64;
+        if (!_entries.Remove(id, out var old)) return;
+        _completed[old.Area] = CpuUse.Plus(_completed.GetValueOrDefault(old.Area), old.Last);
+    }
+
+    private void Discover(long stamp, bool baseline)
+    {
+        _lastScan = stamp;
         try
         {
             using var app = Process.GetCurrentProcess();
@@ -61,14 +74,17 @@ internal sealed class CpuThreads
             foreach (ProcessThread thread in app.Threads)
             {
                 int id = thread.Id;
-                if (id == ui || live.Count >= 32) continue;
+                if (id == ui) continue;
+                bool known = _entries.TryGetValue(id, out var existing);
+                if (known) live.Add(id);
+                else if (_entries.Count >= 32) continue;
                 using var handle = OpenThread(0x800, false, id);
                 if (handle.IsInvalid || GetProcessIdOfThread(handle) != Environment.ProcessId ||
                     !Reading(handle, out var created, out var now)) continue;
-                if (_entries.TryGetValue(id, out var existing) && existing.Created == created)
+                if (existing != null)
                 {
-                    live.Add(id);
-                    continue;
+                    if (existing.Created == created) continue;
+                    Retire(id); // Windows reused this ID.
                 }
                 if (!baseline && created < _since) continue;
                 string? name = Description(handle);
@@ -77,9 +93,8 @@ internal sealed class CpuThreads
                 _entries[id] = new(created, area.Value, baseline ? now : default);
                 live.Add(id);
             }
-            // Terminated threads' time remains in the process total.
             foreach (int id in new List<int>(_entries.Keys))
-                if (!live.Contains(id)) _entries.Remove(id);
+                if (!live.Contains(id)) Retire(id);
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or NotSupportedException
             or EntryPointNotFoundException or UnauthorizedAccessException) { }

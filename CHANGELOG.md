@@ -4,6 +4,11 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+### Fixed
+
+- **Daybreak CPU** keeps measured rendering, maintenance and shortcut work under its original label when a thread exits. **Measure from now** still clears the interval.
+- Desktop meters can detect a foreground window covering them even when many hidden windows sit between the two.
+
 ## 3.8.0 - 2026-12-30
 
 ### Added

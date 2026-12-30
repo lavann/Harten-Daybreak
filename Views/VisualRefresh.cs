@@ -33,6 +33,16 @@ internal static class VisualRefresh
         if (bounds.Left > Math.Min(a.X,b.X) || bounds.Top > Math.Min(a.Y,b.Y) ||
             bounds.Right < Math.Max(a.X,b.X) || bounds.Bottom < Math.Max(a.Y,b.Y)) return false;
 
+        // A desktop widget can sit behind hundreds of hidden windows. Avoid
+        // walking that list when a foreground app owns the centre point or
+        // is in a higher window band. This probe never reads the cursor.
+        const int topmost = 0x8;
+        int targetStyle = GetWindowLongW(source.Handle, -20);
+        if ((targetStyle & topmost) != 0) return false;
+        if (targetStyle != 0 && (GetWindowLongW(front, -20) & topmost) != 0) return true;
+        var centre = new Pixel { X = (int)((a.X+b.X)/2), Y = (int)((a.Y+b.Y)/2) };
+        if (GetAncestor(WindowFromPoint(centre), 2) == front) return true;
+
         nint above = source.Handle;
         for (int i=0; i<64; i++)
         {
@@ -45,6 +55,9 @@ internal static class VisualRefresh
 
     [StructLayout(LayoutKind.Sequential)] private struct LastInput { public uint Size, Tick; }
     [StructLayout(LayoutKind.Sequential)] private struct Rect { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] private struct Pixel { public int X, Y; }
+    [DllImport("user32.dll")] private static extern nint WindowFromPoint(Pixel point);
+    [DllImport("user32.dll")] private static extern nint GetAncestor(nint hwnd, int flag);
     [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInput input);
     [DllImport("user32.dll")] private static extern nint GetForegroundWindow();
     [DllImport("user32.dll")] private static extern nint GetWindow(nint hwnd,int command);

@@ -111,7 +111,7 @@ internal static class DaybreakCpu
     {
         var period = Volatile.Read(ref _current);
         if (!_uiThread || period == null) return null;
-        var dedicated = period.Threads.Read();
+        var dedicated = period.Threads.Read(Environment.TickCount64);
         lock (period)
         {
             if (ReadThread()?.Since(period.Ui) is not { } ui ||

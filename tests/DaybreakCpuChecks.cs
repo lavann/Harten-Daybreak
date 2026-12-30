@@ -52,6 +52,33 @@ internal static class DaybreakCpuChecks
             gate.Seconds == 10 && gate.SampleSpacing == 30 && gate.Due(30001,10,ViewActivity.Live) &&
             gate.SampleSpacing == 10, "a partial covered interval survives reveal without relaxing later gap checks");
         if (!OperatingSystem.IsWindows()) return;
+        // A named worker can exit between samples, e.g. after startup.
+        // Its measured cycles must survive both exit and rediscovery.
+        using (var loaded = new ManualResetEventSlim())
+        using (var release = new ManualResetEventSlim())
+        {
+            var worker = new Thread(() =>
+            {
+                Thread.SpinWait(100000);
+                loaded.Set();
+                release.Wait(TimeSpan.FromSeconds(10));
+            }) { Name = "Daybreak desktop shortcuts", IsBackground = true };
+            worker.Start();
+            expect(loaded.Wait(TimeSpan.FromSeconds(5)), "named worker ready");
+            var inventory = new CpuThreads(false);
+            var whileRunning = inventory.Read(0)[CpuArea.Shortcuts];
+            release.Set();
+            expect(worker.Join(5000) && whileRunning.Cycles > 0, "named worker exit");
+            // Windows can still provide the final reading just after Join.
+            expect(inventory.Read(1).TryGetValue(CpuArea.Shortcuts,out var afterExit) &&
+                afterExit.Since(whileRunning) != null,
+                $"completed thread CPU remains attributed until reset ({whileRunning} to {afterExit})");
+            expect(inventory.Read(30000)[CpuArea.Shortcuts] == afterExit &&
+                inventory.Read(60000)[CpuArea.Shortcuts] == afterExit,
+                "rediscovery cannot drop or duplicate completed work");
+            expect(!new CpuThreads(true).Read(Environment.TickCount64).ContainsKey(CpuArea.Shortcuts),
+                "a new interval discards completed CPU totals");
+        }
         DaybreakCpu.Restart();
         using var began = new ManualResetEventSlim();
         using var resume = new ManualResetEventSlim();
