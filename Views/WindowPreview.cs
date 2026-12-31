@@ -14,7 +14,7 @@ namespace Daybreak;
 internal sealed class WindowPreview : Window
 {
     private readonly DesktopTaskbar _bar;
-    private readonly Button _anchor;
+    private readonly BarItem _anchor;
     private readonly ImageSource? _icon;
     private SwitchGroup _group;
     private readonly TextBlock _name = Text("", Theme.Ink, 15);
@@ -27,12 +27,12 @@ internal sealed class WindowPreview : Window
     internal event Action<LiveWindow>? Selected;
     internal int LiveCount => _live.Count(item => item.Thumbnail.Live);
 
-    internal WindowPreview(DesktopTaskbar bar, Button anchor, SwitchGroup group)
+    internal WindowPreview(DesktopTaskbar bar, BarItem anchor, SwitchGroup group)
     {
         _bar = bar;
         _anchor = anchor;
         _group = group;
-        _icon = (anchor.Content as Panel)?.Children.OfType<Image>().FirstOrDefault()?.Source;
+        _icon = anchor.Icon;
         Title = "Window previews · Harten Daybreak";
         Owner = bar;
         WindowStyle = WindowStyle.None;

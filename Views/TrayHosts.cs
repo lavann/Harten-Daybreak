@@ -101,7 +101,8 @@ internal sealed partial class CommandBar
         _panel?.Close();
         if (TaskbarTrayAnchor == null) { ResetTrayDevice(); Reveal(true); }
         _collapse.Stop();
-        _deskTray.Toggle(alerts, TaskbarTrayAnchor ?? _strip.TrayAnchor);
+        if (TaskbarTrayAnchor is {} item) _deskTray.Toggle(alerts,item);
+        else _deskTray.Toggle(alerts,_strip.TrayAnchor);
     }
 }
 

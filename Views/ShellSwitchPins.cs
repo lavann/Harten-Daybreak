@@ -13,7 +13,7 @@ internal sealed partial class ShellHome
     // Pins share the Installed apps list and last only for this session.
     // Reopen through that same catalogue. A running window's caption, path
     // or arguments are never launch material.
-    private readonly Dictionary<string, (InstalledApp App, Button Launcher)> _windowPins = [];
+    private readonly Dictionary<string, (InstalledApp App, BarItem Launcher)> _windowPins = [];
 
     private static bool UtilityMatches(InstalledApp app, LiveWindow row) =>
         app.Id.StartsWith("system:", StringComparison.Ordinal) &&
@@ -73,22 +73,20 @@ internal sealed partial class ShellHome
         AdaptDock(Home.ActualWidth > 0 ? Home.ActualWidth : Width);
     }
 
-    private Button PinnedLauncher(InstalledApp app)
+    private BarItem PinnedLauncher(InstalledApp app)
     {
-        var unpin = new MenuItem { Header = "Unpin from taskbar", MinHeight = 36 };
-        unpin.Click += (_, _) => ChangeWindowPin(app, false);
-        var button = new Button
+        var button=new BarItem("pin:"+app.Id,"Open "+app.Name,app.Glyph)
         {
-            Style = (Style)FindResource("DockAction"), Width = WindowButtonWidth,
-            Tag = "pin:" + app.Id, Padding = new Thickness(4,0,4,0), TabIndex = 6,
-            Content = new StartIcon { IconKey = AppCatalog.IconFor(app.Id), Fallback = SwitchIcon(app.Glyph) },
-            ToolTip = "Open " + app.Name,
-            ContextMenu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink, Items = { unpin } }
+            Ink=Theme.BarCool,Pinned=true,Help="Drag or use Ctrl+Shift+Left/Right to reorder.",Status="Pinned for this session"
         };
-        AddMoveChoices(button,button.ContextMenu);
-        AutomationProperties.SetName(button, "Open " + app.Name);
-        AutomationProperties.SetHelpText(button, "Drag or use Ctrl+Shift+Left/Right to reorder.");
-        AutomationProperties.SetItemStatus(button, "Pinned for this session");
+        button.BuildMenu=()=>
+        {
+            var unpin = new MenuItem { Header = "Unpin from taskbar", MinHeight = 36 };
+            unpin.Click += (_, _) => ChangeWindowPin(app, false);
+            button.ContextMenu=new ContextMenu {Background=Theme.Card,Foreground=Theme.Ink,Items={unpin}};
+            AddMoveChoices(button,button.ContextMenu);
+        };
+        LoadPinnedIcon(button,app);
         button.Click += (_, _) =>
         {
             if (!ReplacementActive || !_installedPins.Contains(app.Id) || button.Parent == null) return;
@@ -99,9 +97,26 @@ internal sealed partial class ShellHome
         return button;
     }
 
-    // Replace a closed-app launcher with its first verified window in the
-    // same position. Additional windows stay individually reachable.
-    private void ArrangeWindowPins(StackPanel strip, Dictionary<string, Button> existing,
+    private async void LoadPinnedIcon(BarItem button,InstalledApp app)
+    {
+        try
+        {
+            var key=AppCatalog.IconFor(app.Id);
+            if(key==null)return;
+            var source=await System.Threading.Tasks.Task.Run(()=>
+            {
+                var (item,program)=AppCatalog.IconSource(key.Value);
+                return item!=null?ShellIcon.Item(item):program!=null?ShellIcon.Program(program):null;
+            });
+            if(_closing || source==null || button.Icon!=null)return;
+            button.Icon=source;
+            button.Parent?.InvalidateBar();
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException) { } // Keep the installed app's fallback glyph.
+    }
+
+    // Keep a running window in the same slot as its closed-app launcher.
+    private void ArrangeWindowPins(TaskbarSurface strip, Dictionary<string, BarItem> existing,
         Dictionary<string, LiveWindow> apps)
     {
         var next = new Dictionary<string,string>(StringComparer.Ordinal);
@@ -114,13 +129,13 @@ internal sealed partial class ShellHome
             if (match.Key == null)
             {
                 existing.Remove(slot);
-                if (launcher.Parent == null) strip.Children.Add(launcher);
+                if (launcher.Parent == null) strip.Add(launcher);
             }
             else
             {
                 next.Add(match.Key,slot);
                 if (InstalledIcons.Get(match.Value) is { } icon)
-                    launcher.Content = new Image { Width = 26, Height = 26, Source = icon };
+                    launcher.Icon=icon;
             }
         }
         // Keep the visual position through pin/unpin, close and relaunch.

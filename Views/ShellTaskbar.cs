@@ -20,78 +20,63 @@ internal sealed partial class ShellHome
         CloseStart();
         ToggleTray(sender == NotificationsButton);
     }
+    internal BarItem StartButton {get;} = new("search","Start","","Start",48){LabelWidth=44,LabelThreshold=620,Shortcut="Ctrl+Space"};
+    internal BarItem FilesButton {get;} = new("files","Daybreak Files","\uE8B7","Files"){LabelWidth=45,Shortcut="Ctrl+4"};
+    internal BarItem NoteButton {get;} = new("note","Scratchpad","\uE70B","Scratchpad"){LabelWidth=92,Shortcut="Ctrl+1"};
+    internal BarItem CalcButton {get;} = new("calc","Calculator","\uE8EF","Calculator"){LabelWidth=88,Shortcut="Ctrl+2"};
+    internal BarItem MonitorButton {get;} = new("monitor","Performance","\uE9D9","Monitor"){LabelWidth=68,Shortcut="Ctrl+3"};
+    internal BarItem ArrangeButton {get;} = new("arrange","Arrange windows","\uE89F"){Shortcut="Ctrl+Shift+A"};
+    internal BarItem HomeButton {get;} = new("home","Minimise all Daybreak tools","\uE80F");
+    internal BarItem TrayButton {get;} = new("tray","System tray","\uE70E");
+    internal BarItem NotificationsButton {get;} = new("notifications-clock","Notifications","","—",46){LabelThreshold=570,LabelWidth=62};
+
+    private void CreateDock()
+    {
+        DockFrame.Shell=true;
+        StartButton.Icon=TaskbarSurface.Logo;
+        StartButton.Click+=StartClick;
+        DockFrame.Leading.Add(StartButton);
+        NoteButton.Ink=FilesButton.Ink=Theme.BarWarm;
+        CalcButton.Ink=ArrangeButton.Ink=Theme.BarCool;
+        MonitorButton.Ink=Theme.BarAccent;
+        foreach(var item in new[]{NoteButton,CalcButton,MonitorButton,FilesButton})
+        {
+            item.Click+=DockClick;
+            DockFrame.Add(item);
+        }
+        ArrangeButton.Click+=ArrangeClick;
+        HomeButton.Click+=MinimiseAll;
+        TrayButton.Click+=TrayClick;
+        NotificationsButton.Click+=TrayClick;
+        DockFrame.Trailing.AddRange([ArrangeButton,HomeButton,TrayButton,NotificationsButton]);
+        DockFrame.Sync();
+    }
 
     internal void SetTrayUnread(int count)
     {
-        count = Math.Max(0, count);
-        UnreadBadge.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        string label=count > 99 ? "99+" : count.ToString();
-        if(UnreadText.Text!=label){UnreadText.Text=label;NativeTaskbar.Changed(_taskbar);}
-        string name = count == 0 ? "Notifications" : $"Notifications · {count} unread";
-        NotificationsButton.ToolTip = name;
-        AutomationProperties.SetName(NotificationsButton, name);
-        AutomationProperties.SetItemStatus(NotificationsButton, $"{count} unread");
+        count=Math.Max(0,count);
+        string label=count==0?"":count>99?"99+":count.ToString();
+        if(NotificationsButton.Badge==label)return;
+        NotificationsButton.Badge=label;
+        NotificationsButton.Describe(count==0?"Notifications":$"Notifications · {count} unread");
+        NotificationsButton.Status=$"{count} unread";
+        DockFrame.InvalidateBar();
     }
 
     private void AdaptDock(double width)
     {
-        NativeTaskbar.Changed(_taskbar);
-        // Preserve the compact layout rules at the selected density. Large
-        // bars stop growing horizontally on narrow windows.
-        double scale = Math.Min(_barStyle.Height(true) / 64d, Math.Max(1, width / 520));
-        if (DockFrame.LayoutTransform is not ScaleTransform previous || previous.ScaleX != scale)
-            DockFrame.LayoutTransform = new ScaleTransform(scale, scale);
-        Hint.MaxWidth = Math.Max(1, width - 50);
-        width /= scale;
-        if (_replacement)
-        {
-            // Collapse labels before forcing running windows into the switcher.
-            int native=AppDockItems.Children.OfType<Button>().Count(IsNativeButton);
-            double buttons = Math.Min(native, 6) * WindowButtonWidth;
-            width -= Math.Clamp(width - 460, 0, buttons);
-        }
-        double extra = FitShellButtons(width);
-        width -= extra;
-        // Keep both tray actions, the clock and every 40 DIP target available
-        // at the smallest supported width, even with three native apps.
-        bool stacked = width < 580;
-        int count = _appButtons.Count;
-        bool edgeToEdge = width < 530;
-        TrayButton.Width = stacked ? 40 : 60;
-        NotificationsButton.Width = edgeToEdge ? 40 : stacked ? 54 : 104;
-        TrayGlyph.Visibility = TaskbarDate.Visibility = stacked ? Visibility.Collapsed : Visibility.Visible;
-        TaskbarTime.FontSize = stacked ? 11.5 : 14;
-        Bell.Margin = new Thickness(stacked ? 0 : 9, 0, 0, 0);
-        ClockGroup.Orientation = stacked ? Orientation.Vertical : Orientation.Horizontal;
-
-        double space = width - TrayButton.Width - NotificationsButton.Width;
-        bool compact = space < 435 + 55 * count;
-        int margin = edgeToEdge ? 0 : compact ? 6 : 12;
-        DockFrame.Padding = new Thickness(margin, 7, margin, 7);
-        foreach (var separator in DockRow.Children.OfType<Border>().Concat(DockStart.Children.OfType<Border>()))
-            separator.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
-        foreach (var button in DockRow.Children.OfType<Button>().Append(StartButton)
-                     .Concat(new[]{NoteButton,CalcButton,MonitorButton,FilesButton}).Concat(_appButtons.Values.Select(item => item.Dock)))
-        {
-            int inset = compact ? (button == StartButton ? 5 : 8) : 13;
-            button.Padding = new Thickness(inset, 0, inset, 0);
-            button.Width = edgeToEdge || button == _switchButton ? 40 : double.NaN;
-        }
-
-        StartLabel.Visibility = space >= 450 + 55 * count ? Visibility.Visible : Visibility.Collapsed;
-        NoteLabel.Visibility = CalcLabel.Visibility = MonitorLabel.Visibility = FilesLabel.Visibility =
-            space >= 704 + 165 * count ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var controls in _appButtons.Values)
-            controls.Label.Visibility = space >= 510 + 165 * count ? Visibility.Visible : Visibility.Collapsed;
+        DockFrame.Density=Math.Min(_barStyle.Height(true)/64d,Math.Max(1,width/520));
+        Hint.MaxWidth=Math.Max(1,width-50);
+        if(_switchButton!=null)_switchButton.Visible=width/DockFrame.Density>=540||_appButtons.Count<3;
+        DockFrame.Sync();
     }
-
     // The preview remains a single normal window. In the trial the reserved
     // slot still defines tool bounds, while the bar itself stays above native
     // maximised windows. Nothing registers with Explorer or changes its work area.
     private void ShowTaskbar()
     {
         if (_taskbar != null || _closing) return;
-        TaskbarSlot.Child = null;
+        TaskbarSlot.Children.Remove(DockFrame);
         DockFrame.PreviewMouseDown += ClickAway;
         var bar = NewTaskbar(DockFrame);
         _taskbar = bar;

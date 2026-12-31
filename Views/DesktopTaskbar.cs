@@ -17,32 +17,16 @@ namespace Daybreak;
 internal sealed class DesktopTaskbar : Window
 {
     internal const int HeightDip = 52;
-    private const int Slot = 48;
     private readonly ShellBar _shell;
     private readonly TaskbarReveal _reveal;
-    private readonly Border _frame;
+    internal TaskbarSurface Surface {get;}=new();
     private TaskbarStyle _style;
     private bool _startVisible;
     private readonly WindowPreviewHover _previews;
-    private readonly TaskbarReorder _reorder;
-    private readonly Dictionary<string, RunningApps.AppButton> _buttons = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, Button> _launchers = new(StringComparer.Ordinal);
+    private readonly Dictionary<string,BarItem> _buttons=new(StringComparer.Ordinal);
+    private readonly Dictionary<string,BarItem> _launchers=new(StringComparer.Ordinal);
     private TaskbarPinController? _buttonOwner;
-    private readonly StackPanel _items = Row();
-    private readonly Grid _lane = new() { ClipToBounds = true };
-    private readonly ScrollViewer _scroll = new()
-    {
-        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-        HorizontalAlignment = HorizontalAlignment.Left, PanningMode = PanningMode.HorizontalOnly, Focusable = false
-    };
-    private readonly TextBlock _brand = Label("Start"), _files = Label("Files"), _count = Label("0");
-    private readonly TextBlock _time = Label("", 14), _date = Label("", 11, Theme.BarMuted);
-    private readonly TextBlock _number = Label("", 10, Theme.Bar);
-    private readonly Border _badge;
-    private readonly Button _picker, _back, _forward, _tray, _bell, _clock, _keyboard;
-    private bool _showKeyboard;
-    private readonly StackPanel _sensors = Row();
+    private readonly BarItem _picker,_tray,_bell,_clock,_keyboard;
     private string? _active;
     private bool _released;
     private nint _lastForeground, _activatingFrom, _pressedFrom;
@@ -59,7 +43,7 @@ internal sealed class DesktopTaskbar : Window
         }
     }
 
-    internal event Action<string, Button?>? Command;
+    internal event Action<string, BarItem?>? Command;
     internal event Action<SwitchGroup?>? Selected;
     internal event Action? Failed;
     internal event Action? PlacementChanged;
@@ -70,127 +54,64 @@ internal sealed class DesktopTaskbar : Window
     internal ShellBar Placement => _shell;
     internal event Action? VisualPositionChanged;
     internal string? Device { get; }
-    internal Button StartButton { get; }
-    private Button FilesButton { get; }
-
-    internal void ShowDesktopKeys(bool windowsKey, bool altTab, bool files = false)
+    internal BarItem StartButton {get;}
+    private BarItem FilesButton {get;}
+    internal void ShowDesktopKeys(bool windowsKey,bool altTab,bool files=false)
     {
-        StartButton.ToolTip = windowsKey ? "Daybreak Start · Win" : "Daybreak Start";
-        AutomationProperties.SetAcceleratorKey(StartButton, windowsKey ? "Win" : "");
-        FilesButton.ToolTip = files ? "Daybreak Files · Win+E" : "Daybreak Files";
-        AutomationProperties.SetAcceleratorKey(FilesButton, files ? "Win+E" : "");
-        AutomationProperties.SetHelpText(_picker, altTab ? "Hold Alt and tap Tab to switch windows." : "");
+        StartButton.ToolTip=windowsKey?"Daybreak Start · Win":"Daybreak Start";
+        StartButton.Shortcut=windowsKey?"Win":"";
+        FilesButton.ToolTip=files?"Daybreak Files · Win+E":"Daybreak Files";
+        FilesButton.Shortcut=files?"Win+E":"";
+        _picker.Help=altTab?"Hold Alt and tap Tab to switch windows.":"";
     }
-    internal Action<LiveWindow>? PreviewSelected { get; set; }
+    internal Action<LiveWindow>? PreviewSelected {get;set;}
     internal bool PreviewsEnabled
     {
-        get => _previews.Enabled;
+        get=>_previews.Enabled;
         set
         {
-            if (_previews.Enabled == value) return;
+            if(_previews.Enabled==value)return;
             HidePreview();
-            _previews.Enabled = value;
-            foreach (var button in _buttons.Values) ToolTipService.SetIsEnabled(button.Control, !value);
+            _previews.Enabled=value;
+            foreach(var item in _buttons.Values)item.Preview=value;
         }
     }
-    internal void HidePreview() => _previews.Hide();
-
-    internal DesktopTaskbar() : this(null) { }
-
+    internal void HidePreview()=>_previews.Hide();
+    internal DesktopTaskbar():this(null){}
     internal DesktopTaskbar(string? device)
     {
-        _previews = new WindowPreviewHover(this);
-        _reorder = new TaskbarReorder(_items,b => b.CommandParameter as string,MoveApp,HidePreview,_scroll);
-        Device = device;
-        Title = "Taskbar · Harten Daybreak";
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.Manual;
-        ShowActivated = ShowInTaskbar = false;
-        Topmost = true;
-        Height = HeightDip;
-        FontFamily = new FontFamily("Segoe UI");
-        Background = Theme.Bar;
-        Foreground = Theme.BarInk;
-        UseLayoutRounding = true;
-        var root = new DockPanel { Margin = new Thickness(7, 0, 7, 0) };
-        Content = _frame = new Border
+        _previews=new WindowPreviewHover(this);
+        Device=Surface.Device=device;
+        Title="Taskbar · Harten Daybreak";
+        WindowStyle=WindowStyle.None;
+        ResizeMode=ResizeMode.NoResize;
+        WindowStartupLocation=WindowStartupLocation.Manual;
+        ShowActivated=ShowInTaskbar=false;
+        Topmost=true;
+        Height=HeightDip;
+        Background=Theme.Bar;
+        UseLayoutRounding=true;
+        Content=Surface;
+        Surface.MoveItem=MoveApp;
+        Surface.HidePreviews=HidePreview;
+        BarItem CommandItem(BarItem item)
         {
-            BorderBrush = Theme.BarAlt, BorderThickness = new Thickness(0, 1, 0, 0), Child = root
-        };
-        var left = Row();
-        var right = Row();
-        DockPanel.SetDock(right, Dock.Right);
-        root.Children.Add(left);
-        root.Children.Add(right);
-        root.Children.Add(_lane);
-
-        using var asset = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
-        var logo = new Image
-        {
-            Width = 28, Height = 28, Source = new IconBitmapDecoder(asset, BitmapCreateOptions.None,
-                BitmapCacheOption.OnLoad).Frames.MaxBy(image => image.PixelWidth)
-        };
-        RenderOptions.SetBitmapScalingMode(logo, BitmapScalingMode.HighQuality);
-        _brand.Margin = _files.Margin = new Thickness(8, 0, 1, 0);
-        StartButton = ActionButton(Row(logo, _brand), "Daybreak Start", "search");
-        left.Children.Add(StartButton);
-        FilesButton = ActionButton(Row(Glyph("\uE8B7", Theme.BarWarm), _files), "Daybreak Files", "daybreak-files");
-        left.Children.Add(FilesButton);
-        var arrange = ActionButton(Glyph("\uE89F", Theme.BarCool), "Arrange windows", "arrange");
-        left.Children.Add(arrange);
-        _count.Margin = new Thickness(6, 0, 0, 0);
-        _picker = ActionButton(Row(Glyph("\uE7C4", Theme.BarAccent), _count), "Open windows");
-        _picker.Click += (_, _) => Selected?.Invoke(null);
-        _picker.Background = Theme.BarAlt;
-        left.Children.Add(_picker);
-
-        _scroll.Content = _items;
-        AutomationProperties.SetName(_scroll, "Pinned and running applications");
-        _back = ActionButton(Glyph("\uE76B", Theme.BarMuted, 15), "Previous applications");
-        _forward = ActionButton(Glyph("\uE76C", Theme.BarMuted, 15), "Next applications");
-        _back.HorizontalAlignment = HorizontalAlignment.Left;
-        _forward.HorizontalAlignment = HorizontalAlignment.Right;
-        _back.Click += (_, _) => _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset - Slot);
-        _forward.Click += (_, _) => _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset + Slot);
-        _scroll.PreviewMouseWheel += (_, e) =>
-        {
-            if (_scroll.ScrollableWidth <= 0) return;
-            _scroll.ScrollToHorizontalOffset(_scroll.HorizontalOffset - Math.Sign(e.Delta) * Slot);
-            e.Handled = true;
-        };
-        _scroll.ScrollChanged += (_, e) =>
-        {
-            if (e.HorizontalChange != 0) HidePreview();
-            _back.IsEnabled = _scroll.HorizontalOffset > .5;
-            _forward.IsEnabled = _scroll.ScrollableWidth - _scroll.HorizontalOffset > .5;
-        };
-        _lane.Children.Add(_scroll);
-        _lane.Children.Add(_back);
-        _lane.Children.Add(_forward);
-        _lane.SizeChanged += (_, _) => ArrangeLane();
-
-        _keyboard = ActionButton(Glyph("\uE765", Theme.BarInk, 19), "Show Windows On-Screen Keyboard", "osk");
-        _keyboard.Visibility = Visibility.Collapsed;
-        right.Children.Add(_keyboard);
-        _sensors.Children.Add(Glyph("\uE774", Theme.BarInk, 17));
-        _sensors.Children.Add(Glyph("\uE767", Theme.BarInk, 17));
-        _tray = ActionButton(Row(Glyph("\uE70E", Theme.BarInk, 14), _sensors), "Daybreak tray", "daybreak-tray");
-        right.Children.Add(_tray);
-        _badge = new Border
-        {
-            Child = _number, Background = Theme.BarAccent, CornerRadius = new CornerRadius(8),
-            MinWidth = 16, Height = 16, Padding = new Thickness(3, 0, 3, 0),
-            HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top
-        };
-        _bell = ActionButton(new Grid
-        {
-            Width = 36, Height = 34, Children = { Glyph("\uEA8F", Theme.BarInk), _badge }
-        }, "Notifications", "notifications");
-        _bell.Padding = new Thickness(2, 0, 2, 0);
-        right.Children.Add(_bell);
-        _clock = ActionButton(new StackPanel { Children = { _time, _date } }, "Date and time settings", "date");
-        right.Children.Add(_clock);
+            item.Click+=(_,_)=>Command?.Invoke(item.Tag,item);
+            return item;
+        }
+        StartButton=CommandItem(new("search","Daybreak Start","","Start",48)
+            {Icon=TaskbarSurface.Logo,LabelWidth=42,LabelThreshold=630});
+        FilesButton=CommandItem(new("daybreak-files","Daybreak Files","\uE8B7","Files",47)
+            {Ink=Theme.BarWarm,LabelWidth=41,LabelThreshold=630});
+        var arrange=CommandItem(new("arrange","Arrange windows","\uE89F"){Ink=Theme.BarCool,MinWidth=480});
+        _picker=new("picker","Open windows","\uE7C4","0"){Ink=Theme.BarAccent,Active=true,LabelWidth=25};
+        _picker.Click+=(_,_)=>Selected?.Invoke(null);
+        Surface.Leading.AddRange([StartButton,FilesButton,arrange,_picker]);
+        _keyboard=CommandItem(new("osk","Show Windows On-Screen Keyboard","\uE765"){Visible=false,MinWidth=560});
+        _tray=CommandItem(new("daybreak-tray","Daybreak tray","\uE70E","status",42){LabelWidth=38,LabelThreshold=530});
+        _bell=CommandItem(new("notifications","Notifications","\uEA8F"));
+        _clock=CommandItem(new("date","Date and time settings","","",64));
+        Surface.Trailing.AddRange([_keyboard,_tray,_bell,_clock]);
         SetUnread(0);
         SetClock(DateTime.Now);
         var arrangeItem = new MenuItem { Header = "Arrange windows" };
@@ -214,38 +135,27 @@ internal sealed class DesktopTaskbar : Window
                 mode.InputGestureText = guarded ? "Ctrl+Alt+Shift+F11" : "";
             };
         }
-        root.SizeChanged += (_, e) =>
-        {
-            _brand.Visibility = _files.Visibility = e.NewSize.Width >= 630 ? Visibility.Visible : Visibility.Collapsed;
-            arrange.Visibility = e.NewSize.Width >= 480 ? Visibility.Visible : Visibility.Collapsed;
-            _sensors.Visibility = e.NewSize.Width >= 530 ? Visibility.Visible : Visibility.Collapsed;
-            _keyboard.Visibility = _showKeyboard && e.NewSize.Width >= 560 ? Visibility.Visible : Visibility.Collapsed;
-            _date.Visibility = e.NewSize.Width >= 400 ? Visibility.Visible : Visibility.Collapsed;
-        };
         _shell = new ShellBar(this, false, false, HeightDip, horizontal: true, device: device);
         _shell.Failed += () => Failed?.Invoke();
         _shell.PlacementChanged += () => PlacementChanged?.Invoke();
         _shell.VisualPositionChanged += () => VisualPositionChanged?.Invoke();
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(TaskbarMouse);
-        _reveal = new TaskbarReveal(this, () => _startVisible || _previews.Open || _reorder.Busy ||
-            HoldOpen?.Invoke() == true || ContextMenu?.IsOpen == true ||
-            _items.Children.OfType<Button>().Any(b => b.ContextMenu?.IsOpen == true), ShowBar);
-        Closed += (_, _) => { _reorder.Dispose(); _reveal.Dispose(); _shell.Dispose(); };
-        NativeTaskbar.Attach(this,_frame,ContextMenu);
+        _reveal=new TaskbarReveal(this,()=>_startVisible||_previews.Open||Surface.Dragging||
+            HoldOpen?.Invoke()==true||ContextMenu?.IsOpen==true||Surface.HasMenu,ShowBar);
+        Closed+=(_,_)=>{_reveal.Dispose();_shell.Dispose();};
+        NativeTaskbar.Attach(this,Surface,ContextMenu);
         ApplyTaskbarStyle();
     }
-
     internal void ApplyTaskbarStyle()
     {
         var p = DesktopPreferences.Current;
         var style = new TaskbarStyle(p.BarTop, p.BarSize, p.BarAutoHide);
         if (_released || _style == style) return;
-        _reorder.Cancel();
+        Surface.Cancel();
         _style = style;
         HidePreview();
         double scale = style.Height(false) / (double)HeightDip;
-        _frame.LayoutTransform = new ScaleTransform(scale, scale);
-        _frame.BorderThickness = style.Top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0);
+        Surface.Density=scale;Surface.Top=style.Top;Surface.Sync();
         _shell.ConfigureTaskbar(style);
         _reveal.Apply(style.AutoHide);
         NativeTaskbar.Changed(this);
@@ -267,21 +177,20 @@ internal sealed class DesktopTaskbar : Window
     private void ShowBar(bool show)
     {
         if (_released) return;
-        _frame.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        Surface.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         Background = show ? Theme.Bar : Theme.BarAccent;
         _shell.SetRevealed(show);
         if (show) UpdateLayout();
     }
 
-    internal void KeyboardStatus(bool enabled, bool visible)
+    internal void KeyboardStatus(bool enabled,bool visible)
     {
-        _showKeyboard = enabled;
-        _keyboard.Visibility = enabled && _frame.ActualWidth >= 574 ? Visibility.Visible : Visibility.Collapsed;
-        var background = visible ? Theme.BarAlt : Brushes.Transparent;
-        if(_keyboard.Background!=background){_keyboard.Background=background;NativeTaskbar.Changed(this);}
-        Describe(_keyboard, visible ? "Windows On-Screen Keyboard is visible" : "Show Windows On-Screen Keyboard");
+        if(_keyboard.Visible==enabled && _keyboard.Active==visible)return;
+        _keyboard.Visible=enabled;
+        _keyboard.Active=visible;
+        _keyboard.Describe(visible?"Windows On-Screen Keyboard is visible":"Show Windows On-Screen Keyboard");
+        Surface.Sync();
     }
-
     private nint TaskbarMouse(nint hwnd, int message, nint w, nint l, ref bool handled)
     {
         const int activate = 0x21, down = 0x201, up = 0x202, twice = 0x203;
@@ -297,7 +206,7 @@ internal sealed class DesktopTaskbar : Window
         {
             _activatingFrom = WorkspaceWindows.Foreground;
             if (_activatingFrom == 0) _activatingFrom = _lastForeground;
-            if (_keyboard.IsMouseOver || _items.IsMouseOver || FilesButton.IsMouseOver)
+            if (_keyboard.IsMouseOver || (Surface.Hover!=null && Surface.Apps.Contains(Surface.Hover)) || FilesButton.IsMouseOver)
             {
                 handled = true;
                 return 3; // MA_NOACTIVATE. Leave foreground with the app until Click.
@@ -311,7 +220,7 @@ internal sealed class DesktopTaskbar : Window
         else if (message is up or 0x215 or 0x1f or 0x204 or 0x207) // release, cancel or other button
         {
             _activatingFrom = 0;
-            // ButtonBase releases capture before invoking Click on this same message.
+            // Keep the previous foreground through the current press.
             if (_pressedFrom != 0) Dispatcher.InvokeAsync(() => _pressedFrom = 0);
         }
         return 0;
@@ -335,15 +244,15 @@ internal sealed class DesktopTaskbar : Window
     {
         if (_released) return;
         _released = true;
-        _reorder.Dispose();
+        Surface.Cancel();
         _reveal.Dispose();
         HidePreview();
         if (ContextMenu != null) ContextMenu.IsOpen = false;
         _shell.Dispose();
         foreach (string key in _buttons.Keys.ToArray()) Retire(key);
-        foreach (var button in _launchers.Values) Disable(button);
+        foreach (var button in _launchers.Values) button.IsEnabled=false;
         _launchers.Clear();
-        _items.Children.Clear();
+        Surface.Release();
         Close();
     }
 
@@ -357,30 +266,23 @@ internal sealed class DesktopTaskbar : Window
 
     private void HideRequested() =>
         Command?.Invoke(Device == null ? "toggle-taskbar" : "toggle-extra-taskbars", null);
-
     internal void SetClock(DateTime now)
     {
-        string time = now.ToString("HH:mm", CultureInfo.InvariantCulture);
-        string date = now.ToString("d MMM", CultureInfo.InvariantCulture);
-        if (_time.Text == time && _date.Text == date) return;
-        _time.Text = time;
-        _date.Text = date;
-        NativeTaskbar.Changed(this);
-        Describe(_clock, $"{now:D} · {time} · Date and time settings");
+        string time=now.ToString("HH:mm",CultureInfo.InvariantCulture),date=now.ToString("d MMM",CultureInfo.InvariantCulture);
+        if(_clock.Label==time && _clock.Detail==date)return;
+        _clock.Label=time;_clock.Detail=date;
+        _clock.Describe($"{now:D} · {time} · Date and time settings");
+        Surface.InvalidateBar();
     }
-
-    internal void SetSystemStatus(string audio, string network, string power) =>
-        Describe(_tray, $"Daybreak tray\nAudio · {audio}\nNetwork · {network}\nPower · {power}");
-
+    internal void SetSystemStatus(string audio,string network,string power)=>
+        _tray.Describe($"Daybreak tray\nAudio · {audio}\nNetwork · {network}\nPower · {power}");
     internal void SetUnread(int count)
     {
-        count = Math.Max(0, count);
-        _badge.Visibility = count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        string label=count > 99 ? "99+" : count.ToString();
-        if (_number.Text!=label){_number.Text=label;NativeTaskbar.Changed(this);}
-        Describe(_bell, $"Notifications · {count} unread");
+        count=Math.Max(0,count);
+        string label=count==0?"":count>99?"99+":count.ToString();
+        if(_bell.Badge!=label){_bell.Badge=label;Surface.InvalidateBar();}
+        _bell.Describe($"Notifications · {count} unread");
     }
-
     private bool MoveApp(string source,string target,bool after)
     {
         if (_released || !IsEnabled || !Reserved || _buttonOwner==null) return false;
@@ -398,32 +300,32 @@ internal sealed class DesktopTaskbar : Window
         // same keys, so a delayed click can't affect the previous workspace.
         if (!ReferenceEquals(_buttonOwner, pins))
         {
-            _reorder.Cancel();
+            Surface.Cancel();
             foreach (string key in _buttons.Keys.ToArray()) Retire(key);
             foreach (var button in _launchers.Values)
             {
-                Disable(button);
-                _items.Children.Remove(button);
+                button.IsEnabled=false;
+                Surface.Remove(button);
             }
             _launchers.Clear();
             _buttonOwner = pins;
             _active = null;
         }
-        _picker.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-        if (!enabled || unavailable) groups = [];
-        int total = groups.Sum(group => group.Windows.Count);
-        _count.Text = unavailable ? "!" : total.ToString();
-        string hint = unavailable ? "Open windows · Check again" : $"Open windows · {total}";
-        Describe(_picker, shortcut ? hint + " · Ctrl+Alt+W" : hint);
-        AutomationProperties.SetAcceleratorKey(_picker, shortcut ? "Ctrl+Alt+W" : "");
-
+        _picker.Visible=enabled;
+        if(!enabled||unavailable)groups=[];
+        int total=groups.Sum(group=>group.Windows.Count);
+        _picker.Label=unavailable?"!":total.ToString();
+        _picker.LabelWidth=total>99?35:25;
+        string hint=unavailable?"Open windows · Check again":$"Open windows · {total}";
+        _picker.Describe(shortcut?hint+" · Ctrl+Alt+W":hint);
+        _picker.Shortcut=shortcut?"Ctrl+Alt+W":"";
         var local = groups.ToDictionary(group => group.Key, StringComparer.Ordinal);
         var pinned = enabled && pins != null ? pins.Store.Items : [];
         foreach (var key in _buttons.Keys.Where(key => !local.ContainsKey(key)).ToArray()) Retire(key);
         foreach (var key in _launchers.Keys.Where(k => local.ContainsKey(k) || !pinned.Any(p => p.Key == k)).ToArray())
         {
-            Disable(_launchers[key]);
-            _items.Children.Remove(_launchers[key]);
+            _launchers[key].IsEnabled=false;
+            Surface.Remove(_launchers[key]);
             _launchers.Remove(key);
         }
         string? active = null;
@@ -437,124 +339,63 @@ internal sealed class DesktopTaskbar : Window
                 if (!_launchers.TryGetValue(key, out var launch))
                     _launchers.Add(key, launch = Launcher(pins!, pin!));
                 launch.IsEnabled = !unavailable;
-                Place(i++, launch);
+                Surface.Place(launch,i++);
                 continue;
             }
-            if (_buttons.TryGetValue(key, out var prior) && !prior.SameTargets(group)) Retire(key);
-            var image = icon(group.Windows[0]);
-            if (!_buttons.TryGetValue(key, out var button))
+            if (_buttons.TryGetValue(key,out var prior) && !SameTargets(prior.Group!,group)) Retire(key);
+            var first=group.Windows[0];
+            var image=icon(first);
+            if(!_buttons.TryGetValue(key,out var item))
             {
-                button = new RunningApps.AppButton(g => Selected?.Invoke(g),taskbar:true);
-                button.Control.Margin = new Thickness(1, 0, 1, 0);
-                button.Control.CommandParameter = key;
-                pins?.Attach(button.Control, key, group.Windows[0], image, _reorder);
-                _previews.Watch(key, button.Control);
-                _buttons.Add(key, button);
+                item=new BarItem(key,group.Name);
+                item.Click+=(_,_)=>{if(item.Group is {} live)Selected?.Invoke(live);};
+                pins?.Attach(item,key,first,image,Surface);
+                _previews.Watch(key,item);
+                _buttons.Add(key,item);
             }
-            Place(i++, button.Control);
-            button.Show(group, image, false, horizontal: true);
-            ShowPin(button.Control, pin != null);
-            if (group.Active) active = group.Key;
+            item.Group=group;
+            item.Icon=image;
+            item.Detail=StringInfo.GetNextTextElement(group.Name).ToUpperInvariant();
+            item.Running=true;
+            item.Active=group.Active;
+            item.Pinned=pin!=null;
+            item.Status=pin!=null?"Pinned":"";
+            item.Minimised=group.Windows.All(w=>w.Info.State=="Minimized");
+            int count=group.Windows.Count;
+            item.Badge=count<=1?"":count>99?"99+":count.ToString();
+            string action=count>1?$"Choose from {count} windows":item.Minimised?"Restore window":group.Active?"Minimise window":"Switch to window";
+            item.Describe($"{group.Name} · {action}"+(count==1 && first.Title!=group.Name?"\n"+first.Title:""));
+            Surface.Place(item,i++);
+            if(group.Active)active=key;
         }
-        ArrangeLane();
-        if (active != null && _active != active && !_reorder.Busy && !IsMouseOver && !IsKeyboardFocusWithin)
-            _buttons[active].Control.BringIntoView();
-        _active = active;
+        Surface.Sync();
+        if(active!=null && _active!=active && !Surface.Dragging && !IsMouseOver && !IsKeyboardFocusWithin)
+            _buttons[active].BringIntoView();
+        _active=active;
         _previews.Update(groups);
-        NativeTaskbar.Changed(this);
     }
+    private static bool SameTargets(SwitchGroup previous,SwitchGroup next)=>previous.Windows.Count==next.Windows.Count &&
+        previous.Windows.Zip(next.Windows).All(pair=>pair.First.Handle==pair.Second.Handle &&
+            pair.First.ProcessId==pair.Second.ProcessId && pair.First.Info.SessionKey==pair.Second.Info.SessionKey);
 
     private void Retire(string key)
     {
-        var button = _buttons[key];
-        _previews.Retire(button.Control);
-        Disable(button.Control);
-        button.Retire();
-        _items.Children.Remove(button.Control);
+        var button=_buttons[key];
+        _previews.Retire(button);
+        button.IsEnabled=false;
+        button.Group=null;
+        Surface.Remove(button);
         _buttons.Remove(key);
     }
-
-    private static void Disable(Button button)
+    private BarItem Launcher(TaskbarPinController pins,TaskbarPin pin)
     {
-        if (button.ContextMenu != null) button.ContextMenu.IsOpen = false;
-        button.IsEnabled = false;
-    }
-
-    private void Place(int index, Button button)
-    {
-        if (index < _items.Children.Count && _items.Children[index] == button) return;
-        _items.Children.Remove(button);
-        _items.Children.Insert(index, button);
-    }
-
-    private Button Launcher(TaskbarPinController pins, TaskbarPin pin)
-    {
-        var holder=new TaskbarTile();
-        holder.Set(null,StringInfo.GetNextTextElement(pin.Name).ToUpperInvariant(),false,false,0);
-        var button = ActionButton(holder, $"{pin.Name} · Pinned · Open or switch");
-        button.Padding = new Thickness(0);
-        button.Margin = new Thickness(1, 0, 1, 0);
-        button.Click += (_, _) => pins.Open(button, pin);
-        button.CommandParameter = pin.Key;
-        pins.Attach(button, pin.Key, null, null, _reorder);
-        pins.SetIcon(button, pin, holder);
-        ShowPin(button, true);
-        return button;
-    }
-
-    private static void ShowPin(Button button, bool pinned)
-    {
-        if(button.Content is TaskbarTile tile)tile.Pin(pinned);
-        AutomationProperties.SetItemStatus(button, pinned ? "Pinned" : "");
-    }
-
-    private void ArrangeLane()
-    {
-        int slots = (int)(_lane.ActualWidth / Slot);
-        bool arrows = slots >= 3 && _items.Children.Count > slots;
-        _back.Visibility = _forward.Visibility = arrows ? Visibility.Visible : Visibility.Collapsed;
-        _scroll.Margin = new Thickness(arrows ? Slot : 0, 0, 0, 0);
-        _scroll.Width = Slot * (arrows ? slots - 2 : slots);
-    }
-
-    private Button ActionButton(UIElement content, string name, string? command = null)
-    {
-        var button = new Button
+        var button=new BarItem(pin.Key,$"{pin.Name} · Pinned · Open or switch")
         {
-            Content = content, Height = 40, MinWidth = 40, Padding = new Thickness(9, 0, 9, 0),
-            Margin = new Thickness(2, 0, 2, 0), Cursor = Cursors.Hand,
-            HorizontalContentAlignment = HorizontalAlignment.Center, VerticalContentAlignment = VerticalAlignment.Center
+            Pinned=true,Status="Pinned",Detail=StringInfo.GetNextTextElement(pin.Name).ToUpperInvariant()
         };
-        button.SetResourceReference(StyleProperty, "Flat");
-        Describe(button, name);
-        if (command != null) button.Click += (_, _) => Command?.Invoke(command, button);
+        button.Click+=(_,_)=>pins.Open(button,pin);
+        pins.Attach(button,pin.Key,null,null,Surface);
+        pins.SetIcon(button,pin);
         return button;
     }
-
-    private static void Describe(Button button, string name)
-    {
-        if (button.ToolTip as string == name) return;
-        button.ToolTip = name;
-        AutomationProperties.SetName(button, name);
-    }
-
-    private static StackPanel Row(params UIElement[] children)
-    {
-        var panel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        foreach (var child in children) panel.Children.Add(child);
-        return panel;
-    }
-
-    private static TextBlock Label(string text, double size = 13, Brush? color = null) => new()
-    {
-        Text = text, Foreground = color ?? Theme.BarInk, FontWeight = FontWeights.SemiBold,
-        FontSize = size, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
-    };
-
-    private static TextBlock Glyph(string symbol, Brush color, double size = 20) => new()
-    {
-        Text = symbol, FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"),
-        FontSize = size, Foreground = color, Width = size + 4, TextAlignment = TextAlignment.Center,
-        VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center
-    };
 }

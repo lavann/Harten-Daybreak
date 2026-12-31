@@ -204,7 +204,7 @@ internal sealed partial class CommandBar
                     TestOwner(window.Handle, out int pid) != 0 && pid == editor.Id &&
                     IsTestIconic(window.Handle) == minimised &&
                     (WorkspaceWindows.Foreground == window.Handle) != minimised;
-                Button? Target(bool minimised)
+                BarItem? Target(bool minimised)
                 {
                     if (_activating || _capturing || !Current(minimised) || _taskbar != bar) return null;
                     var group = _groups.FirstOrDefault(g => g.Key == window.Info.AppKey);

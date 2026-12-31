@@ -84,7 +84,7 @@ internal sealed partial class ShellHome
 {
     internal Window SampleDock(SwitchGroup[] groups)
     {
-        TaskbarSlot.Child=null;
+        TaskbarSlot.Children.Remove(DockFrame);
         InstalledWindows=groups.Select(g=>g.Windows[0]).ToArray();
         RefreshWindowButtons(InstalledWindows.Select((w,i)=>new ShellTarget(InstalledKey(w),"Sample "+i,
             i==0?"Active":"Open",w.Handle,w.ProcessId,null)));

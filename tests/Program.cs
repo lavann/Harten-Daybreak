@@ -27,6 +27,7 @@ try
     WidgetCatalogueChecks.Run(folder, Expect);
     TaskbarSessionChecks.Run(folder, Expect);
     TaskbarGuardChecks.Run(Expect);
+    TaskbarLayoutChecks.Run(Expect);
     DaybreakMemoryChecks.Run(folder,Expect);
     TaskbarPinsChecks.Run(folder, Expect);
     TrayProtocolChecks.Run(Expect);

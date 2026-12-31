@@ -40,7 +40,8 @@ internal sealed partial class ShellHome
                 throw new InvalidOperationException("Tool search failed.");
             ShellQuery.Clear();
             if (!_menuTools.All(b=>!string.IsNullOrWhiteSpace(AutomationProperties.GetName(b))) ||
-                !ReturnButton.IsVisible || !ReturnButton.Focusable || !StartButton.Focusable)
+                !ReturnButton.IsVisible || !ReturnButton.Focusable || !DockFrame.Focusable || !StartButton.IsEnabled ||
+                !DockFrame.Ordered.Contains(StartButton))
                 throw new InvalidOperationException("Missing accessible controls.");
             CloseStart();
 

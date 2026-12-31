@@ -1,137 +1,151 @@
 using System;
-using System.Runtime.CompilerServices;
+using System.Globalization;
 using System.Windows;
-using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Path=System.Windows.Shapes.Path;
 
 namespace Daybreak;
 
-// Use the command anchors' actual arranged bounds, including the scroll
-// viewport, appbar density and monitor DPI. No copied window titles or extra
-// window inventory. Both desktops draw through this one Direct2D traversal.
-internal sealed class TaskbarPainter(Window host,FrameworkElement root)
+// One pass over actual visible commands. No tree walk, templates, text
+// controls or per-app drawing surfaces, including in compatibility mode.
+internal sealed class TaskbarPainter(TaskbarSurface root)
 {
-    private sealed record Outline(Geometry Geometry,Size Size,PathGeometry Lines);
-    private readonly ConditionalWeakTable<Path,Outline> _paths=new();
-    private TaskbarCanvas _canvas=null!;
-    private double _sx,_sy;
-    private static Color Ink(Brush? brush)=>brush is SolidColorBrush b?b.Color:Colors.Transparent;
     internal int Buttons {get;private set;}
     internal int TextRuns {get;private set;}
+    private TaskbarCanvas? _native;
+    private DrawingContext? _dc;
+    private double _scale,_alpha;
+    private static Color ColorOf(Brush b)=>((SolidColorBrush)b).Color;
 
     internal void Draw(TaskbarCanvas canvas,int width,int height)
     {
-        _canvas=canvas;
-        Buttons=TextRuns=0;
-        _sx=width/host.ActualWidth;
-        _sy=height/host.ActualHeight;
-        canvas.Begin(width,height,Ink(Theme.Bar));
-        try{DrawElement(root,1,new Rect(0,0,width,height));}
-        finally{canvas.End();}
+        if(root.ActualWidth<=0||root.ActualHeight<=0)return;
+        _native=canvas;
+        canvas.Begin(width,height,ColorOf(Theme.Bar));
+        try{Render(width/root.ActualWidth);}
+        finally{_native=null;canvas.End();}
     }
 
-    private void DrawElement(UIElement node,double opacity,Rect clip)
+    internal static void DrawFallback(TaskbarSurface bar,DrawingContext dc)
     {
-        if(!node.IsVisible || node.RenderSize.Width<=0 || node.RenderSize.Height<=0)return;
-        if(node!=root)opacity*=node.Opacity;
-        if(opacity<=0)return;
-        var visual=node.TransformToAncestor(host);
-        var bounds=visual.TransformBounds(new Rect(node.RenderSize));
-        bounds.Scale(_sx,_sy);
-        if(!bounds.IntersectsWith(clip))return;
-        double scale=bounds.Height/node.RenderSize.Height;
-        switch(node)
+        var paint=new TaskbarPainter(bar){_dc=dc};
+        paint.Render(1);
+    }
+
+    private void Render(double dpi)
+    {
+        Buttons=TextRuns=0;
+        _scale=root.Density*dpi;_alpha=1;
+        double width=root.ActualWidth*dpi,height=root.ActualHeight*dpi;
+        Fill(new Rect(0,0,width,height),Theme.Bar);
+        Fill(new Rect(0,root.Top?height-1:0,width,1),Theme.BarAlt);
+        foreach(var item in root.Display)
         {
-            case TaskbarTile tile:
-                tile.Paint(_canvas,null,bounds,scale,opacity);
-                return;
-            case Button b:
-                Buttons++;
-                _canvas.Fill(bounds,Ink(b.Background),9*scale,opacity);
-                if(b.IsEnabled && (b.IsMouseOver||b.IsPressed))
-                    _canvas.Fill(bounds,b.IsPressed?Color.FromArgb(52,0,33,38):Color.FromArgb(40,255,255,255),9*scale,opacity);
-                if(b.IsKeyboardFocused)
-                {
-                    var ring=bounds;ring.Inflate(-scale,-scale);
-                    _canvas.Fill(ring,Ink(Theme.BarAccent),8*scale,1,2*scale);
-                }
-                if(b.Content is UIElement content && content.IsDescendantOf(host))
-                    DrawElement(content,opacity,clip);
-                else if(b.Content is string label)
-                    _canvas.Text(bounds,label,"Segoe UI",600,b.FontSize*scale,Ink(b.Foreground),opacity);
-                return;
-            case ScrollViewer scroll when scroll.Content is UIElement children:
-                var area=Rect.Intersect(clip,bounds);
-                if(!area.IsEmpty && children.IsDescendantOf(host))
-                {
-                    _canvas.Push(area);
-                    try{DrawElement(children,opacity,area);}
-                    finally{_canvas.Pop();}
-                }
-                return;
-            case Border border:
-                _canvas.Fill(bounds,Ink(border.Background),border.CornerRadius.TopLeft*scale,opacity);
-                if(border==root)
-                {
-                    var line=border.BorderThickness;
-                    if(line.Top>0||line.Bottom>0)
-                        _canvas.Fill(new Rect(0,line.Top>0?0:Math.Max(0,bounds.Bottom-1),host.ActualWidth*_sx,1),
-                            Ink(border.BorderBrush),0,opacity);
-                }
-                if(border.Child is {} child)DrawElement(child,opacity,clip);
-                return;
-            case Panel panel:
-                _canvas.Fill(bounds,Ink(panel.Background),0,opacity);
-                foreach(UIElement item in panel.Children)DrawElement(item,opacity,clip);
-                return;
-            case TextBlock t when t.Text.Length>0:
-                bool symbol=t.FontFamily.Source.Contains("Icons",StringComparison.OrdinalIgnoreCase) ||
-                    t.FontFamily.Source.Contains("MDL2",StringComparison.OrdinalIgnoreCase);
-                string family=symbol?"Segoe Fluent Icons":"Segoe UI";
-                TextRuns++;
-                // Allow for small differences between WPF display metrics and DirectWrite.
-                bounds.Inflate(2*scale,2*scale);
-                _canvas.Text(bounds,t.Text,family,t.FontWeight.ToOpenTypeWeight(),t.FontSize*scale,Ink(t.Foreground),opacity);
-                return;
-            case Image {Source:BitmapSource bitmap}:
-                double ratio=Math.Min(bounds.Width/bitmap.PixelWidth,bounds.Height/bitmap.PixelHeight);
-                double w=ratio*bitmap.PixelWidth,h=ratio*bitmap.PixelHeight;
-                _canvas.Icon(bitmap,new Rect(bounds.Left+(bounds.Width-w)/2,bounds.Top+(bounds.Height-h)/2,w,h),opacity);
-                return;
-            case Path path when path.Data!=null:
-                if(!_paths.TryGetValue(path,out var shape)||shape.Geometry!=path.Data||shape.Size!=path.RenderSize)
-                {
-                    shape=new(path.Data,path.RenderSize,path.RenderedGeometry.GetFlattenedPathGeometry(.25,ToleranceType.Absolute));
-                    _paths.Remove(path);
-                    _paths.Add(path,shape);
-                }
-                Point Map(Point p)
-                {
-                    var actual=visual.Transform(shape.Lines.Transform?.Transform(p)??p);
-                    return new(actual.X*_sx,actual.Y*_sy);
-                }
-                foreach(var figure in shape.Lines.Figures)
-                {
-                    var start=Map(figure.StartPoint);
-                    var previous=start;
-                    void Stroke(Point point)
-                    {
-                        _canvas.Line(previous,point,Ink(path.Stroke),path.StrokeThickness*scale,opacity);
-                        previous=point;
-                    }
-                    foreach(var segment in figure.Segments)
-                    {
-                        if(segment is LineSegment lineSegment)Stroke(Map(lineSegment.Point));
-                        else if(segment is PolyLineSegment poly)
-                            foreach(var point in poly.Points)Stroke(Map(point));
-                    }
-                    if(figure.IsClosed)Stroke(start);
-                }
-                return;
+            var r=item.Bounds;
+            r.Scale(dpi,dpi);
+            Draw(item,r);
         }
-        for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)
-            if(VisualTreeHelper.GetChild(node,i) is UIElement inner)DrawElement(inner,opacity,clip);
+        if(root.Dragging && root.Pressed is {} source)
+        {
+            if(root.DropTarget is {} target)
+            {
+                double edge=(root.After?target.Bounds.Right:target.Bounds.Left)*dpi;
+                Fill(new Rect(edge-_scale,height*.15,2*_scale,height*.7),Theme.BarAccent,1);
+            }
+            var r=source.Bounds;
+            r.Scale(dpi,dpi);
+            r.X=root.Pointer.X*dpi-r.Width*.5;
+            r.Y=root.Pointer.Y*dpi-r.Height*.5;
+            Draw(source,r,true);
+        }
+    }
+
+    private void Draw(BarItem item,Rect r,bool shadow=false)
+    {
+        Buttons++;
+        _alpha=shadow?.8:item.IsEnabled?1:.46;
+        if(item.Active||shadow)Fill(r,Theme.BarAlt,9);
+        if(root.Hover==item && item.IsEnabled)
+            Fill(r,root.Pressed==item?Theme.BarAlt:Brushes.White,9,root.Pressed==item?.72:.14);
+        if(root.IsKeyboardFocused&&root.FocusItem==item)Fill(r,Theme.BarAccent,8,1,true);
+        double cx=r.Left+r.Width/2,cy=r.Top+r.Height/2;
+        Rect Centred(double x,double y,double w,double h)=>new(x-w*_scale/2,y-h*_scale/2,w*_scale,h*_scale);
+        if(item.Tag is "date" or "notifications-clock")
+        {
+            bool bell=item.Tag=="notifications-clock";
+            if(bell && item.LabelVisible)cx-=17*_scale;
+            bool date=(!bell||item.LabelVisible) && root.ActualWidth/root.Density>=400;
+            Text(Centred(cx,cy+(date?-7:bell&&!item.LabelVisible?-10:0)*_scale,54,20),item.Label,date?14:12,Theme.BarInk);
+            if(date)Text(Centred(cx,cy+9*_scale,55,16),item.Detail,11,Theme.BarMuted);
+            if(!bell)return;
+            cx=item.LabelVisible?r.Right-19*_scale:cx;
+            if(!item.LabelVisible)cy+=8*_scale;
+            Text(Centred(cx,cy,23,22),"\uEA8F",18,Theme.BarInk,true);
+        }
+        else
+        {
+            var ink=item.Ink??Theme.BarInk;
+            if(item.LabelVisible)cx-=item.LabelWidth*_scale/2;
+            if(item.Icon is BitmapSource bitmap)
+            {
+                double iconSize=item.Tag=="search" && !item.Running?28:root.Shell?26:24;
+                var icon=Centred(cx,cy,iconSize,iconSize);
+                if(_native!=null)_native.Icon(bitmap,icon,_alpha);
+                else _dc!.DrawImage(bitmap,icon);
+            }
+            else if(item.Glyph.Length>0)
+            {
+                if(item.Tag=="daybreak-tray"&&item.LabelVisible)
+                {
+                    Text(Centred(cx-5*_scale,cy,19,21),"\uE70E",14,ink,true);
+                    Text(Centred(cx+14*_scale,cy,21,23),"\uE774",17,ink,true);
+                    Text(Centred(cx+33*_scale,cy,21,23),"\uE767",17,ink,true);
+                }
+                else Text(Centred(cx,cy,31,30),item.Glyph,20,ink,true);
+            }
+            else Text(Centred(cx,cy,30,30),item.Detail,17,ink);
+            if(item.LabelVisible && item.Tag!="daybreak-tray")
+                Text(Centred(cx+(item.Width+item.LabelWidth)*_scale/2-3*_scale,cy,item.LabelWidth,26),
+                    item.Label,14,Theme.BarInk);
+        }
+        if(item.Running)
+        {
+            double length=item.Active?22:item.Minimised?5:9;
+            Fill(Centred(r.Left+r.Width/2,r.Bottom-3*_scale,length,3),item.Active?Theme.BarAccent:Theme.BarMuted,
+                1.5,item.Active?1:item.Minimised?.45:.78);
+        }
+        if(item.Pinned)Text(Centred(r.Left+6*_scale,r.Top+7*_scale,13,14),"\uE718",10,Theme.BarCool,true);
+        if(item.Badge.Length>0)
+        {
+            double width=Math.Max(16,6*item.Badge.Length+6);
+            var badge=Centred(r.Right-width*_scale/2,r.Top+11*_scale,width,16);
+            Fill(badge,item.Tag.StartsWith("notifications",StringComparison.Ordinal)?Theme.BarAccent:Theme.BarCool,8);
+            Text(badge,item.Badge,10,Theme.Bar);
+        }
+    }
+
+    private void Fill(Rect r,Brush color,double radius=0,double opacity=1,bool outline=false)
+    {
+        if(_native!=null)
+        {
+            _native.Fill(r,ColorOf(color),radius*_scale,opacity*_alpha,outline?2*_scale:0);
+            return;
+        }
+        _dc!.PushOpacity(opacity*_alpha);
+        _dc.DrawRoundedRectangle(outline?null:color,outline?new Pen(color,2*_scale):null,r,radius*_scale,radius*_scale);
+        _dc.Pop();
+    }
+    private void Text(Rect r,string value,double size,Brush color,bool glyph=false)
+    {
+        if(value.Length==0)return;
+        TextRuns++;
+        string family=glyph?"Segoe Fluent Icons":"Segoe UI";
+        if(_native!=null){_native.Text(r,value,family,glyph?400:600,size*_scale,ColorOf(color),_alpha);return;}
+        var font=new Typeface(new FontFamily(family),FontStyles.Normal,glyph?FontWeights.Normal:FontWeights.SemiBold,FontStretches.Normal);
+        var text=new FormattedText(value,CultureInfo.CurrentUICulture,FlowDirection.LeftToRight,font,size*_scale,color,
+            VisualTreeHelper.GetDpi(root).PixelsPerDip){MaxTextWidth=r.Width,MaxLineCount=1,Trimming=TextTrimming.CharacterEllipsis,TextAlignment=TextAlignment.Center};
+        _dc!.PushOpacity(_alpha);
+        _dc.DrawText(text,new Point(r.Left,r.Top+(r.Height-text.Height)/2));
+        _dc.Pop();
     }
 }

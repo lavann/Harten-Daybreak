@@ -90,7 +90,7 @@ internal static class ShellTrial
                 log.Add("RECYCLE verified · delete, undo, redo and restore through the Windows Recycle Bin");
                 log.Add("SHARE loopback · " + await FileShareExercise.Run());
                 await CommandBar.ExerciseTaskbar();
-                log.Add("DIRECT2D Command Centre · Win32 surface, device recreation, fallback and auto-hide buffers verified");
+                log.Add("DIRECT2D Command Centre · no child visuals, virtual Start, Win32 surface, device recreation, fallback and auto-hide buffers verified");
                 if (NativeFileSearch.Required) log.Add(CommandBar.RecoveryMeasurements);
                 log.Add("SEARCH Command Centre · " + await Launcher.ExerciseNameSearch() + " name matching and timing verified");
                 await DecisionExercise.Run(null);

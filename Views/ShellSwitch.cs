@@ -231,8 +231,7 @@ internal sealed partial class ShellHome
 
     private void DisposeSwitcher()
     {
-        foreach (var order in _reorders.Values) order.Dispose();
-        _reorders.Clear();
+        foreach(var strip in _windowStrips.Keys)strip.Cancel();
         StopShellKeys();
         DismissSwitch();
         _hoverTimer.Tick -= HoverTick;

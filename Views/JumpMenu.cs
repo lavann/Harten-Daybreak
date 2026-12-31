@@ -71,7 +71,7 @@ internal sealed partial class TaskbarPinController
         Style = (Style)MenuStyles["JumpHeading"], Header = text
     };
 
-    private async void PopulateJumpList(ContextMenu menu, Button button, string key,
+    private async void PopulateJumpList(ContextMenu menu, Func<bool> available, string key,
         LiveWindow? source, TaskbarPin? pin)
     {
         CloseJumpList();
@@ -80,7 +80,7 @@ internal sealed partial class TaskbarPinController
         _popup = menu;
         var group = jumps.Group(key);
         bool privacy = jumps.Private();
-        bool Current() => generation == _generation && button.IsVisible && button.IsEnabled &&
+        bool Current() => generation == _generation && available() &&
             jumps.Enabled() && privacy == jumps.Private() && Store.Find(key) == pin &&
             (source == null || jumps.Group(key)?.Windows.Any(w => JumpLists.SameWindow(source, w)) == true);
 

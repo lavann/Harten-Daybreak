@@ -30,8 +30,8 @@ internal sealed partial class ShellHome
 
         var bar = _windowStrips.Single(pair => pair.Value == null).Key;
         string key = InstalledKey(row);
-        Button? FindButton() => bar.Children.OfType<Button>().FirstOrDefault(button => (string)button.Tag == key);
-        async Task Click(Button button, string step, Func<bool> before, Func<bool> after)
+        BarItem? FindButton() => bar.Apps.FirstOrDefault(button => (string)button.Tag == key);
+        async Task Click(BarItem button, string step, Func<bool> before, Func<bool> after)
         {
             bool clicked = false;
             void Invoked(object sender, RoutedEventArgs args) => clicked = true;
@@ -57,8 +57,8 @@ internal sealed partial class ShellHome
             await WaitFor("taskbar hit testing", () => FindButton() is { } button &&
                 CommandBar.TaskbarProbe.Reachable(button, _taskbar));
             var native = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
-            bool Reordered() => bar.Children.IndexOf(native)+1==bar.Children.IndexOf(CalcButton);
-            if (bar.Children.IndexOf(native)<=bar.Children.IndexOf(CalcButton))
+            bool Reordered() => bar.Apps.IndexOf(native)+1==bar.Apps.IndexOf(CalcButton);
+            if (bar.Apps.IndexOf(native)<=bar.Apps.IndexOf(CalcButton))
                 throw new InvalidOperationException("Unexpected initial shell order.");
             await CommandBar.TaskbarProbe.DragGuestButtonAsync(native, CalcButton, _taskbar, () =>
                 ReplacementActive && ReplacementTrayRunning && IsInstalledTarget(row) && FindButton()==native);
@@ -68,8 +68,9 @@ internal sealed partial class ShellHome
             foreach (bool pin in new[] { true, false })
             {
                 var button = FindButton() ?? throw new InvalidOperationException("Lost Character Map button.");
-                var menu = TaskbarMenus.Prepare(button)??throw new InvalidOperationException("Window menu missing.");
-                menu.PlacementTarget = button;
+                var menu = button.Menu()??throw new InvalidOperationException("Window menu missing.");
+                menu.PlacementTarget = button.Parent;
+                menu.PlacementRectangle = button.Bounds;
                 try
                 {
                     menu.IsOpen = true;

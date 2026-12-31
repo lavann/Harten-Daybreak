@@ -38,6 +38,7 @@ internal sealed class TraySession : IDisposable
     private readonly Func<Rect> _bounds;
     private bool _disposed, _reading, _again, _paused;
     private FrameworkElement? _anchor;
+    private BarItem? _slot;
     private Window? _banner;
     private long _bannerId;
     internal TrayPanel? Panel { get; private set; }
@@ -121,11 +122,14 @@ internal sealed class TraySession : IDisposable
         }
     }
 
-    internal void Toggle(bool alerts, FrameworkElement? anchor = null)
+    internal void Toggle(bool alerts,BarItem item)=>Toggle(alerts,item.Parent,item);
+
+    internal void Toggle(bool alerts, FrameworkElement? anchor = null,BarItem? slot=null)
     {
         if (_disposed) return;
         HideBanner();
         _anchor = anchor;
+        _slot=slot;
         if (Panel is { } old)
         {
             if (alerts == old.ShowingAlerts) { Close(); return; }
@@ -141,11 +145,12 @@ internal sealed class TraySession : IDisposable
             if (Panel != panel) return;
             Panel = null;
             _anchor = null;
+            _slot=null;
             Closed?.Invoke();
         };
         panel.Deactivated += (_, _) => panel.Dispatcher.InvokeAsync(() =>
         {
-            if (!_disposed && Panel == panel && !panel.IsActive && _anchor?.IsMouseOver != true)
+            if (!_disposed && Panel == panel && !panel.IsActive && (_slot?.IsMouseOver??_anchor?.IsMouseOver) != true)
                 panel.Close();
         }, DispatcherPriority.Background);
         Place(panel);
@@ -211,10 +216,10 @@ internal sealed class TraySession : IDisposable
         double y = area.Bottom - view.Height - margin;
         if (!banner && _anchor is { IsVisible: true } anchor && PresentationSource.FromVisual(anchor) is { } source)
         {
-            var position = source.CompositionTarget.TransformFromDevice.Transform(anchor.PointToScreen(new Point()));
+            var position = source.CompositionTarget.TransformFromDevice.Transform(_slot is { IsVisible:true } b?b.PointToScreen(default):anchor.PointToScreen(default));
             if (position.X < area.Left + 65) x = area.Left + margin;
             if (position.Y < area.Bottom - 70)
-                y = Math.Clamp(position.Y + anchor.ActualHeight - view.Height, area.Top + margin, Math.Max(area.Top + margin, y));
+                y = Math.Clamp(position.Y + (_slot is {IsVisible:true}?_slot.ActualHeight:anchor.ActualHeight) - view.Height, area.Top + margin, Math.Max(area.Top + margin, y));
         }
         view.Left = x;
         view.Top = y;

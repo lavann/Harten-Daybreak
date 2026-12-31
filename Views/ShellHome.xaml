@@ -6,29 +6,7 @@
  UseLayoutRounding="True" TextOptions.TextFormattingMode="Display" Background="{DynamicResource DbSurface}"
  Icon="/Assets/Daybreak.ico">
  <Window.Resources>
-  <Style x:Key="DockAction" TargetType="Button" BasedOn="{StaticResource Flat}">
-   <Setter Property="Foreground" Value="{DynamicResource DbBarInk}"/>
-   <Setter Property="Height" Value="49"/>
-   <Setter Property="MinWidth" Value="40"/>
-   <Setter Property="FontWeight" Value="SemiBold"/>
-   <Setter Property="Padding" Value="13,0"/>
-   <Setter Property="HorizontalContentAlignment" Value="Center"/>
-   <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-  </Style>
-  <Style x:Key="DockText" TargetType="TextBlock">
-   <Setter Property="VerticalAlignment" Value="Center"/>
-   <Setter Property="Margin" Value="9,0,0,0"/>
-  </Style>
-  <Style x:Key="BarMark" TargetType="Border">
-   <Setter Property="Background" Value="{DynamicResource DbBarAccent}"/>
-   <Setter Property="VerticalAlignment" Value="Bottom"/>
-   <Setter Property="HorizontalAlignment" Value="Center"/>
-   <Setter Property="Margin" Value="0,0,0,2"/>
-   <Setter Property="CornerRadius" Value="2"/>
-   <Setter Property="Height" Value="3"/>
-   <Setter Property="Width" Value="20"/>
-   <Setter Property="Visibility" Value="Hidden"/>
-  </Style>
+
   <Style x:Key="Outline" TargetType="Path">
    <Setter Property="Width" Value="24"/>
    <Setter Property="Height" Value="24"/>
@@ -152,106 +130,9 @@
                TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
    </Border>
   </StackPanel>
-   <Border x:Name="TaskbarSlot" Height="64" Grid.RowSpan="3" VerticalAlignment="Bottom" Panel.ZIndex="6">
-    <Border x:Name="DockFrame" Background="{DynamicResource DbDock}" BorderBrush="#47FFFFFF" BorderThickness="0,1,0,0"
-            Padding="12,7" AutomationProperties.Name="Daybreak taskbar">
-     <DockPanel>
-      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-       <Button x:Name="TrayButton" Style="{StaticResource DockAction}" Width="60" Padding="0" TabIndex="7"
-               Click="TrayClick" ToolTip="System tray" AutomationProperties.Name="System tray">
-        <StackPanel Orientation="Horizontal">
-         <Path Stroke="{DynamicResource DbBarInk}" Data="M2,10 L8,4 14,10" VerticalAlignment="Center"
-               Width="16" Height="14" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeThickness="1.7"/>
-         <Path x:Name="TrayGlyph" Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarCool}" Margin="7,0,0,0"
-               Data="M5,3 V9 M5,15 V21 M2,12 A3,3 0 1 0 8,12 A3,3 0 1 0 2,12 M18,3 V5 M18,11 V21 M15,8 A3,3 0 1 0 21,8 A3,3 0 1 0 15,8"/>
-        </StackPanel>
-       </Button>
-       <Button x:Name="NotificationsButton" Style="{StaticResource DockAction}" Width="104" Padding="0" TabIndex="8"
-               Click="TrayClick" ToolTip="Notifications" AutomationProperties.Name="Notifications">
-        <StackPanel Name="ClockGroup" Orientation="Horizontal" VerticalAlignment="Center">
-         <StackPanel VerticalAlignment="Center">
-          <TextBlock Name="TaskbarTime" Text="—" FontSize="14" HorizontalAlignment="Center" Typography.NumeralAlignment="Tabular"/>
-          <TextBlock Name="TaskbarDate" Text="—" FontSize="11" FontWeight="Normal" HorizontalAlignment="Center" Foreground="{DynamicResource DbBarMuted}"/>
-         </StackPanel>
-         <Grid Name="Bell" Width="34" Height="28" Margin="9,0,0,0" VerticalAlignment="Center">
-          <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarInk}"
-                Data="M4,17 H20 L18,14 V10 C18,2 6,2 6,10 V14 Z M10,20 Q12,23 14,20 M12,2 V4"/>
-          <Border Name="UnreadBadge" Height="16" MinWidth="16" Padding="3,0" CornerRadius="8" Background="{DynamicResource DbBarAccent}"
-                  HorizontalAlignment="Right" VerticalAlignment="Top" Visibility="Collapsed">
-           <TextBlock Name="UnreadText" Foreground="{DynamicResource DbBarAlt}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                      FontSize="10.5" FontWeight="Bold"/>
-          </Border>
-         </Grid>
-        </StackPanel>
-       </Button>
-      </StackPanel>
-      <StackPanel Name="DockRow" Orientation="Horizontal" DockPanel.Dock="Right">
-     <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
-     <Button Name="ArrangeButton" Style="{StaticResource DockAction}" Click="ArrangeClick" TabIndex="5"
-             ToolTip="Arrange windows (Ctrl+Shift+A)" AutomationProperties.Name="Arrange windows" AutomationProperties.AcceleratorKey="Ctrl+Shift+A">
-      <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarCool}" Data="M3,4 H21 V20 H3 Z M11,4 V20 M11,12 H21"/>
-     </Button>
-     <Button Name="HomeButton" Style="{StaticResource DockAction}" Click="MinimiseAll" TabIndex="6"
-             ToolTip="Minimise all Daybreak tools" AutomationProperties.Name="Minimise all Daybreak tools">
-      <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarInk}" Data="M2,18 V5 Q2,3 4,3 H20 Q22,3 22,5 V18 Z M8,22 H16 M8,9 L12,13 16,9"/>
-     </Button>
-      </StackPanel>
-      <StackPanel Name="DockStart" Orientation="Horizontal" DockPanel.Dock="Left">
-     <Button x:Name="StartButton" Style="{StaticResource DockAction}" TabIndex="0" Click="StartClick"
-             ToolTip="Open Start (Ctrl+Space)" AutomationProperties.Name="Start" AutomationProperties.AcceleratorKey="Ctrl+Space">
-      <StackPanel Orientation="Horizontal">
-       <Image x:Name="Logo" Width="29" Height="29" RenderOptions.BitmapScalingMode="HighQuality"/>
-       <TextBlock x:Name="StartLabel" Text="Start" Style="{StaticResource DockText}"/>
-      </StackPanel>
-     </Button>
-     <Border Background="{DynamicResource DbBarMuted}" Opacity=".4" Width="1" Height="26" Margin="5,0"/>
-      </StackPanel>
-      <ScrollViewer Name="AppDockScroll" CanContentScroll="False" Focusable="False" HorizontalScrollBarVisibility="Hidden"
-                    VerticalScrollBarVisibility="Disabled" PanningMode="HorizontalOnly" AutomationProperties.Name="Taskbar applications">
-       <StackPanel x:Name="AppDockItems" Orientation="Horizontal" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
-     <Button x:Name="NoteButton" Tag="note" Style="{StaticResource DockAction}" Click="DockClick" TabIndex="1">
-      <Grid>
-       <StackPanel Orientation="Horizontal">
-        <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarWarm}" Data="M5,3 H19 Q21,3 21,5 V14 L14,21 H5 Q3,21 3,19 V5 Q3,3 5,3 Z M14,21 V14 H21 M7,8 H16 M7,12 H10"/>
-        <TextBlock Name="NoteLabel" Style="{StaticResource DockText}" Text="Scratchpad"/>
-       </StackPanel>
-       <Border Name="NoteMark" Style="{StaticResource BarMark}"/>
-      </Grid>
-     </Button>
-     <Button x:Name="CalcButton" Tag="calc" Style="{StaticResource DockAction}" Click="DockClick" TabIndex="2">
-      <Grid>
-       <StackPanel Orientation="Horizontal">
-        <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarCool}" Data="M6,2 H18 Q20,2 20,4 V20 Q20,22 18,22 H6 Q4,22 4,20 V4 Q4,2 6,2 Z M8,7 H16 M8,12 H9 M12,12 H13 M16,12 H16.1 M8,17 H9 M12,17 H13 M16,17 H16.1"/>
-        <TextBlock Name="CalcLabel" Style="{StaticResource DockText}" Text="Calculator"/>
-       </StackPanel>
-       <Border Name="CalcMark" Style="{StaticResource BarMark}"/>
-      </Grid>
-     </Button>
-     <Button x:Name="MonitorButton" Tag="monitor" Style="{StaticResource DockAction}" Click="DockClick" TabIndex="3">
-      <Grid>
-       <StackPanel Orientation="Horizontal">
-        <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarAccent}" Data="M4,3 H20 Q22,3 22,5 V17 Q22,19 20,19 H4 Q2,19 2,17 V5 Q2,3 4,3 Z M5,12 H8 L10,7 13,15 16,10 19,10 M9,22 H15"/>
-        <TextBlock Name="MonitorLabel" Style="{StaticResource DockText}" Text="Monitor"/>
-       </StackPanel>
-       <Border Name="MonitorMark" Style="{StaticResource BarMark}"/>
-      </Grid>
-     </Button>
-     <Button x:Name="FilesButton" Tag="files" Style="{StaticResource DockAction}" Click="DockClick"
-             TabIndex="4" AutomationProperties.AcceleratorKey="Ctrl+4">
-      <Grid>
-       <StackPanel Orientation="Horizontal">
-        <Path Style="{StaticResource Outline}" Stroke="{DynamicResource DbBarWarm}"
-              Data="M4,4 H10 L13,7 H20 Q22,7 22,9 V18 Q22,20 20,20 H4 Q2,20 2,18 V6 Q2,4 4,4 Z M2,10 H22"/>
-        <TextBlock Name="FilesLabel" Style="{StaticResource DockText}" Text="Files"/>
-       </StackPanel>
-       <Border Name="FilesMark" Style="{StaticResource BarMark}"/>
-      </Grid>
-     </Button>
-       </StackPanel>
-      </ScrollViewer>
-     </DockPanel>
-    </Border>
-   </Border>
+   <Grid x:Name="TaskbarSlot" Height="64" Grid.RowSpan="3" VerticalAlignment="Bottom" Panel.ZIndex="6">
+    <d:TaskbarSurface x:Name="DockFrame" AutomationProperties.Name="Daybreak taskbar"/>
+   </Grid>
   <Border Name="StartPanel" Grid.Row="1" Width="530" HorizontalAlignment="Left" VerticalAlignment="Bottom"
           Margin="18,0,0,8" Padding="14" CornerRadius="15" Background="{DynamicResource DbSurface}"
           BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Visibility="Collapsed"

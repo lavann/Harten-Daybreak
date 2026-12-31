@@ -46,8 +46,9 @@ internal sealed partial class CommandBar
             bar.UpdateLayout();
             var button = TaskbarProbe.Find(bar, "Example · Switch to window") ??
                 throw new InvalidOperationException("No taskbar button.");
-            menu = TaskbarMenus.Prepare(button)!;
-            menu.PlacementTarget = button;
+            menu = button.Menu()!;
+            menu.PlacementTarget = button.Parent;
+            menu.PlacementRectangle=button.Bounds;
             menu.Placement = PlacementMode.Top;
             MenuItem? Find(string name) => menu.Items.OfType<MenuItem>().FirstOrDefault(i => AutomationProperties.GetName(i) == name);
             menu.IsOpen = true;

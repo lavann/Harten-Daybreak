@@ -23,7 +23,7 @@ internal sealed partial class ShellHome
         _barStyle = style;
         DockFrame.ContextMenu ??= PersonaliseMenu();
         TaskbarSlot.VerticalAlignment = style.Top ? VerticalAlignment.Top : VerticalAlignment.Bottom;
-        DockFrame.BorderThickness = style.Top ? new Thickness(0, 0, 0, 1) : new Thickness(0, 1, 0, 0);
+        DockFrame.Top=style.Top;
         Panel.SetZIndex(TopBand, 5);
         TopBand.Margin = new Thickness(0, ShellBarTopInset, 0, 0);
         BottomBand.Margin = new Thickness(0, 0, 0, style.Top ? 0 : style.Reserved(true));
@@ -87,18 +87,18 @@ internal sealed partial class ShellHome
         _traySession?.Reposition();
     }
 
-    private void RevealShellBar(Button anchor)
+    private void RevealShellBar(BarItem anchor)
     {
-        var reveal = anchor.Tag is string device && _companions.TryGetValue(device, out var pair)
+        var reveal = anchor.Parent?.Device is string device && _companions.TryGetValue(device, out var pair)
             ? pair.Reveal : _primaryReveal;
         reveal?.Reveal();
-        if (IsVisible) anchor.UpdateLayout();
+        if (IsVisible) anchor.Parent?.UpdateLayout();
     }
 
     private void AlignShellStart(Popup popup)
     {
         popup.Placement = _barStyle.Top ? PlacementMode.Bottom : PlacementMode.Top;
-        popup.VerticalOffset = _barStyle.Top ? 9 + (popup.PlacementTarget == StartButton ? TopBand.ActualHeight : 0) : -9;
+        popup.VerticalOffset = _barStyle.Top ? 9 + (_startAnchor == StartButton ? TopBand.ActualHeight : 0) : -9;
     }
 
     internal async Task ExerciseShellBarStyleAsync()
@@ -107,7 +107,7 @@ internal sealed partial class ShellHome
             throw new InvalidOperationException("A hosted shell is required.");
         var prior = DesktopPreferences.Shell;
         var original = _usable.ToArray();
-        async Task Reach(Button button)
+        async Task Reach(BarItem button)
         {
             // Let the compositor finish moving the detached taskbar before
             // checking an actual input point. Never send desktop input.

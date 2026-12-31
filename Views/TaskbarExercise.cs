@@ -90,7 +90,7 @@ internal sealed partial class CommandBar
                 var button = TaskbarProbe.Find(bar._taskbar!, name);
                 if (button == null || !TaskbarProbe.Reachable(button, bar._taskbar!))
                     throw new InvalidOperationException("button unavailable");
-                button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                button.Invoke();
                 await bar.Dispatcher.InvokeAsync(() => { });
             }
             if (commands is not ["search", "daybreak-files"] || startSource == null || startSource != bar._taskbar)
@@ -115,7 +115,7 @@ internal sealed partial class CommandBar
             feed.Post("sample", "Workspace ready", "Switch to your workspace.", "switch-work");
             var bell = TaskbarProbe.Find(bar._taskbar!, "Notifications · 1 unread");
             if (bell == null || !TaskbarProbe.Reachable(bell, bar._taskbar!)) throw new InvalidOperationException("bell unavailable");
-            bell.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            bell.Invoke();
             await Task.Delay(200);
             if (bar._deskTray?.Panel is not { IsVisible: true, ShowingAlerts: true } panel ||
                 !TaskbarProbe.Reachable(panel.ReadButton, panel)) throw new InvalidOperationException("notifications unavailable");
@@ -278,6 +278,17 @@ internal sealed partial class CommandBar
                 Find(taskbar, "Daybreak Files") is { } files && Reachable(files, taskbar);
         }
 
+        internal static BarItem? Find(DesktopTaskbar bar,string name)=>bar.Surface.Find(name);
+
+        internal static bool Reachable(BarItem item,Window window)
+        {
+            if(item.Parent is not {} surface || !item.IsEnabled || !item.IsVisible || item.ActualWidth<32 ||
+                item.ActualHeight<32 || Window.GetWindow(surface)!=window)return false;
+            var point=item.PointToScreen(new Point(item.ActualWidth/2,item.ActualHeight/2));
+            return GetAncestor(WindowFromPoint(new Pixel((int)point.X,(int)point.Y)),2)==new WindowInteropHelper(window).Handle &&
+                surface.At(surface.PointFromScreen(point))==item;
+        }
+
         internal static Button? Find(DependencyObject node, string name)
         {
             if (node is Button button && AutomationProperties.GetName(button) == name) return button;
@@ -335,10 +346,10 @@ internal sealed partial class CommandBar
 
         // The two desktop fixtures exercise WM_MOUSEACTIVATE with real mouse
         // input. Never click if the fixture, button or desktop has changed.
-        internal static bool ClickGuestButton(Button button, Window bar, Func<bool> stillValid)
+        internal static bool ClickGuestButton(BarItem button, Window bar, Func<bool> stillValid)
         {
             bool Safe() => ShellTrial.Hosted && TrialDesktop.On(TrialDesktop.Home) &&
-                TrialDesktop.Active(TrialDesktop.Home) && bar.IsVisible && Window.GetWindow(button) == bar &&
+                TrialDesktop.Active(TrialDesktop.Home) && bar.IsVisible && button.Parent is {} && Window.GetWindow(button.Parent) == bar &&
                 TestOwner(new WindowInteropHelper(bar).Handle, out int pid) != 0 && pid == Environment.ProcessId &&
                 stillValid() && Reachable(button, bar);
             if (!Safe()) return false;
@@ -348,17 +359,17 @@ internal sealed partial class CommandBar
                 SendTestInput(2, [new() { MouseFlags = 2 }, new() { MouseFlags = 4 }], Marshal.SizeOf<TestKey>()) == 2;
         }
 
-        internal static async Task DragGuestButtonAsync(Button source, Button target, Window bar,
+        internal static async Task DragGuestButtonAsync(BarItem source, BarItem target, Window bar,
             Func<bool> stillValid, Action? beforeRelease = null)
         {
             static bool Guest() => ShellTrial.Hosted && TrialDesktop.ConsoleAvailable();
             if (!Guest() || !bar.Dispatcher.CheckAccess() || source == target)
                 throw new InvalidOperationException("Expected two buttons on a hosted taskbar.");
             nint hwnd = new WindowInteropHelper(bar).Handle;
-            bool Safe() => Guest() && bar.IsVisible && Window.GetWindow(source) == bar &&
-                Window.GetWindow(target) == bar && TestOwner(hwnd, out int pid) != 0 &&
+            bool Safe() => Guest() && bar.IsVisible && source.Parent is {} && Window.GetWindow(source.Parent) == bar &&
+                target.Parent is {} && Window.GetWindow(target.Parent) == bar && TestOwner(hwnd, out int pid) != 0 &&
                 pid == Environment.ProcessId && stillValid();
-            static Point At(Button b, double fraction) =>
+            static Point At(BarItem b, double fraction) =>
                 b.PointToScreen(new Point(b.ActualWidth * fraction, b.ActualHeight / 2));
             static bool Mouse(uint flags) =>
                 SendTestInput(1, [new() { MouseFlags = flags }], Marshal.SizeOf<TestKey>()) == 1;

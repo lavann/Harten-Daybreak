@@ -13,35 +13,25 @@ namespace Daybreak;
 internal sealed partial class ShellHome
 {
     private readonly List<string> _pinned = new(Keys);
-    private readonly Dictionary<string,Button> _extraTools = new();
+    private readonly Dictionary<string,BarItem> _extraTools = new();
     private readonly DispatcherTimer _hoverTimer = new(DispatcherPriority.Background);
     private ShellSwitchView? _hover;
-    private Button? _hoverButton;
-    private Button? _switchButton;
-    private (Button Button, nint Foreground)? _dockPress;
+    private BarItem? _hoverButton;
+    private BarItem? _switchButton;
     internal event Action? PinsChanged;
     internal bool IsPinned(string key) => _pinned.Contains(key);
-    private bool SwitchBarBusy => _hover!=null || _switchView!=null ||
-        _reorders.Values.Any(reorder=>reorder.Busy) ||
-        _windowStrips.Keys.Any(strip=>strip.Children.OfType<Button>().Any(button=>button.ContextMenu?.IsOpen==true));
-
+    private bool SwitchBarBusy=>_hover!=null || _switchView!=null || _windowStrips.Keys.Any(s=>s.Dragging||s.HasMenu);
     private void InitSwitcher()
     {
-        _switchButton = new Button
-        {
-            Style=(Style)FindResource("DockAction"), Width=40, Padding=new(6,0,6,0), TabIndex=6,
-            Content=SwitchIcon("\uE7C4"), ToolTip="Switch windows · Ctrl+Shift+Tab"
-        };
-        AutomationProperties.SetName(_switchButton,"Switch windows");
-        AutomationProperties.SetAcceleratorKey(_switchButton,"Ctrl+Shift+Tab");
-        _switchButton.Click += (_,_) => OpenSwitcher();
-        DockRow.Children.Insert(DockRow.Children.IndexOf(ArrangeButton),_switchButton);
-        WireStrip(AppDockItems, AppDockScroll, null);
+        _switchButton=new("switch","Switch windows","\uE7C4"){Ink=Theme.BarCool,Shortcut="Ctrl+Shift+Tab"};
+        _switchButton.Click+=(_,_)=>OpenSwitcher();
+        DockFrame.Trailing.Insert(0,_switchButton);
+        WireStrip(DockFrame,null);
         if (_replacement)
         {
             Activated += LowerDesktop;
             HomeButton.ToolTip = "Minimise all tools and apps";
-            AutomationProperties.SetName(HomeButton, "Minimise all tools and apps");
+            HomeButton.Name=HomeButton.ToolTip;
             SwitchHint.Text = "Ctrl+Tab in Daybreak switches tools and apps";
         }
         foreach(var button in new[]{NoteButton,CalcButton,MonitorButton,FilesButton})
@@ -61,12 +51,6 @@ internal sealed partial class ShellHome
         };
         RefreshSwitcher();
     }
-
-    private static TextBlock SwitchIcon(string symbol)=>new()
-    {
-        Text=symbol, FontFamily=new("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize=21,
-        VerticalAlignment=VerticalAlignment.Center, HorizontalAlignment=HorizontalAlignment.Center, Foreground=Theme.BarCool
-    };
 
     internal void TogglePin(string key)
     {
@@ -90,86 +74,53 @@ internal sealed partial class ShellHome
             _switchOrder.Insert(0,current);
         }
         foreach (var button in new[]{NoteButton,CalcButton,MonitorButton,FilesButton})
-            button.Visibility=IsPinned((string)button.Tag) || Tool((string)button.Tag)!=null ? Visibility.Visible:Visibility.Collapsed;
+            button.Visible=IsPinned(button.Tag) || Tool(button.Tag)!=null;
         foreach (var (key,app) in _appButtons)
-            app.Dock.Visibility=IsPinned(key) || _apps?.State(key)!=TrialAppState.Closed ? Visibility.Visible : Visibility.Collapsed;
+            app.Dock.Visible=IsPinned(key) || _apps?.State(key)!=TrialAppState.Closed;
         // New tools join the same strip as running apps and existing pins.
         string[] show=_pinned.Concat(_tools.Keys).Where(k=>ExtraKeys.Contains(k)).Distinct().ToArray();
         foreach (var old in _extraTools.Keys.Except(show).ToArray())
         {
             var b=_extraTools[old];
             if (_hoverButton==b) HideHover();
-            AppDockItems.Children.Remove(b);
+            DockFrame.Remove(b);
             _extraTools.Remove(old);
         }
         foreach (string key in show)
         {
             if (!_extraTools.TryGetValue(key,out var button))
             {
-                var glyph=SwitchIcon(key switch
+                var glyph=key switch
                 {
                     "activity"=>"\uE9D2","settings"=>"\uE713","attention"=>"\uEA8F","controls"=>"\uE9E9",
                     "pulse"=>"\uE9D9","projects"=>"\uE821","search"=>"\uE721","calendar"=>"\uE787",
                     "sessions"=>"\uE81C","reminders"=>"\uE73A","notes"=>"\uE70B","weather"=>"\uE706",
                     "keyboard"=>"\uE765","briefing"=>"\uE8A1",_=>"\uE950"
-                });
-                var mark=new Border{Style=(Style)FindResource("BarMark")};
-                button=new Button{Content=new Grid{Children={glyph,mark}},Tag=key,Width=42,
-                    Style=(Style)FindResource("DockAction"),Padding=new Thickness(5,0,5,0)};
+                };
+                button=new BarItem(key,ToolName(key),glyph){Ink=Theme.BarCool};
                 WireSwitchButton(button,key,ToolName(key));
                 button.Click += DockClick;
                 _extraTools.Add(key,button);
-                AppDockItems.Children.Add(button);
+                DockFrame.Add(button);
             }
-            var marker=(Border)((Grid)button.Content).Children[1];
             var tool=Tool(key);
             bool active=DockToolActive(key,tool);
-            button.Background=active ? Theme.BarAlt: Brushes.Transparent;
-            marker.Visibility=tool==null ? Visibility.Hidden:Visibility.Visible;
-            marker.Width=active ? 18 : 7;
+            button.Active=active;button.Running=tool!=null;
+            button.Minimised=tool is {IsVisible:false};
             string state=tool==null ? "Open" : !tool.IsVisible ? "Restore" : active ? "Minimise":"Switch to";
             button.ToolTip=state+" "+ToolName(key);
-            AutomationProperties.SetName(button,(string)button.ToolTip);
+            button.Name=button.ToolTip;
         }
         if (_hover?.Target is { } hovered && !StillHere(hovered)) HideHover();
         SyncDockOrder();
         AdaptDock(Home.ActualWidth>0 ? Home.ActualWidth : Width);
     }
-
-    // At the smallest width keep the primary and trial buttons accessible.
-    // Overflow is always available via Switch windows and Start.
-    private double FitShellButtons(double width)
-    {
-        if (_switchButton==null) return 0;
-        bool show=width>=540 || _appButtons.Count<3;
-        _switchButton.Visibility=show ? Visibility.Visible:Visibility.Collapsed;
-        return (show ? 40:0) + Math.Min(_extraTools.Count*42,Math.Max(0,width-520));
-    }
-
     private bool DockToolActive(string key, Window? tool) =>
         tool?.IsVisible == true && (_replacement ? tool.IsActive : _front == key);
 
-    private nint DockForeground(Button button)
+    private static nint DockForeground(BarItem button)=>button.Parent?.Foreground is nint h && h!=0?h:WorkspaceWindows.Foreground;
+    private void WireSwitchButton(BarItem button,string key,string? name)
     {
-        var press = _dockPress;
-        _dockPress = null;
-        return press is { } down && down.Button == button ? down.Foreground : WorkspaceWindows.Foreground;
-    }
-
-    private void WireSwitchButton(Button button,string key,string? name)
-    {
-        if (_replacement)
-        {
-            // The bar declines WM_MOUSEACTIVATE, but WPF can still focus the
-            // button before Click. Remember only this press, never a poll.
-            button.PreviewMouseLeftButtonDown += (_,_) => _dockPress = (button, WorkspaceWindows.Foreground);
-            // ButtonBase releases capture before raising Click. Discard a
-            // cancelled drag after the current routed event has finished.
-            button.LostMouseCapture += (_,_) => Dispatcher.InvokeAsync(() =>
-            {
-                if (_dockPress?.Button == button) _dockPress = null;
-            }, DispatcherPriority.Send);
-        }
         bool installed = name == null;
         void AttachMenu()
         {
@@ -211,10 +162,9 @@ internal sealed partial class ShellHome
             windows.Click += (_,_)=>Dispatcher.InvokeAsync(OpenSwitcher);
             button.ContextMenu=menu;
         }
-        if(installed)TaskbarMenus.Defer(button,AttachMenu);
-        else AttachMenu();
-        AutomationProperties.SetHelpText(button,"Drag or use Ctrl+Shift+Left/Right to reorder. Right-click or press Shift+F10 for window actions.");
-        button.MouseEnter += (_,_) =>
+        button.BuildMenu=AttachMenu;
+        button.Help="Drag or use Ctrl+Shift+Left/Right to reorder. Right-click or press Shift+F10 for window actions.";
+        button.Enter = () =>
         {
             if (_closing || !PreviewsAllowed || _switchView!=null || !button.IsEnabled || button.ContextMenu?.IsOpen==true ||
                 Mouse.LeftButton==MouseButtonState.Pressed) return;
@@ -224,7 +174,7 @@ internal sealed partial class ShellHome
             _hoverButton=button;
             WaitHover(360);
         };
-        button.MouseLeave += (_,_) =>
+        button.Leave = () =>
         {
             if (_hoverButton!=button) return;
             if (_hover==null) HideHover(); else WaitHover(250);
@@ -277,7 +227,7 @@ internal sealed partial class ShellHome
             var area=PreviewArea(target);
             double width=Math.Min(254,area.Width-12), height=Math.Min(185,area.Height-12);
             if (width<120 || height<100) { HideHover();return; }
-            var x=target.PointToScreen(new Point(target.ActualWidth/2,0)).X/VisualTreeHelper.GetDpi(target).DpiScaleX;
+            var x=target.PointToScreen(new Point(target.ActualWidth/2,0)).X/VisualTreeHelper.GetDpi(target.Parent!).DpiScaleX;
             var rect=new Rect(Math.Clamp(x-width/2,area.Left+6,area.Right-width-6),
                 _barStyle.Top ? area.Top+6:area.Bottom-height-6,width,height);
             var popup=new ShellSwitchView([row],0,area,true,false,StillHere,SwitchTo,rect);

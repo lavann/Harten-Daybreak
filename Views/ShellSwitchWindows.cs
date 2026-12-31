@@ -12,23 +12,9 @@ internal sealed partial class ShellHome
 {
     // The primary bar reaches every app. A secondary bar mirrors just the
     // windows on its display. Surviving buttons keep their order and focus.
-    private readonly Dictionary<StackPanel, string?> _windowStrips = [];
-    private const double WindowButtonWidth = 44;
-
-    private ScrollViewer WindowStrip(string device)
-    {
-        var strip = new StackPanel { Orientation = Orientation.Horizontal };
-        var scroll = new ScrollViewer
-        {
-            CanContentScroll = false, Focusable = false, Content = strip, PanningMode = PanningMode.HorizontalOnly,
-            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden, VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
-        };
-        WireStrip(strip,scroll,device);
-        return scroll;
-    }
-
-    private static bool IsNativeButton(Button button) => button.Tag is string key &&
-        (key.StartsWith("window:",StringComparison.Ordinal) || key.StartsWith("pin:",StringComparison.Ordinal));
+    private readonly Dictionary<TaskbarSurface,string?> _windowStrips=[];
+    private static bool IsNativeButton(BarItem button)=>button.Tag.StartsWith("window:",StringComparison.Ordinal) ||
+        button.Tag.StartsWith("pin:",StringComparison.Ordinal);
 
     partial void InstalledWindowsChanged()
     {
@@ -54,37 +40,31 @@ internal sealed partial class ShellHome
         var targets = rows.Where(row => apps.ContainsKey(row.Key)).ToArray();
         foreach (var (strip, device) in _windowStrips)
         {
-            var existing = strip.Children.OfType<Button>().Where(IsNativeButton).ToDictionary(button => (string)button.Tag);
+            var existing = strip.Apps.Where(IsNativeButton).ToDictionary(button => (string)button.Tag);
             foreach (var row in targets)
             {
                 var app = apps[row.Key];
                 if (device != null && !StringComparer.OrdinalIgnoreCase.Equals(app.Info.Device, device)) continue;
                 if (!existing.Remove(row.Key, out var button))
                 {
-                    button = new Button
-                    {
-                        Style = (Style)FindResource("DockAction"), Width = WindowButtonWidth,
-                        Tag = row.Key, Padding = new Thickness(4,0,4,0), TabIndex = 6,
-                        Content = new TaskbarTile(shell:true)
-                    };
-                    button.Click += InstalledWindowClick;
-                    WireSwitchButton(button, row.Key, null);
-                    strip.Children.Add(button);
+                    button=new BarItem(row.Key,row.Name,"\uE8A5"){Ink=Theme.BarCool,Running=true};
+                    button.Click+=InstalledWindowClick;
+                    WireSwitchButton(button,row.Key,null);
+                    strip.Add(button);
                 }
-                bool active = row.State == "Active", minimised = row.State == "Minimised";
-                ((TaskbarTile)button.Content).Set(InstalledIcons.Get(app),"\uE8A5",active,minimised,1);
-                button.Background = active ? Theme.BarAlt : Brushes.Transparent;
-                string verb = active ? "Minimise" : minimised ? "Restore" : "Switch to";
-                button.ToolTip = $"{verb} {row.Name}";
-                AutomationProperties.SetName(button, (string)button.ToolTip);
-                AutomationProperties.SetItemStatus(button, row.State);
+                button.Active=row.State=="Active";
+                button.Minimised=row.State=="Minimised";
+                button.Icon=InstalledIcons.Get(app);
+                string verb=button.Active?"Minimise":button.Minimised?"Restore":"Switch to";
+                button.Describe($"{verb} {row.Name}");
+                button.Status=row.State;
             }
             if (device == null) ArrangeWindowPins(strip, existing, apps);
             foreach (var stale in existing.Values)
             {
                 if (_hoverButton == stale) HideHover();
                 if (stale.ContextMenu != null) stale.ContextMenu.IsOpen = false;
-                strip.Children.Remove(stale);
+                strip.Remove(stale);
             }
         }
         SyncDockOrder();
@@ -92,7 +72,7 @@ internal sealed partial class ShellHome
 
     private void InstalledWindowClick(object sender, RoutedEventArgs e)
     {
-        if (_closing || !_replacement || !ReplacementActive || sender is not Button { Tag: string key } button) return;
+        if (_closing || !_replacement || !ReplacementActive || sender is not BarItem { Tag: string key } button) return;
         nint foreground = DockForeground(button);
         CloseStart();
         CloseTray();
@@ -104,9 +84,9 @@ internal sealed partial class ShellHome
         else SwitchTo(target);
     }
 
-    private Rect PreviewArea(Button anchor)
+    private Rect PreviewArea(BarItem anchor)
     {
-        var bar = Window.GetWindow(anchor);
+        var bar = Window.GetWindow(anchor.Parent!);
         var display = _companions.Values.FirstOrDefault(item => item.Bar == bar);
         if (display == null) return TrayArea();
         var background = display.Background;

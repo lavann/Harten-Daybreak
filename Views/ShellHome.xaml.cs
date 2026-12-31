@@ -51,9 +51,7 @@ internal sealed partial class ShellHome : Window
         DesktopPreferences.Shell = new() { Enabled = true, Icons = _replacement };
         ApplyShellBarStyle();
         InitTray();
-        using var icon = Application.GetResourceStream(new Uri("Assets/Daybreak.ico", UriKind.Relative)).Stream;
-        Logo.Source = new IconBitmapDecoder(icon, BitmapCreateOptions.None, BitmapCacheOption.OnLoad)
-            .Frames.MaxBy(frame => frame.PixelWidth);
+        CreateDock();
         if (trial)
         {
             Title = "Daybreak Shell · VM lab prototype";
@@ -142,8 +140,8 @@ internal sealed partial class ShellHome : Window
         long minute = now.Ticks / TimeSpan.TicksPerMinute;
         if (_clockMinute == minute) return;
         _clockMinute = minute;
-        Clock.Text = TaskbarTime.Text = now.ToString("HH:mm", CultureInfo.InvariantCulture);
-        NativeTaskbar.Changed(_taskbar);
+        Clock.Text = NotificationsButton.Label = now.ToString("HH:mm", CultureInfo.InvariantCulture);
+        DockFrame.InvalidateBar();
     }
 
     // Shared with offscreen rendering. No device calls or windows opened here.
@@ -154,7 +152,7 @@ internal sealed partial class ShellHome : Window
             _lastDate = now.Date;
             Heading.Day = now.DayOfWeek;
             Date.Text = now.ToString("d MMMM yyyy", CultureInfo.InvariantCulture);
-            TaskbarDate.Text = now.ToString("d MMM", CultureInfo.InvariantCulture);
+            NotificationsButton.Detail = now.ToString("d MMM", CultureInfo.InvariantCulture);
         }
         UpdateShellClock(now);
         SetMeter(Cpu, CpuFill, cpu);
@@ -186,7 +184,8 @@ internal sealed partial class ShellHome : Window
 
     internal void ShowStart() => ShowStartAt(StartButton);
 
-    private void ShowStartAt(Button anchor)
+    private BarItem? _startAnchor;
+    private void ShowStartAt(BarItem anchor)
     {
         if (_closing) return;
         CloseTray();
@@ -199,16 +198,19 @@ internal sealed partial class ShellHome : Window
             StartPanel.PreviewKeyDown += HandleKeys;
             _start = new Popup
             {
-                PlacementTarget = StartButton, Placement = PlacementMode.Top, VerticalOffset = -9,
+                PlacementTarget = DockFrame, Placement = PlacementMode.Top, VerticalOffset = -9,
                 Child = StartPanel, AllowsTransparency = true, StaysOpen = true
             };
         }
         PrepareShellStart();
         StartPanel.Visibility = Visibility.Visible;
-        anchor.Background = Theme.BarAlt;
+        _startAnchor=anchor;
+        anchor.Active=true;
+        anchor.Parent?.InvalidateBar();
         if (_start == null) return;
         Activate();
-        _start.PlacementTarget = anchor;
+        _start.PlacementTarget = anchor.Parent;
+        _start.PlacementRectangle=anchor.Bounds;
         AlignShellStart(_start);
         StartPanel.MaxHeight = Math.Max(80, StartSpace(anchor));
         _start.IsOpen = true;
@@ -222,16 +224,16 @@ internal sealed partial class ShellHome : Window
     {
         ShellChats.Stop();
         if (_replacement && ShellTrial.Hosted && _start?.IsOpen==true) ReplacementWorker.Trace("Start closed by "+caller);
-        if (_start?.PlacementTarget is Button anchor) anchor.ClearValue(BackgroundProperty);
+        if(_startAnchor is {} anchor){anchor.Active=false;anchor.Parent?.InvalidateBar();_startAnchor=null;}
         if (_start != null) _start.IsOpen = false;
         StartPanel.Visibility = Visibility.Collapsed;
-        StartButton.ClearValue(BackgroundProperty);
+
     }
 
     private void StartClick(object sender, RoutedEventArgs e)
     {
-        var anchor = (Button)sender;
-        if (StartPanel.Visibility == Visibility.Visible && (_start == null || _start.PlacementTarget == anchor))
+        var anchor = (BarItem)sender;
+        if (StartPanel.Visibility == Visibility.Visible && (_start == null || _startAnchor == anchor))
             CloseStart();
         else
         {
@@ -242,7 +244,7 @@ internal sealed partial class ShellHome : Window
 
     private void ClickAway(object sender, MouseButtonEventArgs e)
     {
-        if (!StartButton.IsMouseOver && !StartPanel.IsMouseOver) CloseStart();
+        if (!(_startAnchor??StartButton).IsMouseOver && !StartPanel.IsMouseOver) CloseStart();
     }
 
     internal Window? Tool(string key) => _tools.GetValueOrDefault(key);
@@ -394,8 +396,8 @@ internal sealed partial class ShellHome : Window
     private void ArrangeClick(object sender, RoutedEventArgs e)
     {
         if (_closing) return;
-        string? device = (sender as Button)?.Tag as string;
-        if (device == null && _start?.IsOpen == true) device = (_start.PlacementTarget as Button)?.Tag as string;
+        string? device = (sender as BarItem)?.Parent?.Device;
+        if (device == null && _start?.IsOpen == true) device = _startAnchor?.Parent?.Device;
         CloseStart();
         CloseTray();
         OpenArrange(device);
@@ -405,7 +407,7 @@ internal sealed partial class ShellHome : Window
 
     private void DockClick(object sender, RoutedEventArgs e)
     {
-        var button = (Button)sender;
+        var button = (BarItem)sender;
         nint foreground = _replacement ? DockForeground(button) : 0;
         CloseTray();
         string key = (string)button.Tag;
@@ -443,26 +445,24 @@ internal sealed partial class ShellHome : Window
 
     private void PaintDock()
     {
-        void Paint(Button button, Border mark, int index)
+        void Paint(BarItem button,int index)
         {
             string key = (string)button.Tag;
             string title = ToolName(key);
             var window = Tool(key);
             bool current = DockToolActive(key, window);
             string verb = window == null ? "Open" : current ? "Minimise" : window.IsVisible ? "Switch to" : "Restore";
-            button.Background = current ? Theme.BarAlt : Brushes.Transparent;
-            mark.Visibility = window != null ? Visibility.Visible : Visibility.Hidden;
-            mark.Width = current ? 20 : 7;
-            mark.Background = current ? Theme.BarAccent : Theme.BarMuted;
-            button.ToolTip = $"{verb} {title} · Ctrl+{index} to open";
-            AutomationProperties.SetName(button, $"{verb} {title}");
-            AutomationProperties.SetItemStatus(button, window == null ? "Closed" : current ? "Active" :
-                window.IsVisible ? "Open" : "Minimised");
+            button.Active=current;
+            button.Running=window!=null;
+            button.Minimised=window is {IsVisible:false};
+            button.ToolTip=$"{verb} {title} · Ctrl+{index} to open";
+            button.Name=$"{verb} {title}";
+            button.Status=window==null?"Closed":!window.IsVisible?"Minimised":current?"Active":"Open";
         }
-        Paint(NoteButton, NoteMark, 1);
-        Paint(CalcButton, CalcMark, 2);
-        Paint(MonitorButton, MonitorMark, 3);
-        Paint(FilesButton, FilesMark, 4);
+        Paint(NoteButton,1);
+        Paint(CalcButton,2);
+        Paint(MonitorButton,3);
+        Paint(FilesButton,4);
         HomeButton.IsEnabled = _tools.Values.Any(window => window.IsVisible) || HasVisibleApp;
         RefreshSwitcher();
     }
@@ -499,7 +499,7 @@ internal sealed partial class ShellHome : Window
         {
             e.Handled = true;
             if (e.IsRepeat) return;
-            if (StartPanel.Visibility == Visibility.Visible) { CloseStart(); StartButton.Focus(); }
+            if (StartPanel.Visibility == Visibility.Visible) { CloseStart(); DockFrame.SelectItem(StartButton); }
             else if (!_replacement) ReturnToExplorer();
         }
         else if (home && key == Key.F4 && Keyboard.Modifiers == ModifierKeys.Alt)
@@ -514,7 +514,7 @@ internal sealed partial class ShellHome : Window
             if (e.IsRepeat) return;
             if (key == Key.Space)
             {
-                if (StartPanel.Visibility == Visibility.Visible) { CloseStart(); StartButton.Focus(); }
+                if (StartPanel.Visibility == Visibility.Visible) { CloseStart(); DockFrame.SelectItem(StartButton); }
                 else ShowStart();
             }
             else if (key == Key.Tab) CycleTools();

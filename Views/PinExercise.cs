@@ -33,7 +33,7 @@ internal sealed partial class CommandBar
             bar.UpdateApps(true, apps, _ => new DrawingImage(), false, false, controller);
             bar.UpdateLayout();
         }
-        Button Find(string name) => TaskbarProbe.Find(bar, name) ??
+        BarItem Find(string name) => TaskbarProbe.Find(bar, name) ??
             throw new InvalidOperationException("Missing guest button: " + name);
         void CheckOrder(bool closedFirst, params TaskbarPin[] saved)
         {
@@ -64,7 +64,7 @@ internal sealed partial class CommandBar
         void Click(string name, string label)
         {
             var button = TaskbarProbe.Find(bar, name);
-            if (button==null || TaskbarMenus.Prepare(button)?.Items[0] is not MenuItem item || !button.IsVisible ||
+            if (button==null || button.Menu()?.Items[0] is not MenuItem item || !button.IsVisible ||
                 !item.IsEnabled || item.Header as string != label)
                 throw new InvalidOperationException("Taskbar pin command unavailable: " + label);
             item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));

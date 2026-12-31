@@ -11,31 +11,20 @@ internal sealed partial class ShellHome
     // Independent from the switcher's MRU and Ctrl+number shortcuts. Each
     // secondary bar projects the same order onto its own display's windows.
     private readonly List<string> _dockOrder = new(Keys);
-    private readonly Dictionary<StackPanel,TaskbarReorder> _reorders = [];
     private readonly Dictionary<string,string> _livePinSlots = new(StringComparer.Ordinal);
     private string DockSlot(string key) => _livePinSlots.GetValueOrDefault(key,key);
-    private static string? DockKey(Button button) => button.Tag as string;
-
-    private void WireStrip(StackPanel strip, ScrollViewer scroll, string? device)
+    private void WireStrip(TaskbarSurface strip,string? device)
     {
         _windowStrips.Add(strip,device);
-        _reorders.Add(strip,new TaskbarReorder(strip,DockKey,
-            (source,target,after) => MoveDock(strip,source,target,after),HideHover,scroll));
-        scroll.PreviewMouseWheel+=(_,e)=>
-        {
-            if (scroll.ScrollableWidth<=0) return;
-            scroll.ScrollToHorizontalOffset(scroll.HorizontalOffset+(e.Delta>0 ? -WindowButtonWidth : WindowButtonWidth));
-            e.Handled=true;
-        };
-        scroll.ScrollChanged+=(_,e)=>{ if(e.HorizontalChange!=0) HideHover(); };
+        strip.MoveItem=(source,target,after)=>MoveDock(strip,source,target,after);
+        strip.HidePreviews=HideHover;
     }
-
-    private bool MoveDock(StackPanel strip,string source,string target,bool after)
+    private bool MoveDock(TaskbarSurface strip,string source,string target,bool after)
     {
-        if (_closing || !IsEnabled || _restoringShellSession || !_reorders.ContainsKey(strip) ||
+        if (_closing || !IsEnabled || _restoringShellSession || !_windowStrips.ContainsKey(strip) ||
             (_replacement && !ReplacementActive)) return false;
-        bool Current(string key) => strip.Children.OfType<Button>()
-            .Any(b => b.IsEnabled && b.IsVisible && DockKey(b)==key);
+        bool Current(string key) => strip.Apps
+            .Any(b => b.IsEnabled && b.Visible && b.Tag==key);
         if (!Current(source) || !Current(target)) return false;
         var next = TaskbarPins.MoveKey(_dockOrder,DockSlot(source),DockSlot(target),after);
         if (next==null || next.SequenceEqual(_dockOrder)) return false;
@@ -45,47 +34,30 @@ internal sealed partial class ShellHome
         return true;
     }
 
-    // The primary bar contains every running app. Keep its slots until the
-    // corresponding tool or app closes, or until a saved look is restored.
     private void SyncDockOrder()
     {
-        if (_closing || !_reorders.ContainsKey(AppDockItems)) return;
-        NativeTaskbar.Changed(_taskbar);
-        foreach(var pair in _companions.Values)NativeTaskbar.Changed(pair.Bar);
-        var available = AppDockItems.Children.OfType<Button>().Where(b=>b.Visibility==Visibility.Visible)
-            .Select(b=>DockSlot((string)b.Tag)).ToHashSet(StringComparer.Ordinal);
+        if(_closing || !_windowStrips.ContainsKey(DockFrame))return;
+        var available=DockFrame.Apps.Where(b=>b.Visible).Select(b=>DockSlot(b.Tag)).ToHashSet(StringComparer.Ordinal);
         _dockOrder.RemoveAll(k=>!available.Contains(k));
         available.ExceptWith(_dockOrder);
-        foreach (var button in AppDockItems.Children.OfType<Button>())
+        foreach(var b in DockFrame.Apps)
         {
-            string slot=DockSlot((string)button.Tag);
-            if (available.Remove(slot)) _dockOrder.Add(slot);
+            var key=DockSlot(b.Tag);
+            if(available.Remove(key))_dockOrder.Add(key);
         }
-
-        // Only built-in pins participate in the optional saved shell look.
-        // Moving a running item never implicitly pins it.
         var pinned=_pinned.ToHashSet(StringComparer.Ordinal);
         _pinned.Clear();
         _pinned.AddRange(_dockOrder.Where(pinned.Contains));
-        foreach (var strip in _windowStrips.Keys)
+        foreach(var strip in _windowStrips.Keys)
         {
-            var buttons=strip.Children.OfType<Button>().Where(b=>b.Visibility==Visibility.Visible)
-                .ToDictionary(b=>DockSlot((string)b.Tag),StringComparer.Ordinal);
+            var buttons=strip.Apps.Where(b=>b.Visible).ToDictionary(b=>DockSlot(b.Tag),StringComparer.Ordinal);
             int index=0;
-            foreach (string key in _dockOrder)
-            {
-                if (!buttons.TryGetValue(key,out var button)) continue;
-                if (strip.Children[index]!=button)
-                {
-                    strip.Children.Remove(button);
-                    strip.Children.Insert(index,button);
-                }
-                button.TabIndex=++index;
-            }
+            foreach(var key in _dockOrder)if(buttons.TryGetValue(key,out var button))strip.Place(button,index++);
+            strip.Sync();
         }
     }
 
-    private void AddMoveChoices(Button button, ContextMenu menu)
+    private void AddMoveChoices(BarItem button, ContextMenu menu)
     {
         MenuItem Move(string caption,int delta)
         {
@@ -93,8 +65,7 @@ internal sealed partial class ShellHome
             menu.Items.Add(item);
             item.Click+=(_,_)=>
             {
-                if (button.Parent is StackPanel strip && _reorders.TryGetValue(strip,out var reorder))
-                    reorder.Move(button,delta);
+                button.Parent?.Move(button,delta);
             };
             return item;
         }
@@ -103,7 +74,7 @@ internal sealed partial class ShellHome
         menu.Opened+=(_,_)=>
         {
             // The supervised trial shares its menu with the Start launcher.
-            var order=button.Parent is StackPanel strip && menu.PlacementTarget==button ? _reorders.GetValueOrDefault(strip) : null;
+            var order=menu.PlacementTarget==button.Parent?button.Parent:null;
             left.Visibility=right.Visibility=order!=null ? Visibility.Visible : Visibility.Collapsed;
             left.IsEnabled=order?.CanMove(button,-1)==true;
             right.IsEnabled=order?.CanMove(button,1)==true;

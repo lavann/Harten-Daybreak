@@ -18,7 +18,7 @@ internal sealed partial class CommandBar
     private int _taskbarUnread;
     private bool TaskbarHovered => _taskbar?.IsMouseOver == true || _extras.Values.Any(bar => bar.IsMouseOver);
     internal bool HasTaskbar => _taskbar?.Reserved == true;
-    internal Button? TaskbarTrayAnchor { get; private set; }
+    internal BarItem? TaskbarTrayAnchor { get; private set; }
     internal Action<string?>? ArrangeRequested { get; set; }
     internal Action<DesktopTaskbar>? TaskbarStartRequested { get; set; }
     internal Func<FilesWindow?>? CurrentFiles { get; set; }
@@ -67,10 +67,10 @@ internal sealed partial class CommandBar
         }
     }
 
-    private void TaskbarCommand(string command, Button? origin)
+    private void TaskbarCommand(string command, BarItem? origin)
     {
         if (_closing || _taskbar == null) return;
-        var source = origin == null ? null : Window.GetWindow(origin) as DesktopTaskbar;
+        var source = origin?.Parent is {} parent ? Window.GetWindow(parent) as DesktopTaskbar : null;
         if (source?.Device is string device && _extras.GetValueOrDefault(device) != source) return;
         if (command == "daybreak-files" && source != null && IsEnabled &&
             CurrentFiles?.Invoke() is { IsVisible: true, IsEnabled: true } files)

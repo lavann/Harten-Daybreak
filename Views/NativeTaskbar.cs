@@ -10,8 +10,8 @@ using System.Windows.Threading;
 
 namespace Daybreak;
 
-// The native HWND owns the pixels. Existing keyboard focus, automation peers,
-// popups and pointer gestures share the original command anchors. A disabled
+// The native HWND owns the pixels. Keyboard focus, automation, popups and
+// pointer gestures share the same logical item rectangles. A disabled
 // child plus HTTRANSPARENT routes input to that same thread's parent HWND.
 internal sealed class NativeTaskbar
 {
@@ -19,16 +19,15 @@ internal sealed class NativeTaskbar
     private static readonly Dictionary<Window,NativeTaskbar> Bars=[];
     private static bool _enabled=Environment.GetEnvironmentVariable("DAYBREAK_TASKBAR")!="wpf";
     private readonly Window _host;
-    private readonly FrameworkElement _root;
+    private readonly TaskbarSurface _root;
     private readonly TaskbarPainter _painter;
     private readonly Subclass _callback;
     private readonly MenuItem _choice;
     private readonly ContextMenu _menu;
     private nint _child;
     private TaskbarCanvas? _canvas;
-    private bool _closed,_failed,_painting,_dragging,_shown;
+    private bool _closed,_failed,_painting,_shown;
     private DispatcherOperation? _refresh;
-    private object? _over;
     internal int Frames{get;private set;}
     internal int Rebuilds{get;private set;}
     internal int DrawnButtons=>_painter.Buttons;
@@ -56,6 +55,13 @@ internal sealed class NativeTaskbar
             throw new InvalidOperationException($"Native bar paint failed. Active {bar.Active}, buttons {bar.DrawnButtons}, text {bar.TextRuns}, images {bar.Bitmaps}.");
         }
         await Painted();
+        if(System.Windows.Media.VisualTreeHelper.GetChildrenCount(bar._root)!=0)
+            throw new InvalidOperationException("Unexpected per-item control tree.");
+        var peer=System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(bar._root);
+        if(peer?.GetChildren()?.Find(item=>item.GetAutomationId()=="StartButton") is not {} start ||
+            start.GetBoundingRectangle().IsEmpty || start.IsOffscreen() || !start.IsKeyboardFocusable() ||
+            start.GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke)==null)
+            throw new InvalidOperationException("The virtual Start command is unavailable.");
         int targets=bar.Rebuilds;
         bar.Discard();
         bar.Request();
@@ -84,15 +90,15 @@ internal sealed class NativeTaskbar
             return shown==0?"Direct2D taskbar · buffers released":$"Direct2D · {shown} active · {icons} cached icons";
         }
     }
-    internal static void Attach(Window host,FrameworkElement controls,ContextMenu menu)
+    internal static void Attach(Window host,TaskbarSurface controls,ContextMenu menu)
     {
         if(Bars.ContainsKey(host))return;
         Bars.Add(host,new NativeTaskbar(host,controls,menu));
     }
-    private NativeTaskbar(Window host,FrameworkElement controls,ContextMenu menu)
+    private NativeTaskbar(Window host,TaskbarSurface controls,ContextMenu menu)
     {
         _host=host;_root=controls;_menu=menu;
-        _painter=new(host,controls);_callback=Message;
+        _painter=new(controls);_callback=Message;
         _choice=new MenuItem{Header="Use Direct2D taskbars",IsCheckable=true,
             ToolTip=host is DesktopTaskbar?"Save the renderer for all Daybreak taskbars.":"Switch all taskbars for this shell session."};
         _choice.Click+=Toggle;
@@ -104,14 +110,7 @@ internal sealed class NativeTaskbar
         host.DpiChanged+=Dpi;
         controls.SizeChanged+=Resize;
         controls.IsVisibleChanged+=Visibility;
-        host.PreviewMouseMove+=MouseMove;
-        host.MouseLeave+=Leave;
-        host.PreviewMouseDown+=Press;
-        host.PreviewMouseUp+=Press;
-        host.LostMouseCapture+=Leave;
-        host.GotKeyboardFocus+=Focus;
-        host.LostKeyboardFocus+=Focus;
-        host.AddHandler(ScrollViewer.ScrollChangedEvent,new ScrollChangedEventHandler(Scrolled),true);
+
         SystemParameters.StaticPropertyChanged+=SystemChanged;
         if(host.IsVisible)Request();
     }
@@ -140,21 +139,7 @@ internal sealed class NativeTaskbar
             if(enabled)bar.Request();else bar.Hide();
         }
     }
-    internal void Drag(bool active)
-    {
-        _dragging=active;
-        // The WPF drag adorner needs to cross the HWND boundary.
-        if(active)Hide();else Request();
-    }
-    private void MouseMove(object sender,MouseEventArgs e)
-    {
-        if(ReferenceEquals(e.OriginalSource,_over))return;
-        _over=e.OriginalSource;Request();
-    }
-    private void Leave(object sender,MouseEventArgs e){_over=null;Request();}
-    private void Press(object sender,MouseButtonEventArgs e)=>Request();
-    private void Focus(object sender,KeyboardFocusChangedEventArgs e)=>Request();
-    private void Scrolled(object sender,ScrollChangedEventArgs e)=>Request();
+
     private void Resize(object sender,SizeChangedEventArgs e)=>Request();
     private void Dpi(object sender,DpiChangedEventArgs e)=>Request();
     private void Rendered(object? sender,EventArgs e)=>Request();
@@ -162,7 +147,7 @@ internal sealed class NativeTaskbar
     {
         if(!_root.IsVisible)Hide();else Request();
     }
-    private bool Eligible=>_enabled&&!_closed&&!_failed&&!_dragging&&_root.IsVisible&&
+    private bool Eligible=>_enabled&&!_closed&&!_failed&&_root.IsVisible&&
         _host.IsVisible&&!SystemParameters.HighContrast&&_host.ActualWidth>0&&_host.ActualHeight>0;
     internal void Request()
     {
@@ -198,6 +183,7 @@ internal sealed class NativeTaskbar
                 {Fail();return;}
                 _shown=true;
                 _root.Opacity=0;
+                _root.InvalidateVisual();
                 InvalidateRect(_child,0,false);
             }
         }
@@ -257,7 +243,7 @@ internal sealed class NativeTaskbar
     {
         if(_shown && _child!=0)ShowWindowNative(_child,0);
         _shown=false;
-        if(_root.Opacity!=1)_root.Opacity=1;
+        if(_root.Opacity!=1){_root.Opacity=1;_root.InvalidateVisual();}
         Discard();
     }
     private void Fail(){_failed=true;Hide();}
@@ -269,6 +255,7 @@ internal sealed class NativeTaskbar
         if(_child!=0)DestroyWindow(_child);
         _child=0;
         Bars.Remove(_host);
+        _root.Release();
         _menu.Opened-=MenuOpened;
         _menu.Items.Remove(_choice);
         _root.SizeChanged-=Resize;

@@ -170,20 +170,16 @@ internal sealed class RunningApps : DockPanel
                 _badge.Visibility = multiple ? Visibility.Visible : Visibility.Collapsed;
             }
         }
-        private readonly Vertical? _vertical;
+        private readonly Vertical _vertical;
         private SwitchGroup? _group;
 
-        internal AppButton(Action<SwitchGroup> select,bool taskbar=false)
+        internal AppButton(Action<SwitchGroup> select)
         {
             Control.Height = SidebarLayout.Minimum;
             double gap = (RowHeight - Control.Height) / 2;
             Control.Margin = new Thickness(0, gap, 0, gap);
-            if(taskbar)Control.Content=new TaskbarTile();
-            else
-            {
-                _vertical=new Vertical();
-                Control.Content=_vertical.Content;
-            }
+            _vertical=new Vertical();
+            Control.Content=_vertical.Content;
             Control.Click += (_, _) =>
             {
                 if (_group != null && Control.IsVisible && Control.Parent != null) select(_group);
@@ -202,18 +198,16 @@ internal sealed class RunningApps : DockPanel
             _group.Windows.Zip(next.Windows).All(pair => pair.First.Handle == pair.Second.Handle &&
                 pair.First.ProcessId == pair.Second.ProcessId && pair.First.Info.SessionKey == pair.Second.Info.SessionKey);
 
-        internal void Show(SwitchGroup group, ImageSource? image, bool right, bool horizontal = false)
+        internal void Show(SwitchGroup group, ImageSource? image, bool right)
         {
             _group = group;
             bool multiple = group.Windows.Count > 1;
             var first = group.Windows[0];
             bool minimized = group.Windows.All(w => w.Info.State == "Minimized");
             Control.Background = group.Active ? Theme.BarAlt : Brushes.Transparent;
-            if(Control.Content is TaskbarTile tile)
-                tile.Set(image,System.Globalization.StringInfo.GetNextTextElement(group.Name).ToUpperInvariant(),group.Active,minimized,group.Windows.Count);
-            else _vertical!.Show(group,image,right,minimized,multiple);
+            _vertical.Show(group,image,right,minimized,multiple);
             string action = multiple ? $"Choose from {group.Windows.Count} windows" :
-                minimized ? "Restore window" : group.Active ? (horizontal ? "Minimise window" : "Active window") : "Switch to window";
+                minimized ? "Restore window" : group.Active ? "Active window" : "Switch to window";
             string title = !multiple && first.Title != group.Name ? "\n" + first.Title : "";
             Describe(Control, $"{group.Name} · {action}{title}");
         }

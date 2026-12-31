@@ -16,7 +16,7 @@ internal sealed class WindowPreviewHover
     private readonly DispatcherTimer _delay = new(DispatcherPriority.Background);
     private IReadOnlyList<SwitchGroup> _groups = [];
     private string? _key;
-    private Button? _target;
+    private BarItem? _target;
     private WindowPreview? _popup;
     internal bool Enabled { get; set; }
     internal bool Open => _popup != null;
@@ -34,10 +34,10 @@ internal sealed class WindowPreviewHover
         bar.Closed += (_, _) => { Hide(); _groups = []; };
     }
 
-    internal void Watch(string key, Button button)
+    internal void Watch(string key, BarItem button)
     {
-        ToolTipService.SetIsEnabled(button, !Enabled);
-        button.MouseEnter += (_, _) =>
+        button.Preview=Enabled;
+        button.Enter = () =>
         {
             if (_target == button) { if (_popup != null) _delay.Stop(); return; }
             Hide();
@@ -47,13 +47,13 @@ internal sealed class WindowPreviewHover
             _key = key;
             Wait(340);
         };
-        button.MouseLeave += (_, _) =>
+        button.Leave = () =>
         {
             if (_target != button) return;
             if (_popup == null) Hide();
             else if (!_popup.IsMouseOver) Wait(240);
         };
-        button.AddHandler(ContextMenuService.ContextMenuOpeningEvent,new ContextMenuEventHandler((_,_)=>Hide()),true);
+
     }
 
     internal void Update(IReadOnlyList<SwitchGroup> groups)
@@ -64,7 +64,7 @@ internal sealed class WindowPreviewHover
         else Hide();
     }
 
-    internal void Retire(Button button)
+    internal void Retire(BarItem button)
     {
         if (button == _target) Hide();
     }

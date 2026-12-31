@@ -75,7 +75,7 @@ internal sealed partial class ShellHome
                 if (StringComparer.OrdinalIgnoreCase.Equals(device, name))
                 {
                     if (_hoverButton?.Parent == strip) HideHover();
-                    if (_reorders.Remove(strip,out var order)) order.Dispose();
+                    strip.Cancel();
                     _windowStrips.Remove(strip);
                 }
             pair.Bar.Close();
@@ -208,8 +208,12 @@ internal sealed partial class ShellHome
         if (!_barScreens.TryGetValue(bar, out var display) || _closing) return;
         int height = Math.Max(1, (int)Math.Round(display.Scale *
             (shown ? _barStyle.Height(true) : TaskbarStyle.Grip)));
-        if (bar != _taskbar && bar.Content is Border frame)
-            frame.LayoutTransform = new ScaleTransform(_barStyle.Height(true) / 64d, _barStyle.Height(true) / 64d);
+        if (bar != _taskbar && bar.Content is TaskbarSurface frame)
+        {
+            frame.Density=_barStyle.Height(true)/64d;
+            frame.Top=_barStyle.Top;
+            frame.Sync();
+        }
         PlaceSurface(bar, TaskbarStyle.Expand(display.Screen, height, _barStyle.Top), taskbar: true);
     }
 
@@ -240,48 +244,31 @@ internal sealed partial class ShellHome
         surface.UpdateLayout();
     }
 
-    private double StartSpace(Button anchor)
+    private double StartSpace(BarItem anchor)
     {
-        if (anchor.Tag is string device && _companions.TryGetValue(device, out var pair))
+        if (anchor.Parent?.Device is string device && _companions.TryGetValue(device, out var pair))
             return pair.Background.ActualHeight - pair.Bar.ActualHeight - 16;
         return Desktop.ActualHeight - Math.Max(0, TaskbarSlot.Height - _barStyle.Reserved(true));
     }
 
-    private Border SecondaryControls(string device)
+    private TaskbarSurface SecondaryControls(string device)
     {
-        var frame = new DockPanel();
-        var row = new StackPanel { Orientation = Orientation.Horizontal };
-        Button Add(FrameworkElement symbol, string name, double labelWidth, RoutedEventHandler click)
+        var surface=new TaskbarSurface{Shell=true,Device=device,ContextMenu=PersonaliseMenu()};
+        void Add(BarItem item,RoutedEventHandler click,bool trailing=false)
         {
-            var label = new TextBlock { Text = name, Style = (Style)FindResource("DockText") };
-            var button = new Button
-            {
-                Content = new StackPanel { Orientation = Orientation.Horizontal, Children = { symbol, label } },
-                Style = (Style)FindResource("DockAction"), Tag = device, ToolTip = name
-            };
-            AutomationProperties.SetName(button, name);
-            button.Click += click;
-            frame.SizeChanged += (_, e) => label.Visibility = e.NewSize.Width < labelWidth ? Visibility.Collapsed : Visibility.Visible;
-            return button;
+            item.Click+=click;
+            (trailing?surface.Trailing:surface.Leading).Add(item);
         }
-        Path Icon(Geometry data, Brush ink) => new() { Style = (Style)FindResource("Outline"), Data = data, Stroke = ink };
-        var start = Add(new Image { Source = Logo.Source, Width = 29, Height = 29 }, "Start", 470, StartClick);
-        var arrange = Add(Icon(((Path)ArrangeButton.Content).Data, Theme.BarCool), "Arrange", 420, ArrangeClick);
-        var home = Add(Icon(((Path)HomeButton.Content).Data, Theme.BarInk), "Minimise all", 550, MinimiseAll);
-        var back = Add(Icon(Geometry.Parse("M11,4 L3,12 11,20 M4,12 H21"), Theme.BarAccent),
-            "Return to Explorer", 360, ReturnClick);
-        back.Background = Theme.BarAlt;
-        DockPanel.SetDock(back, Dock.Right);
-        frame.Children.Add(back);
-        row.Children.Add(start);
-        if (_replacement)
-            row.Children.Add(Add(SwitchIcon("\uE7C4"), "Switch windows", 780, (_, _) => OpenSwitcher()));
-        row.Children.Add(arrange);
-        row.Children.Add(home);
-        frame.Children.Add(row);
-        if (_replacement) frame.Children.Add(WindowStrip(device));
-        return new Border { Background = Theme.Bar, Padding = new Thickness(10, 7, 10, 7), Child = frame,
-            ContextMenu = PersonaliseMenu() };
+        Add(new("search","Start","","Start",48){Icon=TaskbarSurface.Logo,LabelWidth=44,LabelThreshold=470},StartClick);
+        if(_replacement)
+        {
+            Add(new("switch","Switch windows","\uE7C4","Switch windows"){Ink=Theme.BarCool,LabelWidth=122,LabelThreshold=850},(_,_)=>OpenSwitcher());
+            WireStrip(surface,device);
+        }
+        Add(new("arrange","Arrange","\uE89F","Arrange"){Ink=Theme.BarCool,LabelWidth=74,LabelThreshold=550},ArrangeClick);
+        Add(new("home","Minimise all","\uE80F","Minimise all"){LabelWidth=93,LabelThreshold=710},MinimiseAll);
+        Add(new("return","Return to Explorer","\uE72B","Return to Explorer"){Active=true,Ink=Theme.BarAccent,LabelWidth=146,LabelThreshold=420},ReturnClick,true);
+        return surface;
     }
 
     private void SetToolLimits(Window tool, double width, double height)

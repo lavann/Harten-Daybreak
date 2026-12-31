@@ -12,8 +12,7 @@ namespace Daybreak;
 
 internal sealed partial class ShellHome
 {
-    private sealed record AppControls(Button Start, Button Dock, TextBlock Label, TextBlock Status,
-        Border Mark, string Description)
+    private sealed record AppControls(Button Start, BarItem Dock, TextBlock Status, string Description)
     {
         internal bool Ready;
     }
@@ -23,7 +22,7 @@ internal sealed partial class ShellHome
     private long _noticeUntil;
 
     internal Button AppStart(string key) => _appButtons[key].Start;
-    internal Button AppDock(string key) => _appButtons[key].Dock;
+    internal BarItem AppDock(string key) => _appButtons[key].Dock;
     private bool HasVisibleApp => _replacement
         ? InstalledWindows.Any(row => row.Info.State != "Minimized")
         : _apps != null && _appButtons.Keys.Any(key =>
@@ -61,14 +60,9 @@ internal sealed partial class ShellHome
         }
         AppMenuItems.Visibility = _appButtons.Count > 0
             ? Visibility.Visible : Visibility.Collapsed;
-        ArrangeButton.TabIndex = Keys.Length + _appButtons.Count + 1;
-        HomeButton.TabIndex = ArrangeButton.TabIndex + 1;
-        TrayButton.TabIndex = HomeButton.TabIndex + 1;
-        NotificationsButton.TabIndex = HomeButton.TabIndex + 2;
-        MetricsButton.TabIndex = HomeButton.TabIndex + 3;
-        ReturnButton.TabIndex = HomeButton.TabIndex + 4;
-        HomeButton.ToolTip = "Minimise all tools and apps";
-        AutomationProperties.SetName(HomeButton, "Minimise all tools and apps");
+        MetricsButton.TabIndex=Keys.Length+_appButtons.Count+7;
+        ReturnButton.TabIndex=MetricsButton.TabIndex+1;
+        HomeButton.Describe("Minimise all tools and apps");
         SwitchHint.Text = "Ctrl+Tab in Daybreak switches tools and apps";
         apps.Changed += RefreshApps;
         apps.Notice += ShowAppNotice;
@@ -135,27 +129,14 @@ internal sealed partial class ShellHome
         AutomationProperties.SetAcceleratorKey(start, shortcut);
         AppMenuItems.Children.Add(start);
 
-        var label = new TextBlock { Text = app.Name, Style = (Style)FindResource("DockText") };
-        var glyph = new TextBlock
-        {
-            Text = symbol, Style = (Style)FindResource("MenuGlyph"), Width = 24,
-            TextAlignment = TextAlignment.Center, Foreground = colour
-        };
-        var mark = new Border { Style = (Style)FindResource("BarMark") };
-        var dock = new Button
-        {
-            Tag = app.Key, TabIndex = index, Style = (Style)FindResource("DockAction"),
-            Content = new Grid
-            {
-                Children = { new StackPanel { Orientation = Orientation.Horizontal, Children = { glyph, label } }, mark }
-            }
-        };
-        dock.Click += DockClick;
-        AppDockItems.Children.Add(dock);
+        var dock=new BarItem(app.Key,app.Name,symbol,app.Name){Ink=colour,LabelWidth=133,Shortcut=shortcut};
+        dock.Click+=DockClick;
+        DockFrame.Add(dock);
         WireSwitchButton(dock, app.Key, app.Name);
-        start.ContextMenu = dock.ContextMenu;
+        // In the restricted trial this menu is also on the Start picker.
+        start.ContextMenu = dock.Menu();
         _pinned.Add(app.Key);
-        return new(start, dock, label, status, mark, description);
+        return new(start,dock,status,description);
     }
 
     internal void CloseApp(string key)
@@ -217,15 +198,13 @@ internal sealed partial class ShellHome
             if (busy || active) hint = $"{app.Name} · {status}";
             buttons.Status.Text = open ? status : buttons.Description;
             buttons.Dock.IsEnabled = buttons.Start.IsEnabled = !busy;
-            buttons.Dock.Background = active ? Theme.BarAlt : Brushes.Transparent;
-            buttons.Mark.Visibility = open ? Visibility.Visible : Visibility.Hidden;
-            buttons.Mark.Width = active ? 20 : 7;
-            buttons.Mark.Background = active ? Theme.BarAccent : Theme.BarMuted;
-            buttons.Mark.Opacity = state == TrialAppState.Minimised ? .5 : 1;
+            buttons.Dock.Active=active;
+            buttons.Dock.Running=open;
+            buttons.Dock.Minimised=state==TrialAppState.Minimised;
             buttons.Dock.ToolTip = $"{verb} {app.Name} · {AutomationProperties.GetAcceleratorKey(buttons.Start)} to open" +
                 (open ? "\nRight-click to close" : "");
-            AutomationProperties.SetName(buttons.Dock, $"{verb} {app.Name}");
-            AutomationProperties.SetItemStatus(buttons.Dock, status);
+            buttons.Dock.Name=$"{verb} {app.Name}";
+            buttons.Dock.Status=status;
             AutomationProperties.SetItemStatus(buttons.Start, status);
         }
         // A failed launch also updates the dock. Keep its explanation visible

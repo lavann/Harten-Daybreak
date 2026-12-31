@@ -164,7 +164,7 @@ internal sealed partial class ShellHome
         await Task.Delay(1200);
         await NativeTaskbar.VerifyAsync(_taskbar);
         ReplacementWorker.Trace("direct2d-ready");
-        StartButton.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        StartButton.Invoke();
         await Task.Delay(250);
         if (_start?.IsOpen!=true || !StartPanel.IsVisible) throw new InvalidOperationException(
             $"Start menu open={_start?.IsOpen}, visible={StartPanel.IsVisible}, active={IsActive}.");

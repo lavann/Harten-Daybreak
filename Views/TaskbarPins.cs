@@ -31,16 +31,19 @@ internal sealed partial class TaskbarPinController(
         return true;
     }
 
-    internal void Attach(Button button, string key, LiveWindow? window, ImageSource? image, TaskbarReorder? reorder=null)
+    internal void Attach(Button button,string key,LiveWindow? window,ImageSource? image)
     {
-        AutomationProperties.SetHelpText(button, reorder==null ?
-            "Right-click or press Shift+F10 to pin or unpin this app and see available actions." :
-            "Drag or use Ctrl+Shift+Left or Right to reorder. Right-click or press Shift+F10 for more actions.");
-        if(reorder==null)BuildMenu(button,key,window,image,null);
-        else TaskbarMenus.Defer(button,()=>BuildMenu(button,key,window,image,reorder));
+        AutomationProperties.SetHelpText(button,"Right-click or press Shift+F10 to pin or unpin this app and see available actions.");
+        button.ContextMenu=BuildMenu(()=>button.IsEnabled && button.IsVisible,key,window,image,null);
     }
 
-    private void BuildMenu(Button button,string key,LiveWindow? window,ImageSource? image,TaskbarReorder? reorder)
+    internal void Attach(BarItem item,string key,LiveWindow? window,ImageSource? image,TaskbarSurface surface)
+    {
+        item.Help="Drag or use Ctrl+Shift+Left or Right to reorder. Right-click or press Shift+F10 for more actions.";
+        item.BuildMenu=()=>item.ContextMenu=BuildMenu(()=>item.IsEnabled && item.IsVisible && item.Parent==surface,key,window,image,item);
+    }
+
+    private ContextMenu BuildMenu(Func<bool> current,string key,LiveWindow? window,ImageSource? image,BarItem? button)
     {
         // Keep the exact command the user saw while a popup is open. A
         // delayed click must never toggle a replacement pin.
@@ -59,8 +62,8 @@ internal sealed partial class TaskbarPinController(
         menu.Opened += (_, _) =>
         {
             Present();
-            PopulateJumpList(menu, button, key, window, selected);
-            if (reorder==null) return;
+            PopulateJumpList(menu, current, key, window, selected);
+            if (button?.Parent is not {} reorder) return;
             int index=1;
             void AddMove(string name,string glyph,int delta)
             {
@@ -76,7 +79,7 @@ internal sealed partial class TaskbarPinController(
         menu.Closed += (_, _) => ClearJumpList(menu);
         item.Click += async (_, _) =>
         {
-            if (!button.IsEnabled || !button.IsVisible || Store.Find(key) != selected || !_busy.Add(key)) return;
+            if (!current() || Store.Find(key) != selected || !_busy.Add(key)) return;
             try
             {
                 if (selected != null)
@@ -92,7 +95,7 @@ internal sealed partial class TaskbarPinController(
                         return;
                     }
                     var pin = await (capture ?? Capture)(window);
-                    if (!button.IsEnabled || !button.IsVisible) return;
+                    if (!current()) return;
                     if (pin == null || pin.Key != key)
                     {
                         Warn("Daybreak couldn't verify a local launch target for this window. Try pinning the app from its main window.");
@@ -107,7 +110,7 @@ internal sealed partial class TaskbarPinController(
             finally { _busy.Remove(key); }
         };
         menu.Items.Add(item);
-        button.ContextMenu = menu;
+        return menu;
     }
 
     private static TextBlock PinGlyph(bool pinned) => new()
@@ -136,7 +139,7 @@ internal sealed partial class TaskbarPinController(
         });
     }
 
-    internal async void Open(Button button, TaskbarPin pin)
+    internal async void Open(BarItem button, TaskbarPin pin)
     {
         if (!button.IsVisible || !button.IsEnabled || Store.Find(pin.Key) != pin || !_busy.Add(pin.Key)) return;
         try
@@ -184,7 +187,7 @@ internal sealed partial class TaskbarPinController(
         return null;
     }
 
-    internal async void SetIcon(Button target, TaskbarPin pin, TaskbarTile tile)
+    internal async void SetIcon(BarItem target, TaskbarPin pin)
     {
         if (!_icons.TryGetValue(pin.Key, out var source))
         {
@@ -197,8 +200,8 @@ internal sealed partial class TaskbarPinController(
             }
             catch (Exception e) when (Unavailable(e)) { return; }
         }
-        tile.Icon(source);
-        NativeTaskbar.Changed(Window.GetWindow(target));
+        target.Icon=source;
+        target.Parent?.InvalidateBar();
     }
 
     private static ImageSource? LoadIcon(TaskbarPin pin)

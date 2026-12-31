@@ -204,28 +204,28 @@ internal static class ShellWorker
         if (!ShellTrial.Hosted) throw new InvalidOperationException();
         await Visible(view, 100);
         stage(110);
-        Press(view.StartButton);
+        view.StartButton.Invoke();
         await Task.Delay(100);
         if (view.StartPanel.Visibility != Visibility.Visible) throw new InvalidOperationException();
         stage(111);
         Press(view.StartCalc);
         await Task.Delay(110);
         stage(112);
-        Press(view.MonitorButton);
+        view.MonitorButton.Invoke();
         await Task.Delay(110);
         var calc = view.Tool("calc");
         if (calc is not { IsVisible: true } || view.Tool("monitor")?.IsVisible != true)
             throw new InvalidOperationException();
         stage(113);
-        Press(view.HomeButton);
+        view.HomeButton.Invoke();
         await Task.Delay(100);
         if (calc.IsVisible || view.Tool("monitor")?.IsVisible != false ||
             !TrialDesktop.Active(name)) throw new InvalidOperationException();
         stage(114);
-        Press(view.CalcButton);
+        view.CalcButton.Invoke();
         if (!ReferenceEquals(calc, view.Tool("calc")) || !calc.IsVisible) throw new InvalidOperationException();
         await Visible(calc, 120);
-        Press(view.HomeButton);
+        view.HomeButton.Invoke();
         await Task.Delay(120);
         await ExerciseApps(view, apps, stage, scenario == "return", name);
         signals.AppsExercised.Set();
@@ -338,7 +338,7 @@ internal static class ShellWorker
         var second = new WindowInteropHelper(note).Handle;
         var screen = view.ArrangeScreens().Single(s => s.Primary);
         stage(272);
-        Press(view.ArrangeButton);
+        view.ArrangeButton.Invoke();
         await Until(() => view.ArrangePanel?.IsVisible == true);
         var panel = view.ArrangePanel!;
         if (TrialDesktop.SurfaceStatus(desktop, new WindowInteropHelper(panel).Handle) != 0)
@@ -409,7 +409,8 @@ internal static class ShellWorker
             !tray.Feed.Items.Any(n => n.Key == "file-copied") ||
             TrialDesktop.SurfaceStatus(desktop, view.TaskbarHandle) != 0) throw new InvalidOperationException();
         stage(263);
-        Click(view.TrayButton);
+        if(!CommandBar.TaskbarProbe.Reachable(view.TrayButton,Window.GetWindow(view.TrayButton.Parent!)!))throw new InvalidOperationException("Tray item unreachable.");
+            view.TrayButton.Invoke();
         await Task.Delay(350);
         stage(264);
         if (tray.Panel is not { IsVisible: true, ShowingAlerts: false } panel || panel.ExplorerLinks.IsVisible ||
@@ -434,7 +435,8 @@ internal static class ShellWorker
         tray.Feed.Post("trial-check", "System monitor", "Test reading available.", "monitor");
         await Task.Delay(180);
         if (!tray.BannerVisible || tray.Feed.Unread != 2) throw new InvalidOperationException();
-        Click(view.NotificationsButton);
+        if(!CommandBar.TaskbarProbe.Reachable(view.NotificationsButton,Window.GetWindow(view.NotificationsButton.Parent!)!))throw new InvalidOperationException("Tray item unreachable.");
+            view.NotificationsButton.Invoke();
         await Task.Delay(200);
         stage(269);
         if (tray.BannerVisible || tray.Panel is not { ShowingAlerts: true } history)
@@ -479,7 +481,7 @@ internal static class ShellWorker
         stage(229);
         await view.ExercisePersonalisationAsync(studio.FullName);
         stage(231);
-        Press(view.StartButton);
+        view.StartButton.Invoke();
         await Task.Delay(120);
         view.StartFiles.BringIntoView();
         Press(view.StartFiles);
@@ -491,11 +493,11 @@ internal static class ShellWorker
         await files.ExerciseAsync();
         await files.ExerciseSessionAsync();
         stage(234);
-        Press(view.HomeButton);
+        view.HomeButton.Invoke();
         await Task.Delay(120);
         if (files.IsVisible) throw new InvalidOperationException();
         stage(235);
-        Press(view.FilesButton);
+        view.FilesButton.Invoke();
         if (!ReferenceEquals(files, view.Tool("files")) || new WindowInteropHelper(files).Handle != handle)
             throw new InvalidOperationException();
         await visible(files, 250);
@@ -542,11 +544,11 @@ internal static class ShellWorker
     [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll")] private static extern uint SendInput(uint count, [In] MouseEvent[] events, int size);
 
-    private static void ClickTrialDock(Button button, string desktop)
+    private static void ClickTrialDock(BarItem button, string desktop)
     {
         if (!ShellTrial.Hosted || !desktop.StartsWith("DaybreakTrial-", StringComparison.Ordinal) ||
             !TrialDesktop.Active(desktop) || !TrialDesktop.On(desktop) ||
-            Window.GetWindow(button) is not { } owner || !CommandBar.TaskbarProbe.Reachable(button, owner))
+            Window.GetWindow(button.Parent!) is not { } owner || !CommandBar.TaskbarProbe.Reachable(button, owner))
             throw new InvalidOperationException("The disposable dock is unavailable.");
         var p = button.PointToScreen(new Point(button.ActualWidth / 2, button.ActualHeight / 2));
         if (!SetCursorPos((int)p.X, (int)p.Y) || !TrialDesktop.Active(desktop) ||
@@ -587,12 +589,12 @@ internal static class ShellWorker
         _ = view.AppStart(editor);
         _ = view.AppDock(symbols);
         stage(141);
-        Press(view.StartButton);
+        view.StartButton.Invoke();
         await Task.Delay(120);
         Press(view.AppStart(editor));
         await Verify(editor, 150);
         int first = apps.ProcessId(editor);
-        Press(view.AppDock(symbols));
+        view.AppDock(symbols).Invoke();
         await Verify(symbols, 160);
         int second = apps.ProcessId(symbols);
         stage(142);
@@ -610,19 +612,19 @@ internal static class ShellWorker
             stage(261);
             var dock = view.AppDock(editor);
             if (TrialDesktop.SurfaceStatus(desktop, view.TaskbarHandle) != 0 ||
-                !CommandBar.TaskbarProbe.Reachable(dock, Window.GetWindow(dock)!)) throw new InvalidOperationException();
+                !CommandBar.TaskbarProbe.Reachable(dock, Window.GetWindow(dock.Parent!)!)) throw new InvalidOperationException();
         }
-        Press(view.AppDock(editor));
+        view.AppDock(editor).Invoke();
         await Verify(editor, 180, minimised: true);
-        Press(view.AppDock(editor));
+        view.AppDock(editor).Invoke();
         await Verify(editor, 190);
         stage(144);
         if (apps.ProcessId(editor) != first || apps.ProcessId(symbols) != second)
             throw new InvalidOperationException();
-        Press(view.HomeButton);
+        view.HomeButton.Invoke();
         await Verify(symbols, 200, minimised: true);
         await Verify(editor, 200, minimised: true);
-        Press(view.AppDock(symbols));
+        view.AppDock(symbols).Invoke();
         await Verify(symbols, 210);
         async Task Close(string key)
         {
@@ -640,7 +642,7 @@ internal static class ShellWorker
         if (checkAbout)
         {
             stage(220);
-            Press(view.AppDock("winver"));
+            view.AppDock("winver").Invoke();
             await Verify("winver", 220);
             await Close("winver");
         }

@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.13.0 - 2026-12-31
+
+### Changed
+
+- Command Centre and the independent shell now lay out, draw and hit-test the taskbar on a single surface. App icons, pins, badges, the clock and overflow arrows no longer keep individual WPF controls in memory.
+- Use the arrow keys to move focus, Enter or Space to invoke, Shift+F10 for actions, or Ctrl+Shift+Left/Right to reorder apps. Virtual buttons expose the commands to Windows UI Automation.
+- Direct2D and compatibility drawing share one layout. Existing renderer choices and pin order are preserved. Start, previews and menus still open as separate surfaces.
+
 ## 3.12.0 - 2026-12-30
 
 ### Added
