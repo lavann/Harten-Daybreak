@@ -11,6 +11,21 @@ Start in Command Centre and the independent shell shares two Win32 child windows
 
 **Task Manager → Resources → Daybreak memory** shows estimated active Start bitmap storage and the peak for the process. This estimate assumes four bytes per pixel. It excludes fonts, driver memory and the shared icon cache. Do not add it to private RAM. Check that it returns to zero after closing all Start windows and the shell app picker. The CLR, WPF and system libraries can retain memory after controls are released.
 
+## 3.14 compared with 3.13
+
+Private RAM in MiB, median of five fresh x64 Release processes per desktop and version, using .NET 9 on the same Windows machine at 125% scale. The order alternated each round. Both builds had the Direct2D taskbar running before the menu opened.
+
+| Desktop | Phase | 3.13 | 3.14 | Reduction |
+| --- | --- | ---: | ---: | ---: |
+| Command Centre | Start open | 54.18 | 51.35 | 2.83 |
+| Command Centre | After closing | 40.47 | 37.51 | 2.96 |
+| Independent shell | Start open | 41.25 | 37.55 | 3.70 |
+| Independent shell | After closing | 34.63 | 33.01 | 1.62 |
+
+WPF visual counts fell from 435 to 100 in Command Centre and 355 to 45 in the shell. With the menu open, estimated managed heap fell from 3.40 to 2.49 MiB and 3.49 to 2.85 MiB respectively. Cumulative managed allocations fell by about 2.6 MiB in each test. These measures overlap with process memory. The remaining visuals include the search editor, its scrolling and input support, window actions, footers, status panels and the two lightweight native hosts.
+
+These measurements cover synthetic menu hosts. They cannot predict a complete desktop’s working set or isolate the WPF runtime from the CLR, fonts, native libraries and caches. The shell varied more between launches. Open-menu private RAM ranged from 40.9 to 49.1 MiB in 3.13 and from 34.8 to 38.7 MiB in 3.14. A separate 55-cycle opening, resizing and closing test in each host returned to zero live Start buffers after each close and showed stable GDI object counts. A longer session is needed to assess memory stability.
+
 ## Reproduce the comparison
 
 Run these commands from the repository root on Windows. Use the same SDK, display scale and environment for both builds.
