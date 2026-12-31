@@ -80,6 +80,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.6.0 | [Compact filename index](docs/index-comparison-3.6.md), shared directory prefixes, incremental block updates and visible index size. |
 | 3.7.0 | [Resource Intelligence II](README.md#resource-intelligence) ranks memory use, separates RAM and commit pressure and measures Daybreak CPU by activity in both desktops. |
 | 3.8.0 | [Adaptive refresh](README.md#adaptive-refresh) and CPU reporting for WPF rendering, runtime maintenance and desktop shortcuts across both desktops. |
+| 3.8.1 | Daybreak CPU retains the measured work of threads that have exited. Desktop meters detect covering windows more reliably. |
 | 3.9.0 | [Local conversation export](README.md#export-a-codex-conversation) from Agent Pulse to HTML and Markdown. |
 | 3.10.0 | [Agent Search](README.md#agent-search) across local Codex conversations and archives from both Start menus. |
 | 3.11.0 | Native Rust recovery and detailed memory diagnostics. |
@@ -87,7 +88,10 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.13.0 | [Single-surface taskbars](docs/native-taskbar.md) and virtual accessible buttons. |
 | 3.14.0 | [Native Start](docs/native-start.md) in both desktops and on-demand loading of the conversation reader. |
 | 3.15.0 | [Drive space and storage maps](README.md#drive-space-and-storage-maps) in both versions of Daybreak Files. |
-| 3.16.0 | [Move conflicts and Reconcile](README.md#move-conflicts-and-reconcile) with automatic naming and read-only comparisons. |
+| 3.15.1 | [Explore disk usage](README.md#drive-space-and-storage-maps) scans a selected local folder and its descendants. Zoom and Up stay within that folder. |
+| 3.15.2 | [Show folder sizes](README.md#folder-sizes) measures visible folders in the background, supports sorting by size and remembers your choice across restarts. |
+| 3.15.3 | [Network shares](README.md#archives-and-network-shares) open from a server name or IPv4 address. Transfers skip hidden entries and verify uploads before removing local originals on a move. |
+| 3.16.0 | [Move and keep both](README.md#move-conflicts-and-reconcile) numbers incoming files and folders on name conflicts. Reconcile compares folders, exact file contents, document revisions, photos and video samples. |
 
 ## Where we’re heading
 

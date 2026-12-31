@@ -8,10 +8,18 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ### Added
 
-- Daybreak Files keeps both versions on move conflicts. The incoming folder becomes **dev-1-reconcile** or the next available number. File extensions stay at the end. Review the proposed names before confirming. Copies still refuse existing destinations.
-- **Reconcile** compares two files or folders from the move preview, a selection or split panes. Exact matches require a full byte comparison. Open a pair of folders to review shared names and one-sided entries, then choose which contents to compare.
-- Supported Word documents show text overlap, word counts, examples of changes, file times and available Word save dates. Photos and decodable videos offer visual comparisons. Similarity is advisory and never removes, overwrites or merges anything. These checks run on demand without cloud processing.
-- Local move history and verified network uploads use the final names. Network moves still permanently remove verified local originals after confirmation and have no Undo.
+- **Reconcile** lets you compare two files or folders before confirming a move. Select a conflict in the preview, or right-click two selected items in Files. You can also select one item in each pane. Comparisons are read-only and run on demand without cloud processing.
+- Folder comparisons show shared names and items found on only one side. Choose a pair to inspect its contents. **Exact content match** means every byte of the main file contents matched.
+- For supported DOCX files, compare word and character counts, text overlap and examples of changed passages. Word save dates appear separately from file modification times when both documents provide them.
+- Compare photos visually or check a video's duration and five sampled frames where Windows can decode them. Similarity is a guide for review. Audio and edits between frames can differ.
+
+### Changed
+
+- **Move and keep both** gives the incoming item the next available number. For example, `dev` becomes `dev-1-reconcile` and `Studio.CV.docx` becomes `Studio.CV-1-reconcile.docx`. Existing folders stay separate. Copy still refuses a name conflict.
+- Daybreak rechecks the proposed names when you confirm. If a name is taken in the meantime, review the move again. Local Undo and Redo use the reviewed names.
+- Verified moves to network shares also use the new names. **Network moves permanently remove verified local originals and have no Undo.** Opening Reconcile alone changes neither version.
+
+See [Move conflicts and Reconcile](https://github.com/lavann/Harten-Daybreak/blob/v3.16.0/README.md#move-conflicts-and-reconcile) for supported formats and comparison limits.
 
 ## 3.15.3 - 2026-12-31
 
