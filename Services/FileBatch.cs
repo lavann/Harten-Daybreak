@@ -24,6 +24,7 @@ internal sealed partial class FileBatch
     internal bool CanRedo => _redo.Count != 0;
     internal string UndoLabel => CanUndo ? _undo[^1].Label : "";
     internal string RedoLabel => CanRedo ? _redo[^1].Label : "";
+    internal int NetworkSkipped {get;private set;}
 
     internal string[] HistoryPreview(bool redo)
     {
@@ -100,12 +101,16 @@ internal sealed partial class FileBatch
         CancellationToken token = default, IProgress<string>? progress = null)
     {
         _relocations.Clear();
+        NetworkSkipped=0;
         token.ThrowIfCancellationRequested();
         if (items.Count == 0) throw new ArgumentException("Select at least one item.");
         if (FileShares.IsShare(destination) || items.Any(i => FileShares.IsShare(i.Path)))
         {
-            if (move) throw new InvalidOperationException("Use Copy for shared folders.");
-            string[] results = FileShares.Copy(items, destination, token, progress);
+            string[] results = FileShares.Transfer(items,destination,move,token,progress,out int skipped,out var kept);
+            NetworkSkipped=skipped;
+            if(move)
+                for(int i=0;i<items.Count;i++)
+                    if(items[i].IsFolder && !kept.Contains(items[i].Path))_relocations[items[i].Path]=results[i];
             if (FileShares.IsShare(destination)) _redo.Clear();
             else Register("Copy", results.Select(Pick).ToArray(), default);
             return results;

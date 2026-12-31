@@ -154,11 +154,14 @@ internal sealed partial class FilesWindow
     {
         _drawer = false;
         Adapt();
-        ShowDialogCard("Open network share", @"Enter a trusted address such as \\server\share\folder. Windows uses your current access.",
+        ShowDialogCard("Open network share", @"Enter \\server, an IP address or \\server\share. Windows uses your current access.",
             @"\\", "Open", path =>
             {
-                if (!FileShares.IsMapped(path)) { ShowNotice(@"Enter a UNC path or a mapped network drive."); return; }
-                _ = Current.Navigate(path.Trim());
+                string address;
+                try { address = FileShares.Address(path.Trim()); }
+                catch(ArgumentException) { ShowNotice(@"Enter \\server, \\server\share or a mapped network drive."); return; }
+                if (!FileShares.IsMapped(address)) { ShowNotice(@"Enter a network server, share or mapped drive."); return; }
+                _ = Current.Navigate(address);
             });
         Input.MaxLength = 32758;
         Input.CaretIndex = Input.Text.Length;

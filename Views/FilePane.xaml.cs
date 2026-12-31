@@ -243,13 +243,15 @@ internal sealed partial class FilePane : UserControl, IDisposable
         var match = select == null ? null : result.FirstOrDefault(i => FilesWindow.Same(i.Path, select));
         Items.SelectedItem = match;
         if (result.Length > 0) Items.ScrollIntoView(match ?? result[0]);
-        Empty.Text = result.Length > 0 ? "" : Query.Text.Length == 0 ? "This folder has no visible items." : "No matching names.";
+        Empty.Text = result.Length > 0 ? "" : Query.Text.Length != 0 ? "No matching names." :
+            FileShares.IsServer(Folder) ? @"No visible shares. Try entering \\server\share directly." : "This folder has no visible items.";
         ShowSummary(result.Length);
     }
 
     private void ShowSummary(int count)
     {
         Summary.Text = $"{count:N0} {(count == 1 ? "item" : "items")}" +
+            (FileShares.IsServer(Folder) ? "  ·  Open a shared folder to transfer files" : "") +
             (LegacyIds ? "  ·  FAT/exFAT · Recycle Bin unavailable" : "") +
             (_listing?.Truncated == true ? $"  ·  First {FileBrowser.Limit:N0} items only" : "") +
             (_listing?.Skipped > 0 ? $"  ·  {_listing.Skipped:N0} hidden or unavailable" : "");

@@ -27,7 +27,7 @@ internal sealed record FileItem(string Path, string Name, bool IsFolder, long Si
         _ => $"{size / (double)(1L << 40):0.#} TB"
     };
 
-    public string ModifiedLabel => ModifiedUtc.ToLocalTime().ToString("g");
+    public string ModifiedLabel => ModifiedUtc==default?"":ModifiedUtc.ToLocalTime().ToString("g");
 }
 
 internal sealed record FolderListing(string Path, FileItem[] Items, bool Truncated, int Skipped)
@@ -47,7 +47,7 @@ internal static class FileBrowser
         WorkspaceTarget.TryCreate(WorkspaceTarget.Folder, path, null, out var target, out _)
             ? target!.Value : throw new ArgumentException("Enter an absolute local path such as C:\\Projects.");
 
-    internal static string? Parent(string folder) => Path.GetDirectoryName(FileShares.Normalize(folder));
+    internal static string? Parent(string folder) => FileShares.Parent(folder);
 
     internal static bool IsCurrent(FileItem item) => CheckCurrent(item, default, default);
 
@@ -60,6 +60,7 @@ internal static class FileBrowser
     {
         token.ThrowIfCancellationRequested();
         string folder = FileShares.ForNavigation(path);
+        if(FileShares.IsServer(folder))return FileShares.ListServer(folder,token);
         return FileShares.IsShare(folder) ? FileShares.List(folder, token) : Read(folder, token);
     }
 
@@ -119,7 +120,7 @@ internal sealed class FolderHistory
 
     internal void Visit(string path)
     {
-        string next = FileShares.Normalize(path);
+        string next = FileShares.Address(path);
         if (string.Equals(Current, next, StringComparison.OrdinalIgnoreCase)) return;
         _paths.RemoveRange(_at + 1, _paths.Count - _at - 1);
         if (_paths.Count == 100) _paths.RemoveAt(0);

@@ -12,11 +12,22 @@ internal static class FileShareChecks
     internal static void Run(string folder, Action<bool, string> expect)
     {
         const string share = @"\\example.invalid\Shared project";
+        const string server = @"\\example.invalid";
         string child = share + @"\Design plans";
         expect(FileShares.Normalize("//example.invalid/Shared project/") == share &&
             FileShares.Normalize(child) == child && FileBrowser.Parent(child) == share &&
-            FileBrowser.Parent(share) == null && FileShares.LabelFor(share) == "Shared project" &&
-            FileShares.LabelFor(child) == "Design plans", "explicit UNC navigation stops at the share root");
+            FileBrowser.Parent(share) == server && FileShares.LabelFor(share) == "Shared project" &&
+            FileShares.LabelFor(child) == "Design plans", "Up from a share returns to its server");
+        expect(FileShares.ForNavigation("//example.invalid/")==server && FileBrowser.Parent(server)==null &&
+            FileShares.LabelFor(server)=="example.invalid" && FileShares.Address("192.0.2.18")==@"\\192.0.2.18" &&
+            FileShares.IsServer(server) && !FileShares.IsServer(share),"server-only addresses are navigation targets");
+        expect(FileShares.ShareRow(server,"Shared project",0) is {IsFolder:true,Path:share,ModifiedLabel:""} &&
+            FileShares.ShareRow(server,"C$",0)==null && FileShares.ShareRow(server,"Printer",1)==null &&
+            FileShares.ShareRow(server,"Special",0x80000000)==null && FileShares.ShareRow(server,"IPC$",3)==null &&
+            FileShares.ShareRow(server,@"Data\Other",0)==null && FileShares.ShareRow(server,"..",0)==null,
+            "list only visible, well-formed disk shares");
+        foreach(string invalid in new[]{@"\\.",@"\\?",@"\\host:80",@"\\name@server",@"\\server\\",@"\\..","123.4.5.999"})
+            expect(Rejected(()=>FileShares.Address(invalid)),"reject device, malformed and ambiguous server addresses");
         expect(FileShares.CombineMapping(@"Y:\", share) == share &&
             FileShares.CombineMapping(@"y:\Design plans\", share + "\\") == child,
             "mapped addresses retain the selected share identity");
@@ -24,10 +35,11 @@ internal static class FileShareChecks
             new FileItem(child, "Design plans", true, 0, DateTime.UtcNow).OnShare,
             "a share item is separate from local drives");
         var history = new FolderHistory();
+        history.Visit(server);
         history.Visit(share);
         history.Visit(child);
         history.Previous();
-        expect(history.Current == share && history.Forward == child,
+        expect(history.Current == share && history.Back==server && history.Forward == child,
             "back and forward work without probing a shared folder");
         foreach (string bad in new[] { @"\\", @"\\server", @"\\server\", @"\\.\pipe\test", @"\\?\UNC\server\public",
             @"\\bad@server\share", @"\\host:80\share", @"\\..\share", @"\\\bad\share", @"\\one\.",
@@ -38,7 +50,7 @@ internal static class FileShareChecks
             !WorkspaceTarget.AvailableFolder(child) && !new FileFavourites(null).Contains(child),
             "explicit share browsing cannot make network paths trusted by local-only features");
         var cancel = new CancellationToken(true);
-        expect(Cancelled(() => FileBrowser.Browse(child, cancel)) &&
+        expect(Cancelled(() => FileBrowser.Browse(child, cancel)) && Cancelled(()=>FileShares.ListServer(server,cancel)) &&
             Cancelled(() => FileShares.Copy([], child, cancel, null)),
             "already cancelled requests never access the network");
 
@@ -64,7 +76,18 @@ internal static class FileShareChecks
                     "the network directory decoder returns names, sizes, kinds and stable identities");
             }
             var selected = FileBrowser.Read(source, default).Items;
-            var copied = FileShares.Copy(selected, target, default, null);
+            var hidden=Path.Join(nested,"Hidden.txt");
+            File.WriteAllText(hidden,"Retain");
+            File.SetAttributes(hidden,FileAttributes.Hidden);
+            var hiddenTree=Directory.CreateDirectory(Path.Join(nested,"Hidden folder"));
+            File.WriteAllText(Path.Join(hiddenTree.FullName,"Outside.txt"),"Retain");
+            hiddenTree.Attributes|=FileAttributes.Hidden;
+            var copied = FileShares.Transfer(selected,target,false,default,null,out int omitted,out _);
+            expect(omitted==2 && File.Exists(hidden) && !File.Exists(Path.Join(target,"Nested","Hidden.txt")) &&
+                !Directory.Exists(Path.Join(target,"Nested","Hidden folder")),"ignore hidden files and whole hidden subtrees");
+            expect(Rejected(()=>FileShares.Transfer(selected,server,true,default,null,out _,out _)) &&
+                Rejected(()=>FileShares.Transfer([new FileItem(child,"Design plans",true,0,default)],share,true,default,null,out _,out _)),
+                "never remove network sources or write to server-only views");
             expect(copied.Length == 2 && File.ReadAllText(Path.Join(target, "Example.txt")) == "Local test" &&
                 File.ReadAllText(Path.Join(target, "Nested", "Inside.txt")) == "Nested test",
                 "the share transfer engine copies files and complete trees");
@@ -78,6 +101,26 @@ internal static class FileShareChecks
             File.WriteAllText(path, "New length");
             expect(Rejected(() => FileShares.Copy([stale with { FileId = Guid.NewGuid() }], nested, default, null)) &&
                 !File.Exists(Path.Join(nested, "Example.txt")), "never transfer a changed source");
+            // Test the local removal boundary with a pinned fixture standing in
+            // for an uploaded file. The hosted Windows check also exercises SMB.
+            var original=FileOperations.Pick(path);
+            var destination=Path.Join(target,"Example.txt");
+            File.WriteAllText(destination,"Bad length");
+            using(var output=File.OpenHandle(destination))
+            {
+                expect(Rejected(()=>FileOperations.CompleteUpload(original,output,default)) && File.Exists(path),
+                    "same-length content mismatch retains the source");
+            }
+            File.Copy(path,destination,true);
+            using(var output=File.OpenHandle(destination))
+            {
+                expect(Cancelled(()=>FileOperations.CompleteUpload(original,output,cancel)) && File.Exists(path),
+                    "cancellation retains the source");
+                expect(Rejected(()=>FileOperations.CompleteUpload(original with { FileId=Guid.NewGuid() },output,default)) &&
+                    File.Exists(path),"never remove a replaced source");
+                FileOperations.CompleteUpload(original,output,default);
+                expect(!File.Exists(path) && File.ReadAllText(destination)=="New length","remove only a byte-verified original");
+            }
         }
         finally { Directory.Delete(temp, true); }
     }

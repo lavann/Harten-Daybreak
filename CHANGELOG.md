@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.15.3 - 2026-12-31
+
+### Fixed
+
+- In Daybreak Files, enter a server such as `\\server` or a plain IPv4 address to see its visible shared folders using your existing Windows access. Open a share to transfer files. Up returns to the server, and full paths still work.
+- Copying folders to or from a share now skips hidden, linked and unavailable entries omitted from the listing. Daybreak reports the skipped count. It still stops on incomplete listings, conflicts or transfer errors.
+- Move local files or folders to an open network share with Cut and Paste, **Move to other pane** or Shift-drag within Daybreak. This includes FAT and exFAT sources. After confirmation Daybreak uploads the selection, compares each file byte for byte and removes verified local originals. Skipped items and their parent folders stay at the source. **Network moves bypass the Recycle Bin and have no Undo.** Cancelling during verification can leave a partial move.
+
 ## 3.15.2 - 2026-12-31
 
 ### Added

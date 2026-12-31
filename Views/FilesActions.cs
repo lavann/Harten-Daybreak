@@ -166,9 +166,12 @@ internal sealed partial class FilesWindow
     private void TransferTo(Transfer transfer, string directory)
     {
         string action = transfer.Move ? "Move" : "Copy";
-        if (transfer.Move && FileShares.IsShare(directory)) { ShowNotice("Use Copy for shared folders."); return; }
+        if (FileShares.IsServer(directory)) { ShowNotice("Open a shared folder before pasting."); return; }
         string detail = "To " + directory;
-        if (FileShares.IsShare(directory)) detail += "\nCopies to network shares cannot be undone.";
+        if (FileShares.IsShare(directory))
+            detail += transfer.Move
+                ? "\nDaybreak verifies each uploaded file before permanently removing the local original. Hidden items stay at the source. No Undo or Recycle Bin."
+                : "\nHidden items are skipped. Copies to network shares cannot be undone.";
         else if (!transfer.Move) detail += CreationWarning(directory);
         else if (transfer.Rows.Any(r => char.ToUpperInvariant(r.Path[0]) != char.ToUpperInvariant(directory[0])))
         {
@@ -278,18 +281,19 @@ internal sealed partial class FilesWindow
             else if (targetRow is { IsFolder: true } && Current.Items.SelectedItems.Contains(targetRow))
                 AddSpaceAction(menu, targetRow.Path);
             AddAction(menu, count > 1 ? "Rename selection…" : "Rename…", () => RenameClick(this, new()), Rename.IsEnabled, "F2");
-            if (Other is { Folder: string target, Loading: false } && !Same(target, Current.Folder))
+            if (Copy.IsEnabled && Other is { Folder: string target, Loading: false } &&
+                !Same(target, Current.Folder) && !FileShares.IsServer(target))
             {
                 AddAction(menu, "Copy to other pane…", () => TransferTo(new(Current.Selection(), false), target));
-                if (Move.IsEnabled && !FileShares.IsShare(target))
+                if (Move.IsEnabled)
                     AddAction(menu, "Move to other pane…", () => TransferTo(new(Current.Selection(), true), target));
             }
-            AddAction(menu, "Copy", () => Prepare(false), shortcut: "Ctrl+C");
+            AddAction(menu, "Copy", () => Prepare(false), Copy.IsEnabled, "Ctrl+C");
             AddAction(menu, "Move", () => Prepare(true), Move.IsEnabled, "Ctrl+X");
             if (count == 1 && CanExtract(row)) AddAction(menu, "Extract archive…", () => Extract(row));
             if (ArchiveButton.IsEnabled) AddAction(menu, "Compress to ZIP…", Compress);
             if (Recycle.IsEnabled) AddAction(menu, "Move to Recycle Bin…", () => DeleteClick(this, new()), shortcut: "Delete");
-            AddAction(menu, "Properties", () => PropertiesClick(this, new()), shortcut: "Alt+Enter");
+            AddAction(menu, "Properties", () => PropertiesClick(this, new()), InfoButton.IsEnabled, "Alt+Enter");
         }
         AddSizeChoice(menu);
         if (_pending != null)

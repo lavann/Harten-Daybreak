@@ -326,8 +326,8 @@ Right-click for actions, including **Copy to other pane** and **Move to other pa
 
 ### Transfers and recovery
 
-- Drag a selection onto a folder, a pane, a tab or a local location to copy. Within Files, hold **Shift** to move between local folders. Check the destination before confirming. Command Centre also accepts local files dropped from Explorer and offers local files to other apps for copying.
-- Files copies nested folders and refuses existing destinations. If a folder contains unsupported items, Files stops and reports the problem. Cross-drive moves compare copied contents before recycling originals. Cancel stops at a safe point. Completed steps can remain on disk. Check both locations if an operation stops early.
+- Drag a selection onto a folder, a pane, a tab or a local location to copy. Within Files, hold **Shift** to move local items to another folder or a network share. Check the destination before confirming. Command Centre also accepts local files dropped from Explorer and offers local files to other apps for copying.
+- Files copies nested folders and refuses existing destinations. A local copy stops on unsupported items. Network transfers skip entries omitted by the browser and report the count. Cross-drive moves between local drives compare copied contents before recycling originals. Check both locations if an operation stops early.
 - Press **Delete** or click the bin icon to review the selection before sending it to the Windows Recycle Bin. Daybreak requires a supported fixed local drive. There is no permanent delete command. Choose **Recycle Bin** in the sidebar to select and restore available items. The original parent must exist and the original name must be free.
 - **Ctrl+Z** and **Ctrl+Y** preview undo and redo for up to 24 operations in the current Files window. Closing the window clears that history. Undoing a new copy, folder or archive uses the Recycle Bin. A changed item or conflicting destination can prevent undo. Recycle Bin entries remain subject to Windows retention settings.
 
@@ -341,7 +341,11 @@ If a folder won’t open, the notice identifies the folder still displayed. If t
 
 Choose **Zip** or **Compress to ZIP** to create an archive. Select a local archive and press **Space** to inspect up to 150 entry names, or choose **Extract** to unpack into a new folder. ZIP, TAR, TAR.GZ and TGZ are supported in both desktop modes. Command Centre also reads compatible 7z and RAR variants using Windows’ built-in `tar.exe` when available. Encrypted or unsupported archives can fail. Limits are 10,000 entries, 32 path levels, 2 GiB input and 1 GiB of expanded data. Daybreak rejects unsafe paths, links and duplicate output names.
 
-Open **Network → Open share** or use **Ctrl+L** to enter a trusted path such as `\\server\share\folder`. You can also select a mapped drive. Windows uses your existing network access. Daybreak never creates a share or saves network passwords. Browse, filter, preview supported documents and copy in either direction where the server supports stable file identities. Moves, renames and deletion stay local. **Copies to a share have no undo.** Network paths stay outside the background search index.
+Open **Network → Open share** or press **Ctrl+L**. Enter a trusted server such as `\\server` or a plain IPv4 address. Open one of its visible disk shares. **Alt+Up** returns to the server. A server may restrict listing. In that case enter `\\server\share` or a deeper path directly. Mapped drives still work. Daybreak uses your existing Windows access, never saves network passwords and keeps network locations outside the background search index.
+
+- Copy files and folders in either direction. Hidden and system items, links and offline placeholders excluded from a listing are skipped and reported. Existing names are never overwritten. Incomplete listings, changed files and read errors can still stop a transfer.
+- To move local items to a share, use **Ctrl+X**, open the destination and press **Ctrl+V**, or choose **Move to other pane** in split view. Review the destination before confirming. Local FAT and exFAT sources are supported. Remote originals remain copy-only.
+- **Network uploads have no Undo.** A move uploads the full plan before removing anything. Each local file is compared byte for byte with the uploaded file before permanent removal. Extra data streams that cannot be verified keep the original in place. Only empty source folders can be removed. Skipped children and their containing folders stay local. If interrupted during verification, some files may already have moved. Check both folders before retrying.
 
 ## Daybreak Shell
 

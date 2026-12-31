@@ -299,14 +299,15 @@ internal sealed partial class FilesWindow : Window
             "Move to Recycle Bin (Delete)";
         ToolTipService.SetShowOnDisabled(Recycle, pane.LegacyIds);
         Rename.Content = count > 1 ? "Rename all" : "Rename";
-        Copy.IsEnabled = ready && count > 0;
+        bool server=FileShares.IsServer(pane.Folder);
+        Copy.IsEnabled = ready && !server && count > 0;
         Preview.IsEnabled = ready && count == 1 && row is { IsFolder: false };
-        InfoButton.IsEnabled = ready && count > 0;
+        InfoButton.IsEnabled = ready && !server && count > 0;
         bool extract = count == 1 && row != null && CanExtract(row);
         ArchiveButton.IsEnabled = local && count > 0;
         ArchiveButton.Content = extract ? "Extract" : "Zip";
         ArchiveButton.ToolTip = extract ? "Extract to a new folder" : "Compress selection to ZIP";
-        Paste.IsEnabled = ready && _pending != null && (local || !_pending.Move);
+        Paste.IsEnabled = ready && !server && _pending != null;
         UndoFile.IsEnabled = !_writing && _history.CanUndo;
         RedoFile.IsEnabled = !_writing && _history.CanRedo;
         if (!_writing)

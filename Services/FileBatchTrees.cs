@@ -147,15 +147,28 @@ internal static partial class FileOperations
         using var output = Open(copy.Path, ReadData, FileShare.Read);
         Verify(input, source);
         Verify(output, copy);
-        Span<byte> a = stackalloc byte[16384], b = stackalloc byte[16384];
-        for (long pos = 0; pos < source.Size;)
+        CompareBytes(input,output,source.Size,token);
+    }
+
+    private static void CompareBytes(Microsoft.Win32.SafeHandles.SafeFileHandle input,
+        Microsoft.Win32.SafeHandles.SafeFileHandle output,long length,CancellationToken token)
+    {
+        const int block=256*1024;
+        var pool=System.Buffers.ArrayPool<byte>.Shared;
+        byte[] a=pool.Rent((int)Math.Min(length,block)),b=pool.Rent((int)Math.Min(length,block));
+        try
         {
-            token.ThrowIfCancellationRequested();
-            int bytes = (int)Math.Min(source.Size - pos, a.Length);
-            if (RandomAccess.Read(input, a[..bytes], pos) != bytes ||
-                RandomAccess.Read(output, b[..bytes], pos) != bytes || !a[..bytes].SequenceEqual(b[..bytes]))
-                throw new IOException("The copy could not be verified. Both items were retained.");
-            pos += bytes;
+            for(long pos=0;pos<length;)
+            {
+                token.ThrowIfCancellationRequested();
+                int bytes=(int)Math.Min(length-pos,block);
+                if(RandomAccess.Read(input,a.AsSpan(0,bytes),pos)!=bytes ||
+                   RandomAccess.Read(output,b.AsSpan(0,bytes),pos)!=bytes ||
+                   !a.AsSpan(0,bytes).SequenceEqual(b.AsSpan(0,bytes)))
+                    throw new IOException("The copy could not be verified. Both items were retained.");
+                pos+=bytes;
+            }
         }
+        finally{pool.Return(a,true);pool.Return(b,true);}
     }
 }

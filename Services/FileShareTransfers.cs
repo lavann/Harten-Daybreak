@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
@@ -8,19 +9,33 @@ namespace Daybreak;
 
 internal static partial class FileShares
 {
-    // Explicit copies only. A server/share cannot promise recoverable
-    // deletion, so moving and overwriting are deliberately unavailable.
-    internal static string[] Copy(IReadOnlyList<FileItem> items, string destination, CancellationToken token,
-        IProgress<string>? progress)
+    private sealed class TransferStep(FileItem source,string target)
     {
+        internal readonly FileItem Source=source;
+        internal readonly string Target=target;
+        internal FileItem? Created;
+        internal bool KeepFolder;
+    }
+
+    internal static string[] Copy(IReadOnlyList<FileItem> items, string destination, CancellationToken token,
+        IProgress<string>? progress)=>Transfer(items,destination,false,token,progress,out _,out _);
+
+    internal static string[] Transfer(IReadOnlyList<FileItem> items,string destination,bool move,
+        CancellationToken token,IProgress<string>? progress,out int omitted,out HashSet<string> kept)
+    {
+        omitted=0;
+        kept=new(StringComparer.OrdinalIgnoreCase);
         token.ThrowIfCancellationRequested();
         if (items.Count is 0 or > FileBrowser.Limit) throw new ArgumentException("Choose the items to copy.");
         string folder = Normalize(destination);
+        if(move && (!IsShare(folder) || items.Any(i=>i.OnShare || IsMapped(i.Path))))
+            throw new InvalidOperationException("Network moves require a local source and a shared destination.");
         using var destinationLock = Pin(folder, token);
-        var plan = new List<(FileItem Row, string Target)>();
+        var plan = new List<TransferStep>();
         var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var results = new string[items.Count];
-        int chars = 0;
+        int chars = 0,skipped=0;
 
         string Plan(FileItem item, string parent, int depth)
         {
@@ -32,7 +47,7 @@ internal static partial class FileShares
                 Path.GetDirectoryName(item.Path) == null || Path.GetFileName(item.Path) != item.Name)
                 throw new IOException(Changed);
             string target = Normalize(Path.Join(parent, item.Name));
-            if (!reserved.Add(target) || target.Equals(item.Path, StringComparison.OrdinalIgnoreCase) ||
+            if (!sources.Add(item.Path) || !reserved.Add(target) || target.Equals(item.Path, StringComparison.OrdinalIgnoreCase) ||
                 (item.IsFolder && target.StartsWith(item.Path + "\\", StringComparison.OrdinalIgnoreCase)))
                 throw new IOException("Choose distinct names and a destination outside the source folder.");
             if (depth == 0 && (File.Exists(target) || Directory.Exists(target)))
@@ -45,31 +60,38 @@ internal static partial class FileShares
                 if (item with { ModifiedUtc = current.ModifiedUtc } != current) throw new IOException(Changed);
                 item = current;
             }
-            plan.Add((item, target));
+            var step=new TransferStep(item,target);
+            plan.Add(step);
             if (item.IsFolder)
             {
+                using var parents=Pin(Path.GetDirectoryName(item.Path)!, token);
                 var children = item.OnShare ? List(item.Path, token) : FileBrowser.Read(item.Path, token);
-                if (children.Truncated || children.Skipped != 0)
-                    throw new IOException("Folder contains hidden, linked or unavailable items. Copy visible items individually.");
+                if (children.Truncated)
+                    throw new IOException("The folder listing is incomplete. Select smaller groups of items.");
+                int before=skipped;
+                skipped=checked(skipped+children.Skipped);
                 foreach (var child in children.Items) Plan(child, target, depth + 1);
+                // A skipped entry keeps its entire ancestor chain in place.
+                step.KeepFolder=skipped!=before;
             }
             return target;
         }
 
         progress?.Report("Checking the selection…");
         for (int i = 0; i < items.Count; i++) results[i] = Plan(items[i], folder, 0);
+        omitted=skipped;
 
         int completed = 0;
         try
         {
-            foreach (var (source, target) in plan)
+            foreach (var step in plan)
             {
                 token.ThrowIfCancellationRequested();
                 progress?.Report($"Copying {completed + 1:N0} of {plan.Count:N0}");
-                CopyOne(source, target, token);
+                CopyOne(step.Source,step.Target,token);
                 completed++;
+                if(move)step.Created=Pick(step.Target);
             }
-            return results;
         }
         catch (Exception e) when (completed > 0 && e is IOException or UnauthorizedAccessException or
             OperationCanceledException or ArgumentException or InvalidOperationException)
@@ -77,6 +99,45 @@ internal static partial class FileShares
             throw new IOException($"Copy stopped after {completed:N0} of {plan.Count:N0} items. " +
                 "Already copied items remain at the destination. Source items were left in place.", e);
         }
+        if(!move)return results;
+
+        // Finish the entire upload before changing any originals. Work from
+        // the leaves up. Windows will refuse removal of a nonempty directory.
+        int removed=0;
+        try
+        {
+            for(int i=plan.Count-1;i>=0;i--)
+            {
+                token.ThrowIfCancellationRequested();
+                var step=plan[i];
+                if(step.KeepFolder){kept.Add(step.Source.Path);continue;}
+                progress?.Report($"Verifying and moving {plan.Count-i:N0} of {plan.Count:N0}");
+                FinishUpload(step.Source,step.Created!,token);
+                removed++;
+            }
+        }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException or OperationCanceledException or
+            InvalidOperationException or ArgumentException or NotSupportedException)
+        {
+            var reason=e is OperationCanceledException?"Cancelled.":e.Message;
+            throw new IOException($"{reason} Uploaded {completed:N0} items. Removed {removed:N0} verified local originals. "+
+                "Remaining originals are still at the source. Check both folders before retrying.",e);
+        }
+        return results;
+    }
+
+    internal static void FinishUpload(FileItem local,FileItem copy,CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if(local.OnShare || !copy.OnShare || local.Name!=copy.Name || local.IsFolder!=copy.IsFolder ||
+           local.Size!=copy.Size || copy.FileId==Guid.Empty || Normalize(copy.Path)!=copy.Path ||
+           Path.GetDirectoryName(copy.Path) is not {} directory)throw new IOException(Changed);
+        using var pins=new SharePins();
+        pins.Add(directory,token);
+        using var output=OpenChecked(copy.Path,1,FileShare.Read,out var info);
+        var current=Inspect(copy.Path,info);
+        if((copy.IsFolder?copy with {ModifiedUtc=current.ModifiedUtc}:copy)!=current)throw new IOException(Changed);
+        FileOperations.CompleteUpload(local,output,token);
     }
 
     private static IDisposable Pin(string folder, CancellationToken token)

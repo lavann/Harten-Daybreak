@@ -94,7 +94,7 @@ internal sealed partial class FilesWindow
     internal void DragSelection(FilePane pane)
     {
         var rows = pane.Selection();
-        if (rows.Length == 0 || _writing || _closed || Overlay.IsVisible) return;
+        if (rows.Length == 0 || _writing || _closed || Overlay.IsVisible || FileShares.IsServer(pane.Folder)) return;
         try
         {
             _drag = rows;
@@ -119,7 +119,7 @@ internal sealed partial class FilesWindow
     {
         e.Handled = true;
         e.Effects = DragDropEffects.None;
-        if (_closed || _writing || Overlay.IsVisible || destination == null ||
+        if (_closed || _writing || Overlay.IsVisible || destination == null || FileShares.IsServer(destination) ||
             !e.AllowedEffects.HasFlag(DragDropEffects.Copy)) return;
         try
         {
@@ -138,7 +138,7 @@ internal sealed partial class FilesWindow
         {
             if (_drag is { } rows && e.Data.GetDataPresent(InternalDrop, false))
             {
-                bool move = e.KeyStates.HasFlag(DragDropKeyStates.ShiftKey) && !FileShares.IsShare(destination) &&
+                bool move = e.KeyStates.HasFlag(DragDropKeyStates.ShiftKey) &&
                     rows.All(i => !i.OnShare);
                 TransferTo(new(rows, move), destination);
                 return;
@@ -153,7 +153,7 @@ internal sealed partial class FilesWindow
                 return;
             }
             string[] snapshot = paths.ToArray();
-            string detail = "To " + destination + (FileShares.IsShare(destination) ? "\nNetwork copies have no Undo." : CreationWarning(destination));
+            string detail = "To " + destination + (FileShares.IsShare(destination) ? "\nHidden items are skipped. Network copies have no Undo." : CreationWarning(destination));
             ShowDialogCard($"Copy {CountLabel(paths.Length)}?", detail, null, "Copy",
                 _ => Change("Copy", (token, progress) =>
                 {

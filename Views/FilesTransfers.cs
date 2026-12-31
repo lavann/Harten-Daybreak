@@ -95,8 +95,15 @@ internal sealed partial class FilesWindow
             }
             await Task.WhenAll(reloads);
             if (problem != null) ShowNotice(problem);
-            else if (FileShares.IsShare(destination))
-                ShowNotice("Copied to the network share. This copy has no Undo.");
+            else if (action is "Copy" or "Move" && (FileShares.IsShare(destination) || _history.NetworkSkipped>0))
+            {
+                string summary=FileShares.IsShare(destination)
+                    ? (action=="Move"?"Moved verified items to the share.":"Copied to the share.")+" No Undo."
+                    : "Copied visible items.";
+                if(_history.NetworkSkipped>0)
+                    summary+=$" Skipped {_history.NetworkSkipped:N0} hidden, linked or unavailable entries. They stayed at the source.";
+                ShowNotice(summary);
+            }
             else if (action is "Copy" or "New folder" or "Extract" or "Compress" &&
                 destination != null && KnownFatDrive(destination))
                 ShowNotice("Completed on FAT or exFAT. This operation has no Undo.");

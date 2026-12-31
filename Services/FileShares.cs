@@ -18,8 +18,38 @@ internal static partial class FileShares
     internal static string LabelFor(string path)
     {
         if (!IsShare(path)) return path.Length == 3 ? path : Path.GetFileName(path);
-        string full = Normalize(path);
+        string full = Address(path);
         return full[(full.LastIndexOf('\\') + 1)..];
+    }
+
+    // Only an explicitly entered address may represent a server. Normalize
+    // remains stricter for all filesystem calls, including transfer targets.
+    internal static bool IsServer(string? path) =>
+        path is {Length:>2} && IsShare(path) && path.AsSpan(2).IndexOfAny('\\','/')<0;
+
+    internal static string Address(string input)
+    {
+        if(!IsShare(input))
+        {
+            if(input is {Length:>=7 and <=15} && input.Count(c=>c=='.')==3 &&
+               System.Net.IPAddress.TryParse(input,out var ip) && ip.ToString()==input)
+                return @"\\"+input;
+            return FileBrowser.Normalize(input);
+        }
+        var path=input.Replace('/','\\');
+        if(path.EndsWith('\\'))path=path[..^1];
+        if(!IsServer(path))return Normalize(input);
+        // Reuse the exact UNC host validation without accessing a test share.
+        _=Normalize(path+@"\Disk");
+        return path;
+    }
+
+    internal static string? Parent(string path)
+    {
+        var full=Address(path);
+        if(IsServer(full))return null;
+        var parent=Path.GetDirectoryName(full);
+        return parent==null && IsShare(full)?full[..full.IndexOf('\\',2)]:parent;
     }
 
     internal static string Normalize(string path)
@@ -86,7 +116,7 @@ internal static partial class FileShares
 
     internal static string ForNavigation(string input)
     {
-        string path = Normalize(input);
+        string path = Address(input);
         if (IsShare(path) || (!IsMapped(path) && new DriveInfo(path[..3]).DriveType != DriveType.Network)) return path;
         var address = new StringBuilder(32768);
         int size = address.Capacity;
