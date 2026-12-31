@@ -24,9 +24,11 @@ internal sealed partial class FilesWindow
         ShowDialogCard($"Move {transfer.Label}?","Checking destination names…",null,"Move",_=>
         {
             if(reviewed==null)return;
-            Change("Move",(token,progress)=>_history.Transfer(items,directory,true,token,progress,reviewed),
+            bool project=FileShares.IsShare(directory) && ProjectMove.IsChecked==true;
+            Change("Move",(token,progress)=>_history.Transfer(items,directory,true,token,progress,reviewed,project),
                 directory,items,transfer);
         },[]);
+        if(FileShares.IsShare(directory))ProjectMove.Visibility=Visibility.Visible;
         Confirm.IsEnabled=false;
         int id=_dialog;
         using var job=_previewJob=new CancellationTokenSource();

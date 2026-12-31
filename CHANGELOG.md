@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.16.1 - 2026-12-31
+
+### Fixed
+
+- Daybreak Files can transfer a folder tree to a network share even when it contains more than 50,000 items or more than 32 levels. The list display limit no longer stops the transfer. Large plans use temporary local storage for paths and file identities, released when the operation ends.
+- Progress shows the number of items checked and bytes copied. The entire upload finishes before any verified local originals are removed. A cancelled or interrupted move can leave files at both locations.
+
+### Added
+
+- For a local-to-share move, tick **Include hidden items** to include hidden project folders such as `.git` and allow verified read-only files to move. This choice applies to one move. The default still skips hidden items. System entries, links and offline placeholders remain excluded. **Network moves permanently remove verified originals and have no Undo.**
+
 ## 3.16.0 - 2026-12-31
 
 ### Added

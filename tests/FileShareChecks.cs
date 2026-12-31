@@ -53,6 +53,7 @@ internal static class FileShareChecks
         expect(Cancelled(() => FileBrowser.Browse(child, cancel)) && Cancelled(()=>FileShares.ListServer(server,cancel)) &&
             Cancelled(() => FileShares.Copy([], child, cancel, null)),
             "already cancelled requests never access the network");
+        CheckLargePlan(expect);
 
         // Exercise the native SMB-compatible directory record and copy path
         // against a disposable local fixture. Never open a network connection.
@@ -76,6 +77,10 @@ internal static class FileShareChecks
                     "the network directory decoder returns names, sizes, kinds and stable identities");
             }
             var selected = FileBrowser.Read(source, default).Items;
+            var streamed=0;
+            var streamedListing=FileBrowser.ReadBounded(source,default,1,_=>streamed++);
+            expect(!streamedListing.Truncated && streamedListing.Items.Length==0 && streamed==2 &&
+                FileBrowser.ReadBounded(source,default,1).Truncated,"transfer pages do not inherit display limits");
             var hidden=Path.Join(nested,"Hidden.txt");
             File.WriteAllText(hidden,"Retain");
             File.SetAttributes(hidden,FileAttributes.Hidden);
@@ -85,6 +90,20 @@ internal static class FileShareChecks
             var copied = FileShares.Transfer(selected,target,false,default,null,out int omitted,out _);
             expect(omitted==2 && File.Exists(hidden) && !File.Exists(Path.Join(target,"Nested","Hidden.txt")) &&
                 !Directory.Exists(Path.Join(target,"Nested","Hidden folder")),"ignore hidden files and whole hidden subtrees");
+            using(var project=new FileShares.TransferPlan())
+            {
+                string separate=Path.Join(temp,"Another target");
+                FileShares.BuildPlan([FileOperations.Pick(source)],temp,[separate],true,project,default,null,out int left,true);
+                expect(left==0 && project.Count==7 && project.Read(false).All(e=>!e.Keep) &&
+                    project.Read(true).Any(s=>s.Source.Name=="Outside.txt"),"opt-in plan includes hidden folders and files");
+            }
+            string deep=Directory.CreateDirectory(Path.Join(temp,"Deep")).FullName;
+            string leaf=deep;
+            for(int n=0;n<40;n++)leaf=Directory.CreateDirectory(Path.Join(leaf,"A")).FullName;
+            File.WriteAllText(Path.Join(leaf,"Leaf.txt"),"Nested");
+            FileShares.Copy([FileOperations.Pick(deep)],target,default,null);
+            expect(File.ReadAllText(Path.Join(target,"Deep",Path.GetRelativePath(deep,leaf),"Leaf.txt"))=="Nested",
+                "a real transfer can cross the former 32-level limit");
             expect(Rejected(()=>FileShares.Transfer(selected,server,true,default,null,out _,out _)) &&
                 Rejected(()=>FileShares.Transfer([new FileItem(child,"Design plans",true,0,default)],share,true,default,null,out _,out _)),
                 "never remove network sources or write to server-only views");
@@ -123,6 +142,46 @@ internal static class FileShareChecks
             }
         }
         finally { Directory.Delete(temp, true); }
+    }
+
+    private static void CheckLargePlan(Action<bool,string> expect)
+    {
+        // Exceed the old 50,000-item and 32 Mi-character budgets without
+        // creating that many files on a developer's PC or accessing a share.
+        const int count=115_000;
+        var date=DateTime.UnixEpoch;
+        string prefix=@"C:\Samples\"+new string('p',153)+@"\";
+        using var plan=new FileShares.TransferPlan();
+        using var receipts=new FileShares.TransferPlan();
+        long mark=0,bytes=0;
+        for(int i=0;i<count;i++)
+        {
+            string name=$"Item-{i:D6}";
+            var source=new FileItem(prefix+name,name,i==0,i,date)
+                {FileId=new Guid(i,0,0,new byte[8]),Volume=17,LegacyId=true};
+            long position=plan.Append(source,@"\\example.invalid\Disk\"+source.Path[3..]);
+            if(i==0)mark=position;
+            bytes+=i;
+        }
+        plan.Keep(mark);
+        expect(plan.Count==count && plan.Spilled && plan.Bytes==bytes,"large plans spill with exact totals");
+        int index=0;
+        foreach(var step in plan.Read(false))
+        {
+            if(step.Source.Size!=index || step.Keep!=(index==0) || step.Created!=null ||
+               !step.Source.LegacyId || step.Source.Volume!=17 || step.Source.ModifiedUtc!=date)
+                throw new InvalidDataException("Large transfer plan did not round-trip.");
+            receipts.Append(step.Source,step.Target,step.Keep,step.Source with {Path=step.Target,Volume=18,LegacyId=false});
+            index++;
+        }
+        expect(index==count && receipts.Spilled && receipts.Count==count,"complete receipt journal");
+        foreach(var step in receipts.Read(true))
+        {
+            if(step.Source.Size!=--index || step.Created is not {Volume:18,LegacyId:false} ||
+               step.Created.Path!=step.Target || step.Source.FileId!=step.Created.FileId || step.Keep!=(index==0))
+                throw new InvalidDataException("Large move verification order changed.");
+        }
+        expect(index==0,"large receipt replay reaches the first directory last");
     }
 
     private static bool Rejected(Action act)

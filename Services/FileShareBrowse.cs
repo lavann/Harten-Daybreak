@@ -81,17 +81,18 @@ internal static partial class FileShares
         catch { handle.Dispose(); throw; }
     }
 
-    internal static FolderListing List(string directory, CancellationToken token)
+    internal static FolderListing List(string directory, CancellationToken token,Action<FileItem>? visit=null)
     {
         string folder = Normalize(directory);
         using var pins = new SharePins();
-        return ListPinned(pins.Add(folder, token), folder, token);
+        return ListPinned(pins.Add(folder, token), folder, token,visit);
     }
 
     // SMB servers commonly expose FILE_ID_BOTH_DIR_INFO even when the
     // 128-bit local inventory format isn't supported. One page per request,
     // without a separate network call for every row.
-    internal static FolderListing ListPinned(SafeFileHandle handle, string folder, CancellationToken token)
+    internal static FolderListing ListPinned(SafeFileHandle handle, string folder, CancellationToken token,
+        Action<FileItem>? visit=null)
     {
         if (!GetFileInformationByHandle(handle, out var info)) throw Error();
         var items = new List<FileItem>();
@@ -117,8 +118,8 @@ internal static partial class FileShares
                 var leaf = MemoryMarshal.Cast<byte, char>(rest.Slice(Entry.Header, row.NameLength));
                 if (leaf is not ("." or ".."))
                 {
-                    if (items.Count == FileBrowser.Limit || skipped >= FileBrowser.Limit ||
-                        (chars += folder.Length + leaf.Length + 1) > MaxPathChars)
+                    if (visit==null && (items.Count == FileBrowser.Limit || skipped >= FileBrowser.Limit ||
+                        (chars += folder.Length + leaf.Length + 1) > MaxPathChars))
                         return new(folder, items.ToArray(), true, skipped);
                     string name = leaf.ToString();
                     if (FileInventory.ExcludedAttributes(row.Attributes) || row.Id == 0 ||
@@ -127,7 +128,12 @@ internal static partial class FileShares
                         name.Any(c => char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format) ||
                         !WorkspaceTarget.TryCreate(WorkspaceTarget.Folder, @"C:\" + name, null, out _, out _))
                         skipped++;
-                    else items.Add(Row(Path.Join(folder, name), row.Attributes, row.Size, row.Modified, row.Id, info.Volume));
+                    else
+                    {
+                        var item=Row(Path.Join(folder, name), row.Attributes, row.Size, row.Modified, row.Id, info.Volume);
+                        if(visit==null)items.Add(item);
+                        else visit(item);
+                    }
                 }
                 if (row.Next == 0) break;
                 rest = rest[row.Next..];
@@ -155,9 +161,9 @@ internal static partial class FileShares
         return Inspect(full, info);
     }
 
-    private static FileItem Inspect(string path, Details info)
+    private static FileItem Inspect(string path, Details info,bool includeHidden=false)
     {
-        if (FileInventory.ExcludedAttributes(info.Attributes) || info.Id == 0 || info.Size < 0 ||
+        if (FileInventory.ExcludedAttributes(includeHidden?info.Attributes & ~FileAttributes.Hidden:info.Attributes) || info.Id == 0 || info.Size < 0 ||
             info.Modified < 0 || info.Modified > DateTime.MaxValue.ToFileTimeUtc() ||
             (!info.Attributes.HasFlag(FileAttributes.Directory) && info.Links != 1))
             throw new IOException(Changed);

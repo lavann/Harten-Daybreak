@@ -98,7 +98,7 @@ internal sealed partial class FileBatch
     }
 
     internal string[] Transfer(IReadOnlyList<FileItem> items, string destination, bool move,
-        CancellationToken token = default, IProgress<string>? progress = null,string[]? reviewed=null)
+        CancellationToken token = default, IProgress<string>? progress = null,string[]? reviewed=null,bool project=false)
     {
         _relocations.Clear();
         NetworkSkipped=0;
@@ -106,7 +106,7 @@ internal sealed partial class FileBatch
         if (items.Count == 0) throw new ArgumentException("Select at least one item.");
         if (FileShares.IsShare(destination) || items.Any(i => FileShares.IsShare(i.Path)))
         {
-            string[] results = FileShares.Transfer(items,destination,move,token,progress,out int skipped,out var kept,reviewed);
+            string[] results = FileShares.Transfer(items,destination,move,token,progress,out int skipped,out var kept,reviewed,project);
             NetworkSkipped=skipped;
             if(move)
                 for(int i=0;i<items.Count;i++)

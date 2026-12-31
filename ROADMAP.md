@@ -92,6 +92,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.15.2 | [Show folder sizes](README.md#folder-sizes) measures visible folders in the background, supports sorting by size and remembers your choice across restarts. |
 | 3.15.3 | [Network shares](README.md#archives-and-network-shares) open from a server name or IPv4 address. Transfers skip hidden entries and verify uploads before removing local originals on a move. |
 | 3.16.0 | [Move and keep both](README.md#move-conflicts-and-reconcile) numbers incoming files and folders on name conflicts. Reconcile compares folders, exact file contents, document revisions, photos and video samples. |
+| 3.16.1 | [Large network transfers](README.md#archives-and-network-shares) can exceed the file list limit and optionally include hidden project data and read-only files. |
 
 ## Where we’re heading
 

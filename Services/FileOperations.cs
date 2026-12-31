@@ -77,10 +77,10 @@ internal static partial class FileOperations
         return path;
     }
 
-    private static Basic Verify(SafeFileHandle source, FileItem item)
+    private static Basic Verify(SafeFileHandle source, FileItem item,bool includeHidden=false)
     {
         var basic = Check(source, item.Path, item.IsFolder);
-        if (FileInventory.ExcludedAttributes(basic.Attributes) ||
+        if (FileInventory.ExcludedAttributes(includeHidden?basic.Attributes & ~FileAttributes.Hidden:basic.Attributes) ||
             !LocalFileId.TryRead(source, out var identity) ||
             identity.Id != item.FileId || identity.Volume != item.Volume || identity.Legacy != item.LegacyId ||
             basic.Modified != item.ModifiedUtc.ToFileTimeUtc() ||

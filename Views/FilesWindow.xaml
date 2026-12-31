@@ -117,6 +117,10 @@
       <Button Style="{StaticResource Action}" Name="Confirm" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" ToolTip="Confirm (Enter)" Click="ConfirmClick"/>
      </StackPanel>
      <TextBlock Name="Explanation" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="0,0,0,10" MaxHeight="75" TextTrimming="CharacterEllipsis"/>
+     <CheckBox Name="ProjectMove" DockPanel.Dock="Top" Visibility="Collapsed" Foreground="{DynamicResource DbInk}"
+               VerticalContentAlignment="Center" Margin="0,0,0,10">
+      <TextBlock TextWrapping="Wrap" Text="Include hidden items (including .git) and move read-only files after verification"/>
+     </CheckBox>
      <DockPanel>
       <ListBox Name="Plan" Visibility="Collapsed" DockPanel.Dock="Bottom" Margin="0,10,0,0" Background="{DynamicResource DbSurface}"
                Foreground="{DynamicResource DbInk}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1"

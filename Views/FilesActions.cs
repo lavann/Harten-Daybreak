@@ -170,7 +170,7 @@ internal sealed partial class FilesWindow
         string detail = "To " + directory;
         if (FileShares.IsShare(directory))
             detail += transfer.Move
-                ? "\nDaybreak verifies each uploaded file before permanently removing the local original. Hidden items stay at the source. No Undo or Recycle Bin."
+                ? "\nDaybreak verifies uploaded files before permanently removing local originals. Hidden items stay local by default. No Undo or Recycle Bin."
                 : "\nHidden items are skipped. Copies to network shares cannot be undone.";
         else if (!transfer.Move) detail += CreationWarning(directory);
         else if (transfer.Rows.Any(r => char.ToUpperInvariant(r.Path[0]) != char.ToUpperInvariant(directory[0])))

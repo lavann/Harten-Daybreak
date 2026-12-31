@@ -33,6 +33,12 @@ internal static class FileShareExercise
         string localMove=Path.Join(root,"Move.txt");
         string remoteMove=Path.Join(published,"Move.txt");
         string reconciled=Path.Join(published,"Move-1-reconcile.txt");
+        string project=Path.Join(root,"Project");
+        string uploadedProject=Path.Join(published,"Project");
+        string history=Path.Join(project,".git");
+        string uploadedHistory=Path.Join(uploadedProject,".git");
+        string pack=Path.Join(history,"fixture.pack");
+        string uploadedPack=Path.Join(uploadedHistory,"fixture.pack");
         string seed = Guid.NewGuid().ToString("N");
         byte[] sample = Encoding.UTF8.GetBytes("Fictional project notes " + seed);
         byte[] change = Encoding.UTF8.GetBytes("Example design review " + seed);
@@ -108,7 +114,17 @@ internal static class FileShareExercise
             if(next!=Path.Join(share,"Move-1-reconcile.txt") || File.Exists(localMove) ||
                 !Matches(remoteMove,sample) || !Matches(reconciled,change))
                 throw new IOException("Move collision did not preserve both files.");
-            return "localhost SMB browse, preview, upload, download, verified move, auto-rename and no-overwrite verified";
+            step="project move";
+            Directory.CreateDirectory(history);
+            File.SetAttributes(history,FileAttributes.Hidden);
+            Write(pack,change);
+            File.SetAttributes(pack,FileAttributes.ReadOnly);
+            transfer.Transfer([FileOperations.Pick(project)],share,true,token,project:true);
+            if(Directory.Exists(project) || !Matches(uploadedPack,change) ||
+                !File.GetAttributes(uploadedPack).HasFlag(FileAttributes.ReadOnly) ||
+                !File.GetAttributes(uploadedHistory).HasFlag(FileAttributes.Hidden))
+                throw new IOException("Project metadata did not survive the transfer.");
+            return "localhost SMB browse, preview, upload, download, verified move, auto-rename, hidden project and read-only files verified";
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -127,6 +143,15 @@ internal static class FileShareExercise
             if(File.Exists(localMove))Clean(localMove,Matches(localMove,sample)?sample:change);
             Clean(remoteMove,sample);
             Clean(reconciled,change);
+            foreach(string path in new[]{pack,uploadedPack})
+            {
+                if(!File.Exists(path))continue;
+                if(!Matches(path,change))throw new IOException("Changed project fixture.");
+                File.SetAttributes(path,FileAttributes.Normal);
+                File.Delete(path);
+            }
+            foreach(string directory in new[]{history,uploadedHistory,project,uploadedProject})
+                if(Directory.Exists(directory))Directory.Delete(directory);
             if (Directory.Exists(published)) Directory.Delete(published);
             Directory.Delete(root);
         }

@@ -68,14 +68,15 @@ internal static class FileBrowser
 
     internal static FolderListing Read(string path, CancellationToken token) => ReadBounded(path, token, Limit);
 
-    internal static FolderListing ReadBounded(string path, CancellationToken token, int limit)
+    internal static FolderListing ReadBounded(string path, CancellationToken token, int limit,
+        Action<FileItem>? visit=null,bool includeHidden=false)
     {
         using var cpuScope = DaybreakCpu.Measure(CpuArea.Files);
         token.ThrowIfCancellationRequested();
         string folder = Normalize(path);
         if (!Local(new DriveInfo(folder[..3]).DriveType))
             throw new IOException("Choose an available local drive.");
-        return FileInventory.ListFolder(folder, token, Math.Clamp(limit, 1, Limit));
+        return FileInventory.ListFolder(folder, token, Math.Clamp(limit, 1, Limit),visit,includeHidden);
     }
 
     internal static FileItem[] Filter(FileItem[] items, string query, string order, bool descending, CancellationToken token,
@@ -145,8 +146,10 @@ internal static partial class FileInventory
     // Reuse the search inventory's pinned handle and native metadata format.
     // Browsing lists exactly one folder and includes ordinary project folders
     // such as bin, obj and dot names that the recursive index omits.
-    internal static FolderListing ListFolder(string folder, CancellationToken token, int limit)
+    internal static FolderListing ListFolder(string folder, CancellationToken token, int limit,
+        Action<FileItem>? visit=null,bool includeHidden=false)
     {
+        if(includeHidden && visit==null)throw new InvalidOperationException("A transfer visitor is required.");
         for (int end = 3; end < folder.Length;)
         {
             token.ThrowIfCancellationRequested();
@@ -158,7 +161,8 @@ internal static partial class FileInventory
 
         using var handle = Open(folder, directory: true);
         if (!Identify(handle, folder, new char[folder.Length + 5], out var volume, out var info,
-                listing: true) || !info.Attributes.HasFlag(FileAttributes.Directory))
+                listing:true,diskUsage:includeHidden) || !info.Attributes.HasFlag(FileAttributes.Directory) ||
+            (includeHidden && info.Attributes.HasFlag(FileAttributes.System)))
             throw new IOException("This folder is unavailable. Choose an accessible local folder with file ID support.");
 
         var items = new List<FileItem>();
@@ -180,21 +184,23 @@ internal static partial class FileInventory
                     throw new IOException("Windows returned an incomplete folder listing.");
                 if (name is not ("." or ".."))
                 {
-                    if (++examined > MaxEntries) return new(folder, items.ToArray(), true, skipped) { LegacyIds = volume.Legacy };
-                    if (ExcludedAttributes(entry.Attributes) || entry.Id == Guid.Empty || entry.Length < 0 ||
+                    if (visit==null && ++examined > MaxEntries) return new(folder, items.ToArray(), true, skipped) { LegacyIds = volume.Legacy };
+                    if (ExcludedAttributes(includeHidden?entry.Attributes & ~FileAttributes.Hidden:entry.Attributes) || entry.Id == Guid.Empty || entry.Length < 0 ||
                         entry.Modified < 0 || entry.Modified > DateTime.MaxValue.ToFileTimeUtc() ||
                         folder.Length + 1 + name.Length > 32767 ||
                         !WorkspaceTarget.TryCreate(WorkspaceTarget.Folder, @"C:\" + name.ToString(), null, out _, out _))
                         skipped++;
                     else
                     {
-                        if (items.Count == limit || (chars += folder.Length + 1 + name.Length) > MaxPathChars)
+                        if (visit==null && (items.Count == limit || (chars += folder.Length + 1 + name.Length) > MaxPathChars))
                             return new(folder, items.ToArray(), true, skipped) { LegacyIds = volume.Legacy };
                         bool directory = entry.Attributes.HasFlag(FileAttributes.Directory);
                         string leaf = name.ToString();
-                        items.Add(new FileItem(Path.Join(folder, leaf), leaf, directory,
+                        var item=new FileItem(Path.Join(folder, leaf), leaf, directory,
                             directory ? 0 : entry.Length, DateTime.FromFileTimeUtc(entry.Modified))
-                            { Volume = volume.Volume, FileId = entry.Id, LegacyId = volume.Legacy });
+                            { Volume = volume.Volume, FileId = entry.Id, LegacyId = volume.Legacy };
+                        if(visit==null)items.Add(item);
+                        else visit(item);
                     }
                 }
                 if (entry.Next == 0) break;
