@@ -76,6 +76,7 @@ internal sealed partial class FilesWindow : Window
         PaintSaved();
         SizeChanged += (_, _) => { Adapt(); SizePlan(); };
         TrackSpace();
+        StateChanged+=(_,_)=>UpdateSizeWork();
         Closing += (_, e) =>
         {
             if (_writing) { e.Cancel = true; ShowNotice("Wait for the file operation to finish."); }
@@ -94,6 +95,7 @@ internal sealed partial class FilesWindow : Window
     private async Task OpenFirstPage(bool useFallback)
     {
         if (_closed || _pages.Count != 0) return;
+        LoadSizeChoice();
         var tab = AddPage();
         _ = LoadDrives();
         // A saved path must never go through interactive share resolution.

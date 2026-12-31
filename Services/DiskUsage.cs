@@ -11,6 +11,16 @@ using System.Threading;
 
 namespace Daybreak;
 
+// Kept separate from FileItem: file identity, equality and operation checks
+// must never depend on a transient folder-size estimate.
+internal readonly record struct FolderSize(long? Bytes,bool Partial=false)
+{
+    internal string Label=>Bytes is not long n?"—":(Partial?"≥ ":"")+FileItem.FormatLength(n);
+    internal string Hint=>Bytes is not long n?"Folder unavailable. Refresh to retry.":
+        Partial?$"At least {n:N0} bytes. Some entries were skipped.":
+        $"{n:N0} bytes in local files. Refresh to recalculate.";
+}
+
 internal sealed record DriveSpace(string Root,long Total,long Free,long Available)
 {
     private static readonly string[] Units=["KiB","MiB","GiB","TiB","PiB","EiB"];
@@ -186,11 +196,29 @@ internal static partial class FileInventory
 
     private readonly record struct SpaceFolder(string Path,Guid Id,int Depth,SpaceBin Bin,bool Detail);
     internal static SpaceFrame ScanSpace(string start,SpaceFilter filter,CancellationToken token,Action<SpaceFrame>? report=null)
+        =>ReadSpace(start,filter,token,report,null);
+
+    internal static FolderSize MeasureFolder(FileItem folder,CancellationToken token,Action<long>? report=null)
+    {
+        token.ThrowIfCancellationRequested();
+        if(!folder.IsFolder || folder.OnShare || folder.FileId==Guid.Empty || folder.Path.Length<=3)return default;
+        try
+        {
+            var result=ReadSpace(folder.Path,null,token,report==null?null:frame=>report(frame.Bytes),folder);
+            return new(result.Bytes,result.Skipped!=0 || result.Partial);
+        }
+        catch(Exception e) when(Unavailable(e) || e is OverflowException or System.ComponentModel.Win32Exception)
+        {return default;}
+    }
+
+    private static SpaceFrame ReadSpace(string start,SpaceFilter? filter,CancellationToken token,
+        Action<SpaceFrame>? report,FileItem? sizeTarget)
     {
         using var cpu=DaybreakCpu.Measure(CpuArea.Files);
         token.ThrowIfCancellationRequested();
         string folder=FileBrowser.Normalize(start);
-        if(DriveSpace.Read(folder[..3])==null)throw new IOException("Drive unavailable.");
+        if(FileShares.IsMapped(folder) || !FileBrowser.Local(new DriveInfo(folder[..3]).DriveType))
+            throw new IOException("Drive unavailable.");
         for(int end=3;end<folder.Length;)
         {
             if((File.GetAttributes(folder[..end]) & (Remote|FileAttributes.Directory))!=FileAttributes.Directory)
@@ -200,8 +228,8 @@ internal static partial class FileInventory
         }
         var root=new SpaceBin(folder,null);
         var pending=new Stack<SpaceFolder>();
-        pending.Push(new(folder,Guid.Empty,0,root,true));
-        var ids=new SpaceIds();
+        pending.Push(new(folder,Guid.Empty,0,root,sizeTarget==null));
+        var ids=sizeTarget==null?new SpaceIds():null;
         var clock=Stopwatch.StartNew();
         long files=0,skipped=0,folders=0,repeated=0;
         int bins=0,queuedChars=folder.Length;
@@ -209,7 +237,8 @@ internal static partial class FileInventory
         ulong? volume=null;
         byte[] page=ArrayPool<byte>.Shared.Rent(65536);
         char[] buffer=ArrayPool<char>.Shared.Rent(32776);
-        SpaceFrame Frame(bool finished)=>new(root.Items(128),root.Bytes,files,folders,skipped,repeated,ids.Limited,partial,finished);
+        SpaceFrame Frame(bool finished)=>new(sizeTarget==null?root.Items(128):[],root.Bytes,files,folders,skipped,
+            repeated,ids?.Limited==true,partial,finished);
         void Update()
         {
             if(report==null || clock.ElapsedMilliseconds<400)return;
@@ -232,6 +261,9 @@ internal static partial class FileInventory
                     skipped++;
                     continue;
                 }
+                if(current.Depth==0 && sizeTarget!=null &&
+                   (identity.Volume!=sizeTarget.Volume || identity.Id!=sizeTarget.FileId || identity.Legacy!=sizeTarget.LegacyId))
+                    throw new IOException("Folder replaced.");
                 volume??=identity.Volume;
                 folders++;
                 while(true)
@@ -277,12 +309,15 @@ internal static partial class FileInventory
                                     queuedChars+=path.Length;
                                 }
                             }
-                            else if(filter.Matches(name,entry.Length))
+                            // The Size column sums file lengths, including small
+                            // resident files. It needs neither a map nor an ID set.
+                            else if(sizeTarget!=null)root.Count(entry.Length);
+                            else if(filter!.Matches(name,entry.Length))
                             {
                                 files++;
                                 if(entry.Allocated>0)
                                 {
-                                    if(!identity.Legacy && ids.Repeated(entry.Id))repeated++;
+                                    if(!identity.Legacy && ids!.Repeated(entry.Id))repeated++;
                                     else
                                     {
                                         current.Bin.Count(entry.Allocated);

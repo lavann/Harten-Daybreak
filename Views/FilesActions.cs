@@ -189,13 +189,13 @@ internal sealed partial class FilesWindow
         Source = new Uri("pack://application:,,,/Views/JumpStyles.xaml")
     };
 
-    private static ContextMenu FileMenu() => new()
+    internal static ContextMenu FileMenu() => new()
     {
         Style = (Style)MenuStyles["JumpMenu"],
         MaxHeight = Math.Max(140, SystemParameters.WorkArea.Height - 48)
     };
 
-    private static void AddAction(ContextMenu menu, string name, Action action, bool enabled = true, string shortcut = "")
+    private static MenuItem AddAction(ContextMenu menu, string name, Action action, bool enabled = true, string shortcut = "")
     {
         string icon = name switch
         {
@@ -235,6 +235,7 @@ internal sealed partial class FilesWindow
         AutomationProperties.SetAcceleratorKey(entry, shortcut);
         entry.Click += (_, _) => action();
         menu.Items.Add(entry);
+        return entry;
     }
 
     private void CopyPath()
@@ -290,6 +291,7 @@ internal sealed partial class FilesWindow
             if (Recycle.IsEnabled) AddAction(menu, "Move to Recycle Bin…", () => DeleteClick(this, new()), shortcut: "Delete");
             AddAction(menu, "Properties", () => PropertiesClick(this, new()), shortcut: "Alt+Enter");
         }
+        AddSizeChoice(menu);
         if (_pending != null)
         {
             AddAction(menu, "Paste here…", () => PasteClick(this, new()), Paste.IsEnabled, "Ctrl+V");

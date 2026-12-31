@@ -94,7 +94,8 @@
    </Border>
    <Border Name="Headings" DockPanel.Dock="Top" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource DbLine}" Margin="3,0,3,3">
     <DockPanel Margin="9,0,20,0">
-     <Button Name="SizeHeader" DockPanel.Dock="Right" Style="{StaticResource Header}" Width="85" Tag="Size" Content="Size" HorizontalContentAlignment="Right"/>
+     <Button Name="SizeHeader" DockPanel.Dock="Right" Style="{StaticResource Header}" Width="85" Tag="Size" Content="Size" HorizontalContentAlignment="Right"
+             ToolTip="Sort by size. Right-click to show folder sizes."/>
      <Button Name="TypeHeader" DockPanel.Dock="Right" Style="{StaticResource Header}" Width="116" Tag="Type" Content="Type"/>
      <Button Name="DateHeader" DockPanel.Dock="Right" Style="{StaticResource Header}" Width="148" Tag="Modified" Content="Modified"/>
      <Button Name="NameHeader" Style="{StaticResource Header}" Tag="Name" Content="Name  ↑"/>
@@ -144,7 +145,9 @@
      <ListBox.ItemTemplate>
       <DataTemplate>
        <DockPanel>
-        <TextBlock DockPanel.Dock="Right" Width="85" Style="{StaticResource Detail}" TextAlignment="Right" Text="{Binding SizeLabel}" Visibility="{Binding SizeColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
+        <TextBlock DockPanel.Dock="Right" Width="85" Style="{StaticResource Detail}" TextAlignment="Right"
+                   Loaded="SizeCellLoaded" Unloaded="SizeCellUnloaded" DataContextChanged="SizeCellChanged"
+                   Visibility="{Binding SizeColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
         <TextBlock DockPanel.Dock="Right" Width="116" Style="{StaticResource Detail}" Text="{Binding Type}" Visibility="{Binding TypeColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
         <TextBlock DockPanel.Dock="Right" Width="148" Style="{StaticResource Detail}" Text="{Binding ModifiedLabel}" Visibility="{Binding ModifiedColumn,RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
         <Grid Width="{Binding ImageWidth,RelativeSource={RelativeSource AncestorType=d:FilePane}}" Margin="0,0,9,0" ClipToBounds="True">

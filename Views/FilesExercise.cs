@@ -57,6 +57,17 @@ internal sealed partial class FilesWindow
             File.WriteAllBytes(outside,new byte[1024*1024]);
             NewPage(sample.FullName);
             await Until(()=>_current!=original && !Current.Loading && Current.Folder==sample.FullName);
+            static MenuItem SizeChoice(ContextMenu menu)=>menu.Items.OfType<MenuItem>().Single(m=>
+                System.Windows.Automation.AutomationProperties.GetName(m)=="Show folder sizes");
+            var choice=SizeChoice(FileActionsMenu(null));
+            if(choice.IsChecked || !choice.IsCheckable)throw new InvalidOperationException("Expected opt-in sizing.");
+            choice.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await Until(()=>Current.SizeShown(scope.Name)=="12 KB");
+            if(Current.SizeShown("Outside.dat")!="1 MB")throw new InvalidOperationException("File length changed.");
+            var enabled=SizeChoice(FileActionsMenu(null));
+            if(!enabled.IsChecked)throw new InvalidOperationException("Missing folder size toggle.");
+            enabled.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            if(Current.SizeShown(scope.Name)!="")throw new InvalidOperationException("Folder size remained after disabling.");
             if(SpaceAction(FileActionsMenu(null))==null)throw new InvalidOperationException("No current folder map.");
             var file=Pick(Current,"Outside.dat");
             if(SpaceAction(FileActionsMenu(file))!=null)throw new InvalidOperationException("Unexpected file map.");
@@ -151,4 +162,9 @@ internal sealed partial class FilesWindow
         Press(Cancel);
         UpdateLayout();
     }
+}
+
+internal sealed partial class FilePane
+{
+    internal string? SizeShown(string name)=>_sizeCells.FirstOrDefault(c=>c.DataContext is FileItem item && item.Name==name)?.Text;
 }

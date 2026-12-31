@@ -126,7 +126,8 @@ internal sealed partial class FilesWindow
         _usage?.Close();
         var window=new DiskWindow(this,path);
         _usage=window;
-        window.Closed+=(_,_)=>{if(_usage==window)_usage=null;RefreshSpace();};
+        UpdateSizeWork();
+        window.Closed+=(_,_)=>{if(_usage==window)_usage=null;UpdateSizeWork();RefreshSpace();};
         window.Show();
     }
 }

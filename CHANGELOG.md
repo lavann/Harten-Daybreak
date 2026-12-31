@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.15.2 - 2026-12-31
+
+### Added
+
+- In Daybreak Files, open **… → Show folder sizes** or right-click the **Size** heading. This starts off and remembers your choice across restarts in Command Centre and the independent desktop.
+- Visible local folders update in the background after scrolling stops. Sorting by Size measures the filtered list, with folders grouped first. Press **F5** to refresh. **≥** marks incomplete totals and **—** means unavailable.
+- Daybreak saves the setting locally without folder names or totals. Turn it off to stop size calculations and clear the displayed totals. Network shares, linked folders and online-only placeholders are skipped.
+
 ## 3.15.1 - 2026-12-31
 
 ### Added

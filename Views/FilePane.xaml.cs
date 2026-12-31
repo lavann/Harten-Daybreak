@@ -93,6 +93,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     {
         _host = host;
         InitializeComponent();
+        InitSizes();
         host.AttachSpaceMenu(Location, () => Loading ? null : Folder);
         host.AttachSpaceMenu(Ancestor, () => !Loading && Folder is { } folder ? FileBrowser.Parent(folder) : null);
         PreviewMouseDown += (_, _) => _host.ActivatePane(this);
@@ -141,6 +142,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     internal async Task Navigate(string path, string? select = null, int history = 0, bool refresh = false)
     {
         if (_closed) return;
+        StopSizes();
         _load?.Cancel();
         _filter?.Cancel();
         using var job = new CancellationTokenSource();
@@ -189,12 +191,14 @@ internal sealed partial class FilePane : UserControl, IDisposable
                 Items.IsEnabled = Query.IsEnabled = true;
                 UpdateButtons();
                 _host.Changed(this);
+                QueueSizes();
             }
         }
     }
 
     private void Present(FolderListing listing, FileItem[] result, string term, string? select)
     {
+        StopSizes(clear:true);
         _listing = listing;
         Query.Text = term;
         LocationText.Text = Caption;
@@ -203,6 +207,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
         AutomationProperties.SetName(Location, "Current folder " + listing.Path);
         Prompt.Text = "Search " + Caption;
         Show(result, select);
+        QueueSizes();
     }
 
     private void NavigationFailed(string path, bool refresh, string detail)
@@ -253,6 +258,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     private async Task Filter(bool delay)
     {
         if (_listing == null || _closed || _setting) return;
+        StopSizes();
         _filter?.Cancel();
         using var job = new CancellationTokenSource();
         _filter = job;
@@ -260,13 +266,16 @@ internal sealed partial class FilePane : UserControl, IDisposable
         var data = _listing.Items;
         var term = Query.Text;
         var sort = _order;
+        var sizes=sort=="Size" && _measured!=null
+            ? new System.Collections.Generic.Dictionary<FileItem,FolderSize>(_measured,System.Collections.Generic.ReferenceEqualityComparer.Instance)
+            : null;
         bool descending = _descending;
         var selected = Items.SelectedItems.Cast<FileItem>().Select(i => i.Path).ToArray();
         _host.Changed(this);
         try
         {
             if (delay) await Task.Delay(115, token);
-            var filtered = await Task.Run(() => FileBrowser.Filter(data, term, sort, descending, token), token);
+            var filtered = await Task.Run(() => FileBrowser.Filter(data, term, sort, descending, token,sizes), token);
             if (!token.IsCancellationRequested && !_closed)
             {
                 Show(filtered, null);
@@ -280,7 +289,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
         }
         finally
         {
-            if (_filter == job) { _filter = null; _host.Changed(this); }
+            if (_filter == job) { _filter = null; _host.Changed(this); QueueSizes(); }
         }
     }
 
@@ -393,6 +402,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     public void Dispose()
     {
         _closed = true;
+        StopSizes(clear:true);
         _load?.Cancel();
         _filter?.Cancel();
     }

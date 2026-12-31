@@ -34,6 +34,7 @@ internal sealed partial class FilesWindow
         using var job = _operation = new CancellationTokenSource();
         var progress = new OperationProgress();
         _writing = true;
+        UpdateSizeWork();
         Workspace.IsEnabled = false;
         NoticeBar.Visibility = Visibility.Collapsed;
         BusyTitle.Text = action;
@@ -112,6 +113,7 @@ internal sealed partial class FilesWindow
         {
             timer.Stop();
             _writing = false;
+            UpdateSizeWork();
             _operation = null;
             if (!_closed)
             {

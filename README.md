@@ -276,6 +276,15 @@ Daybreak does not read other apps’ Windows notification messages. Third-party 
 
 ## Daybreak Files
 
+### Folder sizes
+
+Open **… → Show folder sizes** or right-click the **Size** heading. The option is off by default. Command Centre and the independent desktop remember the same per-user choice across restarts. Only the switch is stored in `files-view.json`. The temporary shell trial and preview keep changes in memory.
+
+- The Size column adds up the lengths of local files in a folder and its descendants, including accessible hidden files. Each file name contributes its own length. **Explore disk usage** measures allocated storage and accounts for hard links, so its total can differ.
+- **…** means calculating, **≥** marks a lower bound when some entries were skipped, **—** means unavailable and **0 B** is a completed zero total. Hover over a size for details. Network shares remain blank. The scan reads metadata only and skips links and offline items.
+- Normal browsing measures visible rows after a short pause. The panes share one background reader. Hidden tabs, a minimised window, file operations and an open disk map pause this work. Navigating away cancels the previous listing’s work. Press **F5** to recalculate or turn the option off to clear totals.
+- Sorting by **Size** measures every folder in the filtered list, including offscreen rows, then orders the results with folders first. Large folder trees can take time. A restored Size sort can start this work when the tab becomes visible.
+
 ### Drive space and storage maps
 
 **Right-click a local folder → Explore disk usage** to scan just that folder and its descendants. This also works on an open folder’s tab, the address breadcrumbs, sidebar locations and favourites. Right-click empty space in either pane to scan its current folder. The map shows allocated storage in the folder. The capacity bar reads the drive’s free space directly from Windows. **Up** and **Alt+Up** stop at your starting folder, and **Top folder** returns there. Network shares and mapped network drives are excluded.
@@ -287,7 +296,7 @@ Daybreak does not read other apps’ Windows notification messages. Third-party 
 - Click a folder tile to zoom, or select an item in **Largest items** and press **Enter**. **Alt+Up** returns to its parent. Up to eight completed parent maps are kept in this window. **Rescan** or **F5** reads a fresh snapshot. **Stop** preserves partial results.
 - Filter the current subtree by name, wildcard or file length. Try `*.mp4`, `>500mb` or `*.mp4 >500mb <2gb`. A filter starts a fresh scan after a short pause. Units are binary. The map estimates allocated storage, which may differ from file length.
 - Select a file or list item and use **Ctrl+1** through **Ctrl+4** to colour-tag it. Press the same shortcut or **Ctrl+0** to clear a tag. **Tagged** lists your picks. **Show in Files** uses normal Files navigation, which can hide hidden or system entries. The map cannot run or delete a file.
-- Only opening a map starts the recursive scan. It reads local directory metadata, including accessible hidden and system storage, under your existing account. It skips links, mapped shares, unavailable folders and offline placeholders. No file contents, elevation, registry changes or extra software are needed. Results update during the scan. Changes afterwards need a rescan.
+- Only opening a map starts the map scan. It reads local directory metadata, including accessible hidden and system storage, under your existing account. It skips links, mapped shares, unavailable folders and offline placeholders. No file contents, elevation, registry changes or extra software are needed. Results update during the scan. Changes afterwards need a rescan.
 - Results group small items. Deep or extremely wide trees can reach a bounded queue or depth limit. A bounded file ID table avoids counting hard links twice and warns at its limit. Zoom into a smaller folder for more detail. Closing the map cancels scanning and discards its in-memory snapshots and tags.
 
 ### Browsing files

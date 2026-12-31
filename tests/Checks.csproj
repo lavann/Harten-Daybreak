@@ -38,6 +38,7 @@
     <Compile Include="../Services/SessionStartup.cs" Link="SessionStartup.cs" />
     <Compile Include="../Services/AppSession.cs" Link="AppSession.cs" />
     <Compile Include="../Services/FilesSession.cs" Link="FilesSession.cs" />
+    <Compile Include="../Services/FilesViewOptions.cs" Link="FilesViewOptions.cs" />
     <Compile Include="../Services/ShellSession.cs" Link="ShellSession.cs" />
     <Compile Include="../Services/ShellProjects.cs" Link="ShellProjects.cs" />
     <Compile Include="../Services/ShellNotebook.cs" Link="ShellNotebook.cs" />

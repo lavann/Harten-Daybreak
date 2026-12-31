@@ -17,13 +17,14 @@ internal sealed record FileItem(string Path, string Name, bool IsFolder, long Si
     public string Type => IsFolder ? "Folder" : System.IO.Path.GetExtension(Name) is { Length: > 1 } extension
         ? extension[1..].ToUpperInvariant() + " file" : "File";
 
-    public string SizeLabel => IsFolder ? "" : Size switch
+    public string SizeLabel => IsFolder ? "" : FormatLength(Size);
+    internal static string FormatLength(long size) => size switch
     {
-        < 1024 => $"{Size:N0} B",
-        < 1024 * 1024 => $"{Size / 1024d:0.#} KB",
-        < 1024 * 1024 * 1024 => $"{Size / 1048576d:0.#} MB",
-        < 1L << 40 => $"{Size / 1073741824d:0.#} GB",
-        _ => $"{Size / (double)(1L << 40):0.#} TB"
+        < 1024 => $"{size:N0} B",
+        < 1024 * 1024 => $"{size / 1024d:0.#} KB",
+        < 1024 * 1024 * 1024 => $"{size / 1048576d:0.#} MB",
+        < 1L << 40 => $"{size / 1073741824d:0.#} GB",
+        _ => $"{size / (double)(1L << 40):0.#} TB"
     };
 
     public string ModifiedLabel => ModifiedUtc.ToLocalTime().ToString("g");
@@ -76,7 +77,8 @@ internal static class FileBrowser
         return FileInventory.ListFolder(folder, token, Math.Clamp(limit, 1, Limit));
     }
 
-    internal static FileItem[] Filter(FileItem[] items, string query, string order, bool descending, CancellationToken token)
+    internal static FileItem[] Filter(FileItem[] items, string query, string order, bool descending, CancellationToken token,
+        IReadOnlyDictionary<FileItem,FolderSize>? folderSizes=null)
     {
         token.ThrowIfCancellationRequested();
         string term = query.Trim();
@@ -90,11 +92,14 @@ internal static class FileBrowser
         // Group folders first in both directions and use stable name ties.
         // LINQ computes the selected key once per row, including type labels.
         var groups = items.Where(Include).OrderByDescending(item => item.IsFolder);
+        long Length(FileItem item) => item.IsFolder && folderSizes!=null
+            ? folderSizes.GetValueOrDefault(item).Bytes ?? (descending ? long.MinValue : long.MaxValue)
+            : item.Size;
         var byName = StringComparer.OrdinalIgnoreCase;
         var sorted = order switch
         {
             "Modified" => descending ? groups.ThenByDescending(i => i.ModifiedUtc) : groups.ThenBy(i => i.ModifiedUtc),
-            "Size" => descending ? groups.ThenByDescending(i => i.Size) : groups.ThenBy(i => i.Size),
+            "Size" => descending ? groups.ThenByDescending(Length) : groups.ThenBy(Length),
             "Type" => descending ? groups.ThenByDescending(i => i.Type, byName) : groups.ThenBy(i => i.Type, byName),
             _ => descending ? groups.ThenByDescending(i => i.Name, byName) : groups.ThenBy(i => i.Name, byName)
         };
