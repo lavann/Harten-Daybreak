@@ -352,13 +352,15 @@ internal static partial class FileInventory
             ? FileAttributes.Hidden : 0;
 
     private static bool Identify(SafeFileHandle handle, string expected, char[] buffer, out LocalFileId identity, out BasicInfo info,
-        bool listing = false)
+        bool listing = false, bool diskUsage = false)
     {
         identity = default;
         info = default;
         if (!LocalFileId.TryRead(handle, out identity, listing && expected.Length == 3) ||
             !ReadBasic(handle, 0, out info, Marshal.SizeOf<BasicInfo>())) return false;
-        if (ExcludedAttributes(info.Attributes))
+        // A drive map includes local hidden/system storage such as AppData.
+        // Navigation and search keep their usual exclusions.
+        if (ExcludedAttributes(diskUsage ? info.Attributes & ~(FileAttributes.Hidden | FileAttributes.System) : info.Attributes))
         {
             if (!listing) return false;
             var ignore = ListingIgnore(expected, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory,
@@ -379,6 +381,7 @@ internal static partial class FileInventory
         [FieldOffset(8)] public long Created;
         [FieldOffset(24)] public long Modified;
         [FieldOffset(40)] public long Length;
+        [FieldOffset(48)] public long Allocated;
         [FieldOffset(56)] public FileAttributes Attributes;
         [FieldOffset(60)] public int NameBytes;
         [FieldOffset(72)] public Guid Id;

@@ -1,0 +1,99 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+
+namespace Daybreak;
+
+internal sealed partial class FilesWindow
+{
+    private readonly Dictionary<string,Action<DriveSpace?>> _meters=new(StringComparer.OrdinalIgnoreCase);
+    private DiskWindow? _usage;
+    private bool _readingSpace;
+    private readonly DispatcherTimer _spaceTimer=new(DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(30)};
+
+    private void TrackSpace()
+    {
+        _spaceTimer.Tick+=(_,_)=>{if(Sidebar.IsVisible || _usage?.IsVisible==true)RefreshSpace();};
+        void Sync()
+        {
+            _spaceTimer.IsEnabled=IsVisible && !_closed && WindowState!=WindowState.Minimized;
+            if(!_spaceTimer.IsEnabled && _usage!=null)_usage.Close();
+        }
+        Activated+=(_,_)=>RefreshSpace();
+        StateChanged+=(_,_)=>Sync();
+        IsVisibleChanged+=(_,_)=>Sync();
+        Closed+=(_,_)=>_spaceTimer.Stop();
+    }
+
+    private void AddMeter(Button button,TextBlock icon,TextBlock label,string path)
+    {
+        ((DockPanel)button.Content).Children.Clear();
+        button.Height=68;
+        var free=new TextBlock {FontSize=12,VerticalAlignment=VerticalAlignment.Center,FontWeight=FontWeights.SemiBold};
+        DockPanel.SetDock(free,Dock.Right);
+        var heading=new DockPanel {Children={icon,free,label}};
+        var track=new Grid {Height=5,Margin=new Thickness(0,5,0,4)};
+        var used=new ColumnDefinition();
+        var spare=new ColumnDefinition();
+        track.ColumnDefinitions.Add(used);
+        track.ColumnDefinitions.Add(spare);
+        var available=new Border {CornerRadius=new CornerRadius(0,3,3,0)};
+        Grid.SetColumn(available,1);
+        track.Children.Add(new Border {Background=Theme.Line,CornerRadius=new CornerRadius(3,0,0,3)});
+        track.Children.Add(available);
+        var detail=new TextBlock {FontSize=11.5,Foreground=Theme.Muted,TextTrimming=TextTrimming.CharacterEllipsis};
+        button.Content=new StackPanel {VerticalAlignment=VerticalAlignment.Center,Children={heading,track,detail}};
+        AutomationProperties.SetAutomationId(button,"Drive"+path[0]);
+        AutomationProperties.SetHelpText(button,"Right-click or press Shift+F10 to explore disk usage.");
+        detail.Text="Checking space…";
+        track.Visibility=Visibility.Hidden;
+        _meters[path]=space=>
+        {
+            double fraction=space?.Fraction??0;
+            used.Width=new GridLength(1-fraction,GridUnitType.Star);
+            spare.Width=new GridLength(fraction,GridUnitType.Star);
+            track.Visibility=space==null?Visibility.Hidden:Visibility.Visible;
+            available.Background=free.Foreground=fraction<.1?Theme.Danger:Theme.Positive;
+            free.Text=space==null?"":$"{fraction:P0} free";
+            detail.Text=space?.Caption??"Space unavailable";
+            string title=space?.Summary??path+" · Space unavailable";
+            button.ToolTip=title+"\nRight-click to explore disk usage";
+            AutomationProperties.SetName(button,title);
+        };
+    }
+
+    internal async void RefreshSpace()
+    {
+        if(_closed || _readingSpace || _meters.Count==0)return;
+        _readingSpace=true;
+        try
+        {
+            string[] drives=_meters.Keys.ToArray();
+            foreach(string path in drives)
+            {
+                var space=await Task.Run(()=>DriveSpace.Read(path));
+                if(_closed)return;
+                _meters[path](space);
+                if(_usage?.Drive==path)_usage.SetCapacity(space);
+            }
+        }
+        finally{_readingSpace=false;}
+    }
+
+    private void ExploreSpace(string path)
+    {
+        if(_closed || _writing || Overlay.IsVisible)return;
+        if(_usage?.Drive==path){_usage.Activate();return;}
+        _usage?.Close();
+        var window=new DiskWindow(this,path);
+        _usage=window;
+        window.Closed+=(_,_)=>{if(_usage==window)_usage=null;RefreshSpace();};
+        window.Show();
+    }
+}

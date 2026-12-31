@@ -75,6 +75,7 @@ internal sealed partial class FilesWindow : Window
         AddPlace(Places, LocalFolder(Environment.SpecialFolder.MyPictures), "Pictures", "\uEB9F");
         PaintSaved();
         SizeChanged += (_, _) => { Adapt(); SizePlan(); };
+        TrackSpace();
         Closing += (_, e) =>
         {
             if (_writing) { e.Cancel = true; ShowNotice("Wait for the file operation to finish."); }
@@ -82,6 +83,7 @@ internal sealed partial class FilesWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            _usage?.Close();
             _tabRestore?.Cancel();
             _previewJob?.Cancel();
             foreach (var pane in _pages.SelectMany(tab => tab.Panes())) pane.Dispose();
@@ -125,6 +127,7 @@ internal sealed partial class FilesWindow : Window
             });
             if (_closed) return;
             foreach (string drive in drives) AddPlace(Drives, drive, drive, "\uEDA2");
+            RefreshSpace();
             foreach (string drive in mapped) AddPlace(Mapped, drive, drive, "\uE968");
             PaintPlaces();
         }
@@ -346,6 +349,12 @@ internal sealed partial class FilesWindow : Window
         if (group != Mapped) DropTarget(button, () => path);
         var menu = FileMenu();
         AddAction(menu, "Open in new tab", () => NewPage(path));
+        if(group==Drives)
+        {
+            AddMeter(button,icon,label,path);
+            AddAction(menu,"Explore disk usage",()=>ExploreSpace(path));
+            AddAction(menu,"Refresh free space",RefreshSpace);
+        }
         if (group == Saved) AddAction(menu, "Remove from favourites", () => ToggleFavourite(path));
         button.ContextMenu = menu;
         group.Children.Add(button);

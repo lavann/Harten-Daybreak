@@ -276,6 +276,20 @@ Daybreak does not read other apps’ Windows notification messages. Third-party 
 
 ## Daybreak Files
 
+### Drive space and storage maps
+
+**Drives** shows free space, total capacity and the percentage free for each local drive. The coloured end of the meter is free space. Press **F5** to refresh. Capacity also updates when Files becomes active and about every 30 seconds while the drives or map are visible. Hover for used space and any account quota difference.
+
+**Right-click a drive → Explore disk usage**. The bar at the top always shows Windows volume capacity. In the whole-drive map the striped tile is free space. **Not yet mapped** becomes **Other used** when scanning ends. This can include protected folders, filesystem data, links and online-only content. Turn off **Include free space** to enlarge the measured items.
+
+- Click a folder tile to zoom, or select an item in **Largest items** and press **Enter**. **Alt+Up** returns to its parent. Up to eight completed parent maps are kept in this window. **Rescan** or **F5** reads a fresh snapshot. **Stop** preserves partial results.
+- Filter the current subtree by name, wildcard or file length. Try `*.mp4`, `>500mb` or `*.mp4 >500mb <2gb`. A filter starts a fresh scan after a short pause. Units are binary. The map estimates allocated storage, which may differ from file length.
+- Select a file or list item and use **Ctrl+1** through **Ctrl+4** to colour-tag it. Press the same shortcut or **Ctrl+0** to clear a tag. **Tagged** lists your picks. **Show in Files** uses normal Files navigation, which can hide hidden or system entries. The map cannot run or delete a file.
+- Only opening a map starts the recursive scan. It reads local directory metadata, including accessible hidden and system storage, under your existing account. It skips links, mapped shares, unavailable folders and offline placeholders. No file contents, elevation, registry changes or extra software are needed. Results update during the scan. Changes afterwards need a rescan.
+- Results group small items. Deep or extremely wide trees can reach a bounded queue or depth limit. A bounded file ID table avoids counting hard links twice and warns at its limit. Zoom into a smaller folder for more detail. Closing the map cancels scanning and discards its in-memory snapshots and tags.
+
+### Browsing files
+
 Click the **folder** on your taskbar or sidebar, or choose **Daybreak Files** in Start or the system tray. In **Settings → Command Centre → Taskbar and notifications → Daybreak only**, enable **Open Daybreak Files with Win+E** and save. Win+E now opens or restores your Files window. Turn that option off or return to Companion to give Win+E back to Windows. Right-click the sidebar for **Windows File Explorer** at any time. Folder associations and saved workspace launch targets stay unchanged.
 
 In the shell preview or disposable desktop, choose **Start → Daybreak Files**, click the folder in the dock or press **Ctrl+4** with the shell focused. These actions work on real files. Use disposable data in the timed trial and finish transfers before returning.

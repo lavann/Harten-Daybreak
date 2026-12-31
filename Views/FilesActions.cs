@@ -211,6 +211,8 @@ internal sealed partial class FilesWindow
             "Rename…" or "Rename selection…" => "\uE8AC",
             "Quick preview" or "Preview" => "\uE890",
             "Refresh" => "\uE72C",
+            "Explore disk usage" => "\uECA5",
+            "Refresh free space" => "\uE72C",
             "Open" or "Open in new tab" => "\uE8A7",
             _ when name.StartsWith("Undo ", StringComparison.Ordinal) => "\uE7A7",
             _ when name.StartsWith("Redo ", StringComparison.Ordinal) => "\uE7A6",
@@ -325,7 +327,7 @@ internal sealed partial class FilesWindow
         else if (modifiers == ModifierKeys.Alt && key == Key.Left) Current.Travel(-1);
         else if (modifiers == ModifierKeys.Alt && key == Key.Right) Current.Travel(1);
         else if (modifiers == ModifierKeys.Alt && key == Key.Up) Current.Travel(0);
-        else if (modifiers == ModifierKeys.None && key == Key.F5) Current.Reload();
+        else if (modifiers == ModifierKeys.None && key == Key.F5) { RefreshSpace(); Current.Reload(); }
         else if (modifiers == ModifierKeys.None && key == Key.F6) ToggleSplit();
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.N) CreateClick(this, new());
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.C) CopyPath();

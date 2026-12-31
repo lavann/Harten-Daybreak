@@ -360,7 +360,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     private void BackClick(object sender, RoutedEventArgs e) => Travel(-1);
     private void ForwardClick(object sender, RoutedEventArgs e) => Travel(1);
     private void UpClick(object sender, RoutedEventArgs e) => Travel(0);
-    private void RefreshClick(object sender, RoutedEventArgs e) => Reload();
+    private void RefreshClick(object sender, RoutedEventArgs e) { _host.RefreshSpace(); Reload(); }
     private void FavouriteClick(object sender, RoutedEventArgs e) { if (Folder != null) _host.ToggleFavourite(Folder); }
     private void SelectionChanged(object sender, SelectionChangedEventArgs e) { if (!_setting) _host.Changed(this); }
 

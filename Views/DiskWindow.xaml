@@ -1,0 +1,121 @@
+<Window x:Class="Daybreak.DiskWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="clr-namespace:Daybreak"
+ Title="Disk usage · Daybreak Files" Width="1040" Height="714" MinWidth="570" MinHeight="535"
+ WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+ Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}" Icon="/Assets/Daybreak.ico"
+ FontFamily="Segoe UI" FontSize="14" PreviewKeyDown="Keys">
+ <Window.Resources>
+  <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource Pill}">
+   <Setter Property="FontSize" Value="13"/>
+   <Setter Property="Height" Value="34"/>
+   <Setter Property="Padding" Value="12,0"/>
+   <Setter Property="Margin" Value="6,0,0,0"/>
+  </Style>
+  <Style x:Key="Hint" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+   <Setter Property="FontSize" Value="12.5"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="VerticalAlignment" Value="Center"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Margin="18,14,18,15">
+  <StackPanel DockPanel.Dock="Top">
+   <DockPanel Margin="0,0,0,13">
+    <Button x:Name="Refresh" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="Reload" Content="Rescan" ToolTip="Refresh capacity and restart the map (F5)"/>
+    <Button x:Name="Stop" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="StopClick" Content="Stop" ToolTip="Stop scanning and keep the current map"/>
+    <TextBlock x:Name="Heading" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center"/>
+   </DockPanel>
+   <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Padding="15,10,15,12" CornerRadius="12">
+    <StackPanel>
+     <DockPanel>
+      <TextBlock Name="Percent" DockPanel.Dock="Right" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15" Foreground="{DynamicResource DbPositive}"/>
+      <TextBlock Name="Free" FontSize="21" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Text="Checking capacity…"/>
+     </DockPanel>
+     <Grid Name="Meter" Height="10" Margin="0,9,0,8" Visibility="Hidden">
+      <Grid.ColumnDefinitions><ColumnDefinition x:Name="UsedPart"/><ColumnDefinition x:Name="FreePart"/></Grid.ColumnDefinitions>
+      <Border Background="{DynamicResource DbAccent}" CornerRadius="5,0,0,5"/>
+      <Border Grid.Column="1" Background="{DynamicResource DbPositive}" CornerRadius="0,5,5,0"/>
+     </Grid>
+     <DockPanel>
+      <TextBlock Name="FreeLabel" DockPanel.Dock="Right" FontSize="13" Foreground="{DynamicResource DbMuted}"/>
+      <TextBlock Name="UsedLabel" FontSize="13" Foreground="{DynamicResource DbAccent}"/>
+     </DockPanel>
+    </StackPanel>
+   </Border>
+   <DockPanel Margin="0,13,0,10">
+    <Button x:Name="Up" DockPanel.Dock="Left" Style="{StaticResource Small}" Margin="0,0,6,0" Click="UpClick" Content="↑ Up" ToolTip="Go to parent folder (Alt+Up)"/>
+    <Button x:Name="Root" DockPanel.Dock="Left" Style="{StaticResource Small}" Margin="0,0,10,0" Click="RootClick" ToolTip="Go to the whole drive"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Small}" Content="Clear" Click="ClearClick" ToolTip="Clear the file filter"/>
+    <Border DockPanel.Dock="Right" Padding="9,0" Width="200" CornerRadius="8" Background="{DynamicResource DbCard}" BorderThickness="1" BorderBrush="{DynamicResource DbLine}">
+     <Grid>
+      <TextBox Name="Filter" MaxLength="130" Foreground="{DynamicResource DbInk}" Background="Transparent" BorderThickness="0"
+         CaretBrush="{DynamicResource DbAccent}" VerticalContentAlignment="Center" AutomationProperties.Name="Filter by filename or size"
+         ToolTip="Try *.mp4, &gt;500mb, or both. Applies to file length. Press Enter to scan."/>
+      <TextBlock Name="Prompt" IsHitTestVisible="False" Style="{StaticResource Hint}" Text="Filter    *.mp4   &gt;500mb"/>
+     </Grid>
+    </Border>
+    <TextBlock Name="Location" Margin="0,0,10,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+   </DockPanel>
+  </StackPanel>
+  <StackPanel DockPanel.Dock="Bottom">
+   <DockPanel Margin="0,11,0,0">
+    <Button Name="Reveal" Style="{StaticResource Small}" DockPanel.Dock="Right" Click="ShowFiles" Content="Show in Files" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}"/>
+    <Button Name="Zoom" Style="{StaticResource Small}" DockPanel.Dock="Right" Content="Zoom in" Click="ZoomClick"/>
+    <StackPanel DockPanel.Dock="Right" Name="Tags" Orientation="Horizontal" VerticalAlignment="Center" Margin="6,0,4,0"/>
+    <TextBlock Name="Selected" Style="{StaticResource Hint}" FontSize="13" Margin="2,0,0,0"/>
+   </DockPanel>
+   <TextBlock Name="Progress" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="2,9,0,0" AutomationProperties.LiveSetting="Polite"/>
+   <TextBlock Name="Details" Style="{StaticResource Hint}" TextWrapping="Wrap" Margin="2,3,0,0"/>
+  </StackPanel>
+  <Grid>
+   <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition x:Name="Side" Width="271"/></Grid.ColumnDefinitions>
+   <DockPanel>
+    <DockPanel DockPanel.Dock="Top" Margin="2,0,2,7" Height="29">
+     <CheckBox Name="ScaleDrive" DockPanel.Dock="Right" Content="Include free space" Foreground="{DynamicResource DbInk}" FontSize="12.5" IsChecked="True" Click="ScaleClick" VerticalAlignment="Center"/>
+     <TextBlock Name="MapTitle" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Text="Storage map"/>
+    </DockPanel>
+    <Border Name="MapPanel" Background="{DynamicResource DbCard}" CornerRadius="10" Padding="4">
+     <Grid>
+      <d:DiskMap x:Name="Map" AutomationProperties.Name="Disk usage by size. Select an item in the list to navigate by keyboard."/>
+      <TextBlock Name="Empty" Style="{StaticResource Hint}" Text="Scanning…" TextWrapping="Wrap" Margin="12" HorizontalAlignment="Center" TextAlignment="Center" IsHitTestVisible="False"/>
+     </Grid>
+    </Border>
+   </DockPanel>
+   <DockPanel x:Name="ListPanel" Grid.Column="1" Margin="14,0,0,0">
+    <DockPanel DockPanel.Dock="Top" Margin="2,0,0,7" Height="29">
+     <Button Name="Review" DockPanel.Dock="Right" Style="{StaticResource Small}" FontSize="12" Height="27" Padding="9,0" Content="Tagged  0" Click="ReviewClick"/>
+     <TextBlock Name="ListTitle" Text="Largest items" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    </DockPanel>
+    <ListBox Name="Rows" Background="{DynamicResource DbCard}" Foreground="{DynamicResource DbInk}" BorderThickness="0"
+       AutomationProperties.Name="Items by size" SelectionChanged="Choose" MouseDoubleClick="EnterItem"
+       ScrollViewer.HorizontalScrollBarVisibility="Disabled" VirtualizingPanel.VirtualizationMode="Recycling">
+     <ListBox.ItemContainerStyle>
+      <Style TargetType="ListBoxItem">
+       <Setter Property="AutomationProperties.Name" Value="{Binding Description}"/>
+       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem">
+        <Border Name="Tile" Padding="9,10" CornerRadius="7" Background="Transparent" BorderThickness="1">
+         <ContentPresenter/>
+        </Border>
+        <ControlTemplate.Triggers>
+         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+         <Trigger Property="IsSelected" Value="True"><Setter TargetName="Tile" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
+        </ControlTemplate.Triggers>
+       </ControlTemplate></Setter.Value></Setter>
+      </Style>
+     </ListBox.ItemContainerStyle>
+     <ListBox.ItemTemplate>
+      <DataTemplate>
+       <DockPanel ToolTip="{Binding Description}">
+        <Border Background="{Binding Colour}" Width="10" Height="10" CornerRadius="3" Margin="0,0,8,0"/>
+        <TextBlock DockPanel.Dock="Right" Text="{Binding Size}" Margin="8,0,0,0" Style="{StaticResource Hint}"/>
+        <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbInk}"/>
+       </DockPanel>
+      </DataTemplate>
+     </ListBox.ItemTemplate>
+    </ListBox>
+   </DockPanel>
+  </Grid>
+ </DockPanel>
+</Window>

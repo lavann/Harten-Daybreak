@@ -40,6 +40,34 @@ internal sealed partial class FilesWindow
         var studio = Current;
         string root = studio.Folder!;
         if (Path.GetFileName(root) != "Design studio") throw new InvalidOperationException();
+        await Until(()=>Drives.Children.OfType<Button>().Any(b=>Same(b.Tag as string,root[..3]) &&
+            System.Windows.Automation.AutomationProperties.GetName(b).Contains(" free of ") &&
+            b.ContextMenu.Items.OfType<MenuItem>().Any(m=>System.Windows.Automation.AutomationProperties.GetName(m)=="Explore disk usage")));
+        var sample=Directory.CreateTempSubdirectory("Daybreak-storage-");
+        var child=sample.CreateSubdirectory("Artwork");
+        var image=Path.Join(child.FullName,"Poster.dat");
+        var usage=new DiskWindow(this,sample.FullName);
+        try
+        {
+            File.WriteAllBytes(image,new byte[12288]);
+            usage.Show();
+            await Until(()=>usage.Rows.Items.Count==1 && !usage.Stop.IsEnabled && usage.Meter.IsVisible);
+            usage.Rows.SelectedIndex=0;
+            Press(usage.Zoom);
+            await Until(()=>usage.Location.Text==child.FullName && usage.Rows.Items.Count==1 && !usage.Stop.IsEnabled);
+            usage.Rows.SelectedIndex=0;
+            Press((Button)usage.Tags.Children[0]);
+            if(!usage.Review.Content.ToString()!.EndsWith("1"))throw new InvalidOperationException("Missing review tag.");
+            Press(usage.Up);
+            if(usage.Location.Text!=sample.FullName || usage.Stop.IsEnabled)throw new InvalidOperationException("Missing parent map.");
+        }
+        finally
+        {
+            usage.Close();
+            File.Delete(image);
+            child.Delete();
+            sample.Delete();
+        }
         Press(NewTab);
         await Until(() => _pages.Count == 2 && !Current.Loading && Same(Current.Folder, root));
         ClosePage(_current);

@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.15.0 - 2026-12-31
+
+### Added
+
+- Daybreak Files shows the free percentage, free and total capacity and a meter beside each local drive in Command Centre and the independent shell.
+- Right-click a drive and choose **Explore disk usage** to see the map fill in. Free space has a striped tile. Unscanned and unmeasured storage stays separate. Zoom into folders, filter by name or size, tag items for review and reveal them in Files.
+- Maps run on demand using local directory metadata and your current Windows permissions. Stop at any time. Closing the window discards the map and tags. No elevation, file deletion, permanent index or background drive scan.
+
 ## 3.14.0 - 2026-12-31
 
 ### Changed

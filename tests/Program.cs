@@ -106,6 +106,7 @@ try
     StartPlacementChecks.Run(Expect);
     FileInventoryChecks.Run(folder, Expect);
     FileBrowserChecks.Run(folder, Expect);
+    DiskUsageChecks.Run(folder, Expect);
     FileFavouritesChecks.Run(folder, Expect);
     FileOperationsChecks.Run(folder, Expect);
     FileBatchChecks.Run(folder, Expect);
