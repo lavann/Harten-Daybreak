@@ -16,8 +16,13 @@ internal static class FileResults
         ".flac", ".wav", ".mp3", ".m4a", ".mp4", ".mov", ".mkv", ".webm"
     };
 
-    internal static bool CanOpen(SearchFile file) =>
-        Documents.Contains(Path.GetExtension(file.Name)) &&
+    internal static bool CanOpen(SearchFile file) => CanOpen(file, false);
+
+    // Launch programs only through a deliberate Open on a Files row.
+    // Search results and previews have no execution path.
+    internal static bool CanOpen(SearchFile file, bool fromFiles) =>
+        (Documents.Contains(Path.GetExtension(file.Name)) ||
+            (fromFiles && Path.GetExtension(file.Name).Equals(".exe", StringComparison.OrdinalIgnoreCase))) &&
         !file.Name.Any(c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format);
 
     internal static string Hint(FileHit hit)

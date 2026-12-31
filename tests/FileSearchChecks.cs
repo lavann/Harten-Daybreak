@@ -46,6 +46,12 @@ internal static class FileSearchChecks
         var next = await Find("overview");
         expect(ReferenceEquals(one.File, next.Matches.Hits.Single().File), "successive queries reuse the prepared inventory");
         expect(FileResults.CanOpen(one.File), "ordinary text documents open on explicit request");
+        var program = one.File with { FullPath = first + ".EXE" };
+        expect(FileResults.CanOpen(program, fromFiles:true) && !FileResults.CanOpen(program),
+            "launch executables only on explicit Files open");
+        expect(!FileResults.CanOpen(program with { FullPath=first + ".exe.cmd" }, fromFiles:true) &&
+            !FileResults.CanOpen(program with { FullPath=first + "\u202E.exe" }, fromFiles:true),
+            "reject disguised program names and scripts");
         foreach (string type in new[] { ".EXE", ".bat", ".cmd", ".lnk", ".ps1", ".url", ".scr", ".js", ".reg", ".vbs", ".docm", ".html", ".svg" })
             expect(!FileResults.CanOpen(one.File with { FullPath = first + type }), "programs and active content are reveal-only");
         expect(!FileResults.CanOpen(one.File with { FullPath = first + "\u202E.txt" }), "deceptive direction controls are reveal-only");

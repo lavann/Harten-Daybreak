@@ -84,6 +84,13 @@ internal sealed partial class FilesWindow
     {
         string detail = $"{item.Type}   ·   {item.SizeLabel}   ·   {item.ModifiedLabel}";
         ShowDialogCard(item.Name, detail, "Reading preview…", null, null);
+        if (Path.GetExtension(item.Name).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            Input.Text = "Windows application\n" + item.Path + "\n\n" + (PreviewOnly
+                ? "This desktop preview cannot launch programs."
+                : "Double-click the file or press Enter in the file list to run it.");
+            return;
+        }
         if (item.OnlineOnly)
         {
             Input.Text = "Online only. Open this file in its default app to download it.";

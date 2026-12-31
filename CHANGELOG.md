@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.17.1 - 2026-12-31
+
+### Fixed
+
+- Daybreak Files now launches a selected Windows application (`.exe`) with double-click, **Enter** or right-click **Open**. Windows handles its normal security prompts. **Space** shows application details. Search results and preview desktops stay non-executing.
+
 ## 3.17.0 - 2026-12-31
 
 ### Added

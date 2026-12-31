@@ -316,6 +316,7 @@ In the shell preview or disposable desktop, choose **Start → Daybreak Files**,
 | Navigate | **Ctrl+L** edits the address. **Alt+Left**, **Alt+Right** and **Alt+Up** move through folders. **F5** refreshes. |
 | Tabs and panes | **Ctrl+T** opens a tab, **Ctrl+Tab** switches and **Ctrl+W** closes. **F6** toggles split view. Each pane has its own folder history and filter. |
 | Select | **Ctrl+click** adds or removes an item. **Shift+click** selects a range. **Ctrl+A** selects all visible matches. |
+| Run a Windows app | Double-click an `.exe`, press **Enter** on its row or right-click **Open**. **Space** displays its details. In the filter box, Enter selects the first matching application. Press Enter on the selected row to launch it. The windowed preview and timed trial stay preview-only. |
 | Filter | **Ctrl+F** searches the current folder. Use [Start file search](#file-search) to search subfolders or file contents. |
 | Properties | **Alt+Enter** shows file details or a selection summary. **Ctrl+Shift+C** copies the selected paths. |
 | Thumbnails | Choose **View → Small thumbnails** or **Large thumbnails**. **Ctrl+Shift+2** toggles between Details and the large grid. The grids can read pictures from an open network share. Details keeps network icons. |

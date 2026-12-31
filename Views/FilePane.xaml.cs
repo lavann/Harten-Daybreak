@@ -345,7 +345,9 @@ internal sealed partial class FilePane : UserControl, IDisposable
         Items.ScrollIntoView(Selected);
         Items.UpdateLayout();
         (Items.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem)?.Focus();
-        if (e.Key == Key.Enter) _host.OpenSelected();
+        if (e.Key == Key.Enter && Selected is { } row &&
+            (row.IsFolder || !Path.GetExtension(row.Name).Equals(".exe", StringComparison.OrdinalIgnoreCase)))
+            _host.OpenSelected();
         e.Handled = true;
     }
 

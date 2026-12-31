@@ -39,7 +39,7 @@ internal sealed partial class FilesWindow
         if (_closed || _writing || Current.Loading || Current.SelectedCount != 1 || Current.Selected is not { } row) return;
         if (row.IsFolder) { await Current.Navigate(row.Path); return; }
         var file = Entry(row);
-        if (PreviewOnly || CanExtract(row) || !FileResults.CanOpen(file)) { await PreviewFile(row); return; }
+        if (PreviewOnly || CanExtract(row) || !FileResults.CanOpen(file, fromFiles:true)) { await PreviewFile(row); return; }
         var pane = Current;
         try
         {
@@ -49,8 +49,13 @@ internal sealed partial class FilesWindow
             if (_closed || _writing || pane != Current || pane.SelectedCount != 1 || pane.Selected != row || pane.Loading || Overlay.IsVisible) return;
             if (!current) { ShowNotice("File changed or unavailable for opening. Refresh and try again."); return; }
             if (PreviewOnly) return;
-            using var process = Process.Start(new ProcessStartInfo(file.FullPath) { UseShellExecute = true, Verb = "open" });
+            var launch = new ProcessStartInfo(file.FullPath) { UseShellExecute = true, Verb = "open" };
+            if (Path.GetExtension(row.Name).Equals(".exe", StringComparison.OrdinalIgnoreCase))
+                launch.WorkingDirectory = Path.GetDirectoryName(file.FullPath)!;
+            using var process = Process.Start(launch);
         }
+        catch (System.ComponentModel.Win32Exception e) when (e.NativeErrorCode == 1223) { ShowNotice("Opening cancelled."); }
+        catch (System.ComponentModel.Win32Exception e) { ShowNotice($"Windows couldn’t open {row.Name}. {e.Message}"); }
         catch (Exception e) when (Expected(e)) { ShowNotice("Couldn’t open this file with its default application."); }
     }
 
