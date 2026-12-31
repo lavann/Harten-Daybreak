@@ -660,7 +660,7 @@ To run this window on its own, use `Harten.Daybreak.exe --tasks Harten` with the
 
 #### Resource Intelligence
 
-**3.12 taskbars** use Win32, Direct2D and DirectWrite for native rendering in Command Centre and the independent shell. Right-click a bar and toggle **Use Direct2D taskbars** to compare the WPF path. Check **Daybreak memory** for the active renderer. The [taskbar measurements](docs/native-taskbar.md) show the graphics overhead and the effect of building menus on demand.
+**3.13 taskbars** use one surface for all commands in Command Centre and the independent shell. The Win32, Direct2D and DirectWrite renderer no longer needs a hidden WPF control for each app. The compatibility drawing path uses the same layout. Right-click a bar and toggle **Use Direct2D taskbars** to compare them. Check **Daybreak memory** for the active renderer. In the [matched 3.12 and 3.13 tests](docs/native-taskbar.md), 16 app slots used 2.02 MiB less private RAM in Command Centre and 2.39 MiB less in the independent shell.
 
 See the [3.11 recovery memory comparison](docs/recovery-memory.md) for the private RAM, commit and working set of each helper.
 
