@@ -35,7 +35,9 @@ internal sealed partial class FilesWindow : Window
     private FilePane Current => _current.Active;
     private FilePane? Other => Current == _current.First ? _current.Second : _current.First;
     private readonly bool _shell;
-    private bool _closed, _placesHidden, _drawer, _writing, _largeThumbnails;
+    private bool _closed, _placesHidden, _drawer, _writing;
+    private int _viewMode;
+    private bool _largeThumbnails => _viewMode == 2;
     private FilePane? _navigationNotice;
     internal bool Writing => _writing;
     internal string StartFolder { get; }
@@ -77,6 +79,18 @@ internal sealed partial class FilesWindow : Window
         AddPlace(Places, documents, "Documents", "\uE8A5");
         AddPlace(Places, Path.Combine(_home, "Downloads"), "Downloads", "\uE896");
         AddPlace(Places, LocalFolder(Environment.SpecialFolder.MyPictures), "Pictures", "\uEB9F");
+        var cloudRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var key in new[] { "OneDriveConsumer", "OneDriveCommercial", "OneDrive" })
+        {
+            if (Environment.GetEnvironmentVariable(key) is not { Length: > 3 } root) continue;
+            try
+            {
+                var local = FileBrowser.Normalize(root);
+                if (cloudRoots.Add(local) && !FileShares.IsMapped(local))
+                    AddPlace(Places, local, key == "OneDriveCommercial" ? "OneDrive · Work" : "OneDrive", "\uE753");
+            }
+            catch (Exception e) when (Expected(e)) { }
+        }
         PaintSaved();
         SizeChanged += (_, _) => { Adapt(); SizePlan(); };
         TrackSpace();
@@ -165,7 +179,7 @@ internal sealed partial class FilesWindow : Window
     private Page AddPage()
     {
         var page = new Page(new FilePane(this));
-        page.First.SetThumbnails(_largeThumbnails);
+        page.First.SetThumbnails(_viewMode);
         DropTarget(page.Header, () => page.Active.Loading ? null : page.Active.Folder);
         var choose = new Button
         {
@@ -228,7 +242,7 @@ internal sealed partial class FilesWindow : Window
             if (Current.Folder == null) return;
             string path = Current.Folder;
             _current.Second = new FilePane(this);
-            _current.Second.SetThumbnails(_largeThumbnails);
+            _current.Second.SetThumbnails(_viewMode);
             _current.Active = _current.Second;
             SelectPage(_current);
             _ = Current.Navigate(path);
@@ -266,7 +280,7 @@ internal sealed partial class FilesWindow : Window
         SplitButton.Background = split ? Theme.Hover : Theme.Soft;
         SplitButton.ToolTip = split ? "Keep active pane (F6)" : "Split view (F6)";
         SplitText.Text = split ? "Single view" : "Split view";
-        SplitText.Visibility = NewFolderText.Visibility = TabText.Visibility =
+        ViewText.Visibility = SplitText.Visibility = NewFolderText.Visibility = TabText.Visibility =
             ActualWidth < 725 ? Visibility.Collapsed : Visibility.Visible;
         Actions.Visibility = ActualHeight < 298 ? Visibility.Collapsed : Visibility.Visible;
         Preview.Visibility = ActualWidth < 855 ? Visibility.Collapsed : Visibility.Visible;
@@ -297,18 +311,19 @@ internal sealed partial class FilesWindow : Window
         bool local = ready && !FileShares.IsShare(pane.Folder);
         NewFolder.IsEnabled = local;
         SplitButton.IsEnabled = ready || page.Second != null;
-        Rename.IsEnabled = Move.IsEnabled = local && count > 0;
-        Recycle.IsEnabled = local && count > 0 && !pane.LegacyIds;
+        bool ordinary = count > 0 && !pane.Items.SelectedItems.Cast<FileItem>().Any(item => item.ViewOnly);
+        Rename.IsEnabled = Move.IsEnabled = local && ordinary;
+        Recycle.IsEnabled = local && ordinary && !pane.LegacyIds;
         Recycle.ToolTip = pane.LegacyIds ? "Daybreak can’t verify Recycle Bin recovery on FAT or exFAT." :
             "Move to Recycle Bin (Delete)";
         ToolTipService.SetShowOnDisabled(Recycle, pane.LegacyIds);
         Rename.Content = count > 1 ? "Rename all" : "Rename";
         bool server=FileShares.IsServer(pane.Folder);
-        Copy.IsEnabled = ready && !server && count > 0;
+        Copy.IsEnabled = ready && !server && ordinary;
         Preview.IsEnabled = ready && count == 1 && row is { IsFolder: false };
         InfoButton.IsEnabled = ready && !server && count > 0;
         bool extract = count == 1 && row != null && CanExtract(row);
-        ArchiveButton.IsEnabled = local && count > 0;
+        ArchiveButton.IsEnabled = local && ordinary;
         ArchiveButton.Content = extract ? "Extract" : "Zip";
         ArchiveButton.ToolTip = extract ? "Extract to a new folder" : "Compress selection to ZIP";
         Paste.IsEnabled = ready && !server && _pending != null;
@@ -428,12 +443,36 @@ internal sealed partial class FilesWindow : Window
     private void DismissNotice(object sender, RoutedEventArgs e) => NoticeBar.Visibility = Visibility.Collapsed;
     private void NewTabClick(object sender, RoutedEventArgs e) => NewPage(Current.Folder ?? _home);
     private void SplitClick(object sender, RoutedEventArgs e) => ToggleSplit();
-    private void ThumbClick(object sender, RoutedEventArgs e)
+    private void ThumbClick(object sender, RoutedEventArgs e) => SetView(_largeThumbnails ? 0 : 2);
+
+    private void ViewClick(object sender, RoutedEventArgs e)
     {
-        _largeThumbnails = !_largeThumbnails;
-        foreach (var pane in _pages.SelectMany(page => page.Panes())) pane.SetThumbnails(_largeThumbnails);
-        ThumbButton.Background = _largeThumbnails ? Theme.Hover : Theme.Soft;
-        ThumbButton.ToolTip = _largeThumbnails ? "Compact list (Ctrl+Shift+2)" : "Larger thumbnails (Ctrl+Shift+2)";
+        if (_closed || _writing) return;
+        var menu = FileMenu();
+        void Mode(string name, int mode)
+        {
+            var option = AddAction(menu, name, () => SetView(mode));
+            option.IsCheckable = true;
+            option.IsChecked = mode == _viewMode;
+            if (option.Icon is TextBlock icon) icon.Text = mode == _viewMode ? "\uE73E" : "";
+        }
+        Mode("Details", 0);
+        Mode("Small thumbnails", 1);
+        Mode("Large thumbnails", 2);
+        menu.Items.Add(new Separator());
+        AddHiddenChoice(menu);
+        AddSizeChoice(menu);
+        menu.PlacementTarget = ThumbButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void SetView(int mode, bool save = true)
+    {
+        _viewMode = mode is 1 or 2 ? mode : 0;
+        foreach (var pane in _pages.SelectMany(page => page.Panes())) pane.SetThumbnails(_viewMode);
+        ThumbButton.Background = _viewMode > 0 ? Theme.Hover : Theme.Soft;
+        if (save) SaveView();
     }
     private void TabWheel(object sender, MouseWheelEventArgs e)
     {

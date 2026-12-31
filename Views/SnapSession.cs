@@ -42,7 +42,8 @@ internal sealed class SnapSession : IDisposable
     private EdgeSnap? _edge;
     private bool _disposed;
     internal bool Busy { get; private set; }
-    internal Action<bool>? SaveEdge { get; set; }
+    internal Action<bool, bool>? SaveEdge { get; set; }
+    internal bool PlainSides { get; private set; }
     internal Action? Closed { get; set; }
     internal bool EdgeEnabled => _edge != null;
     internal bool CanUndo(ArrangeItem item) => _undo.ContainsKey(item.Identity);
@@ -86,14 +87,70 @@ internal sealed class SnapSession : IDisposable
         Panel?.Activate();
     }
 
-    internal void EnableEdge(bool enable, bool save = false)
+    internal void EnableEdge(bool enable, bool save = false, bool? sides = null)
     {
-        if (_disposed || EdgeEnabled == enable) return;
-        _edge?.Dispose();
-        _edge = null;
-        if (enable) _edge = EdgeSnap.TryStart(this);
-        if (save && enable == EdgeEnabled) SaveEdge?.Invoke(enable);
-        if (enable && _edge == null) _notice("Windows couldn’t enable Shift-drag. Use Arrange windows instead.");
+        if (_disposed) return;
+        PlainSides = sides ?? PlainSides;
+        if (!enable) { _edge?.Dispose(); _edge = null; }
+        else _edge ??= EdgeSnap.TryStart(this);
+        if (save && enable == EdgeEnabled) SaveEdge?.Invoke(enable, PlainSides);
+        if (enable && _edge == null) _notice("Windows couldn’t enable edge snapping. Use Arrange windows instead.");
+    }
+
+    internal async Task<string> SideBySide(ArrangeItem left, ArrangeItem right, WorkspaceScreen screen)
+    {
+        if (_disposed || Busy) return "Wait for the previous action to finish.";
+        Busy = true;
+        try
+        {
+            var rows = Windows();
+            if (left.Identity == right.Identity || left.Handle == right.Handle || !Screens().Contains(screen))
+                return "Choose two different windows and an available display.";
+            var plan = new List<(ArrangeItem Item, WindowPose Before, WorkspaceBounds Target, Step? Prior)>();
+            foreach (var (item, zone) in new[] { (left, SnapZone.Left), (right, SnapZone.Right) })
+            {
+                var live = rows.FirstOrDefault(r => r.Identity == item.Identity && r.Handle == item.Handle);
+                if (live == null || live.Inspect() is not { Resizable: true } pose)
+                    return "Choose two available, resizable windows.";
+                var box = SnapLayout.Target(screen.Area, zone);
+                if (live.Tool is Window tool)
+                {
+                    var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(tool);
+                    if (box.Width + 1 < tool.MinWidth * dpi.DpiScaleX || box.Height + 1 < tool.MinHeight * dpi.DpiScaleY)
+                        return "A window needs more than half the display. Choose another window or display.";
+                }
+                plan.Add((live, pose, box, _undo.GetValueOrDefault(live.Identity)));
+            }
+
+            bool Placed(ArrangeItem item, WorkspaceBounds target) => item.Inspect() is { } pose &&
+                WindowPlacement.Matches(pose, target, "Normal");
+            var changed = new List<(ArrangeItem Item, Step? Prior, WindowPose After)>();
+            foreach (var (item, before, target, prior) in plan)
+            {
+                if (_disposed || item.Inspect() != before || !Screens().Contains(screen)) break;
+                await ApplyCore(item, screen, "snap", item == plan[0].Item ? SnapZone.Left : SnapZone.Right);
+                if (item.Inspect() is { } after && after != before && _undo.GetValueOrDefault(item.Identity) != null)
+                    changed.Add((item, prior, after));
+                if (!Placed(item, target)) break;
+            }
+            if (!_disposed && Screens().Contains(screen) && plan.All(x => Placed(x.Item, x.Target)))
+                return "Side by side. Select either window to undo its placement.";
+
+            bool restored = true;
+            changed.Reverse();
+            foreach (var (item, prior, after) in changed)
+            {
+                if (_disposed || item.Inspect() != after) { restored = false; continue; }
+                await ApplyCore(item, screen, "undo");
+                if (_undo.ContainsKey(item.Identity)) restored = false;
+                else if (prior != null) _undo[item.Identity] = prior;
+            }
+            return restored ? "Couldn’t fit both windows. Check their minimum sizes." :
+                "Placement changed. Check each window and use Undo where available.";
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        { return "Couldn’t arrange both windows. Check each window and use Undo where available."; }
+        finally { Busy = false; }
     }
 
     internal async Task<string> Apply(ArrangeItem item, WorkspaceScreen screen, string operation,
@@ -101,6 +158,13 @@ internal sealed class SnapSession : IDisposable
     {
         if (_disposed || Busy) return "Wait for the previous action to finish.";
         Busy = true;
+        try { return await ApplyCore(item, screen, operation, zone, dragStart); }
+        finally { Busy = false; }
+    }
+
+    private async Task<string> ApplyCore(ArrangeItem item, WorkspaceScreen screen, string operation,
+        SnapZone? zone = null, WindowPose? dragStart = null)
+    {
         try
         {
             var current = Windows().FirstOrDefault(w => w.Identity == item.Identity && w.Handle == item.Handle);
@@ -207,7 +271,6 @@ internal sealed class SnapSession : IDisposable
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         { return "Couldn’t arrange this window. Refresh and choose an available window."; }
-        finally { Busy = false; }
     }
 
     internal void Report(string message)

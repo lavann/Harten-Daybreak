@@ -102,7 +102,17 @@ internal sealed partial class ShellHome : Window
             {
                 ShowTaskbar();
                 StartDisplays();
-                if (_replacement) InitInstalledApps();
+                if (_replacement)
+                {
+                    InitInstalledApps();
+                    try
+                    {
+                        var profile = Profile.Load(Profile.Folder);
+                        ShellArrange().EnableEdge(profile.ShiftSnap, sides: profile.SnapSidesWithoutShift);
+                    }
+                    catch (Exception ex) when (ex is not OutOfMemoryException)
+                    { PostShellNotice("arrange", "Arrange windows", "Set up edge snapping in Arrange windows."); }
+                }
             }
             _elapsed.Start();
             Tick();

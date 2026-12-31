@@ -51,7 +51,7 @@ internal sealed partial class FilesWindow
             page.Second?.CaptureLocation(), page.Active == page.Second))).Where(item => item.Tab != null).ToArray();
         if (tabs.Length == 0) return null;
         int active = Array.FindIndex(tabs, item => item.Page == _current);
-        return new(tabs.Select(item => item.Tab!).ToArray(), Math.Max(0, active), _largeThumbnails);
+        return new(tabs.Select(item => item.Tab!).ToArray(), Math.Max(0, active), _largeThumbnails) { SmallThumbnails = _viewMode == 1 };
     }
 
     internal async Task<string> RestoreSessionAsync(FilesSession state)
@@ -66,7 +66,8 @@ internal sealed partial class FilesWindow
             // and don't replace an edit that began during a slow device check.
             var original = _current;
             var token = job.Token;
-            var available = await Task.Run(() => state.Prepare(token), token).WaitAsync(token);
+            bool hidden = ShowHidden;
+            var available = await Task.Run(() => state.Prepare(token, hidden), token).WaitAsync(token);
             if (_closed || EditingFiles || _current != original)
                 return "Files changed during restore. Try again.";
             var existing = _pages.ToList();
@@ -96,7 +97,7 @@ internal sealed partial class FilesWindow
                     if (tab.Right != null)
                     {
                         page.Second = new FilePane(this);
-                        page.Second.SetThumbnails(_largeThumbnails);
+                        page.Second.SetThumbnails(_viewMode);
                     }
                 }
                 page.First.RestoreLocation(tab.Left);
@@ -110,7 +111,7 @@ internal sealed partial class FilesWindow
             }
             if (first != null)
             {
-                if (_largeThumbnails != state.LargeThumbnails) ThumbClick(this, new());
+                SetView(state.LargeThumbnails ? 2 : state.SmallThumbnails ? 1 : 0, save:false);
                 SelectPage(selected ?? first);
             }
             string status = $"Files · {restored} of {state.Tabs.Length} tabs";

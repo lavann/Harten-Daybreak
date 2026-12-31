@@ -282,7 +282,8 @@
        <CheckBox x:Name="JumpLists" Margin="0,3,0,3"><TextBlock TextWrapping="Wrap">Show app actions and recent items in jump lists</TextBlock></CheckBox>
        <TextBlock Style="{StaticResource Hint}">Right-click an app or press Shift+F10. Pin and Unpin remain available with jump lists off.</TextBlock>
       </StackPanel>
-      <CheckBox x:Name="ShiftSnap" Margin="0,4,0,5"><TextBlock TextWrapping="Wrap">Hold Shift and drag a title bar to snap at an edge or corner</TextBlock></CheckBox>
+      <CheckBox x:Name="ShiftSnap" Margin="0,4,0,5">Snap windows by dragging their title bars</CheckBox>
+      <CheckBox x:Name="PlainSides" Margin="22,0,0,5" IsEnabled="{Binding IsChecked, ElementName=ShiftSnap}"><TextBlock TextWrapping="Wrap">Snap left and right without Shift. Hold Shift for other edges and corners.</TextBlock></CheckBox>
      <StackPanel Margin="20,0,0,0" IsEnabled="{Binding ElementName=RunningApps, Path=IsChecked}">
       <CheckBox x:Name="WindowKey">Use Ctrl+Alt+W to switch windows when available</CheckBox>
       <CheckBox x:Name="HideTitles">Use window numbers instead of titles</CheckBox>

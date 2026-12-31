@@ -53,6 +53,31 @@
    <Setter Property="VerticalAlignment" Value="Center"/>
   </Style>
   <d:FilesGlyph x:Key="FileGlyph"/>
+  <ItemsPanelTemplate x:Key="TileGrid">
+   <d:FileTilePanel TileHeight="{Binding RowHeight, RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
+  </ItemsPanelTemplate>
+  <DataTemplate x:Key="Tile">
+   <Grid Margin="0,5,0,4">
+    <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="41"/></Grid.RowDefinitions>
+    <Grid ClipToBounds="True">
+     <TextBlock Text="{Binding Converter={StaticResource FileGlyph}}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                FontSize="38" VerticalAlignment="Center" HorizontalAlignment="Center">
+      <TextBlock.Style>
+       <Style TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
+        <Style.Triggers>
+         <DataTrigger Binding="{Binding IsFolder}" Value="True"><Setter Property="Foreground" Value="{DynamicResource DbAccent}"/></DataTrigger>
+         <DataTrigger Binding="{Binding ElementName=Photo, Path=IsVisible}" Value="True"><Setter Property="Visibility" Value="Hidden"/></DataTrigger>
+        </Style.Triggers>
+       </Style>
+      </TextBlock.Style>
+     </TextBlock>
+     <d:FileThumbnail x:Name="Photo" Tile="True" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+    </Grid>
+    <TextBlock Grid.Row="1" Text="{Binding Caption}" TextAlignment="Center" TextWrapping="Wrap"
+               FontSize="13" LineHeight="17" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" Margin="0,5,0,0"/>
+   </Grid>
+  </DataTemplate>
  </UserControl.Resources>
  <Border x:Name="Frame" Background="{DynamicResource DbCard}" CornerRadius="12" BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Padding="7">
   <DockPanel>
@@ -123,7 +148,7 @@
       <Style TargetType="ListBoxItem">
        <Setter Property="Height" Value="{Binding RowHeight, RelativeSource={RelativeSource AncestorType=d:FilePane}}"/>
        <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
-       <Setter Property="ToolTip" Value="{Binding Name}"/>
+       <Setter Property="ToolTip" Value="{Binding Caption}"/>
        <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
        <Setter Property="Template">
         <Setter.Value>
@@ -164,6 +189,7 @@
         </TextBlock>
         <d:FileThumbnail x:Name="Picture" Stretch="Uniform" Margin="0,2" RenderOptions.BitmapScalingMode="HighQuality"/>
         </Grid>
+        <TextBlock Text="{Binding Indicator}" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource DbMuted}" VerticalAlignment="Center" Margin="0,0,6,0"/>
         <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,10,0"/>
        </DockPanel>
       </DataTemplate>

@@ -14,6 +14,12 @@ internal static class FileBrowserChecks
     internal static void Run(string folder, Action<bool, string> expect)
     {
         CheckDirectoryFormats(expect);
+        expect(FileInventory.VisibleInFiles(FileAttributes.ReparsePoint | FileAttributes.Directory, 0x9000701A, false)
+            && FileInventory.VisibleInFiles(FileAttributes.Offline, 0, false) &&
+            !FileInventory.VisibleInFiles(FileAttributes.ReparsePoint, 0xA000000C, true) &&
+            !FileInventory.VisibleInFiles(FileAttributes.ReparsePoint, 0xA0000003, true) &&
+            !FileInventory.VisibleInFiles(FileAttributes.ReparsePoint, 0, true),
+            "recognise OneDrive placeholders while excluding symlinks, junctions and unknown reparse points");
         expect(FileBrowser.Normalize("c:/Project files/") == @"C:\Project files" &&
             FileBrowser.Normalize(@"C:\") == @"C:\" && FileBrowser.Parent(@"C:\") == null &&
             FileBrowser.Parent(@"C:\Projects") == @"C:\", "normalise local paths and stop at the drive root");
@@ -65,6 +71,16 @@ internal static class FileBrowserChecks
             expect(listing.Path == home && listing.Items.Length == 3 && !listing.Truncated && listing.Skipped == 2 &&
                 listing.Items.Count(i => i.IsFolder) == 2 && listing.Items.Any(i => i.Path == sub && i.SizeLabel == ""),
                 "list one directory and omit hidden and system entries without reading file contents");
+            var revealed = FileBrowser.Browse(home, default, true);
+            expect(revealed.Items.Length == 5 && revealed.Items.Count(i => i.Hidden && i.ViewOnly) == 2 &&
+                FileBrowser.Browse(home, default, false).Items.Length == 3 &&
+                FileBrowser.Browse(hidden, default, true).Items.Length == 0 &&
+                FileBrowser.Read(home, default).Skipped == 2, "visibility is limited to interactive navigation");
+            var system = revealed.Items.Single(i => i.Path == ignored);
+            expect(FileInventory.CheckVisibleFile(system, default, default) &&
+                !FileInventory.CheckVisibleFile(system with { Size = 2000 }, default, default) &&
+                !FileInventory.CheckVisibleFile(system with { OnlineOnly = true }, new byte[7], default) &&
+                !FileBrowser.IsCurrent(system), "explicit protected view rechecks identity and never hydrates an online-only file");
             var file = listing.Items.Single(i => !i.IsFolder);
             expect(file.Path == path && file.Size == 3 && file.Type == "TXT file" && file.ModifiedUtc == stamp &&
                 file.SizeLabel == "3 B" && file.ModifiedLabel.Length > 0 && file.FileId != Guid.Empty &&

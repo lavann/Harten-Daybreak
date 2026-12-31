@@ -39,7 +39,9 @@
    <DockPanel Name="Toolbar" DockPanel.Dock="Top" Margin="0,0,0,10">
     <Button Style="{StaticResource Icon}" Margin="0,0,8,0" Name="LocationsButton" Content="&#xE700;" ToolTip="Show or hide locations" Click="TogglePlaces"/>
     <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE712;" ToolTip="More file actions" Name="MenuButton" Click="MenuClick"/>
-    <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE8A9;" ToolTip="Larger thumbnails (Ctrl+Shift+2)" Name="ThumbButton" Click="ThumbClick"/>
+    <Button Style="{StaticResource Action}" DockPanel.Dock="Right" ToolTip="View options · Details and thumbnails (Ctrl+Shift+2)" AutomationProperties.Name="View options" Name="ThumbButton" Click="ViewClick">
+     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE8A9;"/><TextBlock Name="ViewText" Text="View" Margin="8,0,0,0"/></StackPanel>
+    </Button>
     <Button Style="{StaticResource Action}" DockPanel.Dock="Right" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" Click="CreateClick" Name="NewFolder" ToolTip="New folder (Ctrl+Shift+N)">
      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE710;"/><TextBlock Name="NewFolderText" Text="New folder" Margin="8,0,0,0"/></StackPanel>
     </Button>

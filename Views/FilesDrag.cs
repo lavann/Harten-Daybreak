@@ -95,6 +95,7 @@ internal sealed partial class FilesWindow
     {
         var rows = pane.Selection();
         if (rows.Length == 0 || _writing || _closed || Overlay.IsVisible || FileShares.IsServer(pane.Folder)) return;
+        if (rows.Any(item => item.ViewOnly)) { ShowNotice("Hidden, system and cloud entries are view only."); return; }
         try
         {
             _drag = rows;

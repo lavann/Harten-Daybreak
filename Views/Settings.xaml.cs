@@ -49,6 +49,7 @@ internal partial class Settings : Window
         JumpLists.IsChecked = state.TaskbarJumpLists;
         OtherDisplays.IsChecked = state.ExtraTaskbars;
         ShiftSnap.IsChecked = state.ShiftSnap;
+        PlainSides.IsChecked = state.SnapSidesWithoutShift;
         QuietAlerts.IsChecked = state.QuietNotifications;
         WindowKey.IsChecked = state.WindowShortcut;
         TasksKey.IsChecked = state.TaskManagerShortcut;
@@ -240,6 +241,7 @@ internal partial class Settings : Window
             TaskbarPreviews = Previews.IsChecked == true, TaskbarJumpLists = JumpLists.IsChecked == true,
             QuietNotifications = QuietAlerts.IsChecked == true,
             ExtraTaskbars = OtherDisplays.IsChecked == true, ShiftSnap = ShiftSnap.IsChecked == true,
+            SnapSidesWithoutShift = PlainSides.IsChecked == true,
             HideWindowTitles = HideTitles.IsChecked == true,
             AttentionWidget = AlwaysShow.IsChecked == true ? "Always" : SidebarOnly.IsChecked == true ? "Off" : "WhenNeeded",
             BarAutoHide = BarAutoHide.IsChecked == true, BarRight = BarRight.IsChecked == true,

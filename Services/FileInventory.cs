@@ -352,20 +352,27 @@ internal static partial class FileInventory
             ? FileAttributes.Hidden : 0;
 
     private static bool Identify(SafeFileHandle handle, string expected, char[] buffer, out LocalFileId identity, out BasicInfo info,
-        bool listing = false, bool diskUsage = false)
+        bool listing = false, bool diskUsage = false, bool interactive = false)
     {
         identity = default;
         info = default;
         if (!LocalFileId.TryRead(handle, out identity, listing && expected.Length == 3) ||
             !ReadBasic(handle, 0, out info, Marshal.SizeOf<BasicInfo>())) return false;
-        // A drive map includes local hidden/system storage such as AppData.
-        // Navigation and search keep their usual exclusions.
-        if (ExcludedAttributes(diskUsage ? info.Attributes & ~(FileAttributes.Hidden | FileAttributes.System) : info.Attributes))
+        // The cloud exception belongs to direct navigation and deliberate
+        // opening only. Never extend it to search, disk maps or transfers.
+        var attributes = info.Attributes;
+        if (interactive && (attributes & Remote) != 0)
+        {
+            if (attributes.HasFlag(FileAttributes.ReparsePoint) &&
+                (!ReadTag(handle, 9, out var tag, 8) || !CloudTag((uint)(tag >> 32)))) return false;
+            attributes &= ~Remote;
+        }
+        if (ExcludedAttributes(diskUsage ? attributes & ~(FileAttributes.Hidden | FileAttributes.System) : attributes))
         {
             if (!listing) return false;
             var ignore = ListingIgnore(expected, Environment.GetFolderPath(Environment.SpecialFolder.CommonDesktopDirectory,
                 Environment.SpecialFolderOption.DoNotVerify));
-            if (ExcludedAttributes(info.Attributes & ~ignore)) return false;
+            if (ExcludedAttributes(attributes & ~ignore)) return false;
         }
         // Detect substituted ancestors and short-name aliases before enumerating or returning a file.
         uint length = GetFinalPathNameByHandleW(handle, buffer, (uint)buffer.Length, 0);
@@ -384,6 +391,7 @@ internal static partial class FileInventory
         [FieldOffset(48)] public long Allocated;
         [FieldOffset(56)] public FileAttributes Attributes;
         [FieldOffset(60)] public int NameBytes;
+        [FieldOffset(68)] public uint ReparseTag;
         [FieldOffset(72)] public Guid Id;
     }
 
@@ -397,7 +405,10 @@ internal static partial class FileInventory
             entry.NameBytes > remaining.Length - header ||
             (entry.Next != 0 && (entry.Next < header + entry.NameBytes || entry.Next > remaining.Length))) return false;
         if (legacy)
+        {
+            entry.ReparseTag = 0; // FILE_ID_BOTH_DIR_INFO carries a short name here.
             entry.Id = LocalFileId.FromIndex(System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(remaining[96..]), entry.Created);
+        }
         name = MemoryMarshal.Cast<byte, char>(remaining.Slice(header, entry.NameBytes));
         return true;
     }
@@ -430,4 +441,6 @@ internal static partial class FileInventory
     private static extern bool ReadDirectory(SafeFileHandle handle, int kind, [Out] byte[] data, int size);
     [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
     private static extern bool ReadBasic(SafeFileHandle handle, int kind, out BasicInfo value, int size);
+    [DllImport("kernel32.dll", EntryPoint = "GetFileInformationByHandleEx")]
+    private static extern bool ReadTag(SafeFileHandle handle, int kind, out ulong value, int size);
 }

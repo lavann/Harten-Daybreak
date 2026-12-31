@@ -58,6 +58,12 @@ internal static class SnapLayoutChecks
 
         SnapZone? Edge(int x, int y) => SnapLayout.Edge(area, x, y, 8);
         int l = area.Left, t = area.Top, r = area.Right - 1, b = area.Bottom - 1;
+        SnapZone? Plain(int x, int y) => SnapLayout.Edge(area, x, y, 8, sidesOnly:true);
+        expect(Plain(l, t) == SnapZone.Left && Plain(r, b) == SnapZone.Right &&
+            Plain(l + 7, t + 40) == SnapZone.Left && Plain(r - 7, b - 40) == SnapZone.Right,
+            "plain edge dragging uses halves, including the last pixel of a side");
+        expect(Plain(l + 8, t) == null && Plain(r - 8, b) == null && Plain(l - 1, t) == null &&
+            Plain(r + 1, b) == null && Plain(l, b + 1) == null, "no plain top, bottom or adjacent monitor snap");
         expect(Edge(l, t) == SnapZone.TopLeft && Edge(r, t) == SnapZone.TopRight &&
             Edge(l, b) == SnapZone.BottomLeft && Edge(r, b) == SnapZone.BottomRight,
             "corners take priority over adjacent edge gestures");

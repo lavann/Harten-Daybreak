@@ -11,7 +11,7 @@ using System.Windows.Threading;
 namespace Daybreak;
 
 // Out-of-context accessibility events mark the boundaries of a native move.
-// No input hook or simulated input. Only a Shift-drag runs the preview timer.
+// No input hook or simulated input. Only a live drag runs the preview timer.
 internal sealed class EdgeSnap : IDisposable
 {
     private const uint MoveStart = 0x000A, MoveEnd = 0x000B;
@@ -59,7 +59,7 @@ internal sealed class EdgeSnap : IDisposable
     }
 
     private static bool Down(int key) => GetAsyncKeyState(key) < 0;
-    private static bool Held() => Down(Shift) && !Down(Escape);
+    private bool Held() => (_session.PlainSides || Down(Shift)) && !Down(Escape);
 
     private static bool Matches(nint window, uint thread, uint pid) =>
         WorkspaceWindows.Foreground == window && thread != 0 &&
@@ -80,7 +80,7 @@ internal sealed class EdgeSnap : IDisposable
             if (kind == MoveStart && valid && Down(LeftButton) &&
                 GetWindowThreadProcessId(window, out uint pid) == thread &&
                 WorkspaceWindows.ObservePose(window, () => Matches(window, thread, pid), out uint dpi)
-                    is { State: "Normal", Resizable: true } original && dpi != 0)
+                    is { State: "Normal" or "Maximized", Resizable: true } original && dpi != 0)
             {
                 _dispatcher.InvokeAsync(() => Begin(generation, window, thread, pid, original, dpi), DispatcherPriority.Input);
                 return;
@@ -113,13 +113,14 @@ internal sealed class EdgeSnap : IDisposable
         catch (Exception e) when (e is not OutOfMemoryException) { Cancel(); }
     }
 
-    private static Destination? UnderCursor(Gesture drag)
+    private Destination? UnderCursor(Gesture drag)
     {
         if (!GetPhysicalCursorPos(out var point)) return null;
         int threshold = Math.Clamp((int)(GetDpiForWindow(drag.Item.Handle) / 8), 8, 48);
         foreach (var display in drag.Displays)
         {
-            if (!display.Area.Valid || SnapLayout.Edge(display.Area, point.X, point.Y, threshold) is not { } zone)
+            if (!display.Area.Valid || SnapLayout.Edge(display.Area, point.X, point.Y, threshold,
+                sidesOnly: _session.PlainSides && !Down(Shift)) is not { } zone)
                 continue;
             var work = drag.Work.FirstOrDefault(s => s.Device == display.Device);
             if (work != null) return new(work, zone);
@@ -134,13 +135,16 @@ internal sealed class EdgeSnap : IDisposable
         translated = false;
         var hwnd = drag.Item.Handle;
         var pose = WorkspaceWindows.ObservePose(hwnd, () => Matches(hwnd, drag.Thread, drag.Process), out uint dpi);
+        // Windows can send MOVE_START before restoring a maximised title bar.
+        // It can't be a border resize while maximised. Wait for the restore.
+        if (drag.Original.State == "Maximized" && pose is { State: "Maximized" }) return Down(LeftButton);
         if (pose is not { State: "Normal", Resizable: true } || dpi == 0) return false;
         var start = drag.Original.Bounds;
         var now = pose.Bounds;
         bool Same(int before, int after) => before == after || (dpi != drag.Dpi &&
             Math.Abs((long)before * dpi - (long)after * drag.Dpi) <= drag.Dpi);
         translated = now.Left != start.Left || now.Top != start.Top;
-        return Same(start.Width, now.Width) && Same(start.Height, now.Height);
+        return drag.Original.State == "Maximized" || Same(start.Width, now.Width) && Same(start.Height, now.Height);
     }
 
     private void Tick(object? sender, EventArgs e)
@@ -181,7 +185,11 @@ internal sealed class EdgeSnap : IDisposable
     private async void End(int generation, Gesture drag, Destination? target)
     {
         if (generation != _generation) return;
-        bool confirm = target != null && target == _shown && ReferenceEquals(_drag, drag);
+        // A quick flick can finish before the first preview tick. Only
+        // accept a plain side in that case, still requiring real translation.
+        bool confirm = target != null && ReferenceEquals(_drag, drag) &&
+            (target == _shown || (_shown == null && _session.PlainSides && !Down(Shift)
+                && target.Zone is SnapZone.Left or SnapZone.Right));
         Cancel();
         if (!confirm || target == null) return;
         try

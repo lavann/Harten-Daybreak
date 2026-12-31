@@ -81,10 +81,23 @@ internal sealed partial class FilePane : UserControl, IDisposable
         typeof(double), typeof(FilePane), new PropertyMetadata(26d));
     public double RowHeight => (double)GetValue(RowHeightProperty);
     public double ImageWidth => (double)GetValue(ImageWidthProperty);
-    internal void SetThumbnails(bool large)
+    private DataTemplate? _details;
+    private ItemsPanelTemplate? _list;
+    private int _viewMode;
+    internal void SetThumbnails(int mode)
     {
-        SetValue(RowHeightProperty, large ? 92d : 40d);
-        SetValue(ImageWidthProperty, large ? 100d : 26d);
+        if (_viewMode == mode) return;
+        _details ??= Items.ItemTemplate;
+        _list ??= Items.ItemsPanel;
+        _viewMode = mode;
+        SetValue(RowHeightProperty, mode == 2 ? 208d : mode == 1 ? 126d : 40d);
+        Headings.Visibility = mode == 0 && ActualHeight >= 153 ? Visibility.Visible : Visibility.Collapsed;
+        Items.ItemTemplate = mode == 0 ? _details : (DataTemplate)FindResource("Tile");
+        Items.ItemsPanel = mode == 0 ? _list : (ItemsPanelTemplate)FindResource("TileGrid");
+        if (Selected is { } row) Dispatcher.InvokeAsync(() =>
+        {
+            if (!_closed && Selected == row) Items.ScrollIntoView(row);
+        }, System.Windows.Threading.DispatcherPriority.Loaded);
     }
     internal bool Loading => _load != null || _filter != null;
     internal string Caption => Folder == null ? "Files" : FilesWindow.LabelFor(Folder);
@@ -108,7 +121,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
             UpdateAncestor();
             RefreshButton.Visibility = w >= 300 ? Visibility.Visible : Visibility.Collapsed;
             Summary.Visibility = e.NewSize.Height >= 185 ? Visibility.Visible : Visibility.Collapsed;
-            Headings.Visibility = e.NewSize.Height >= 153 ? Visibility.Visible : Visibility.Collapsed;
+            Headings.Visibility = _viewMode == 0 && e.NewSize.Height >= 153 ? Visibility.Visible : Visibility.Collapsed;
             SearchBox.Visibility = e.NewSize.Height >= 125 ? Visibility.Visible : Visibility.Collapsed;
         };
         UpdateButtons();
@@ -157,9 +170,10 @@ internal sealed partial class FilePane : UserControl, IDisposable
             string term = refresh ? Query.Text : "";
             string order = _order;
             bool descending = _descending;
+            bool hidden = _host.ShowHidden;
             var (listing, result) = await Task.Run(() =>
             {
-                var folder = FileBrowser.Browse(path, token);
+                var folder = FileBrowser.Browse(path, token, hidden);
                 return (folder, FileBrowser.Filter(folder.Items, term, order, descending, token));
             }, token).WaitAsync(TimeSpan.FromSeconds(15), token);
             if (token.IsCancellationRequested || _closed) return;
@@ -366,6 +380,15 @@ internal sealed partial class FilePane : UserControl, IDisposable
         if (direction < 0 && _history.Back is string back) _ = Navigate(back, history: -1);
         if (direction > 0 && _history.Forward is string forward) _ = Navigate(forward, history: 1);
         if (direction == 0 && Folder != null && FileBrowser.Parent(Folder) is string parent) _ = Navigate(parent, Folder);
+    }
+    internal void RefreshVisibility()
+    {
+        if (!_host.ShowHidden && _listing is { } listing && listing.Items.Any(row => row.Hidden))
+        {
+            _listing = listing with { Items = listing.Items.Where(row => !row.Hidden).ToArray() };
+            Items.ItemsSource = Items.Items.Cast<FileItem>().Where(row => !row.Hidden).ToArray();
+        }
+        Reload();
     }
     internal void Reload() { if (_history.Current is { } path) _ = Navigate(path, Selected?.Path, refresh: true); }
     private void ClearSearch(object sender, RoutedEventArgs e) { Query.Clear(); Query.Focus(); }

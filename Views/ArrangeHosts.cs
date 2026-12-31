@@ -9,7 +9,7 @@ namespace Daybreak;
 internal sealed partial class CommandBar
 {
     private SnapSession? _arrange;
-    internal Action<bool>? SaveDrag { get; set; }
+    internal Action<bool, bool>? SaveDrag { get; set; }
     internal Action<string>? ReportSnap { get; set; }
 
     private void ConfigureArrange()
@@ -18,11 +18,11 @@ internal sealed partial class CommandBar
         if (_closing) return;
         _arrange = new SnapSession(Arrangeable, WorkspaceWindows.Screens, text => ReportSnap?.Invoke(text));
         _arrange.Closed = DelayHide;
-        _arrange.SaveEdge = enabled => SaveDrag?.Invoke(enabled);
-        if (_profile.ShiftSnap) _arrange.EnableEdge(true);
+        _arrange.SaveEdge = (enabled, sides) => SaveDrag?.Invoke(enabled, sides);
+        RestoreSnapSetting();
     }
 
-    internal void RestoreSnapSetting() => _arrange?.EnableEdge(_profile.ShiftSnap);
+    internal void RestoreSnapSetting() => _arrange?.EnableEdge(_profile.ShiftSnap, sides: _profile.SnapSidesWithoutShift);
 
     internal void ShowArrange() => Queue("arrange");
 
@@ -33,7 +33,7 @@ internal sealed partial class CommandBar
         var groups = _groups;
         if (!ShowAppLists && _profile.ShowRunningApps && _arrange?.EdgeEnabled == true)
         {
-            // During an explicit Shift-drag the auto-hidden sidebar may have
+            // During a title-bar drag the auto-hidden sidebar may have
             // released its cache. Keep background scans paused otherwise.
             try
             {
@@ -56,10 +56,12 @@ internal sealed partial class CommandBar
         // Admit just these modeless tools, never bars, popups or modal editors.
         foreach (Window view in Application.Current.Windows)
         {
-            if (view.Owner is ShellHome) continue;
+            if (view.Owner is ShellHome || view.Owner?.Owner is ShellHome) continue;
             string? label = view switch
             {
                 FilesWindow => "Daybreak Files",
+                DiskWindow => "Disk usage",
+                FolderSearchWindow => "Search in folder",
                 ControlCentre => "Control Centre",
                 TaskManagerWindow => "Daybreak Task Manager",
                 ProjectCentre => "Project Centre",
@@ -111,18 +113,27 @@ internal sealed partial class ShellHome
                         () => !_closing && ReplacementActive && IsInstalledTarget(row)));
         }
         foreach (var (key, tool) in _tools)
+        {
             result.Add(ArrangeItem.Owned(tool, ToolName(key),
                 () => !_closing && ReferenceEquals(Tool(key), tool), () => OpenTool(key)));
+            if (tool is FilesWindow)
+                foreach (Window child in tool.OwnedWindows)
+                    if (child is DiskWindow or FolderSearchWindow && child.IsVisible && child.IsEnabled)
+                        result.Add(ArrangeItem.Owned(child, child is DiskWindow ? "Disk usage" : "Search in folder",
+                            () => !_closing && child.IsVisible && child.Owner == tool && ReferenceEquals(Tool(key), tool)));
+        }
         return result;
     }
+
+    private SnapSession ShellArrange() => _arrange ??= new SnapSession(Arrangeable, ArrangeScreens,
+        message => PostShellNotice("arrange", "Arrange windows", message), _trial);
 
     private void OpenArrange(string? device = null)
     {
         if (_closing) return;
         CloseTray();
         CloseStart();
-        _arrange ??= new SnapSession(Arrangeable, ArrangeScreens,
-            message => PostShellNotice("arrange", "Arrange windows", message), _trial);
+        var session = ShellArrange();
         nint preferred = WorkspaceWindows.Foreground;
         if (_front != null)
         {
@@ -130,7 +141,7 @@ internal sealed partial class ShellHome
             else if (_apps != null) preferred = _apps.Arrangeable().FirstOrDefault(a => a.Key == _front).Handle;
             else if (_replacement) preferred = InstalledWindows.FirstOrDefault(row => InstalledKey(row) == _front)?.Handle ?? preferred;
         }
-        _arrange.Show(preferred, device);
+        session.Show(preferred, device);
     }
 
     private void DisposeArrange()

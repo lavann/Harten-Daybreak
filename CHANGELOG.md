@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.17.0 - 2026-12-31
+
+### Added
+
+- In **Arrange windows**, select a left and a right window and choose **Side by side**. Each placement has its own Undo. Files, Disk usage and Search in folder can be arranged alongside other windows.
+- Turn on **Edge snapping** and **Sides without Shift** to drag a window to either side of a display. Shift still selects corners, top and bottom. Existing Shift-only preferences are preserved.
+- In Files, choose **View → Small thumbnails** or **Large thumbnails** for a picture grid. Visible tiles load in the background, including on an open network share. Switch back to **Details** for columns.
+- **View → Show hidden and system items** reveals accessible protected folders. OneDrive locations and online-only entries appear in Files. Thumbnails skip online-only files. Opening one in its default app can download it. View choices do not change Windows permissions, attributes or the hidden-file setting for transfers.
+
 ## 3.16.1 - 2026-12-31
 
 ### Fixed

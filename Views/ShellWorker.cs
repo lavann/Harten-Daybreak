@@ -347,6 +347,9 @@ internal static class ShellWorker
         panel.Drag.IsChecked = true;
         panel.Drag.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         if (panel.Drag.IsChecked != true) throw new InvalidOperationException();
+        panel.Sides.IsChecked = true;
+        panel.Sides.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+        if (panel.Sides.IsChecked != true || !panel.Sides.IsEnabled) throw new InvalidOperationException();
         panel.Drag.IsChecked = false;
         panel.Drag.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         async Task<WindowPose> Snap(nint hwnd, SnapZone zone, int step)
@@ -388,6 +391,18 @@ internal static class ShellWorker
             if (panel.Selected?.Inspect() is not { } pose || !WindowPlacement.Matches(pose, before.Bounds, before.State))
                 throw new InvalidOperationException();
         }
+        await Undo(second, beforeNote, 279);
+        await Undo(editor.Handle, beforeEditor, 280);
+        panel.Refresh(editor.Handle, screen.Device);
+        panel.SelectPartner(second);
+        if (!panel.PairButton.IsEnabled) throw new InvalidOperationException("Side by side unavailable");
+        Press(panel.PairButton);
+        await Until(() => !panel.Working);
+        var right = SnapLayout.Target(screen.Area, SnapZone.Right);
+        if (panel.Selected?.Inspect() is not { } leftPose || !WindowPlacement.Matches(leftPose, left, "Normal") ||
+            WindowPlacement.Inspect(second, () => view.Tool("note") == note) is not { } rightPose ||
+            !WindowPlacement.Matches(rightPose, right, "Normal"))
+            throw new InvalidOperationException("Side by side did not arrange both windows");
         await Undo(second, beforeNote, 279);
         await Undo(editor.Handle, beforeEditor, 280);
         panel.Close();

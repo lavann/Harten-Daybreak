@@ -24,6 +24,8 @@ internal sealed record FilesTab(FilesPane Left, FilesPane? Right = null, bool Ri
 
 internal sealed record FilesSession(FilesTab[] Tabs, int ActiveTab = 0, bool LargeThumbnails = false)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool SmallThumbnails { get; init; }
     internal const int Limit = 16;
     internal static bool WithinBudget(int entries, int characters) =>
         entries <= FileInventory.MaxFiles && FileInventory.WithinBudget(entries, characters);
@@ -36,7 +38,7 @@ internal sealed record FilesSession(FilesTab[] Tabs, int ActiveTab = 0, bool Lar
     // resolves such mappings for interactive navigation.
     internal sealed record ReadyPane(FilesPane View, FolderListing Listing, FileItem[] Items);
     internal sealed record ReadyTab(int Index, ReadyPane Left, ReadyPane? Right, bool RightActive);
-    internal IReadOnlyList<ReadyTab> Prepare(CancellationToken token)
+    internal IReadOnlyList<ReadyTab> Prepare(CancellationToken token, bool? showHidden = null)
     {
         if (!Valid) throw new InvalidDataException("Check the saved Files tabs.");
         var listings = new Dictionary<string, FolderListing?>(StringComparer.Ordinal);
@@ -57,7 +59,8 @@ internal sealed record FilesSession(FilesTab[] Tabs, int ActiveTab = 0, bool Lar
                     int room = FileInventory.MaxFiles - entries;
                     if (room > 0 && !FileShares.IsMapped(folder))
                     {
-                        var result = FileBrowser.ReadBounded(folder, token, room + 1);
+                        var result = FileBrowser.ReadBounded(folder, token, room + 1, includeHidden: showHidden == true,
+                            interactive: showHidden.HasValue);
                         int length = result.Items.Sum(item => item.Path.Length);
                         if (WithinBudget(entries + result.Items.Length, characters + length))
                         {

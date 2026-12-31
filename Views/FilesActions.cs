@@ -27,7 +27,7 @@ internal sealed partial class FilesWindow
     private bool PreviewOnly => _shell && DesktopActive?.Invoke()!=true;
 
     private bool CanExtract(FileItem row) =>
-        FileArchive.CanExtract(row) && (!_shell || !FileArchive.RequiresHelper(row));
+        !row.ViewOnly && FileArchive.CanExtract(row) && (!_shell || !FileArchive.RequiresHelper(row));
 
     private static string CountLabel(int count) => count == 1 ? "1 item" : $"{count:N0} items";
     private static SearchFile Entry(FileItem item) =>
@@ -43,7 +43,9 @@ internal sealed partial class FilesWindow
         var pane = Current;
         try
         {
-            bool current = await Task.Run(() => FileBrowser.IsCurrent(row)).WaitAsync(TimeSpan.FromSeconds(15));
+            bool current = await Task.Run(() => row.ViewOnly && !row.OnShare
+                ? FileInventory.CheckVisibleFile(row, default, default)
+                : FileBrowser.IsCurrent(row)).WaitAsync(TimeSpan.FromSeconds(15));
             if (_closed || _writing || pane != Current || pane.SelectedCount != 1 || pane.Selected != row || pane.Loading || Overlay.IsVisible) return;
             if (!current) { ShowNotice("File changed or unavailable for opening. Refresh and try again."); return; }
             if (PreviewOnly) return;
@@ -298,6 +300,7 @@ internal sealed partial class FilesWindow
             if (Recycle.IsEnabled) AddAction(menu, "Move to Recycle Bin…", () => DeleteClick(this, new()), shortcut: "Delete");
             AddAction(menu, "Properties", () => PropertiesClick(this, new()), InfoButton.IsEnabled, "Alt+Enter");
         }
+        AddHiddenChoice(menu);
         AddSizeChoice(menu);
         if (_pending != null)
         {

@@ -101,9 +101,9 @@ public partial class App
             UpdateWorkIndicator();
             bar.ReadTaskbar = () => _taskbarSession.Status;
             bar.AttachTray(_notices, SaveQuiet);
-            bar.SaveDrag = enabled =>
+            bar.SaveDrag = (enabled, sides) =>
             {
-                if (!_terminating && _bar == bar && !Commit(_profile with { ShiftSnap = enabled }))
+                if (!_terminating && _bar == bar && !Commit(_profile with { ShiftSnap = enabled, SnapSidesWithoutShift = sides }))
                     bar.RestoreSnapSetting();
             };
             bar.ReportSnap = message => _notices.Post("arrange", "Arrange windows", message, "arrange");

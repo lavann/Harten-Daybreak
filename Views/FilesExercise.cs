@@ -49,6 +49,7 @@ internal sealed partial class FilesWindow
         var image=Path.Join(child.FullName,"Poster.dat");
         var outside=Path.Join(sample.FullName,"Outside.dat");
         var otherVersion=Path.Join(child.FullName,"Outside.dat");
+        var photo=Path.Join(sample.FullName,"Sunrise.png");
         var original=_current;
         static MenuItem? SpaceAction(ContextMenu menu)=>menu.Items.OfType<MenuItem>().SingleOrDefault(m=>
             System.Windows.Automation.AutomationProperties.GetName(m)=="Explore disk usage");
@@ -109,12 +110,33 @@ internal sealed partial class FilesWindow
             Press(Cancel);
             if(!File.Exists(outside) || !File.Exists(otherVersion) || Path.Exists(review.Target))
                 throw new InvalidOperationException("Read-only comparison changed a file.");
+            using (var resource=Application.GetResourceStream(new Uri("/Assets/Daybreak.png",UriKind.Relative)).Stream)
+            using (var stream=new FileStream(photo,FileMode.CreateNew,FileAccess.Write)) resource.CopyTo(stream);
+            await Current.Navigate(sample.FullName);
+            Pick(Current,"Sunrise.png");
+            static bool HasImage(DependencyObject root)
+            {
+                if(root is FileThumbnail {Source:not null,Tile:true})return true;
+                for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);i++)
+                    if(HasImage(System.Windows.Media.VisualTreeHelper.GetChild(root,i)))return true;
+                return false;
+            }
+            foreach(int mode in new[]{1,2})
+            {
+                SetView(mode);
+                await Until(()=>Current.Selected?.Path==photo && !Current.Headings.IsVisible &&
+                    Current.Items.ItemContainerGenerator.ContainerFromItem(Current.Selected) is ListBoxItem tile &&
+                    tile.ActualHeight>100 && HasImage(tile));
+            }
+            SetView(0);
+            await Until(()=>Current.Headings.IsVisible && Current.Selected?.Path==photo);
         }
         finally
         {
             _usage?.Close();
             if(_current!=original)ClosePage(_current);
             File.Delete(otherVersion);
+            File.Delete(photo);
             File.Delete(outside);
             File.Delete(image);
             child.Delete();

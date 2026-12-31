@@ -14,6 +14,7 @@ internal sealed partial class FilesWindow
 {
     private string? _sizeSettings;
     internal bool ShowFolderSizes {get;private set;}
+    internal bool ShowHidden {get;private set;}
     internal bool CanSizeFolders=>ShowFolderSizes && !_closed && !_writing && _usage==null &&
         WindowState!=WindowState.Minimized;
     // The two panes share one reader, even if navigation cancels a slow read.
@@ -25,11 +26,14 @@ internal sealed partial class FilesWindow
         if(_shell && DesktopActive==null)return;
         try
         {
-            ShowFolderSizes=FilesViewOptions.Load(Profile.Folder).ShowFolderSizes;
+            var prefs=FilesViewOptions.Load(Profile.Folder);
+            ShowFolderSizes=prefs.ShowFolderSizes;
+            ShowHidden=prefs.ShowHidden;
+            SetView(prefs.ThumbnailSize,save:false);
             _sizeSettings=Profile.Folder;
         }
         catch(Exception e) when(Expected(e))
-        {ShowNotice("Couldn’t load folder size preferences. Changes will last for this window only.");}
+        {ShowNotice("Couldn’t load Files preferences. Changes will last for this window only.");}
     }
 
     internal void AddSizeChoice(ContextMenu menu)
@@ -44,13 +48,32 @@ internal sealed partial class FilesWindow
     private void ToggleFolderSizes()
     {
         ShowFolderSizes=!ShowFolderSizes;
+        SaveView();
+        foreach(var pane in _pages.SelectMany(page=>page.Panes()))pane.SizeChoiceChanged();
+    }
+
+    private void SaveView()
+    {
         if(_sizeSettings!=null)
         {
-            try { new FilesViewOptions(ShowFolderSizes).Save(_sizeSettings); }
+            try { new FilesViewOptions(ShowFolderSizes) { ShowHidden=ShowHidden, ThumbnailSize=_viewMode }.Save(_sizeSettings); }
             catch(Exception e) when(Expected(e))
-            {ShowNotice("Folder sizes changed for this window. Daybreak couldn’t save the preference.");}
+            {ShowNotice("View changed for this window. Daybreak couldn’t save the preference.");}
         }
-        foreach(var pane in _pages.SelectMany(page=>page.Panes()))pane.SizeChoiceChanged();
+    }
+
+    private void AddHiddenChoice(ContextMenu menu)
+    {
+        var choice=AddAction(menu,"Show hidden and system items",()=>
+        {
+            ShowHidden=!ShowHidden;
+            SaveView();
+            foreach(var pane in _pages.SelectMany(page=>page.Panes()))pane.RefreshVisibility();
+        });
+        choice.IsCheckable=true;
+        choice.IsChecked=ShowHidden;
+        choice.ToolTip="Show protected items in Files. This does not change Windows attributes or transfer options.";
+        if(choice.Icon is TextBlock icon)icon.Text=ShowHidden?"\uE73E":"\uE739";
     }
 
     private void UpdateSizeWork()

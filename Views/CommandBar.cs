@@ -344,7 +344,7 @@ internal sealed partial class CommandBar : Window
         bool reconfigure = profile.ShowRunningApps != _profile.ShowRunningApps ||
             profile.PrivateWindows != _profile.PrivateWindows || profile.WindowShortcut != _profile.WindowShortcut;
         bool resize = profile.ShowTaskbar != _profile.ShowTaskbar || profile.ExtraTaskbars != _profile.ExtraTaskbars;
-        bool snap = profile.ShiftSnap != _profile.ShiftSnap;
+        bool snap = profile.ShiftSnap != _profile.ShiftSnap || profile.SnapSidesWithoutShift != _profile.SnapSidesWithoutShift;
         if (profile.TaskbarJumpLists != _profile.TaskbarJumpLists || profile.PrivateWindows != _profile.PrivateWindows ||
             profile.PulsePrivate != _profile.PulsePrivate) _pins?.CloseJumpList();
         bool previews = profile.TaskbarPreviews != _profile.TaskbarPreviews || profile.PrivateWindows != _profile.PrivateWindows;
@@ -359,7 +359,7 @@ internal sealed partial class CommandBar : Window
         ShowKeyboardState();
         if (refreshRail) _panel?.Update(snapshot);
         if (reconfigure) { ConfigureSwitching(); ConfigureArrange(); }
-        else if (snap) _arrange?.EnableEdge(profile.ShiftSnap);
+        else if (snap) RestoreSnapSetting();
         if (resize) { _deskTray?.Close(); SyncTaskbar(); }
         SetTaskbarClock(now);
     }

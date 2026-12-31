@@ -30,6 +30,8 @@ internal sealed partial class ArrangeWindow : Window
     internal ArrangeItem? Selected => _selected;
     internal WorkspaceScreen? Destination => _destination;
     internal bool Working => _session.Busy;
+    internal void SelectPartner(nint handle) =>
+        Partner.SelectedValue = _rows.Single(row => row.Handle == handle).Identity;
     internal Button ZoneButton(SnapZone zone) => Zones.Children.OfType<Button>().Single(b => (SnapZone)b.Tag == zone);
 
     internal void OpenOn(WorkspaceScreen display)
@@ -61,6 +63,8 @@ internal sealed partial class ArrangeWindow : Window
         Top = area.Top + (area.Height - Height) / 2;
         foreach (var (zone, name) in Choices) AddZone(zone, name);
         Drag.IsChecked = _session.EdgeEnabled;
+        Sides.IsChecked = _session.PlainSides;
+        Partner.SelectionChanged += (_, _) => UpdatePair();
         Status.Text = "Choose a window and display, then select a zone.";
         _refresh.Tick += (_, _) => { if (IsVisible && WindowState != WindowState.Minimized) Refresh(); };
         Loaded += (_, _) => _refresh.Start();
@@ -68,7 +72,7 @@ internal sealed partial class ArrangeWindow : Window
         SizeChanged += (_, _) =>
         {
             Zones.Columns = ActualWidth < 565 ? 3 : ActualWidth < 682 ? 4 : 5;
-            Drag.Content = ActualWidth < 510 ? "Shift-drag" : "Shift-drag to snap";
+            Drag.Content = ActualWidth < 510 ? "Snap" : "Edge snapping";
         };
     }
 
@@ -232,6 +236,16 @@ internal sealed partial class ArrangeWindow : Window
         SelectedInfo.Text = currentDisplay == 0 || pose == null ? "" :
             $"Display {currentDisplay}  ·  {state}\n{pose.Bounds.Width:N0} × {pose.Bounds.Height:N0} px";
         bool ready = pose != null && _destination != null && !_session.Busy;
+        var choices = _rows.Where(row => row.Handle != _selected?.Handle)
+            .Select(row => new PairChoice(row.Identity, row.Name + " · " + row.Detail)).ToArray();
+        if (Partner.ItemsSource is not PairChoice[] previous || !previous.SequenceEqual(choices))
+        {
+            var old = Partner.SelectedValue as string;
+            Partner.ItemsSource = choices;
+            if (old != null && choices.Any(row => row.Id == old)) Partner.SelectedValue = old;
+            else if (old == null && choices.Length == 1) Partner.SelectedIndex = 0;
+        }
+        UpdatePair();
         UndoButton.IsEnabled = ready && _session.CanUndo(_selected!);
         MinButton.IsEnabled = ready && pose!.State != "Minimized";
         MaxButton.IsEnabled = ready && pose!.Resizable;
@@ -250,11 +264,23 @@ internal sealed partial class ArrangeWindow : Window
         Describe(null);
     }
 
+    private sealed record PairChoice(string Id, string Label);
+    private ArrangeItem? Other => _rows.FirstOrDefault(row => row.Identity == Partner.SelectedValue as string);
+    private void UpdatePair() => PairButton.IsEnabled = !_session.Busy && _destination != null &&
+        _selected?.Inspect() is { Resizable: true } && Other?.Inspect() is { Resizable: true };
+
+    private void PairClick(object sender, RoutedEventArgs e) => Apply("pair");
+
     private async void Apply(string action, SnapZone? zone = null)
     {
         if (_closed || _selected == null || _destination == null || _session.Busy) return;
         Controls.IsEnabled = Targets.IsEnabled = UndoButton.IsEnabled = false;
-        try { Status.Text = await _session.Apply(_selected, _destination, action, zone); }
+        try
+        {
+            Status.Text = action == "pair" && Other is { } other
+                ? await _session.SideBySide(_selected, other, _destination)
+                : await _session.Apply(_selected, _destination, action, zone);
+        }
         finally
         {
             if (!_closed)
@@ -283,9 +309,12 @@ internal sealed partial class ArrangeWindow : Window
 
     private void DragClick(object sender, RoutedEventArgs e)
     {
-        _session.EnableEdge(Drag.IsChecked == true, save: true);
+        _session.EnableEdge(Drag.IsChecked == true, save: true, sides: Sides.IsChecked == true);
         Drag.IsChecked = _session.EdgeEnabled;
-        Status.Text = _session.EdgeEnabled ? "Hold Shift and drag a title bar to an edge or corner." : "Shift-drag is off.";
+        Sides.IsChecked = _session.PlainSides;
+        Status.Text = !_session.EdgeEnabled ? "Edge snapping is off." : _session.PlainSides
+            ? "Drag left or right to snap. Hold Shift for corners, top and bottom."
+            : "Hold Shift and drag a title bar to an edge or corner.";
     }
     private void CloseClick(object sender, RoutedEventArgs e) => Close();
     private void UndoClick(object sender, RoutedEventArgs e) => Apply("undo");

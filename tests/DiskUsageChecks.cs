@@ -21,6 +21,9 @@ internal static class DiskUsageChecks
                 "persist only the size preference");
             new FilesViewOptions(false).Save(settings);
             expect(!FilesViewOptions.Load(settings).ShowFolderSizes,"remember disabling folder sizes");
+            var tiles = new FilesViewOptions(true) { ShowHidden = true, ThumbnailSize = 1 };
+            tiles.Save(settings);
+            expect(FilesViewOptions.Load(settings) == tiles, "small photo grid, hidden rows and folder measurements round trip together");
         }
         finally
         {

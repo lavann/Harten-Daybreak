@@ -61,6 +61,7 @@ internal sealed record Profile
     public bool TaskbarJumpLists { get; init; } = true;
     public bool ExtraTaskbars { get; init; }
     public bool ShiftSnap { get; init; }
+    public bool SnapSidesWithoutShift { get; init; }
     public bool QuietNotifications { get; init; }
     public bool WindowShortcut { get; init; } = true;
     public bool HideWindowTitles { get; init; }

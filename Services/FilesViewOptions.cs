@@ -8,6 +8,10 @@ namespace Daybreak;
 // names or calculated totals are stored. A missing preference is opt-out.
 internal sealed record FilesViewOptions(bool ShowFolderSizes=false)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool ShowHidden {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int ThumbnailSize {get;init;}
     internal const string FileName="files-view.json";
     internal static FilesViewOptions Load(string folder)
     {

@@ -81,18 +81,18 @@ internal static partial class FileShares
         catch { handle.Dispose(); throw; }
     }
 
-    internal static FolderListing List(string directory, CancellationToken token,Action<FileItem>? visit=null)
+    internal static FolderListing List(string directory, CancellationToken token,Action<FileItem>? visit=null,bool showHidden=false)
     {
         string folder = Normalize(directory);
         using var pins = new SharePins();
-        return ListPinned(pins.Add(folder, token), folder, token,visit);
+        return ListPinned(pins.Add(folder, token), folder, token,visit,showHidden);
     }
 
     // SMB servers commonly expose FILE_ID_BOTH_DIR_INFO even when the
     // 128-bit local inventory format isn't supported. One page per request,
     // without a separate network call for every row.
     internal static FolderListing ListPinned(SafeFileHandle handle, string folder, CancellationToken token,
-        Action<FileItem>? visit=null)
+        Action<FileItem>? visit=null,bool showHidden=false)
     {
         if (!GetFileInformationByHandle(handle, out var info)) throw Error();
         var items = new List<FileItem>();
@@ -122,7 +122,8 @@ internal static partial class FileShares
                         (chars += folder.Length + leaf.Length + 1) > MaxPathChars))
                         return new(folder, items.ToArray(), true, skipped);
                     string name = leaf.ToString();
-                    if (FileInventory.ExcludedAttributes(row.Attributes) || row.Id == 0 ||
+                    bool hidden=(row.Attributes&(FileAttributes.Hidden|FileAttributes.System))!=0;
+                    if ((row.Attributes&Unsafe)!=0 || (hidden && (!showHidden || visit!=null)) || row.Id == 0 ||
                         row.Modified < 0 || row.Modified > DateTime.MaxValue.ToFileTimeUtc() || row.Size < 0 ||
                         name.Contains('\\') || name.Contains('/') || folder.Length + name.Length + 1 > 32758 ||
                         name.Any(c => char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format) ||
@@ -130,7 +131,7 @@ internal static partial class FileShares
                         skipped++;
                     else
                     {
-                        var item=Row(Path.Join(folder, name), row.Attributes, row.Size, row.Modified, row.Id, info.Volume);
+                        var item=Row(Path.Join(folder, name), row.Attributes, row.Size, row.Modified, row.Id, info.Volume) with {Hidden=hidden};
                         if(visit==null)items.Add(item);
                         else visit(item);
                     }
@@ -170,7 +171,8 @@ internal static partial class FileShares
         return Row(path, info.Attributes, info.Size, info.Modified, info.Id, info.Volume);
     }
 
-    internal static bool CheckCurrent(FileItem item, Span<byte> destination, CancellationToken token)
+    internal static bool CheckCurrent(FileItem item, Span<byte> destination, CancellationToken token,
+        int maxBytes = FileText.MaxBytes)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -178,7 +180,7 @@ internal static partial class FileShares
             bool read = !destination.IsEmpty;
             if (!item.OnShare || Normalize(item.Path) != item.Path ||
                 Path.GetDirectoryName(item.Path) is not { } folder || item.FileId == Guid.Empty ||
-                read && (item.IsFolder || destination.Length != item.Size || item.Size > FileText.MaxBytes)) return false;
+                read && (item.IsFolder || destination.Length != item.Size || item.Size > maxBytes)) return false;
             using var pins = new SharePins();
             pins.Add(folder, token);
             using var file = OpenChecked(item.Path, read ? 0x80000000u : 0, read ? FileShare.Read : FileShare.ReadWrite, out var info);

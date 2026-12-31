@@ -1,7 +1,7 @@
 <Window x:Class="Daybreak.ArrangeWindow" x:ClassModifier="internal"
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Arrange windows · Harten Daybreak"
- Icon="/Assets/Daybreak.ico" Width="854" Height="604" MinWidth="620" MinHeight="424"
+ Icon="/Assets/Daybreak.ico" Width="854" Height="678" MinWidth="620" MinHeight="424"
  WindowStartupLocation="Manual" ShowInTaskbar="False" Topmost="True"
  FontFamily="Segoe UI" FontSize="14" Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}"
  TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" PreviewKeyDown="KeyPressed">
@@ -30,8 +30,11 @@
   <DockPanel DockPanel.Dock="Top" Margin="1,0,0,12">
    <Button DockPanel.Dock="Right" Click="RefreshClick" Style="{StaticResource Action}" ToolTip="Refresh windows and displays (F5)" AutomationProperties.Name="Refresh windows and displays"
            Content="&#xE72C;" FontSize="15" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"/>
+   <CheckBox x:Name="Sides" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="6,0,8,0" Click="DragClick"
+             IsEnabled="{Binding IsChecked, ElementName=Drag}" FontSize="13" Foreground="{DynamicResource DbInk}"
+             ToolTip="Drag to either side for a half-screen window. Hold Shift for corners, top and bottom.">Sides without Shift</CheckBox>
    <CheckBox x:Name="Drag" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,14,0" Click="DragClick" FontSize="13" Foreground="{DynamicResource DbInk}"
-             ToolTip="Hold Shift while dragging a title bar to a display edge. Release the mouse to snap.">Shift-drag to snap</CheckBox>
+             ToolTip="Drag a title bar to an edge and release to snap. Hold Shift for corners.">Edge snapping</CheckBox>
    <TextBlock Text="Arrange windows" FontSize="21" TextTrimming="CharacterEllipsis" FontWeight="SemiBold" VerticalAlignment="Center"/>
   </DockPanel>
   <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
@@ -71,6 +74,63 @@
       <Button Name="MaxButton" Style="{StaticResource Action}" Content="Maximise" Margin="3" Click="MaxClick"/>
       <Button Name="RestoreButton" Style="{StaticResource Action}" Content="Restore" Margin="3" Click="RestoreClick"/>
      </WrapPanel>
+     <TextBlock Style="{StaticResource Sub}" Text="Choose a window for the right half" Margin="4,0,4,6"/>
+     <DockPanel Margin="3,0,3,14">
+      <Button Name="PairButton" DockPanel.Dock="Right" Margin="8,0,0,0" Style="{StaticResource Action}" Click="PairClick"
+              Content="Side by side" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}"/>
+      <ComboBox Name="Partner" DisplayMemberPath="Label" SelectedValuePath="Id" VerticalContentAlignment="Center"
+                AutomationProperties.Name="Window for the right half" ToolTip="The selected window in the list goes on the left. Choose its neighbour here.">
+       <ComboBox.Template>
+        <ControlTemplate TargetType="ComboBox">
+         <Grid>
+          <ToggleButton IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"
+                        Focusable="False" ClickMode="Press">
+           <ToggleButton.Template>
+            <ControlTemplate TargetType="ToggleButton">
+             <Border Name="Frame" CornerRadius="8" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Background="{DynamicResource DbCard}"/>
+             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Frame" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+             </ControlTemplate.Triggers>
+            </ControlTemplate>
+           </ToggleButton.Template>
+          </ToggleButton>
+          <DockPanel IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0">
+           <TextBlock DockPanel.Dock="Right" Text="&#xE70D;" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Foreground="{DynamicResource DbAccent}" Margin="8,0,0,0"/>
+           <TextBlock Name="Choice" Text="{Binding SelectedItem.Label, RelativeSource={RelativeSource TemplatedParent}, FallbackValue=Choose a window}"
+                      TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbInk}"/>
+          </DockPanel>
+          <Popup Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Placement="Bottom" Focusable="False">
+           <Border Background="{DynamicResource DbCard}" CornerRadius="8" Margin="0,3" Padding="4"
+                   BorderThickness="1" BorderBrush="{DynamicResource DbLine}" Width="{Binding ActualWidth, ElementName=Partner}">
+            <ScrollViewer MaxHeight="280" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+             <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/>
+            </ScrollViewer>
+           </Border>
+          </Popup>
+         </Grid>
+         <ControlTemplate.Triggers>
+          <Trigger Property="HasItems" Value="False"><Setter TargetName="Choice" Property="Text" Value="Open another window"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </ComboBox.Template>
+       <ComboBox.ItemContainerStyle>
+        <Style TargetType="ComboBoxItem">
+         <Setter Property="Template">
+          <Setter.Value>
+           <ControlTemplate TargetType="ComboBoxItem">
+            <Border Name="Line" Background="Transparent" CornerRadius="6" Padding="10,8">
+             <TextBlock Text="{Binding Label}" Foreground="{DynamicResource DbInk}" TextTrimming="CharacterEllipsis"/>
+            </Border>
+            <ControlTemplate.Triggers>
+             <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Line" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+            </ControlTemplate.Triggers>
+           </ControlTemplate>
+          </Setter.Value>
+         </Setter>
+        </Style>
+       </ComboBox.ItemContainerStyle>
+      </ComboBox>
+     </DockPanel>
      <DockPanel Margin="4,2,3,5">
       <TextBlock Name="Dimensions" DockPanel.Dock="Right" Style="{StaticResource Quiet}"/>
       <TextBlock Text="Snap to a zone" Style="{StaticResource Sub}" TextTrimming="CharacterEllipsis"/>

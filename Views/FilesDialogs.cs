@@ -84,6 +84,11 @@ internal sealed partial class FilesWindow
     {
         string detail = $"{item.Type}   ·   {item.SizeLabel}   ·   {item.ModifiedLabel}";
         ShowDialogCard(item.Name, detail, "Reading preview…", null, null);
+        if (item.OnlineOnly)
+        {
+            Input.Text = "Online only. Open this file in its default app to download it.";
+            return;
+        }
         int id = _dialog;
         using var job = _previewJob = new CancellationTokenSource();
         try

@@ -106,13 +106,18 @@ internal static class SnapLayout
         return best ?? throw new InvalidOperationException("No usable display work area is available.");
     }
 
-    internal static SnapZone? Edge(WorkspaceBounds area, int x, int y, int threshold)
+    internal static SnapZone? Edge(WorkspaceBounds area, int x, int y, int threshold, bool sidesOnly = false)
     {
         Require(area, nameof(area));
         if (threshold <= 0) throw new ArgumentOutOfRangeException(nameof(threshold));
         if (x < area.Left || y < area.Top || x >= area.Right || y >= area.Bottom) return null;
         // Prefer the nearest edge if the threshold spans a whole dimension.
         int Side(int near, int far) => Math.Min(near, far) >= threshold ? 0 : near <= far ? -1 : 1;
+        if (sidesOnly)
+            return Side(x - area.Left, area.Right - 1 - x) switch
+            {
+                -1 => SnapZone.Left, 1 => SnapZone.Right, _ => null
+            };
         return (Side(x - area.Left, area.Right - 1 - x), Side(y - area.Top, area.Bottom - 1 - y)) switch
         {
             (-1, -1) => SnapZone.TopLeft,

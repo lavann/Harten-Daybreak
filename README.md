@@ -161,11 +161,13 @@ While the panel has focus, use **Ctrl+Left**, **Ctrl+Right**, **Ctrl+Up** and **
 
 *Captured during a [disposable VM rehearsal](https://github.com/lavann/Harten-Daybreak/actions/runs/51998382154) on one real display with sample text. The release test checks that both windows are reachable and that Undo restores both placements.*
 
-### Shift-drag snapping
+### Side by side and edge snapping
 
-Tick **Shift-drag to snap** in Arrange windows. Hold **Shift** before you start dragging a resizable window by its title bar. Move the pointer to a display edge or corner, wait for the highlight, then release the mouse before releasing Shift. Left and right use half the display, corners use a quarter, the top fills the available area and the bottom uses the lower half. Release Shift before dropping to cancel.
+In **Arrange windows**, select the window you want on the left. Pick the other window in the dropdown, choose a display and click **Side by side**. Select either window to undo its placement. Both windows must be resizable and able to fit their half. You can arrange **Disk usage** or **Search in folder** beside **Daybreak Files**.
 
-Shift-drag is optional and starts off. Command Centre saves your choice. The preview and VM have separate temporary preferences. Daybreak leaves Windows shortcuts available. If another snap utility already uses Shift, choose the panel buttons instead.
+For mouse snapping, tick **Edge snapping** and **Sides without Shift**. Drag a resizable window by its title bar to the left or right edge and release it. Hold **Shift** while dragging to a corner for a quarter, to the top to fill the available area or to the bottom for the lower half. Move away from the edge or press Esc to cancel. Untick **Sides without Shift** to require Shift for every zone.
+
+Both options start off on new installations. Command Centre saves your choices. The independent desktop reads those settings at startup. Changes made in its Arrange panel apply to that session. The windowed preview and trial keep temporary settings.
 
 ### Additional displays
 
@@ -316,8 +318,8 @@ In the shell preview or disposable desktop, choose **Start → Daybreak Files**,
 | Select | **Ctrl+click** adds or removes an item. **Shift+click** selects a range. **Ctrl+A** selects all visible matches. |
 | Filter | **Ctrl+F** searches the current folder. Use [Start file search](#file-search) to search subfolders or file contents. |
 | Properties | **Alt+Enter** shows file details or a selection summary. **Ctrl+Shift+C** copies the selected paths. |
-| Thumbnails | Click the grid button or use **Ctrl+Shift+2** for a larger view. Only visible rows request image thumbnails. Network items use icons. |
-| Quick preview | **Space** previews a supported text document up to 2 MiB, a local image up to 16 MiB or the contents of a supported local archive. |
+| Thumbnails | Choose **View → Small thumbnails** or **Large thumbnails**. **Ctrl+Shift+2** toggles between Details and the large grid. The grids can read pictures from an open network share. Details keeps network icons. |
+| Quick preview | **Space** previews a supported text document up to 2 MiB, a supported image up to 16 MiB or the contents of a supported local archive. |
 | New folder | **Ctrl+Shift+N** creates a local folder. |
 | Batch rename | Select items and press **F2**. Enter a base name and check every proposed name. Numbering follows display order and preserves file extensions. |
 | Copy or move | **Ctrl+C** or **Ctrl+X** prepares a selection inside Files. **Ctrl+V** offers to paste it into the current folder. **Esc** cancels the selection for transfer. |
@@ -331,7 +333,11 @@ Right-click for actions, including **Copy to other pane** and **Move to other pa
 - Press **Delete** or click the bin icon to review the selection before sending it to the Windows Recycle Bin. Daybreak requires a supported fixed local drive. There is no permanent delete command. Choose **Recycle Bin** in the sidebar to select and restore available items. The original parent must exist and the original name must be free.
 - **Ctrl+Z** and **Ctrl+Y** preview undo and redo for up to 24 operations in the current Files window. Closing the window clears that history. Undoing a new copy, folder or archive uses the Recycle Bin. A changed item or conflicting destination can prevent undo. Recycle Bin entries remain subject to Windows retention settings.
 
-Listings support up to 50,000 items per directory. Hidden or system entries, links and online-only placeholders may be unavailable. A recursive local copy checks up to 100,000 items per tree and stops if it cannot account for the entire folder.
+**View → Show hidden and system items** reveals accessible protected files and folders. This setting is independent of the **Include hidden items** transfer option. Daybreak remembers the view and visibility choices on the regular desktop. They do not alter the files or your Windows settings.
+
+Configured OneDrive folders appear under Locations. Files labels online-only entries and skips them when making thumbnails. Double-clicking a supported online document can download it through its default app. Protected and placeholder rows are for browsing. File operations retain their existing checks. Links and junctions remain excluded.
+
+Listings support up to 50,000 items per directory. A recursive local copy checks up to 100,000 items per tree and stops if it cannot account for the entire folder.
 
 On **exFAT, FAT32 and FAT**, Files checks each selected item using its volume, file index and creation time. It rechecks the destination after a rename or move within the drive. Use **Copy** between drives when either uses one of these formats. Daybreak cannot reliably verify Recycle Bin recovery there, so recycling and undo for newly created folders, copies and archive outputs are unavailable. NTFS and ReFS keep their existing file ID checks.
 
