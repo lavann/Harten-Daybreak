@@ -27,9 +27,14 @@ internal sealed partial class StartSurface
         if(!IsVisible || Items.Count<1 || (!SystemParameters.HighContrast && !Native))
             throw new InvalidOperationException("Start presentation unavailable: "+Name);
         var peer=UIElementAutomationPeer.CreatePeerForElement(this);
-        if(peer?.GetChildren()?.FirstOrDefault() is not {} first || first.GetName().Length==0 ||
-            first.GetPattern(PatternInterface.Invoke)==null || first.GetBoundingRectangle().IsEmpty)
-            throw new InvalidOperationException("Start automation unavailable.");
+        if(peer?.GetChildren()?.FirstOrDefault() is not {} first)
+            throw new InvalidOperationException(Name+" has no automation children.");
+        if(first.GetName().Length==0 || first.GetName()!=Items[0].Name)
+            throw new InvalidOperationException(Name+" has a stale automation result.");
+        if(first.GetPattern(PatternInterface.Invoke)==null)
+            throw new InvalidOperationException(Name+" has no invoke pattern.");
+        if(first.GetBoundingRectangle().IsEmpty)
+            throw new InvalidOperationException($"{Name} first item is offscreen at {_offset} in {RenderSize}.");
         if(!Tabs)
         {
             int previous=SelectedIndex;
@@ -66,6 +71,7 @@ internal partial class Launcher
         Scopes.Press("Tools");
         if(_scope!="Tools" || Results.Items.Count==0 || Results.Items.Any(t=>t is not Row {Entry.Kind:"Tools"}))
             throw new InvalidOperationException("Start category filtering failed.");
+        Results.Exercise();
         Scopes.Press("Apps");
         Query.Text="Example 101";
         if(Results.SelectedItem?.Title!="Example 101")throw new InvalidOperationException("Start application filter failed.");

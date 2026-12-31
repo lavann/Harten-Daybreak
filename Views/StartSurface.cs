@@ -77,7 +77,13 @@ internal sealed partial class StartSurface : Decorator
         SelectedIndex=selected;
         if(!keepScroll)Reveal();
         InvalidateMeasure();
-        if(UIElementAutomationPeer.FromElement(this) is {} peer)peer.InvalidatePeer();
+        if(UIElementAutomationPeer.FromElement(this) is {} peer)
+        {
+            // A filter can replace every logical row without changing the
+            // visual children. Discard the old provider list immediately.
+            peer.ResetChildrenCache();
+            peer.InvalidatePeer();
+        }
     }
     internal void Categories(string[] labels,Action<string> select)
     {

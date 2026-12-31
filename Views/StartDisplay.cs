@@ -41,6 +41,12 @@ internal sealed class StartDisplay(StartSurface owner) : HwndHost
     {
         switch(msg)
         {
+            // HwndHost normally clamps a move to its WPF layout slot. During
+            // teardown the root visual or its composition target can be gone
+            // before the final native WM_WINDOWPOSCHANGING arrives.
+            case 0x46 when Dispatcher.HasShutdownStarted ||
+                PresentationSource.FromVisual(this) is not { RootVisual:not null, CompositionTarget:not null }:
+                return 0;
             case 0x84: handled=true;return -1; // HTTRANSPARENT
             case 0x21: handled=true;return 3; // MA_NOACTIVATE
             case 0x14: handled=true;return 1;
