@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.17.2 - 2026-12-31
+
+### Added
+
+- **Show Codex quota on the taskbar** adds a remaining-usage ring in Command Centre and the independent desktop. Hover or click to see percentages, reset times and the timestamp of the last local Codex report. The optional display uses recent local session logs and makes no network requests.
+
 ## 3.17.1 - 2026-12-31
 
 ### Fixed

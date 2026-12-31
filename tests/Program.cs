@@ -18,6 +18,7 @@ try
 {
     CheckProfile();
     CheckProfiles();
+    CodexQuotaChecks.Run(folder,Expect);
     AgentWatchChecks.Run(folder,Expect);
     HookProtocolChecks.Run(Expect);
     DecisionHookSettingsChecks.Run(folder,Expect);

@@ -47,6 +47,7 @@ internal partial class Settings : Window
         AltTab.IsChecked = state.AltTabSwitcher;
         Previews.IsChecked = state.TaskbarPreviews;
         JumpLists.IsChecked = state.TaskbarJumpLists;
+        QuotaRing.IsChecked = state.ShowCodexQuota;
         OtherDisplays.IsChecked = state.ExtraTaskbars;
         ShiftSnap.IsChecked = state.ShiftSnap;
         PlainSides.IsChecked = state.SnapSidesWithoutShift;
@@ -239,6 +240,7 @@ internal partial class Settings : Window
             TaskManagerOverride = TaskOverride.IsChecked == true,
             WindowsKeyStart = WindowsKey.IsChecked == true, AltTabSwitcher = AltTab.IsChecked == true,
             TaskbarPreviews = Previews.IsChecked == true, TaskbarJumpLists = JumpLists.IsChecked == true,
+            ShowCodexQuota = QuotaRing.IsChecked == true,
             QuietNotifications = QuietAlerts.IsChecked == true,
             ExtraTaskbars = OtherDisplays.IsChecked == true, ShiftSnap = ShiftSnap.IsChecked == true,
             SnapSidesWithoutShift = PlainSides.IsChecked == true,

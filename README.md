@@ -142,6 +142,10 @@ In **Daybreak Shell**, choose **Personalise** in the top bar. The windowed previ
 
 ## Arrange windows
 
+**Codex quota** is available under **Settings → Application switching → Show Codex quota on the taskbar**. The ring shows the lowest percentage remaining across active limits. It turns amber at 25% and red at 10%. Hover or click to see the individual limits, local reset times and when Codex reported them. A dim diamond means there is no current reading. The setting is off by default. The independent desktop reads it at startup.
+
+Daybreak checks the ends of up to eight recent local Codex session logs every 30 seconds, including sessions outside the Pulse selection. This is a local snapshot, so account changes and usage elsewhere can take until the next Codex report to appear. Daybreak makes no account requests and stores no conversation text for the meter.
+
 In **Command Centre**, click the layout icon on the Daybreak taskbar, right-click the sidebar and choose **Arrange windows**, or search for it in Daybreak Start. You can also highlight a window in **Open windows** and use the layout icon in the header. The running-app setting controls whether external windows are listed.
 
 In **Daybreak Shell**, use the layout icon on the taskbar or choose **Arrange** in Start. Press **Ctrl+Shift+A** while the shell or one of its tools has focus. The windowed preview only arranges its own tools. The VM desktop can also arrange its own launched Windows apps.

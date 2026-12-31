@@ -12,7 +12,7 @@ namespace Daybreak;
 
 // One drawing/input host. Items aren't WPF controls. The Direct2D child and
 // the compatibility drawing pass consume the same model and physical targets.
-internal sealed class TaskbarSurface : FrameworkElement
+internal sealed partial class TaskbarSurface : FrameworkElement
 {
     private static readonly Lazy<ImageSource> Artwork=new(()=>
     {

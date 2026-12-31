@@ -162,7 +162,12 @@ internal sealed partial class CommandBar
     internal void SetTaskbarClock(DateTime now)
     {
         _taskbar?.SetClock(now);
-        foreach (var bar in _extras.Values) bar.SetClock(now);
+        _taskbar?.Surface.UpdateQuota(_profile.ShowCodexQuota);
+        foreach (var bar in _extras.Values)
+        {
+            bar.SetClock(now);
+            bar.Surface.UpdateQuota(_profile.ShowCodexQuota);
+        }
     }
 
     private void SetTaskbarStatus(string audio, string network, string power)

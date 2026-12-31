@@ -59,6 +59,7 @@ internal sealed record Profile
     public bool AltTabSwitcher { get; init; }
     public bool TaskbarPreviews { get; init; } = true;
     public bool TaskbarJumpLists { get; init; } = true;
+    public bool ShowCodexQuota { get; init; }
     public bool ExtraTaskbars { get; init; }
     public bool ShiftSnap { get; init; }
     public bool SnapSidesWithoutShift { get; init; }

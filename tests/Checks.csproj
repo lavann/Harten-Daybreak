@@ -13,6 +13,7 @@
                       LogicalName="Daybreak.NativeSearch.dll" WithCulture="false" />
     <None Include="../examples/agents.json" Link="examples/agents.json" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../Services/AgentPulse.cs" Link="AgentPulse.cs" />
+    <Compile Include="../Services/CodexQuota.cs" Link="CodexQuota.cs" />
     <Compile Include="../Services/ThreadExport.cs" Link="ThreadExport.cs" />
     <Compile Include="../Services/AgentSearch.cs" Link="AgentSearch.cs" />
     <Compile Include="../Services/AgentSearchQuery.cs" Link="AgentSearchQuery.cs" />

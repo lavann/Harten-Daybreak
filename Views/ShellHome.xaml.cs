@@ -108,6 +108,7 @@ internal sealed partial class ShellHome : Window
                     try
                     {
                         var profile = Profile.Load(Profile.Folder);
+                        _showQuota = profile.ShowCodexQuota;
                         ShellArrange().EnableEdge(profile.ShiftSnap, sides: profile.SnapSidesWithoutShift);
                     }
                     catch (Exception ex) when (ex is not OutOfMemoryException)
@@ -127,10 +128,17 @@ internal sealed partial class ShellHome : Window
         Deactivated += (_, _) => CloseStart();
     }
 
+    private bool _showQuota;
     private void Tick()
     {
         if (_closing) return;
         ShellSwitchTick();
+        if (_showQuota && ReplacementActive)
+        {
+            DockFrame.UpdateQuota(true);
+            foreach (var pair in _companions.Values)
+                if (pair.Bar.Content is TaskbarSurface bar) bar.UpdateQuota(true);
+        }
         SampleDashboard();
         Countdown(Home.ActualWidth);
         if (_noticeUntil != 0 && Environment.TickCount64 >= _noticeUntil) RefreshApps();
