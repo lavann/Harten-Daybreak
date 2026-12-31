@@ -98,7 +98,7 @@ internal sealed partial class FileBatch
     }
 
     internal string[] Transfer(IReadOnlyList<FileItem> items, string destination, bool move,
-        CancellationToken token = default, IProgress<string>? progress = null)
+        CancellationToken token = default, IProgress<string>? progress = null,string[]? reviewed=null)
     {
         _relocations.Clear();
         NetworkSkipped=0;
@@ -106,7 +106,7 @@ internal sealed partial class FileBatch
         if (items.Count == 0) throw new ArgumentException("Select at least one item.");
         if (FileShares.IsShare(destination) || items.Any(i => FileShares.IsShare(i.Path)))
         {
-            string[] results = FileShares.Transfer(items,destination,move,token,progress,out int skipped,out var kept);
+            string[] results = FileShares.Transfer(items,destination,move,token,progress,out int skipped,out var kept,reviewed);
             NetworkSkipped=skipped;
             if(move)
                 for(int i=0;i<items.Count;i++)
@@ -120,7 +120,8 @@ internal sealed partial class FileBatch
         pins.Add(destination);
         items = RefreshFolders(items);
         ValidateSelection(items, token);
-        var targets = items.Select(item => FileOperations.Child(destination, item.Name)).ToArray();
+        var targets = move ? FileShares.MoveTargets(items,destination,token,reviewed) :
+            items.Select(item => FileOperations.Child(destination, item.Name)).ToArray();
         CheckTargets(items, targets, rename: false);
         if (move && items.Any(i => i.Path[0] != destination[0]) &&
             (items.Any(i => i.LegacyId) || LocalFileId.FatVolume(new DriveInfo(destination[..3]).DriveFormat)))
@@ -140,7 +141,7 @@ internal sealed partial class FileBatch
                     continue;
                 }
                 if (move) FileRecycle.CheckDrive(item.Path);
-                CopyTree(item, destination, move, steps, token, progress);
+                CopyTree(item, target, move, steps, token, progress);
                 if (move && item.IsFolder) _relocations[item.Path] = target;
             }
             return targets;

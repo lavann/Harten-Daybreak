@@ -68,13 +68,13 @@ internal sealed partial class FileBatch
         return current;
     }
 
-    private static void CopyTree(FileItem root, string destination, bool moving, List<Step> steps,
+    private static void CopyTree(FileItem root, string target, bool moving, List<Step> steps,
         CancellationToken token, IProgress<string>? progress)
     {
         var source = Tree(root, token);
         var copies = new List<FileItem>(source.Count);
         var folders = new Dictionary<string,FileItem>(Paths);
-        string target = FileOperations.Child(destination, root.Name);
+        string destination = Path.GetDirectoryName(target)!;
         FileOperations.DirectoryPins? pins = null;
         string? pinned = null;
         try
@@ -95,8 +95,9 @@ internal sealed partial class FileBatch
                         throw new IOException("The destination folder changed.");
                     pinned = folder;
                 }
-                string path = item.IsFolder ? FileOperations.CreateFolder(folder, item.Name) :
-                    FileOperations.Copy(item, folder, token);
+                string name=i==0?Path.GetFileName(target):item.Name;
+                string path = item.IsFolder ? FileOperations.CreateFolder(folder, name) :
+                    FileOperations.CopyAs(item, folder, name, token);
                 var copy = Pick(path);
                 if (copy.IsFolder != item.IsFolder || copy.Size != item.Size) throw new IOException("The copy is incomplete.");
                 copies.Add(copy);
@@ -153,6 +154,13 @@ internal static partial class FileOperations
     private static void CompareBytes(Microsoft.Win32.SafeHandles.SafeFileHandle input,
         Microsoft.Win32.SafeHandles.SafeFileHandle output,long length,CancellationToken token)
     {
+        if(!SameBytes(input,output,length,token))
+            throw new IOException("The copy could not be verified. Both items were retained.");
+    }
+
+    internal static bool SameBytes(Microsoft.Win32.SafeHandles.SafeFileHandle input,
+        Microsoft.Win32.SafeHandles.SafeFileHandle output,long length,CancellationToken token,Action<long>? progress=null)
+    {
         const int block=256*1024;
         var pool=System.Buffers.ArrayPool<byte>.Shared;
         byte[] a=pool.Rent((int)Math.Min(length,block)),b=pool.Rent((int)Math.Min(length,block));
@@ -163,11 +171,13 @@ internal static partial class FileOperations
                 token.ThrowIfCancellationRequested();
                 int bytes=(int)Math.Min(length-pos,block);
                 if(RandomAccess.Read(input,a.AsSpan(0,bytes),pos)!=bytes ||
-                   RandomAccess.Read(output,b.AsSpan(0,bytes),pos)!=bytes ||
-                   !a.AsSpan(0,bytes).SequenceEqual(b.AsSpan(0,bytes)))
-                    throw new IOException("The copy could not be verified. Both items were retained.");
+                   RandomAccess.Read(output,b.AsSpan(0,bytes),pos)!=bytes)
+                    throw new IOException("A full read could not be verified. Both items were retained.");
+                if(!a.AsSpan(0,bytes).SequenceEqual(b.AsSpan(0,bytes)))return false;
                 pos+=bytes;
+                progress?.Invoke(pos);
             }
+            return true;
         }
         finally{pool.Return(a,true);pool.Return(b,true);}
     }

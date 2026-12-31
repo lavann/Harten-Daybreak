@@ -87,6 +87,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.13.0 | [Single-surface taskbars](docs/native-taskbar.md) and virtual accessible buttons. |
 | 3.14.0 | [Native Start](docs/native-start.md) in both desktops and on-demand loading of the conversation reader. |
 | 3.15.0 | [Drive space and storage maps](README.md#drive-space-and-storage-maps) in both versions of Daybreak Files. |
+| 3.16.0 | [Move conflicts and Reconcile](README.md#move-conflicts-and-reconcile) with automatic naming and read-only comparisons. |
 
 ## Where we’re heading
 

@@ -1,0 +1,91 @@
+<Window x:Class="Daybreak.ReconcileWindow" x:ClassModifier="internal"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Reconcile · Daybreak Files" Width="820" Height="600" MinWidth="490" MinHeight="385"
+ WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+ Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}"
+ Icon="/Assets/Daybreak.ico" FontFamily="Segoe UI" FontSize="14" PreviewKeyDown="Keys">
+ <Window.Resources>
+  <Style TargetType="TextBlock">
+   <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+   <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style TargetType="Border" x:Key="Panel">
+   <Setter Property="CornerRadius" Value="10"/>
+   <Setter Property="Background" Value="{DynamicResource DbCard}"/>
+   <Setter Property="Padding" Value="14,12"/>
+  </Style>
+  <Style TargetType="TextBlock" x:Key="Name">
+   <Setter Property="Foreground" Value="{DynamicResource DbAccent}"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="Margin" Value="0,0,0,5"/>
+  </Style>
+ </Window.Resources>
+ <DockPanel Margin="20,16">
+  <StackPanel DockPanel.Dock="Top">
+   <DockPanel Margin="0,0,0,14">
+    <Border DockPanel.Dock="Right" Background="{DynamicResource DbSoft}" CornerRadius="12" Padding="11,4" VerticalAlignment="Center">
+     <TextBlock Text="Read only" Foreground="{DynamicResource DbPositive}" FontWeight="SemiBold" FontSize="12"/>
+    </Border>
+    <TextBlock Text="Reconcile" FontSize="24" FontWeight="SemiBold"/>
+   </DockPanel>
+   <UniformGrid Columns="2">
+    <Border Style="{StaticResource Panel}" Margin="0,0,5,0">
+     <StackPanel>
+      <TextBlock x:Name="A" Style="{StaticResource Name}"/>
+      <TextBlock x:Name="AMeta" FontSize="13"/>
+      <TextBlock x:Name="APath" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbMuted}" Margin="0,4,0,0" FontSize="12"/>
+     </StackPanel>
+    </Border>
+    <Border Style="{StaticResource Panel}" Margin="5,0,0,0">
+     <StackPanel>
+      <TextBlock x:Name="B" Style="{StaticResource Name}"/>
+      <TextBlock x:Name="BMeta" FontSize="13"/>
+      <TextBlock x:Name="BPath" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbMuted}" Margin="0,4,0,0" FontSize="12"/>
+     </StackPanel>
+    </Border>
+   </UniformGrid>
+   <TextBlock x:Name="Headline" FontSize="18" FontWeight="SemiBold" Margin="1,15,0,5" AutomationProperties.LiveSetting="Polite"/>
+   <TextBlock x:Name="Subtitle" FontSize="13" Foreground="{DynamicResource DbMuted}" Margin="1,0,0,12"/>
+  </StackPanel>
+  <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+   <Button x:Name="Done" DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="Close" Click="CloseClick"/>
+   <Button x:Name="Inspect" DockPanel.Dock="Right" Style="{StaticResource Pill}" Content="Compare selected" Background="{DynamicResource DbAccent}"
+           Foreground="{DynamicResource DbAccentInk}" Click="Drill" Visibility="Collapsed" Margin="0,0,8,0"/>
+   <Button x:Name="Back" Content="← Back" Style="{StaticResource Pill}" HorizontalAlignment="Left" Visibility="Collapsed" Click="GoBack"/>
+  </DockPanel>
+  <Border Style="{StaticResource Panel}" Padding="9">
+   <Grid>
+    <ScrollViewer x:Name="Report" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <TextBlock x:Name="Body" Margin="6,2,8,3" LineHeight="22" />
+    </ScrollViewer>
+    <ListBox x:Name="ChildrenList" BorderThickness="0" Background="Transparent" Foreground="{DynamicResource DbInk}"
+             ScrollViewer.HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed" AutomationProperties.Name="Folder comparison"
+             MouseDoubleClick="OpenPair" SelectionChanged="Selection">
+     <ListBox.ItemContainerStyle>
+      <Style TargetType="ListBoxItem">
+       <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+       <Setter Property="AutomationProperties.ItemStatus" Value="{Binding Status}"/>
+       <Setter Property="Template"><Setter.Value>
+        <ControlTemplate TargetType="ListBoxItem">
+         <Border x:Name="Row" CornerRadius="6" Padding="9,8" Background="Transparent">
+          <DockPanel>
+           <TextBlock DockPanel.Dock="Right" Text="{Binding Status}" FontSize="13" Foreground="{DynamicResource DbMuted}" Margin="10,0,0,0"/>
+           <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
+         </Border>
+         <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+          <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
+         </ControlTemplate.Triggers>
+        </ControlTemplate>
+       </Setter.Value></Setter>
+      </Style>
+     </ListBox.ItemContainerStyle>
+    </ListBox>
+   </Grid>
+  </Border>
+ </DockPanel>
+</Window>

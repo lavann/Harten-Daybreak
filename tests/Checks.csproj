@@ -108,6 +108,7 @@
     <Compile Include="../Services/NativeFileSearch.cs" Link="NativeFileSearch.cs" />
     <Compile Include="../Services/ContentSearch.cs" Link="ContentSearch.cs" />
     <Compile Include="../Services/FileText.cs" Link="FileText.cs" />
+    <Compile Include="../Services/FileReconcile.cs" Link="FileReconcile.cs" />
     <Compile Include="../Services/FileResults.cs" Link="FileResults.cs" />
     <Compile Include="../Services/FileSearchCache.cs" Link="FileSearchCache.cs" />
     <Compile Include="../Services/SearchFolders.cs" Link="SearchFolders.cs" />

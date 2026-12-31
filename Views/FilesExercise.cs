@@ -48,6 +48,7 @@ internal sealed partial class FilesWindow
         var child=scope.CreateSubdirectory("Print");
         var image=Path.Join(child.FullName,"Poster.dat");
         var outside=Path.Join(sample.FullName,"Outside.dat");
+        var otherVersion=Path.Join(child.FullName,"Outside.dat");
         var original=_current;
         static MenuItem? SpaceAction(ContextMenu menu)=>menu.Items.OfType<MenuItem>().SingleOrDefault(m=>
             System.Windows.Automation.AutomationProperties.GetName(m)=="Explore disk usage");
@@ -92,11 +93,28 @@ internal sealed partial class FilesWindow
             SpaceAction(FileActionsMenu(null))!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
             await Until(()=>_usage is {Stop.IsEnabled:false} current && current.ScanRoot==sample.FullName &&
                 current.Rows.Items.Count==2);
+            _usage!.Close();
+            File.Copy(outside,otherVersion);
+            TransferTo(new([file],true),child.FullName);
+            await Until(()=>ReviewVersions.IsVisible && ReviewVersions.IsEnabled && Confirm.IsEnabled);
+            if(Plan.SelectedItem is not ReviewItem review || review.Target!=Path.Join(child.FullName,"Outside-1-reconcile.dat"))
+                throw new InvalidOperationException("Missing automatic conflict name.");
+            var comparison=new ReconcileWindow(this,review.Incoming,null,review.Existing);
+            try
+            {
+                comparison.Show();
+                await Until(()=>comparison.Headline.Text=="Exact content match");
+            }
+            finally{comparison.Close();}
+            Press(Cancel);
+            if(!File.Exists(outside) || !File.Exists(otherVersion) || Path.Exists(review.Target))
+                throw new InvalidOperationException("Read-only comparison changed a file.");
         }
         finally
         {
             _usage?.Close();
             if(_current!=original)ClosePage(_current);
+            File.Delete(otherVersion);
             File.Delete(outside);
             File.Delete(image);
             child.Delete();

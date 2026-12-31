@@ -21,6 +21,48 @@ internal static class FileBatchChecks
         try
         {
             var history = new FileBatch();
+            var incoming=Directory.CreateDirectory(Path.Join(home,"Incoming")).FullName;
+            var library=Directory.CreateDirectory(Path.Join(home,"Library")).FullName;
+            string project=Directory.CreateDirectory(Path.Join(incoming,"dev")).FullName;
+            string original=Directory.CreateDirectory(Path.Join(library,"dev")).FullName;
+            File.WriteAllText(Path.Join(project,"version.txt"),"incoming");
+            File.WriteAllText(Path.Join(original,"version.txt"),"existing");
+            string cv=Path.Join(incoming,"example.person.cv.docx");
+            string prior=Path.Join(library,Path.GetFileName(cv));
+            File.WriteAllText(cv,"later");File.WriteAllText(prior,"earlier");
+            File.WriteAllText(Path.Join(library,"example.person.cv-1-reconcile.docx"),"occupied");
+            var collisionRows=new[]{FileBatch.Pick(project),FileBatch.Pick(cv)};
+            var planned=FileShares.MoveTargets(collisionRows,library,default);
+            expect(planned.SequenceEqual([Path.Join(library,"dev-1-reconcile"),Path.Join(library,"example.person.cv-2-reconcile.docx")]),
+                "keep entire folders and preserve the last file extension");
+            File.WriteAllText(planned[0],"claimed after preview");
+            expect(Rejected(()=>history.Transfer(collisionRows,library,true,reviewed:planned)) &&
+                File.ReadAllText(planned[0])=="claimed after preview" && Directory.Exists(project) && File.Exists(cv),
+                "stale preview cannot redirect the move");
+            File.Delete(planned[0]);
+            var actual=history.Transfer(collisionRows,library,true,reviewed:planned);
+            expect(actual.SequenceEqual(planned) && history.Relocations[project]==planned[0] &&
+                File.ReadAllText(Path.Join(planned[0],"version.txt"))=="incoming" &&
+                File.ReadAllText(Path.Join(original,"version.txt"))=="existing" &&
+                File.ReadAllText(prior)=="earlier" && File.ReadAllText(planned[1])=="later",
+                "colliding moves preserve both versions without merging");
+            history.Undo();
+            expect(Directory.Exists(project) && File.Exists(cv) && !Path.Exists(planned[0]) &&
+                !Path.Exists(planned[1]) && File.Exists(prior),"undo restores source names and leaves existing files");
+            history.Redo();
+            expect(actual.All(Path.Exists) && !Path.Exists(project) && !Path.Exists(cv),"redo uses the chosen names");
+            history.Undo();
+            expect(Rejected(()=>history.Transfer(collisionRows,incoming,true)) &&
+                Rejected(()=>history.Transfer([collisionRows[0]],project,true)),"self and descendant moves remain blocked");
+            var also=Path.Join(incoming,"dev-1-reconcile");
+            File.WriteAllText(also,"reserved");
+            var multi=FileShares.MoveTargets([collisionRows[0],FileBatch.Pick(also)],library,default);
+            expect(multi[0]==Path.Join(library,"dev-2-reconcile") && multi[1]==planned[0],
+                "automatic names do not consume another incoming item's original name");
+            expect(FileShares.ReconcileName(".profile",false,1)==".profile-1-reconcile" &&
+                FileShares.ReconcileName("Studio.v2",true,1)=="Studio.v2-1-reconcile" &&
+                FileShares.ReconcileName(new string('x',250)+".jpeg",false,1).Length==255,
+                "hidden-style names, dotted folders and long extensions");
             string source = history.CreateFolder(home, "Source").Single();
             string destination = history.CreateFolder(home, "Destination").Single();
             string branch = FileOperations.CreateFolder(source, "Folder");

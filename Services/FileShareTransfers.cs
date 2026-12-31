@@ -21,7 +21,7 @@ internal static partial class FileShares
         IProgress<string>? progress)=>Transfer(items,destination,false,token,progress,out _,out _);
 
     internal static string[] Transfer(IReadOnlyList<FileItem> items,string destination,bool move,
-        CancellationToken token,IProgress<string>? progress,out int omitted,out HashSet<string> kept)
+        CancellationToken token,IProgress<string>? progress,out int omitted,out HashSet<string> kept,string[]? reviewed=null)
     {
         omitted=0;
         kept=new(StringComparer.OrdinalIgnoreCase);
@@ -34,10 +34,10 @@ internal static partial class FileShares
         var plan = new List<TransferStep>();
         var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var sources = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var results = new string[items.Count];
+        var results = move?MoveTargets(items,folder,token,reviewed):new string[items.Count];
         int chars = 0,skipped=0;
 
-        string Plan(FileItem item, string parent, int depth)
+        string Plan(FileItem item, string parent, int depth,string? chosen=null)
         {
             token.ThrowIfCancellationRequested();
             if (depth > 32 || plan.Count >= FileBrowser.Limit ||
@@ -46,7 +46,7 @@ internal static partial class FileShares
             if (item.FileId == Guid.Empty || item.Name.Length == 0 || Normalize(item.Path) != item.Path ||
                 Path.GetDirectoryName(item.Path) == null || Path.GetFileName(item.Path) != item.Name)
                 throw new IOException(Changed);
-            string target = Normalize(Path.Join(parent, item.Name));
+            string target = chosen??Normalize(Path.Join(parent, item.Name));
             if (!sources.Add(item.Path) || !reserved.Add(target) || target.Equals(item.Path, StringComparison.OrdinalIgnoreCase) ||
                 (item.IsFolder && target.StartsWith(item.Path + "\\", StringComparison.OrdinalIgnoreCase)))
                 throw new IOException("Choose distinct names and a destination outside the source folder.");
@@ -78,7 +78,7 @@ internal static partial class FileShares
         }
 
         progress?.Report("Checking the selection…");
-        for (int i = 0; i < items.Count; i++) results[i] = Plan(items[i], folder, 0);
+        for (int i = 0; i < items.Count; i++) results[i] = Plan(items[i], folder, 0,move?results[i]:null);
         omitted=skipped;
 
         int completed = 0;
@@ -112,7 +112,7 @@ internal static partial class FileShares
                 var step=plan[i];
                 if(step.KeepFolder){kept.Add(step.Source.Path);continue;}
                 progress?.Report($"Verifying and moving {plan.Count-i:N0} of {plan.Count:N0}");
-                FinishUpload(step.Source,step.Created!,token);
+                FinishUpload(step.Source,step.Created!,step.Target,token);
                 removed++;
             }
         }
@@ -126,10 +126,10 @@ internal static partial class FileShares
         return results;
     }
 
-    internal static void FinishUpload(FileItem local,FileItem copy,CancellationToken token)
+    private static void FinishUpload(FileItem local,FileItem copy,string plannedTarget,CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
-        if(local.OnShare || !copy.OnShare || local.Name!=copy.Name || local.IsFolder!=copy.IsFolder ||
+        if(local.OnShare || !copy.OnShare || copy.Path!=plannedTarget || local.IsFolder!=copy.IsFolder ||
            local.Size!=copy.Size || copy.FileId==Guid.Empty || Normalize(copy.Path)!=copy.Path ||
            Path.GetDirectoryName(copy.Path) is not {} directory)throw new IOException(Changed);
         using var pins=new SharePins();

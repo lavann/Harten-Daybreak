@@ -36,6 +36,8 @@ internal sealed partial class FilesWindow
         if (_writing || _closed) return;
         _dialog++;
         _accept = accept;
+        ReviewVersions.Visibility=Visibility.Collapsed;
+        _moveReview=null;
         _nameChanged = null;
         _recycled = null;
         _previewJob?.Cancel();
@@ -202,6 +204,7 @@ internal sealed partial class FilesWindow
         _dialog++;
         _previewJob?.Cancel();
         _accept = _nameChanged = null;
+        _moveReview=null;
         _recycled = null;
         Input.Text = "";
         Photo.Source = null;

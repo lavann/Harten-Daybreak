@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.16.0 - 2026-12-31
+
+### Added
+
+- Daybreak Files keeps both versions on move conflicts. The incoming folder becomes **dev-1-reconcile** or the next available number. File extensions stay at the end. Review the proposed names before confirming. Copies still refuse existing destinations.
+- **Reconcile** compares two files or folders from the move preview, a selection or split panes. Exact matches require a full byte comparison. Open a pair of folders to review shared names and one-sided entries, then choose which contents to compare.
+- Supported Word documents show text overlap, word counts, examples of changes, file times and available Word save dates. Photos and decodable videos offer visual comparisons. Similarity is advisory and never removes, overwrites or merges anything. These checks run on demand without cloud processing.
+- Local move history and verified network uploads use the final names. Network moves still permanently remove verified local originals after confirmation and have no Undo.
+
 ## 3.15.3 - 2026-12-31
 
 ### Fixed

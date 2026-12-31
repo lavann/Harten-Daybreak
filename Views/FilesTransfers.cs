@@ -94,6 +94,13 @@ internal sealed partial class FilesWindow
                     reloads.Add(RefreshResult(pane, path, result));
             }
             await Task.WhenAll(reloads);
+            string rename="";
+            if(action=="Move" && originals!=null && result.Length==originals.Length)
+            {
+                var renamed=result.Where((p,i)=>Path.GetFileName(p)!=originals[i].Name).ToArray();
+                if(renamed.Length>0)rename=renamed.Length==1?"Kept both · "+Path.GetFileName(renamed[0]):
+                    $"Kept both versions for {renamed.Length:N0} conflicts.";
+            }
             if (problem != null) ShowNotice(problem);
             else if (action is "Copy" or "Move" && (FileShares.IsShare(destination) || _history.NetworkSkipped>0))
             {
@@ -102,8 +109,9 @@ internal sealed partial class FilesWindow
                     : "Copied visible items.";
                 if(_history.NetworkSkipped>0)
                     summary+=$" Skipped {_history.NetworkSkipped:N0} hidden, linked or unavailable entries. They stayed at the source.";
-                ShowNotice(summary);
+                ShowNotice(rename.Length==0?summary:summary+" "+rename);
             }
+            else if(rename.Length!=0)ShowNotice(rename);
             else if (action is "Copy" or "New folder" or "Extract" or "Compress" &&
                 destination != null && KnownFatDrive(destination))
                 ShowNotice("Completed on FAT or exFAT. This operation has no Undo.");

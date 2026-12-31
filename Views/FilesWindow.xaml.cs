@@ -53,7 +53,11 @@ internal sealed partial class FilesWindow : Window
         _shell = shell;
         InitializeComponent();
         Input.TextChanged += (_, _) => _nameChanged?.Invoke(Input.Text);
-        Plan.SelectionChanged += (_, _) => { if (_recycled != null) Confirm.IsEnabled = Plan.SelectedItems.Count > 0; };
+        Plan.SelectionChanged += (_, _) =>
+        {
+            if (_recycled != null) Confirm.IsEnabled = Plan.SelectedItems.Count > 0;
+            if (_moveReview!=null)ReviewVersions.IsEnabled=Plan.SelectedItem is ReviewItem {Renamed:true};
+        };
         var area = SystemParameters.WorkArea;
         MinWidth = Math.Min(MinWidth, area.Width);
         MinHeight = Math.Min(MinHeight, area.Height);

@@ -59,16 +59,17 @@ internal static class FileText
     internal static string? Read(SearchFile file, SearchFolders scope, CancellationToken token) =>
         ReadCore(file, scope, null, token);
 
-    internal static string? Preview(FileItem item, CancellationToken token)
+    internal static string? Preview(FileItem item, CancellationToken token,Action<DateTimeOffset>? wordDate=null)
     {
         token.ThrowIfCancellationRequested();
         if (item.IsFolder || string.IsNullOrEmpty(item.Path)) return null;
         var file = new SearchFile(Path.GetDirectoryName(item.Path) ?? "", item.Path, item.ModifiedUtc, item.Size)
             { Volume = item.Volume, FileId = item.FileId };
-        return ReadCore(file, null, item, token);
+        return ReadCore(file, null, item, token,wordDate);
     }
 
-    private static string? ReadCore(SearchFile file, SearchFolders? scope, FileItem? selected, CancellationToken token)
+    private static string? ReadCore(SearchFile file, SearchFolders? scope, FileItem? selected, CancellationToken token,
+        Action<DateTimeOffset>? wordDate=null)
     {
         token.ThrowIfCancellationRequested();
         try
@@ -85,7 +86,7 @@ internal static class FileText
                 if (!verified) return null;
                 token.ThrowIfCancellationRequested();
                 string ext = Path.GetExtension(file.Name).ToLowerInvariant();
-                string? text = Documents.Contains(ext) ? Document(buffer, length, ext, token) : Decode(buffer.AsSpan(0, length));
+                string? text = Documents.Contains(ext) ? Document(buffer, length, ext, token,ext==".docx"?wordDate:null) : Decode(buffer.AsSpan(0, length));
                 token.ThrowIfCancellationRequested();
                 if (string.IsNullOrWhiteSpace(text) || text.Length > MaxChars ||
                     (text.Contains("-----BEGIN", StringComparison.OrdinalIgnoreCase) &&
@@ -115,7 +116,7 @@ internal static class FileText
 
     private static ReadOnlySpan<byte> Utf8Bom => [0xef, 0xbb, 0xbf];
 
-    private static string? Document(byte[] buffer, int length, string ext, CancellationToken token)
+    private static string? Document(byte[] buffer, int length, string ext, CancellationToken token,Action<DateTimeOffset>? wordDate)
     {
         // Bound the central directory before ZipArchive allocates entries. Simple single-disk,
         // non-ZIP64 packages only. Never extract to disk or resolve a relationship target.
@@ -145,11 +146,14 @@ internal static class FileText
                 path.StartsWith("Basic/", StringComparison.OrdinalIgnoreCase) ||
                 path.StartsWith("Scripts/", StringComparison.OrdinalIgnoreCase)) return null;
             remaining -= (int)entry.Length;
-            bool metadata = path == "[Content_Types].xml" || path.EndsWith(".rels", StringComparison.OrdinalIgnoreCase);
+            bool properties=wordDate!=null && path=="docProps/core.xml";
+            bool relationships=path.EndsWith(".rels", StringComparison.OrdinalIgnoreCase);
+            bool metadata = properties || path == "[Content_Types].xml" || relationships;
             if (!metadata && !TextPart(ext, path)) continue;
             if (entry.Length is 0 or > MaxBytes) return null;
             if (!metadata && output.Length > 0 && output[^1] != '\n') output.Append('\n');
-            if (!ReadXml(entry, metadata ? "" : ext, output, ref nodes, token)) return null;
+            if (!ReadXml(entry, metadata ? "" : ext, output, ref nodes, token,
+                properties?wordDate:null,relationships && wordDate!=null)) return null;
         }
         return output.ToString().Trim();
     }
@@ -166,7 +170,8 @@ internal static class FileText
         path.StartsWith(prefix, StringComparison.Ordinal) && path.EndsWith(".xml", StringComparison.Ordinal) &&
         path.Length > prefix.Length + 4 && !path.AsSpan(prefix.Length, path.Length - prefix.Length - 4).ContainsAnyExceptInRange('0', '9');
 
-    private static bool ReadXml(ZipArchiveEntry entry, string ext, StringBuilder output, ref int nodes, CancellationToken token)
+    private static bool ReadXml(ZipArchiveEntry entry, string ext, StringBuilder output, ref int nodes, CancellationToken token,
+        Action<DateTimeOffset>? wordDate,bool comparisonRelationships)
     {
         // Check the real decoded length too. Do not trust the sizes declared in a ZIP header.
         int size = (int)entry.Length;
@@ -195,9 +200,16 @@ internal static class FileText
                 if (--nodes < 0 || xml.Depth > 64 || xml.AttributeCount > 128) return false;
                 if (xml.NodeType == XmlNodeType.Element)
                 {
-                    if (xml.GetAttribute("TargetMode")?.Equals("External", StringComparison.OrdinalIgnoreCase) == true ||
+                    // Reconcile can read the visible text of a CV with hyperlinks.
+                    // No relationship is resolved. Search and preview retain the stricter rule.
+                    bool hyperlink=comparisonRelationships && xml.LocalName=="Relationship" &&
+                        xml.GetAttribute("Type")=="http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink";
+                    if ((!hyperlink && xml.GetAttribute("TargetMode")?.Equals("External", StringComparison.OrdinalIgnoreCase) == true) ||
                         xml.GetAttribute("ContentType")?.Contains("macroEnabled", StringComparison.OrdinalIgnoreCase) == true ||
                         xml.LocalName == "script") return false;
+                    if(wordDate!=null && xml.LocalName=="modified" && xml.NamespaceURI=="http://purl.org/dc/terms/" &&
+                        DateTimeOffset.TryParse(xml.ReadString(),System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.AssumeUniversal,out var saved))wordDate(saved);
                     if (ext == "") continue;
                     string name = xml.LocalName;
                     bool odf = ext is ".odt" or ".ods" or ".odp";

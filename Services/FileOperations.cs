@@ -55,6 +55,9 @@ internal static partial class FileOperations
     internal static string Copy(FileItem item, string destinationFolder, CancellationToken token) =>
         Transfer(item, destinationFolder, item.Name, true, out _, token);
 
+    internal static string CopyAs(FileItem item,string folder,string name,CancellationToken token) =>
+        Transfer(item,folder,name,true,out _,token);
+
     private static string Parent(FileItem item)
     {
         string source = FileBrowser.Normalize(item.Path);

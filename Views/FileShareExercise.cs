@@ -32,6 +32,7 @@ internal static class FileShareExercise
         string sent = Path.Join(published, "Upload.txt");
         string localMove=Path.Join(root,"Move.txt");
         string remoteMove=Path.Join(published,"Move.txt");
+        string reconciled=Path.Join(published,"Move-1-reconcile.txt");
         string seed = Guid.NewGuid().ToString("N");
         byte[] sample = Encoding.UTF8.GetBytes("Fictional project notes " + seed);
         byte[] change = Encoding.UTF8.GetBytes("Example design review " + seed);
@@ -101,7 +102,13 @@ internal static class FileShareExercise
             var moved=transfer.Transfer([FileOperations.Pick(localMove)],share,true,token).Single();
             if(moved!=Path.Join(share,"Move.txt") || File.Exists(localMove) || !Matches(remoteMove,sample) ||
                 transfer.CanUndo)throw new IOException("Verified move failed.");
-            return "localhost SMB browse, preview, upload, download, verified move and no-overwrite verified";
+            step="network move collision";
+            Write(localMove,change);
+            var next=transfer.Transfer([FileOperations.Pick(localMove)],share,true,token).Single();
+            if(next!=Path.Join(share,"Move-1-reconcile.txt") || File.Exists(localMove) ||
+                !Matches(remoteMove,sample) || !Matches(reconciled,change))
+                throw new IOException("Move collision did not preserve both files.");
+            return "localhost SMB browse, preview, upload, download, verified move, auto-rename and no-overwrite verified";
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -117,8 +124,9 @@ internal static class FileShareExercise
             Clean(received, sample);
             Clean(incoming, sample);
             Clean(outgoing, change);
-            Clean(localMove,sample);
+            if(File.Exists(localMove))Clean(localMove,Matches(localMove,sample)?sample:change);
             Clean(remoteMove,sample);
+            Clean(reconciled,change);
             if (Directory.Exists(published)) Directory.Delete(published);
             Directory.Delete(root);
         }

@@ -337,6 +337,19 @@ On **exFAT, FAT32 and FAT**, Files checks each selected item using its volume, f
 
 If a folder won’t open, the notice identifies the folder still displayed. If the current folder becomes unavailable during refresh, Files clears the listing. Reconnect the drive and press **F5** to retry.
 
+### Move conflicts and Reconcile
+
+When you move an item to a different folder and its name is taken, Files proposes the next available name. For example, **dev** becomes **dev-1-reconcile**, and **Studio.CV.docx** becomes **Studio.CV-1-reconcile.docx**. The next conflict uses **-2-reconcile** if the first number is occupied. The entire incoming folder stays together. Existing contents are never merged or replaced. Files reserves the other incoming names before choosing suffixes. If the proposed names change before confirmation, review the move again. Copy continues to refuse existing destinations.
+
+In the move preview, select a conflict and click **Reconcile…**. **A** is incoming and **B** already exists. Close the comparison to return to the proposed names, then cancel or choose **Move and keep both**. The move confirmation applies to the whole selection. You can also right-click two selected files or folders, select one in each pane, or right-click a numbered version while its original is visible.
+
+- **Folders** list matching names and entries unique to each side. Choose a pair to compare or enter a subfolder. Back returns to the previous pair. Only visible, supported entries in the opened directories are compared. Equal sizes alone never count as an exact match.
+- **Files** are compared byte for byte, regardless of name or extension. An exact content match covers the main data streams. File properties and alternate streams may differ. Large files can take time over a network.
+- **Word and text** comparisons use the bounded document reader for supported files up to 2 MiB. For DOCX, the comparison shows available save dates from the document properties separately from file modification times. Compare word and character counts, word overlap and examples of different passages. Links are never followed. Formatting, images, headers and tracked changes may not be reflected. Dates alone cannot tell you which content to keep.
+- **Pictures and videos** use local Windows decoding where supported. JPEG, PNG and BMP pictures up to 16 MiB are compared using small colour grids. MOV, MPG, MPEG, MP4 and M4V comparisons sample five video frames and check duration. The [Windows Media Foundation reader](https://learn.microsoft.com/en-us/windows/win32/medfound/processing-media-data-with-the-source-reader) needs a compatible decoder. Audio and edits between samples can differ. A similarity score is a review aid, never proof of identity. If a format cannot be decoded the byte comparison still applies.
+
+Reconcile is read-only, runs only when selected and does not upload data to a comparison service or save a content index. Closing the window cancels outstanding work. Verified moves to shares retain the permanent-removal warning described below.
+
 ### Archives and network shares
 
 Choose **Zip** or **Compress to ZIP** to create an archive. Select a local archive and press **Space** to inspect up to 150 entry names, or choose **Extract** to unpack into a new folder. ZIP, TAR, TAR.GZ and TGZ are supported in both desktop modes. Command Centre also reads compatible 7z and RAR variants using Windows’ built-in `tar.exe` when available. Encrypted or unsupported archives can fail. Limits are 10,000 entries, 32 path levels, 2 GiB input and 1 GiB of expanded data. Daybreak rejects unsafe paths, links and duplicate output names.

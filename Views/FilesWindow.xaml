@@ -111,6 +111,8 @@
     <DockPanel>
      <TextBlock DockPanel.Dock="Top" Name="DialogTitle" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Margin="0,0,0,11"/>
      <StackPanel DockPanel.Dock="Bottom" Margin="0,16,0,0" Orientation="Horizontal" HorizontalAlignment="Right">
+      <Button Style="{StaticResource Action}" Name="ReviewVersions" Content="Reconcile…" Visibility="Collapsed"
+              ToolTip="Compare this incoming item with the existing version" Click="ReviewMoveClick"/>
       <Button Style="{StaticResource Action}" Name="Cancel" Content="Cancel" ToolTip="Dismiss (Esc)" Click="CancelClick"/>
       <Button Style="{StaticResource Action}" Name="Confirm" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" ToolTip="Confirm (Enter)" Click="ConfirmClick"/>
      </StackPanel>

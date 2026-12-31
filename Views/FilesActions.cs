@@ -182,9 +182,10 @@ internal sealed partial class FilesWindow
             }
             detail += "\nDaybreak verifies each copy before recycling the original.";
         }
+        if(transfer.Move){PreviewMove(transfer,directory,detail);return;}
         ShowDialogCard($"{action} {transfer.Label}?", detail, null, action, _ =>
-            Change(action, (token, progress) => _history.Transfer(transfer.Rows, directory, transfer.Move, token, progress),
-                directory, transfer.Move ? transfer.Rows : null, transfer), transfer.Rows.Select(i => i.Path).ToArray());
+            Change(action, (token, progress) => _history.Transfer(transfer.Rows, directory, false, token, progress),
+                directory, transfer:transfer), transfer.Rows.Select(i => i.Path).ToArray());
     }
 
     private static readonly ResourceDictionary MenuStyles = new()
@@ -206,6 +207,7 @@ internal sealed partial class FilesWindow
             "Move" or "Move to other pane…" => "\uE8DE",
             "Paste here…" => "\uE77F",
             "Properties" => "\uE946",
+            "Reconcile…" => "\uE8C8",
             "Move to Recycle Bin…" or "Recycle Bin" => "\uE74D",
             "Open network share…" => "\uE968",
             "Compress to ZIP…" or "Extract archive…" => "\uF012",
@@ -290,6 +292,7 @@ internal sealed partial class FilesWindow
             }
             AddAction(menu, "Copy", () => Prepare(false), Copy.IsEnabled, "Ctrl+C");
             AddAction(menu, "Move", () => Prepare(true), Move.IsEnabled, "Ctrl+X");
+            AddReconcile(menu);
             if (count == 1 && CanExtract(row)) AddAction(menu, "Extract archive…", () => Extract(row));
             if (ArchiveButton.IsEnabled) AddAction(menu, "Compress to ZIP…", Compress);
             if (Recycle.IsEnabled) AddAction(menu, "Move to Recycle Bin…", () => DeleteClick(this, new()), shortcut: "Delete");
@@ -326,6 +329,7 @@ internal sealed partial class FilesWindow
         if (Overlay.Visibility == Visibility.Visible)
         {
             if (key == Key.Escape) { DismissCard(); e.Handled = true; }
+            else if (key == Key.Enter && ReviewVersions.IsKeyboardFocused) return;
             else if (key == Key.Enter && Confirm.IsEnabled && !Cancel.IsKeyboardFocused && _accept != null && !e.IsRepeat)
             { ConfirmClick(this, new()); e.Handled = true; }
             return;
