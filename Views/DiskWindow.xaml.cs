@@ -35,16 +35,18 @@ internal sealed partial class DiskWindow : Window
     private string _folder;
     private bool _closed,_painting,_review,_stopped;
     internal string Drive {get;}
+    internal string ScanRoot {get;}
 
     internal DiskWindow(FilesWindow files,string start)
     {
         InitializeComponent();
         Owner=_files=files;
-        _folder=FileBrowser.Normalize(start);
+        ScanRoot=_folder=FileBrowser.Normalize(start);
         Drive=_folder[..3];
-        Title="Disk usage · "+Drive+" · Daybreak Files";
-        Heading.Text="Disk usage   "+Drive;
-        Root.Content=Drive;
+        Title="Disk usage · "+FilesWindow.LabelFor(ScanRoot)+" · Daybreak Files";
+        Root.Content=ScanRoot==Drive?Drive:"Top folder";
+        Root.ToolTip="Return to "+ScanRoot;
+        Up.ToolTip="Go up within "+ScanRoot+" (Alt+Up)";
         Map.TagFor=TagFor;
         Map.Pick=item=>
         {
@@ -92,9 +94,7 @@ internal sealed partial class DiskWindow : Window
     {
         _space=value;
         Meter.Visibility=value==null?Visibility.Hidden:Visibility.Visible;
-        Free.Text=value==null?"Space unavailable":$"{DriveSpace.Size(value.Free)} free";
-        Free.ToolTip=value?.Summary;
-        Percent.Text=value==null?"":$"{value.Fraction:P1} free";
+        Meter.ToolTip=value?.Summary;
         UsedLabel.Text=value==null?"":$"Used   {DriveSpace.Size(value.Used)}";
         FreeLabel.Text=value==null?"":$"Capacity   {DriveSpace.Size(value.Total)}";
         UsedPart.Width=new GridLength(1-(value?.Fraction??0),GridUnitType.Star);
@@ -104,7 +104,9 @@ internal sealed partial class DiskWindow : Window
 
     private void Browse(string path)
     {
-        if(_frame is {Finished:true} && !_delay.IsEnabled && path.StartsWith(_folder,StringComparison.Ordinal) && path!=_folder)
+        // Keep the same boundary for toolbar actions, shortcuts and tagged items.
+        if(path!=ScanRoot && !Below(path,ScanRoot))return;
+        if(_frame is {Finished:true} && !_delay.IsEnabled && Below(path,_folder))
         {
             if(_parents.Count>=8)_parents.Remove(_parents.Keys.First());
             _parents[_folder]=_frame;
@@ -113,6 +115,9 @@ internal sealed partial class DiskWindow : Window
         _review=false;
         Scan(navigation:true);
     }
+
+    private static bool Below(string path,string parent)=>path.Length>parent.Length &&
+        path.StartsWith(parent,StringComparison.Ordinal) && (parent.EndsWith('\\') || path[parent.Length]=='\\');
 
     private async void Scan(bool navigation=false)
     {
@@ -124,10 +129,12 @@ internal sealed partial class DiskWindow : Window
         _selected=null;
         _frame=null;
         _stopped=false;
+        Heading.Text="Disk usage   "+FilesWindow.LabelFor(_folder);
+        Heading.ToolTip=_folder;
         Location.Text=_folder==Drive?"Whole drive":_folder;
         Location.ToolTip=_folder;
-        Up.IsEnabled=Root.IsEnabled=_folder!=Drive;
-        Root.Visibility=_folder==Drive?Visibility.Collapsed:Visibility.Visible;
+        Up.IsEnabled=Root.IsEnabled=_folder!=ScanRoot;
+        Root.Visibility=_folder==ScanRoot?Visibility.Collapsed:Visibility.Visible;
         Stop.IsEnabled=false;
         if(navigation && _parents.Remove(_folder,out var cached))
         {
@@ -204,7 +211,21 @@ internal sealed partial class DiskWindow : Window
     {
         if(_closed)return;
         var frame=_frame;
-        bool driveView=_folder==Drive && string.IsNullOrWhiteSpace(Filter.Text) && _space!=null;
+        bool filtered=!string.IsNullOrWhiteSpace(Filter.Text);
+        if(_folder==Drive)
+        {
+            Free.Text=_space==null?"Space unavailable":$"{DriveSpace.Size(_space.Free)} free";
+            Free.ToolTip=_space?.Summary;
+            Percent.Text=_space==null?"":$"{_space.Fraction:P1} free";
+        }
+        else
+        {
+            var label=filtered?"in matches":frame?.Finished==true?"in folder":"mapped";
+            Free.Text=frame==null?"Folder size":$"{DriveSpace.Size(frame.Bytes)} {label}";
+            Free.ToolTip="Allocated space in "+_folder;
+            Percent.Text=_space==null?"":$"{Drive}   {DriveSpace.Size(_space.Free)} free";
+        }
+        bool driveView=_folder==Drive && !filtered && _space!=null;
         ScaleDrive.Visibility=driveView?Visibility.Visible:Visibility.Collapsed;
         bool scaled=driveView && ScaleDrive.IsChecked==true;
         var items=frame?.Items??[];
@@ -287,9 +308,13 @@ internal sealed partial class DiskWindow : Window
     }
     private void UpClick(object sender,RoutedEventArgs args)
     {
-        if(Path.GetDirectoryName(_folder) is {} parent)Browse(parent);
+        if(_folder!=ScanRoot && Path.GetDirectoryName(_folder) is {} parent)Browse(parent);
     }
-    private void RootClick(object sender,RoutedEventArgs args)=>Browse(Drive);
+    internal void ReturnToRoot()
+    {
+        if(_folder!=ScanRoot)Browse(ScanRoot);
+    }
+    private void RootClick(object sender,RoutedEventArgs args)=>ReturnToRoot();
     private void Reload(object sender,RoutedEventArgs args)=>Scan();
     private void ScaleClick(object sender,RoutedEventArgs args)=>Paint();
     private void ClearClick(object sender,RoutedEventArgs args){Filter.Clear();Filter.Focus();}

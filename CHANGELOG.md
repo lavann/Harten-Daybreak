@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.15.1 - 2026-12-31
+
+### Added
+
+- Right-click a local folder in Daybreak Files and choose **Explore disk usage** to scan only that folder and its contents. This works in both desktops, including split panes, tabs, breadcrumbs, sidebar locations and favourites. Right-click empty space to scan the open folder.
+- The map shows the folder’s allocated size alongside the drive’s free space. **Up**, **Alt+Up** and **Top folder** stay within the selected folder. Right-click the drive separately for a whole-drive scan. Existing permissions, link exclusions and temporary tags are unchanged.
+
 ## 3.15.0 - 2026-12-31
 
 ### Added

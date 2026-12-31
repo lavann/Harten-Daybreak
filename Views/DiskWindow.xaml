@@ -24,7 +24,7 @@
    <DockPanel Margin="0,0,0,13">
     <Button x:Name="Refresh" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="Reload" Content="Rescan" ToolTip="Refresh capacity and restart the map (F5)"/>
     <Button x:Name="Stop" DockPanel.Dock="Right" Style="{StaticResource Small}" Click="StopClick" Content="Stop" ToolTip="Stop scanning and keep the current map"/>
-    <TextBlock x:Name="Heading" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center"/>
+    <TextBlock x:Name="Heading" FontSize="23" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
    <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Padding="15,10,15,12" CornerRadius="12">
     <StackPanel>

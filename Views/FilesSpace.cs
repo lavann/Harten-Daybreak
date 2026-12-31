@@ -86,10 +86,43 @@ internal sealed partial class FilesWindow
         finally{_readingSpace=false;}
     }
 
+    private bool AddSpaceAction(ContextMenu menu,string? path)
+    {
+        if(path==null || FileShares.IsShare(path) || FileShares.IsMapped(path))return false;
+        AddAction(menu,"Explore disk usage",()=>ExploreSpace(path));
+        return true;
+    }
+
+    // Breadcrumbs and tabs can change folders without changing buttons.
+    // Resolve on right-click, then keep that exact target until invocation.
+    internal void AttachSpaceMenu(FrameworkElement anchor,Func<string?> folder)
+    {
+        var menu=FileMenu();
+        anchor.ContextMenu=menu;
+        anchor.ContextMenuOpening+=(_,e)=>
+        {
+            menu.Items.Clear();
+            if(_closed || _writing || !AddSpaceAction(menu,folder()))e.Handled=true;
+        };
+    }
+
     private void ExploreSpace(string path)
     {
         if(_closed || _writing || Overlay.IsVisible)return;
-        if(_usage?.Drive==path){_usage.Activate();return;}
+        if(!WorkspaceTarget.TryCreate(WorkspaceTarget.Folder,path,null,out var target,out _) ||
+            FileShares.IsMapped(path))
+        {
+            ShowNotice("Choose an available local folder to explore disk usage.");
+            return;
+        }
+        path=target!.Value;
+        if(_usage?.ScanRoot==path)
+        {
+            if(_usage.WindowState==WindowState.Minimized)_usage.WindowState=WindowState.Normal;
+            _usage.ReturnToRoot();
+            _usage.Activate();
+            return;
+        }
         _usage?.Close();
         var window=new DiskWindow(this,path);
         _usage=window;

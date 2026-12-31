@@ -247,22 +247,35 @@ internal sealed partial class FilesWindow
     }
 
     private void MenuClick(object sender, RoutedEventArgs e) => ShowMenu(MenuButton, false);
-    internal void ShowMenu(FrameworkElement anchor, bool pointer)
+    internal void ShowMenu(FrameworkElement anchor, bool pointer, FileItem? targetRow = null)
     {
         if (_closed || _writing || Current.Loading) return;
-        var menu = FileMenu();
+        var menu = FileActionsMenu(targetRow);
         menu.PlacementTarget = anchor;
         menu.Placement = pointer ? PlacementMode.MousePoint : PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private ContextMenu FileActionsMenu(FileItem? targetRow)
+    {
+        var menu = FileMenu();
         var row = Current.Selected;
         int count = Current.SelectedCount;
+        if (count == 0) AddSpaceAction(menu, Current.Folder);
         if (row != null)
         {
             if (count == 1)
             {
                 AddAction(menu, PreviewOnly && !row.IsFolder ? "Preview" : "Open", OpenSelected, shortcut: "Enter");
-                if (row.IsFolder) AddAction(menu, "Open in new tab", () => NewPage(row.Path));
+                if (row.IsFolder)
+                {
+                    AddAction(menu, "Open in new tab", () => NewPage(row.Path));
+                    AddSpaceAction(menu, row.Path);
+                }
                 else if (!PreviewOnly) AddAction(menu, "Quick preview", () => _ = PreviewFile(row), shortcut: "Space");
             }
+            else if (targetRow is { IsFolder: true } && Current.Items.SelectedItems.Contains(targetRow))
+                AddSpaceAction(menu, targetRow.Path);
             AddAction(menu, count > 1 ? "Rename selection…" : "Rename…", () => RenameClick(this, new()), Rename.IsEnabled, "F2");
             if (Other is { Folder: string target, Loading: false } && !Same(target, Current.Folder))
             {
@@ -292,7 +305,7 @@ internal sealed partial class FilesWindow
         AddAction(menu, "Edit address", Current.EditAddress, shortcut: "Ctrl+L");
         if (!PrivateSearch) AddAction(menu, "Find in subfolders…", SearchSubfolders, Current.DeepSearch.IsEnabled, "Ctrl+Shift+F");
         AddAction(menu, "Refresh", Current.Reload, Current.RefreshButton.IsEnabled, "F5");
-        menu.IsOpen = true;
+        return menu;
     }
 
     private void Keys(object sender, KeyEventArgs e)

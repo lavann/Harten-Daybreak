@@ -55,6 +55,13 @@ internal static class DiskUsageChecks
             expect(clipsRow.Children.Single().Name=="Footage" && clipsRow.Children[0].Bytes==clipsRow.Bytes,"nested directory totals");
             var filtered=FileInventory.ScanSpace(root.FullName,SpaceFilter.Parse(">100kb *.mp4")!,default);
             expect(filtered.Files==1 && filtered.Items.Single().Name=="Clips" && filtered.Bytes==clipsRow.Bytes,"filtered subtree");
+            var sibling=root.CreateSubdirectory("Clips archive");
+            File.WriteAllBytes(Path.Join(sibling.FullName,"Outside.mp4"),new byte[4*1024*1024]);
+            var scoped=FileInventory.ScanSpace(clips.FullName,SpaceFilter.Parse("")!,default);
+            expect(scoped is {Files:1,Folders:2,Finished:true} && scoped.Items.Single().Path==files.FullName &&
+                scoped.Bytes==clipsRow.Bytes,"folder scan excludes parent files and a larger sibling with the same prefix");
+            var scopedFilter=FileInventory.ScanSpace(clips.FullName,SpaceFilter.Parse("*.mp4 >1mb")!,default);
+            expect(scopedFilter is {Files:0,Folders:2,Bytes:0},"size filter cannot pull in a sibling");
             expect(FileInventory.ScanSpace(files.FullName,SpaceFilter.Parse("*.pdf")!,default) is {Bytes:0,Items.Length:0},"no matches");
             bool cancelled=false;
             try{FileInventory.ScanSpace(root.FullName,movie,new CancellationToken(true));}
@@ -64,7 +71,10 @@ internal static class DiskUsageChecks
         finally
         {
             foreach(var path in Directory.EnumerateFiles(root.FullName,"*",SearchOption.AllDirectories))File.Delete(path);
-            files.Delete();clips.Delete();root.Delete();
+            files.Delete();clips.Delete();
+            var archive=Path.Join(root.FullName,"Clips archive");
+            if(Directory.Exists(archive))Directory.Delete(archive);
+            root.Delete();
         }
     }
 }

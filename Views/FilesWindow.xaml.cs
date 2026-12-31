@@ -167,6 +167,7 @@ internal sealed partial class FilesWindow : Window
             MinWidth = 72, MaxWidth = 157, Content = page.Label
         };
         choose.Click += (_, _) => SelectPage(page);
+        AttachSpaceMenu(choose, () => page.Active.Loading ? null : page.Active.Folder);
         var close = new Button
         {
             Style = (Style)FindResource("Icon"), Width = 26, MinWidth = 26, Height = 30, FontSize = 10,
@@ -349,10 +350,10 @@ internal sealed partial class FilesWindow : Window
         if (group != Mapped) DropTarget(button, () => path);
         var menu = FileMenu();
         AddAction(menu, "Open in new tab", () => NewPage(path));
+        if(group!=Mapped) AddSpaceAction(menu,path);
         if(group==Drives)
         {
             AddMeter(button,icon,label,path);
-            AddAction(menu,"Explore disk usage",()=>ExploreSpace(path));
             AddAction(menu,"Refresh free space",RefreshSpace);
         }
         if (group == Saved) AddAction(menu, "Remove from favourites", () => ToggleFavourite(path));

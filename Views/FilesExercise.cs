@@ -44,14 +44,30 @@ internal sealed partial class FilesWindow
             System.Windows.Automation.AutomationProperties.GetName(b).Contains(" free of ") &&
             b.ContextMenu.Items.OfType<MenuItem>().Any(m=>System.Windows.Automation.AutomationProperties.GetName(m)=="Explore disk usage")));
         var sample=Directory.CreateTempSubdirectory("Daybreak-storage-");
-        var child=sample.CreateSubdirectory("Artwork");
+        var scope=sample.CreateSubdirectory("Artwork");
+        var child=scope.CreateSubdirectory("Print");
         var image=Path.Join(child.FullName,"Poster.dat");
-        var usage=new DiskWindow(this,sample.FullName);
+        var outside=Path.Join(sample.FullName,"Outside.dat");
+        var original=_current;
+        static MenuItem? SpaceAction(ContextMenu menu)=>menu.Items.OfType<MenuItem>().SingleOrDefault(m=>
+            System.Windows.Automation.AutomationProperties.GetName(m)=="Explore disk usage");
         try
         {
             File.WriteAllBytes(image,new byte[12288]);
-            usage.Show();
+            File.WriteAllBytes(outside,new byte[1024*1024]);
+            NewPage(sample.FullName);
+            await Until(()=>_current!=original && !Current.Loading && Current.Folder==sample.FullName);
+            if(SpaceAction(FileActionsMenu(null))==null)throw new InvalidOperationException("No current folder map.");
+            var file=Pick(Current,"Outside.dat");
+            if(SpaceAction(FileActionsMenu(file))!=null)throw new InvalidOperationException("Unexpected file map.");
+            var folder=Pick(Current,scope.Name);
+            var action=SpaceAction(FileActionsMenu(folder))??throw new InvalidOperationException("Missing folder map.");
+            action.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            var usage=_usage??throw new InvalidOperationException("Folder map did not open.");
             await Until(()=>usage.Rows.Items.Count==1 && !usage.Stop.IsEnabled && usage.Meter.IsVisible);
+            if(usage.ScanRoot!=scope.FullName || usage.Location.Text!=scope.FullName || usage.Up.IsEnabled ||
+                usage.ScaleDrive.IsVisible || !usage.Free.Text.Contains("in folder"))
+                throw new InvalidOperationException("Folder map escaped the selected folder.");
             usage.Rows.SelectedIndex=0;
             Press(usage.Zoom);
             await Until(()=>usage.Location.Text==child.FullName && usage.Rows.Items.Count==1 && !usage.Stop.IsEnabled);
@@ -59,13 +75,21 @@ internal sealed partial class FilesWindow
             Press((Button)usage.Tags.Children[0]);
             if(!usage.Review.Content.ToString()!.EndsWith("1"))throw new InvalidOperationException("Missing review tag.");
             Press(usage.Up);
-            if(usage.Location.Text!=sample.FullName || usage.Stop.IsEnabled)throw new InvalidOperationException("Missing parent map.");
+            if(usage.Location.Text!=scope.FullName || usage.Up.IsEnabled || usage.Stop.IsEnabled)
+                throw new InvalidOperationException("Missing parent map.");
+            Current.Items.UnselectAll();
+            SpaceAction(FileActionsMenu(null))!.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            await Until(()=>_usage is {Stop.IsEnabled:false} current && current.ScanRoot==sample.FullName &&
+                current.Rows.Items.Count==2);
         }
         finally
         {
-            usage.Close();
+            _usage?.Close();
+            if(_current!=original)ClosePage(_current);
+            File.Delete(outside);
             File.Delete(image);
             child.Delete();
+            scope.Delete();
             sample.Delete();
         }
         Press(NewTab);

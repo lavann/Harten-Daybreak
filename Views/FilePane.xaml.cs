@@ -93,6 +93,8 @@ internal sealed partial class FilePane : UserControl, IDisposable
     {
         _host = host;
         InitializeComponent();
+        host.AttachSpaceMenu(Location, () => Loading ? null : Folder);
+        host.AttachSpaceMenu(Ancestor, () => !Loading && Folder is { } folder ? FileBrowser.Parent(folder) : null);
         PreviewMouseDown += (_, _) => _host.ActivatePane(this);
         GotKeyboardFocus += (_, _) => _host.ActivatePane(this);
         SizeChanged += (_, e) =>
@@ -384,7 +386,8 @@ internal sealed partial class FilePane : UserControl, IDisposable
     private void OpenMenu(object sender, ContextMenuEventArgs e)
     {
         e.Handled = true;
-        _host.ShowMenu(Items, true);
+        _host.ActivatePane(this);
+        _host.ShowMenu(Items, true, e.OriginalSource is DependencyObject source ? Hit(source) : null);
     }
 
     public void Dispose()
