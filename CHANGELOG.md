@@ -4,6 +4,14 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.14.0 - 2026-12-31
+
+### Changed
+
+- Start in Command Centre and the independent shell now draws categories and visible results with Win32. Installed apps in the shell use the same renderer. Search boxes, chat reading and dialogs retain their WPF controls.
+- Use the arrow keys and Enter to navigate. Right-click a result or press Shift+F10 for available actions. Start keeps existing shortcuts, app icons, themes, pins and privacy settings. High contrast or a graphics failure uses compatibility drawing.
+- Start loads the conversation reader only when needed and releases its native drawing buffers on close. **Daybreak memory** reports the estimated Start buffer size and session peak. No new permissions or profile changes are required.
+
 ## 3.13.0 - 2026-12-31
 
 ### Changed

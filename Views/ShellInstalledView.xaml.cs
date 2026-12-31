@@ -10,9 +10,9 @@ namespace Daybreak;
 
 internal sealed partial class ShellInstalledView : Window
 {
-    private sealed record Row(InstalledApp App, string Label)
+    private sealed record Row(InstalledApp App, string Label) : StartRow(App.Id,App.Name,App.Glyph,Label)
     {
-        public AppCatalog.IconKey? AppIcon => AppCatalog.IconFor(App.Id);
+        internal override AppCatalog.IconKey? AppIcon => AppCatalog.IconFor(App.Id);
     }
     private readonly HashSet<string> _pins;
     private readonly Func<InstalledApp, bool> _open;
@@ -26,6 +26,14 @@ internal sealed partial class ShellInstalledView : Window
     {
         (_pins, _open, _pinChanged) = (pins, open, pinChanged);
         InitializeComponent();
+        Results.DoubleClick=true;
+        Results.SelectionChanged=Selected;
+        Results.Action=(item,part)=>
+        {
+            if(item is not Row row)return;
+            if(part==StartPart.Context)Context(row);
+            else Open(row.App);
+        };
         Loaded += (_, _) => { Query.Focus(); ReadApps(false); };
         Closed += (_, _) => { _lifetime.Cancel(); _lifetime.Dispose(); };
     }
@@ -70,9 +78,7 @@ internal sealed partial class ShellInstalledView : Window
         var matches = InstalledShell.Search(_apps, text, _pins);
         var rows = matches.Select(app => new Row(app,
             _pins.Contains(app.Id) ? "Pinned · " + app.Source : app.Source)).ToArray();
-        Results.ItemsSource = rows;
-        Results.SelectedItem = rows.FirstOrDefault(item => item.App.Id == keep) ?? rows.FirstOrDefault();
-        if (Results.SelectedItem is { } item) Results.ScrollIntoView(item);
+        Results.SetItems(rows,Math.Max(0,Array.FindIndex(rows,item=>item.App.Id==keep)));
         Status.Text = _loading ? "Looking for installed apps…" :
             rows.Length == 0 ? "No matching apps. Try a different name or refresh the list." :
             $"{rows.Length} shown   ·   Double-click or press Enter to open   ·   Pins last this session";
@@ -96,24 +102,14 @@ internal sealed partial class ShellInstalledView : Window
 
     internal void RefreshPins() => Filter(Selection?.Id);
 
-    private void Selected(object sender, SelectionChangedEventArgs args)
+    private void Selected()
     {
         OpenApp.IsEnabled = PinApp.IsEnabled = Selection != null;
         PinApp.Content = Selection is { } app && _pins.Contains(app.Id) ? "Unpin" : "Pin";
     }
 
-    private void Choose(object sender, MouseButtonEventArgs args)
+    private void Context(Row row)
     {
-        if (args.ChangedButton != MouseButton.Left || sender is not ListBoxItem { DataContext: Row row }) return;
-        args.Handled = true;
-        Open(row.App);
-    }
-
-    private void Context(object sender, MouseButtonEventArgs args)
-    {
-        if (sender is not ListBoxItem { DataContext: Row row } item) return;
-        args.Handled = true;
-        item.IsSelected = true;
         var menu = new ContextMenu();
         var open = new MenuItem { Header = "Open" };
         var pin = new MenuItem { Header = _pins.Contains(row.App.Id) ? "Unpin" : "Pin to taskbar for this session" };
@@ -121,8 +117,7 @@ internal sealed partial class ShellInstalledView : Window
         pin.Click += (_, _) => Toggle(row.App);
         menu.Items.Add(open);
         menu.Items.Add(pin);
-        menu.PlacementTarget = item;
-        menu.IsOpen = true;
+        Results.ShowMenu(menu);
     }
 
     private void Keys(object sender, KeyEventArgs args)
@@ -146,7 +141,7 @@ internal sealed partial class ShellInstalledView : Window
                 args.Handled = true;
                 Results.SelectedIndex = SwitchList.MoveSelection(Results.Items.Count, Results.SelectedIndex,
                     args.Key == Key.Down ? 1 : -1);
-                Results.ScrollIntoView(Results.SelectedItem);
+                Results.Reveal();
             }
         }
     }

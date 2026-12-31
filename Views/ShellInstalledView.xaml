@@ -38,39 +38,6 @@
             IsEnabled="False" ToolTip="Pin to the taskbar and Installed apps for this session (Ctrl+D)"/>
    </DockPanel>
   </Border>
-  <ListBox Name="Results" Margin="11,0,11,8" ScrollViewer.HorizontalScrollBarVisibility="Disabled" BorderThickness="0"
-           Background="Transparent" Foreground="{DynamicResource DbInk}" AutomationProperties.Name="Installed apps"
-           SelectionChanged="Selected" VirtualizingPanel.VirtualizationMode="Recycling">
-   <ListBox.ItemContainerStyle>
-    <Style TargetType="ListBoxItem">
-     <Setter Property="AutomationProperties.Name" Value="{Binding App.Name}"/>
-     <Setter Property="AutomationProperties.ItemStatus" Value="{Binding Label}"/>
-     <EventSetter Event="MouseDoubleClick" Handler="Choose"/>
-     <EventSetter Event="PreviewMouseRightButtonDown" Handler="Context"/>
-     <Setter Property="Template"><Setter.Value>
-      <ControlTemplate TargetType="ListBoxItem">
-       <Border Name="Row" CornerRadius="8" Padding="10,10" Background="Transparent" BorderThickness="1" Margin="0,1">
-        <ContentPresenter/>
-       </Border>
-       <ControlTemplate.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
-        <Trigger Property="IsSelected" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/></Trigger>
-        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource DbAccent}"/></Trigger>
-       </ControlTemplate.Triggers>
-      </ControlTemplate>
-     </Setter.Value></Setter>
-    </Style>
-   </ListBox.ItemContainerStyle>
-   <ListBox.ItemTemplate><DataTemplate>
-    <DockPanel>
-     <d:StartIcon IconKey="{Binding AppIcon}" Margin="0,0,12,0">
-      <TextBlock Text="{Binding App.Glyph}" FontSize="19" Foreground="{DynamicResource DbAccent}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-     </d:StartIcon>
-     <TextBlock DockPanel.Dock="Right" Text="{Binding Label}" Foreground="{DynamicResource DbMuted}" FontSize="12"
-                Margin="12,0,0,0" VerticalAlignment="Center"/>
-     <TextBlock Text="{Binding App.Name}" Foreground="{DynamicResource DbInk}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-    </DockPanel>
-   </DataTemplate></ListBox.ItemTemplate>
-  </ListBox>
+  <d:StartSurface x:Name="Results" Margin="11,0,11,8" AutomationProperties.Name="Installed apps"/>
  </DockPanel>
 </Window>

@@ -37,6 +37,14 @@ internal partial class AgentSearchPanel : UserControl
 
     public AgentSearchPanel()
     {
+        Visibility=Visibility.Collapsed;
+    }
+
+    // Defer the message reader, filters and templates until the user actually
+    // needs conversation search. Empty Start and tool searches stay cheap.
+    private void EnsureReader()
+    {
+        if(Hits!=null)return;
         InitializeComponent();
         _tab=Every;
         SizeChanged+=(_,_)=>Adapt();
@@ -67,6 +75,7 @@ internal partial class AgentSearchPanel : UserControl
             if (privacy) _session.Forget();
             if (!full) return;
         }
+        EnsureReader();
         _privacy=privacy;
         _active=true;
         _full=full;
@@ -173,6 +182,7 @@ internal partial class AgentSearchPanel : UserControl
 
     internal void Stop()
     {
+        if(Hits==null)return;
         if (_active) _session?.Release();
         _watch.Stop();
         _active=false;

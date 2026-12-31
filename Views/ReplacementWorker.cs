@@ -168,7 +168,9 @@ internal sealed partial class ShellHome
         await Task.Delay(250);
         if (_start?.IsOpen!=true || !StartPanel.IsVisible) throw new InvalidOperationException(
             $"Start menu open={_start?.IsOpen}, visible={StartPanel.IsVisible}, active={IsActive}.");
-        LaunchShellChoice("files");
+        MenuRows.Exercise();
+        StartChoices.Exercise();
+        MenuRows.Press("files");
         await Task.Delay(400);
         if (Tool("files") is not FilesWindow { IsVisible:true } files) throw new InvalidOperationException("Files.");
         files.Close();

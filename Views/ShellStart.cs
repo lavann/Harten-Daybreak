@@ -13,13 +13,17 @@ namespace Daybreak;
 internal sealed partial class ShellHome
 {
     private readonly List<string> _recentTools = [];
-    private readonly List<Button> _menuTools = [];
-    private readonly Dictionary<string,Button> _categories = [];
+    private sealed record ToolRow(string Id,string TitleText,string Glyph,string Description)
+        : StartRow(Id,TitleText,Glyph,Description)
+    {
+        internal override string Name=>"Open "+Title;
+    }
+    private readonly List<ToolRow> _menuTools = [];
     private readonly Dictionary<string,string> _categoriesByKey = [];
     private string _category="All";
     private string _initialSearch="";
     private AgentSearchSession _chatSession=null!;
-    private readonly ResourceDictionary _startStyles=new() { Source=new Uri("pack://application:,,,/Views/JumpStyles.xaml") };
+    private ResourceDictionary? _startStyles;
 
     private void InitShellStart()
     {
@@ -28,25 +32,30 @@ internal sealed partial class ShellHome
         ShellChats.ResultsChanged=()=>
         {
             if (_category!="All") return;
-            bool onlyChats=MenuRows.Children.Count==0 && AppMenuItems.Visibility!=Visibility.Visible;
+            bool onlyChats=MenuRows.Items.Count==0;
             NoMatches.Visibility=onlyChats && !ShellChats.HasResults?Visibility.Visible:Visibility.Collapsed;
             ShellChats.PositionPreview(false);
             if (onlyChats && ShellChats.HasResults) ShellChats.Hits.SelectedIndex=0;
         };
-        void Add(string key,string title,string hint,string glyph,string group)
+        MenuRows.Tiles=true;
+        MenuRows.Action=(row,part)=>
         {
-            var label=new TextBlock { Text=title,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis };
-            var detail=new TextBlock { Text=hint,Style=(Style)FindResource("Muted"),TextTrimming=TextTrimming.CharacterEllipsis };
-            var choice=new Button
-            {
-                Style=(Style)FindResource("MenuTool"), Tag=key,ToolTip=title+" · "+hint,
-                Content=new DockPanel { Children={ new TextBlock {Text=glyph,Style=(Style)FindResource("MenuGlyph")},
-                    new StackPanel{Children={label,detail}} } }
-            };
-            AutomationProperties.SetName(choice,"Open "+title);
+            if(part==StartPart.Context)ShowToolMenu(row.Key);
+            else LaunchShellChoice(row.Key);
+        };
+        void Add(string key,string title,string hint,string glyph,string group,string shortcut="")
+        {
             _categoriesByKey[key]=group;
-            MenuRows.Children.Add(choice);
+            _menuTools.Add(new(key,title,glyph,hint){Shortcut=shortcut});
         }
+        Add("note","Scratchpad","Temporary notes","\uE70B","Tools","Ctrl+1");
+        Add("calc","Calculator","Quick calculations","\uE8EF","Tools","Ctrl+2");
+        Add("monitor","Performance","Daybreak and whole PC","\uE9D9","Tools","Ctrl+3");
+        Add("files","Daybreak Files","Browse local folders","\uE8B7","Tools","Ctrl+4");
+        Add("controls","Control Centre","Sound, radios and displays","\uE713","Tools","Ctrl+8");
+        Add("tasks","Task Manager","Inspect running processes","\uE950","Tools","Ctrl+9");
+        Add("activity","Agent Activity","Sources, timeline and rules","\uE9D2","Agents","Ctrl+0");
+        Add("sessions","Sessions","Layouts and tabs","\uE81C","Tools","Ctrl+Shift+S");
         if (_replacement) Add("apps","Installed apps","Search Windows apps","\uECAA","Apps");
         Add("search","File search","Names and contents","\uE721","Tools");
         Add("pulse","Agent Pulse","Ctrl+Alt+P","\uE9D9","Agents");
@@ -65,37 +74,28 @@ internal sealed partial class ShellHome
         Add("personalise","Personalise","Desktop and widgets","\uE790","Tools");
         Add("gallery","Widget gallery","Clocks and cards","\uE80A","Tools");
         Add("settings","Shell settings","Theme and shortcuts","\uE713","Tools");
-        _categoriesByKey["activity"]="Agents";
-        _categoriesByKey["sessions"]="Tools";
-        foreach (Button b in MenuRows.Children)
-        {
-            _menuTools.Add(b);
-            b.Margin=new Thickness(2);
-            if (b.Tag is string key && (Keys.Contains(key)||ExtraKeys.Contains(key))) AttachPin(b,key);
-        }
-        foreach (string key in _replacement ? new[]{"All","Apps","Chats","Pinned","Recent","Agents","Tools"} :
-            new[]{"All","Chats","Pinned","Recent","Agents","Tools"})
-        {
-            var button=new Button {Content=key,Style=(Style)FindResource("Pill"),FontSize=13,
-                Margin=new Thickness(0,0,4,2),Padding=new Thickness(10,6,10,6)};
-            _categories[key]=button;
-            button.Click+=(_,_)=>{ _category=key; FilterShellStart(); ShellQuery.Focus(); };
-            StartChoices.Children.Add(button);
-        }
+        StartChoices.Categories(_replacement ? ["All","Apps","Chats","Pinned","Recent","Agents","Tools"] :
+            ["All","Chats","Pinned","Recent","Agents","Tools"],
+            key=>{ _category=key; FilterShellStart(); ShellQuery.Focus(); });
         ShellQuery.TextChanged+=(_,_)=>FilterShellStart();
         PinsChanged+=()=>{ if (StartPanel.IsVisible) FilterShellStart(); };
-        MenuScroll.SizeChanged+=(_,_)=>MenuRows.Columns=MenuScroll.ActualWidth<458 ? 1 : 2;
     }
 
-    private void AttachPin(Button button,string key)
+    private void ShowToolMenu(string key)
     {
+        if (_appButtons.TryGetValue(key,out var app) && app.Dock.Menu() is {} actions)
+        {
+            MenuRows.ShowMenu(actions);
+            return;
+        }
+        if (!Keys.Contains(key) && !ExtraKeys.Contains(key))return;
+        _startStyles??=new() { Source=new Uri("pack://application:,,,/Views/JumpStyles.xaml") };
         var menu=new ContextMenu { Style=(Style)_startStyles["JumpMenu"] };
         var item=new MenuItem { Style=(Style)_startStyles["JumpCommand"] };
         menu.Items.Add(item);
         menu.Opened+=(_,_)=>item.Header=IsPinned(key)?"Unpin from taskbar":"Pin to taskbar";
         item.Click+=(_,_)=>TogglePin(key);
-        button.ContextMenu=menu;
-        AutomationProperties.SetHelpText(button,"Right-click or use Shift+F10 to pin or unpin.");
+        MenuRows.ShowMenu(menu);
     }
 
     private void RememberShellTool(string key)
@@ -109,8 +109,6 @@ internal sealed partial class ShellHome
     private void PrepareShellStart()
     {
         StartPanel.Width=Math.Min(574, Math.Max(290,ActualWidth-22));
-        foreach(var (key,item) in _appButtons)
-            if (item.Start.ContextMenu==null) AttachPin(item.Start,key);
         _category="All";
         ShellQuery.Clear();
         FilterShellStart();
@@ -119,19 +117,14 @@ internal sealed partial class ShellHome
     private void FilterShellStart()
     {
         string query=ShellQuery.Text.Trim();
-        MenuScroll.Visibility=_category=="Chats"?Visibility.Collapsed:Visibility.Visible;
+        MenuArea.Visibility=_category=="Chats"?Visibility.Collapsed:Visibility.Visible;
         QueryHint.Text=_category=="Chats" ? "Search all local Codex conversations…" : "Find tools, apps, files and chats";
         ShellChats.Show(_category,ShellAgentProfile.PulsePrivate);
         QueryHint.Visibility=query.Length==0?Visibility.Visible:Visibility.Collapsed;
-        foreach(var (name,tab) in _categories)
+        StartChoices.SelectCategory(_category);
+        int score(StartRow b)
         {
-            tab.Background=_category==name?Theme.Accent:Theme.Soft;
-            tab.Foreground=_category==name?Theme.AccentInk:Theme.Ink;
-            AutomationProperties.SetItemStatus(tab,name==_category?"Selected":"");
-        }
-        int score(Button b)
-        {
-            string key=(string)b.Tag;
+            string key=b.Key;
             bool ok=_category switch
             {
                 "Pinned"=>IsPinned(key),"Recent"=>_recentTools.Contains(key),"All"=>true,
@@ -140,23 +133,17 @@ internal sealed partial class ShellHome
             if (!ok) return -1;
             if (query.Length==0) return _category=="Recent"?100-_recentTools.IndexOf(key):1;
             if (key=="apps" && _category is "All" or "Apps") return _category=="Apps" ? int.MaxValue : 1;
-            string label=AutomationProperties.GetName(b);
-            if (label.StartsWith("Open ",StringComparison.Ordinal)) label=label[5..];
+            string label=b.Title;
             if (label.Equals(query,StringComparison.OrdinalIgnoreCase)) return int.MaxValue;
             return FileMatcher.NameScore(label,query);
         }
-        var rows=_menuTools.Select(b=>(Button:b,Score:score(b))).Where(x=>x.Score>0)
-            .OrderByDescending(x=>x.Score).Select(x=>x.Button).ToArray();
-        MenuRows.Children.Clear();
-        foreach(var row in rows) MenuRows.Children.Add(row);
-        foreach(var item in _appButtons.Values)
-            item.Start.Visibility=score(item.Start)>0?Visibility.Visible:Visibility.Collapsed;
-        bool anyApp=_appButtons.Values.Any(x=>x.Start.Visibility==Visibility.Visible);
-        AppMenuItems.Visibility=anyApp?Visibility.Visible:Visibility.Collapsed;
-        NoMatches.Visibility=rows.Length==0&&!anyApp?Visibility.Visible:Visibility.Collapsed;
+        var rows=_menuTools.Concat(_appButtons.Values.Select(a=>a.Start))
+            .Select(b=>(Row:b,Score:score(b))).Where(x=>x.Score>0)
+            .OrderByDescending(x=>x.Score).Select(x=>x.Row).ToArray();
+        MenuRows.SetItems(rows,Array.FindIndex(rows,b=>b.Enabled));
+        NoMatches.Visibility=rows.Length==0?Visibility.Visible:Visibility.Collapsed;
         NoMatches.Text=query.Length>0?"No matching tools":_category=="Pinned"?"Right-click a tool in All to pin it here.":"No recent tools in this session.";
         FindInFiles.Visibility=query.Length!=0&&!ShellAgentProfile.PulsePrivate ? Visibility.Visible:Visibility.Collapsed;
-        MenuScroll.ScrollToTop();
     }
 
     private void SelectChats(bool clear)
@@ -181,8 +168,7 @@ internal sealed partial class ShellHome
     {
         var modifiers=Keyboard.Modifiers;
         if (_start?.IsOpen==true && modifiers==ModifierKeys.None &&
-            (_category=="Chats" || _category=="All" && MenuRows.Children.Count==0 &&
-                AppMenuItems.Visibility!=Visibility.Visible && ShellChats.HasResults))
+            (_category=="Chats" || _category=="All" && MenuRows.Items.Count==0 && ShellChats.HasResults))
         {
             if (ShellChats.Navigate(args)) { args.Handled=true; return true; }
             if (key==Key.F5) { ShellChats.Show(_category,ShellAgentProfile.PulsePrivate,true); args.Handled=true; return true; }
@@ -193,12 +179,15 @@ internal sealed partial class ShellHome
             if (key==Key.Escape && ShellQuery.Text.Length>0) { args.Handled=true; ShellQuery.Clear(); return true; }
             if (key is Key.Enter or Key.Down)
             {
-                var target=MenuRows.Children.OfType<Button>().Concat(_appButtons.Values.Select(a=>a.Start)).Append(FindInFiles)
-                    .FirstOrDefault(b=>b.Visibility==Visibility.Visible && b.IsEnabled);
-                if (target!=null && !args.IsRepeat)
+                if(!args.IsRepeat && MenuRows.SelectedItem is {Enabled:true})
                 {
-                    if (key==Key.Enter) LaunchShellChoice((string)target.Tag);
-                    else { target.BringIntoView(); target.Focus(); }
+                    if(key==Key.Enter)MenuRows.Invoke(MenuRows.Current);
+                    else MenuRows.FocusRow(MenuRows.Current);
+                }
+                else if(!args.IsRepeat && FindInFiles.IsVisible)
+                {
+                    if(key==Key.Enter)LaunchShellChoice("search");
+                    else FindInFiles.Focus();
                 }
                 args.Handled=true;
                 return true;

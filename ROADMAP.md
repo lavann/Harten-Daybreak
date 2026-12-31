@@ -82,6 +82,10 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.8.0 | [Adaptive refresh](README.md#adaptive-refresh) and CPU reporting for WPF rendering, runtime maintenance and desktop shortcuts across both desktops. |
 | 3.9.0 | [Local conversation export](README.md#export-a-codex-conversation) from Agent Pulse to HTML and Markdown. |
 | 3.10.0 | [Agent Search](README.md#agent-search) across local Codex conversations and archives from both Start menus. |
+| 3.11.0 | Native Rust recovery and detailed memory diagnostics. |
+| 3.12.0 | Win32 and Direct2D taskbar rendering. |
+| 3.13.0 | [Single-surface taskbars](docs/native-taskbar.md) and virtual accessible buttons. |
+| 3.14.0 | [Native Start](docs/native-start.md) in both desktops and on-demand loading of the conversation reader. |
 
 ## Where we’re heading
 

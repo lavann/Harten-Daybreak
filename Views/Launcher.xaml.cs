@@ -18,25 +18,23 @@ namespace Daybreak;
 
 internal partial class Launcher : Window
 {
-    private sealed record Row(StartEntry Entry, bool Pinned)
+    private sealed record Row(StartEntry Entry, bool Pinned) : StartRow(Entry.Key,Entry.Name,Entry.Icon,Entry.Detail)
     {
-        public AppCatalog.IconKey? AppIcon => Entry.Kind == "Apps" ? AppCatalog.IconFor(Entry.Key) : null;
-        public string? Excerpt => Entry.File?.Preview;
-        public Visibility ExcerptVisibility => Excerpt == null ? Visibility.Collapsed : Visibility.Visible;
-        public double RowHeight => Excerpt == null ? 59 : 76;
-        public string PinIcon => Entry.File != null ? "\uE838" : Pinned ? "\uE735" : "\uE734";
-        public Brush PinInk => Pinned || Entry.File != null ? Theme.Accent : Theme.Muted;
-        public string PinLabel => Entry.File != null ? "Show in folder · " + Entry.Name : (Pinned ? "Unpin " : "Pin ") + Entry.Name;
-        public string Hint => Entry.File is { } hit ? FileResults.Hint(hit) : (Entry.Kind == "Workspaces" ? (Entry.Status == "Open…" ? "Review and open " : "Restore ") : "") +
+        internal override AppCatalog.IconKey? AppIcon => Entry.Kind == "Apps" ? AppCatalog.IconFor(Entry.Key) : null;
+        internal override string? Excerpt => Entry.File?.Preview;
+        internal override string PinIcon => Entry.File != null ? "\uE838" : Pinned ? "\uE735" : "\uE734";
+        internal override Brush PinInk => Pinned || Entry.File != null ? Theme.Accent : Theme.Muted;
+        internal override string PinLabel => Entry.File != null ? "Show in folder · " + Entry.Name : (Pinned ? "Unpin " : "Pin ") + Entry.Name;
+        internal override string Hint => Entry.File is { } hit ? FileResults.Hint(hit) : (Entry.Kind == "Workspaces" ? (Entry.Status == "Open…" ? "Review and open " : "Restore ") : "") +
             Entry.Name + Environment.NewLine + Entry.Detail;
-        public string OptionsText => Entry.File != null ? "File actions · " + Entry.Name :
-            Entry.Kind == "Workspaces" ? "Manage workspace " + Entry.Name : "Edit or remove place";
-        public Visibility Options => Entry.File != null || Entry.Kind == "Workspaces" || Entry.Key.StartsWith("place:") ? Visibility.Visible : Visibility.Collapsed;
-        public string Badge => Entry.Status != "" ? Entry.Status : Entry.Kind switch
+        internal override string OptionsText => Entry.File != null ? "File actions · " + Entry.Name :
+            Entry.Kind == "Workspaces" ? "Manage workspace " + Entry.Name : Entry.Key.StartsWith("place:") ? "Edit or remove place" : "";
+        internal override string Name=>Hint;
+        internal override string Badge => Entry.Status != "" ? Entry.Status : Entry.Kind switch
         {
             "Workspaces" => "Restore", "Projects" => "Project", "Folders" => "Folder", "Tools" => "Tool", _ => "App"
         };
-        public Brush StatusInk => Entry.Status switch
+        internal override Brush StatusInk => Entry.Status switch
         {
             "Active" => Theme.Positive, "Waiting" or "Stale" => Theme.Warning, "Error" => Theme.Danger,
             _ => Entry.Kind is "Projects" or "Folders" or "Workspaces" or "Files" ? Theme.Accent : Theme.Muted
@@ -85,16 +83,8 @@ internal partial class Launcher : Window
         _snapshot = snapshot;
         _shortcut = shortcut;
         _overBar = overBar;
-        foreach (var name in new[] { "All", "Files", "Chats", "Workspaces", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools" })
-        {
-            var tab = new Button
-            {
-                Content = name, Style = (Style)FindResource("Tiny"), FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(0, 1, 1, 1), Padding = new Thickness(6, 0, 6, 0)
-            };
-            tab.Click += (_, _) => Choose(name);
-            Scopes.Children.Add(tab);
-        }
+        Scopes.Categories(["All", "Files", "Chats", "Workspaces", "Pinned", "Recent", "Apps", "Agents", "Projects", "Folders", "Tools"],Choose);
+        Results.Action=ActivateResult;
         Query.TextChanged += (_, _) => { _navigated = false; SearchFiles(); SearchChats(); Refresh(false); };
         Results.LostMouseCapture += (_, _) =>
         {
@@ -144,7 +134,7 @@ internal partial class Launcher : Window
             _closed = true;
             ChatSearch.Stop();
             StopFileSearch();
-            Results.ItemsSource = null;
+            Results.SetItems([]);
             _stop.Cancel();
             _stop.Dispose();
         };
@@ -210,13 +200,7 @@ internal partial class Launcher : Window
         _scope = scope;
         RegularResults.Visibility=Caption.Visibility=scope=="Chats" ? Visibility.Collapsed : Visibility.Visible;
         _navigated = false;
-        foreach (Button tab in Scopes.Children)
-        {
-            bool selected = (string)tab.Content == scope;
-            tab.Background = selected ? Theme.Accent : Brushes.Transparent;
-            tab.Foreground = selected ? Theme.AccentInk : Theme.Ink;
-            AutomationProperties.SetItemStatus(tab, selected ? "Selected" : "");
-        }
+        Scopes.SelectCategory(scope);
         if (!keepQuery && Query.Text.Length != 0) Query.Clear();
         else { SearchFiles(); SearchChats(); }
         Refresh(false);
@@ -227,32 +211,16 @@ internal partial class Launcher : Window
         .Concat(WorkspaceEntries())
         .Concat(_apps.Select(a => new StartEntry(a.Id, a.Name, a.Source, "Apps", a.Glyph)));
 
-    private static ScrollViewer? Scroller(DependencyObject root)
-    {
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-        {
-            var child = VisualTreeHelper.GetChild(root,i);
-            if (child is ScrollViewer scroll) return scroll;
-            if (Scroller(child) is { } nested) return nested;
-        }
-        return null;
-    }
-
     private void Refresh(bool retain, bool keepScroll = false)
     {
         _deferred = Results.IsMouseCaptureWithin;
         if (_deferred) return;
-        var scroller = keepScroll ? Scroller(Results) : null;
-        double offset = scroller?.VerticalOffset ?? 0;
         var previous = retain ? (Results.SelectedItem as Row)?.Entry.Key : null;
         var matches = FileResults.Merge(_scope is "Files" or "Chats" ? [] : StartIndex.Find(Items(), _library, Query.Text, _scope),
             _filePage?.Matches, Query.Text, _scope);
         var rows = matches.Select(t => new Row(t, _library.Pins.Contains(t.Key))).ToArray();
-        Results.ItemsSource = rows;
         int found = Array.FindIndex(rows, r => r.Entry.Key == previous);
-        Results.SelectedIndex = rows.Length == 0 ? -1 : Math.Max(0, found);
-        if (scroller != null) scroller.ScrollToVerticalOffset(offset);
-        else if (Results.SelectedItem != null) Results.ScrollIntoView(Results.SelectedItem);
+        Results.SetItems(rows,Math.Max(0,found),keepScroll);
         Prompt.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         ClearText.Visibility = Query.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         PrivateState.Content = _profile.PulsePrivate ? "Private display" : "Agent Pulse";
@@ -329,7 +297,9 @@ internal partial class Launcher : Window
         }
         if (Keyboard.Modifiers==ModifierKeys.None && (_scope=="Chats" || Results.Items.Count==0) &&
             ChatSearch.Navigate(e)) { e.Handled=true; return; }
-        if (e.Key == Key.Escape) Close();
+        if (Query.IsKeyboardFocused && (e.Key==Key.Apps || e.Key==Key.F10 && Keyboard.Modifiers==ModifierKeys.Shift) &&
+            Results.IsVisible && Results.SelectedItem!=null) Results.Invoke(new(Results.SelectedIndex,StartPart.Context));
+        else if (e.Key == Key.Escape) Close();
         else if (e.Key == Key.F && Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
         { if (!e.IsRepeat) Choose("Files"); }
         else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control && Results.SelectedItem is Row { Entry.File: { } hit })
@@ -345,7 +315,7 @@ internal partial class Launcher : Window
             if (!e.IsRepeat && (_scope == "Files" || !_loading || _navigated) &&
                 (!_findingFiles || _navigated || FileResults.Exact(current.Entry, Query.Text))) Open(current);
         }
-        else if (Results.Items.Count > 0 && e.Key is Key.Down or Key.Up or Key.PageDown or Key.PageUp)
+        else if (Results.IsVisible && !Scopes.IsKeyboardFocused && Results.Items.Count > 0 && e.Key is Key.Down or Key.Up or Key.PageDown or Key.PageUp)
         {
             int height = Results.SelectedItem is Row { Excerpt: not null } ? 78 : 61;
             int step = e.Key is Key.PageDown or Key.PageUp ? Math.Max(1, (int)(Results.ActualHeight / height)) : 1;
@@ -353,15 +323,33 @@ internal partial class Launcher : Window
             Query.Focus();
             _navigated = true;
             Results.SelectedIndex = Math.Clamp(Results.SelectedIndex + step, 0, Results.Items.Count - 1);
-            Results.ScrollIntoView(Results.SelectedItem);
+            Results.Reveal();
         }
         else return;
         e.Handled = true;
     }
 
-    private void EntryClick(object sender, RoutedEventArgs e)
+    private void ActivateResult(StartRow entry,StartPart part)
     {
-        if (sender is Button { DataContext: Row r } && Results.Items.Contains(r)) Open(r);
+        if (_busy || _closed || entry is not Row row || !ReferenceEquals(entry,Results.SelectedItem)) return;
+        if (part == StartPart.Open) Open(row);
+        else if (part == StartPart.Pin) Pin(row);
+        else if (row.Entry.File is {} hit) FileMenu(hit);
+        else if (row.Entry.Kind=="Workspaces")
+        {
+            if (_workspaces.Items.FirstOrDefault(w=>w.Key==entry.Key) is {} named) WorkspaceOptions(named);
+        }
+        else if (_library.Places.FirstOrDefault(p=>p.Key==entry.Key) is {} place) PlaceMenu(place);
+        else
+        {
+            var menu=new ContextMenu {Background=Theme.Card,Foreground=Theme.Ink};
+            var pin=new MenuItem {Header=row.Pinned?"Unpin from Start":"Pin to Start"};
+            pin.Click+=(_,_)=>Pin(row);
+            menu.Items.Add(pin);
+            menu.Closed+=(_,_)=>_menu=null;
+            _menu=menu;
+            Results.ShowMenu(menu);
+        }
     }
 
     private void Open(Row row)
@@ -428,14 +416,9 @@ internal partial class Launcher : Window
         else Notice("Couldn’t open the selection. Check the target or refresh with F5.");
     }
 
-    private void PinClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is Button { DataContext: Row row }) Pin(row);
-    }
     private void Pin(Row row)
     {
         if (row.Entry.File is { } hit) { FileAction(hit, FileIntent.Reveal); return; }
-        Results.SelectedItem = row;
         if (Store(_library.Toggle(row.Entry.Key))) Refresh(true, true);
         Query.Focus();
     }
@@ -456,19 +439,9 @@ internal partial class Launcher : Window
         finally { _busy = false; Query.Focus(); }
     }
 
-    private void OptionsClick(object sender, RoutedEventArgs e)
+    private void PlaceMenu(StartPlace place)
     {
-        if (sender is Button { DataContext: Row { Entry.File: { } hit } } fileButton)
-        { FileMenu(fileButton, hit); return; }
-        if (sender is Button { DataContext: Row workspaceRow } source && workspaceRow.Entry.Kind == "Workspaces")
-        {
-            if (_workspaces.Items.FirstOrDefault(w => w.Key == workspaceRow.Entry.Key) is { } named)
-                WorkspaceOptions(source, named);
-            return;
-        }
-        if (sender is not Button { DataContext: Row row } button ||
-            _library.Places.FirstOrDefault(p => p.Key == row.Entry.Key) is not { } place) return;
-        var menu = new ContextMenu { PlacementTarget = button, Background = Theme.Card, Foreground = Theme.Ink };
+        var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink };
         var edit = new MenuItem {Header = "Edit place"};
         var remove = new MenuItem {Header = "Remove from Daybreak", ToolTip = "Keep the folder and all its contents"};
         edit.Click += (_,_) => Edit(place);
@@ -476,7 +449,7 @@ internal partial class Launcher : Window
         menu.Items.Add(edit); menu.Items.Add(remove);
         menu.Closed += (_,_) => _menu = null;
         _menu = menu;
-        menu.IsOpen = true;
+        Results.ShowMenu(menu);
     }
 
     private void ForgetHistory(object sender, RoutedEventArgs e)

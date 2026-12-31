@@ -23,29 +23,6 @@
    <Setter Property="FontSize" Value="16"/>
    <Setter Property="Foreground" Value="{DynamicResource DbMuted}"/>
   </Style>
-  <Style x:Key="StartResult" TargetType="ListBoxItem">
-   <Setter Property="Focusable" Value="False"/>
-   <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-   <Setter Property="Template">
-    <Setter.Value>
-     <ControlTemplate TargetType="ListBoxItem">
-      <Border x:Name="Body" Background="Transparent" Padding="4,0" CornerRadius="9" Margin="0,1">
-       <Grid>
-        <Border x:Name="Mark" Background="Transparent" HorizontalAlignment="Left" Width="3" Height="27" CornerRadius="1.5"/>
-        <ContentPresenter Margin="4,0,0,0" HorizontalAlignment="Stretch"/>
-       </Grid>
-      </Border>
-      <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Body" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
-       <Trigger Property="IsSelected" Value="True">
-        <Setter TargetName="Body" Property="Background" Value="{DynamicResource DbHover}"/>
-        <Setter TargetName="Mark" Property="Background" Value="{DynamicResource DbAccent}"/>
-       </Trigger>
-      </ControlTemplate.Triggers>
-     </ControlTemplate>
-    </Setter.Value>
-   </Setter>
-  </Style>
  </Window.Resources>
  <DockPanel>
   <StackPanel DockPanel.Dock="Top" Margin="16,14,16,0">
@@ -67,7 +44,7 @@
      </Grid>
     </DockPanel>
    </Border>
-   <WrapPanel x:Name="Scopes" Margin="0,10,0,9"/>
+   <d:StartSurface x:Name="Scopes" AutomationProperties.Name="Search categories" Margin="0,10,0,9"/>
    <Border x:Name="FileInfoBar" Visibility="Collapsed" Background="{DynamicResource DbSoft}" CornerRadius="9" Margin="0,0,0,6" Padding="10,6">
     <StackPanel>
     <DockPanel>
@@ -125,33 +102,7 @@
     <TextBlock x:Name="EmptyHint" TextAlignment="Center" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap" Margin="0,6,0,12"/>
     <Button x:Name="EmptyAction" Style="{StaticResource Pill}" Click="EmptyClick" HorizontalAlignment="Center"/>
    </StackPanel>
-   <ListBox x:Name="Results" ItemContainerStyle="{StaticResource StartResult}" HorizontalContentAlignment="Stretch" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource DbInk}" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-     ScrollViewer.VerticalScrollBarVisibility="Auto" ScrollViewer.CanContentScroll="True" VirtualizingPanel.IsVirtualizing="True"
-     VirtualizingPanel.VirtualizationMode="Recycling" VirtualizingPanel.ScrollUnit="Pixel" Focusable="False" AutomationProperties.Name="Search results">
-    <ListBox.ItemTemplate>
-     <DataTemplate>
-      <DockPanel Height="{Binding RowHeight}">
-       <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Margin="0,0,4,0" Foreground="{Binding PinInk}" Content="{Binding PinIcon}" ToolTip="{Binding PinLabel}" AutomationProperties.Name="{Binding PinLabel}" Click="PinClick"/>
-       <Button DockPanel.Dock="Right" Style="{StaticResource SymbolButton}" Content="&#xE712;" Visibility="{Binding Options}" Click="OptionsClick" ToolTip="{Binding OptionsText}" AutomationProperties.Name="{Binding OptionsText}"/>
-       <Button Style="{StaticResource Flat}" Click="EntryClick" ToolTip="{Binding Hint}" AutomationProperties.Name="{Binding Hint}" Padding="6,0,4,0" FontSize="14" VerticalContentAlignment="Center">
-        <DockPanel>
-         <Border Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" Width="36" Height="36" CornerRadius="9" Margin="0,0,10,0">
-          <d:StartIcon IconKey="{Binding AppIcon}">
-           <TextBlock Text="{Binding Entry.Icon}" FontSize="17" Foreground="{Binding StatusInk}" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-          </d:StartIcon>
-         </Border>
-         <TextBlock DockPanel.Dock="Right" Text="{Binding Badge}" Foreground="{Binding StatusInk}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" Margin="8,0,0,0"/>
-         <StackPanel VerticalAlignment="Center">
-          <TextBlock Text="{Binding Entry.Name}" Foreground="{DynamicResource DbInk}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-          <TextBlock Text="{Binding Excerpt}" Visibility="{Binding ExcerptVisibility}" Foreground="{DynamicResource DbInk}" TextTrimming="CharacterEllipsis" FontSize="12.5" Margin="0,2,0,0"/>
-          <TextBlock Text="{Binding Entry.Detail}" Foreground="{DynamicResource DbMuted}" TextTrimming="CharacterEllipsis" FontSize="12" Margin="0,2,0,0"/>
-         </StackPanel>
-        </DockPanel>
-       </Button>
-      </DockPanel>
-     </DataTemplate>
-    </ListBox.ItemTemplate>
-   </ListBox>
+   <d:StartSurface x:Name="Results" AutomationProperties.Name="Search results"/>
    </Grid>
   </Grid>
  </DockPanel>

@@ -523,6 +523,8 @@ Workspace links are saved as IDs in `workspaces.json`. Activity text stays out o
 
 ## Daybreak Start
 
+In 3.14, category buttons and result rows in both Start menus use a [shared Win32 renderer](docs/native-start.md). Right-click a result or press **Shift+F10** for available actions. Use **Tab** to move between areas, the arrow keys within an area and **Enter** to open. Search boxes retain Windows text input support. The shell’s Installed apps picker still uses double-click to open.
+
 Press **Ctrl+Alt+Space** from any app or select **Start** on the toolbar. Classic users can use the dock, the tray menu or **Ctrl+K** in Preview. Switch to **Ctrl+Alt+D** or **Off** in Settings. If a shortcut is in use, Daybreak leaves it alone. The Windows key opens Windows Start unless you enable [Daybreak’s Windows key option](#daybreak-shortcuts-and-previews).
 
 - **Files** searches the local folders you choose by name and, optionally, [inside files](#search-inside-files).

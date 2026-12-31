@@ -361,10 +361,10 @@ internal partial class Launcher
     private bool CurrentHit(FileHit hit) => WantsFiles && !_closed &&
         _filePage?.Matches.Hits.Any(item => ReferenceEquals(item, hit)) == true;
 
-    private void FileMenu(Button target, FileHit hit)
+    private void FileMenu(FileHit hit)
     {
         if (!CurrentHit(hit) || _busy) return;
-        var menu = new ContextMenu { PlacementTarget = target, Background = Theme.Card, Foreground = Theme.Ink };
+        var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink };
         void Item(string text, FileIntent intent)
         {
             var option = new MenuItem { Header = text };
@@ -376,7 +376,7 @@ internal partial class Launcher
         Item("Copy full path", FileIntent.Copy);
         _menu = menu;
         menu.Closed += (_, _) => _menu = null;
-        menu.IsOpen = true;
+        Results.ShowMenu(menu);
     }
 
     private void FileAction(FileHit hit, FileIntent intent)

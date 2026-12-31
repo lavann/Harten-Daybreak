@@ -35,11 +35,13 @@ internal sealed partial class ShellHome
             await Task.Delay(100);
             if (_start?.IsOpen!=true || !ShellQuery.IsVisible || string.IsNullOrEmpty(AutomationProperties.GetName(ShellQuery)))
                 throw new InvalidOperationException("Start search unavailable.");
+            MenuRows.Exercise();
+            StartChoices.Exercise();
             ShellQuery.Text="reminders";
-            if (MenuRows.Children.OfType<Button>().FirstOrDefault()?.Tag as string != "reminders")
+            if (MenuRows.Items.FirstOrDefault()?.Key != "reminders")
                 throw new InvalidOperationException("Tool search failed.");
             ShellQuery.Clear();
-            if (!_menuTools.All(b=>!string.IsNullOrWhiteSpace(AutomationProperties.GetName(b))) ||
+            if (!_menuTools.All(b=>!string.IsNullOrWhiteSpace(b.Name)) ||
                 !ReturnButton.IsVisible || !ReturnButton.Focusable || !DockFrame.Focusable || !StartButton.IsEnabled ||
                 !DockFrame.Ordered.Contains(StartButton))
                 throw new InvalidOperationException("Missing accessible controls.");

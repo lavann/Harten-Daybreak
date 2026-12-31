@@ -12,7 +12,7 @@ namespace Daybreak;
 
 internal sealed partial class ShellHome
 {
-    private sealed record AppControls(Button Start, BarItem Dock, TextBlock Status, string Description)
+    private sealed record AppControls(ToolRow Start, BarItem Dock)
     {
         internal bool Ready;
     }
@@ -21,7 +21,7 @@ internal sealed partial class ShellHome
     private TrialApps? _apps;
     private long _noticeUntil;
 
-    internal Button AppStart(string key) => _appButtons[key].Start;
+    internal StartRow AppStart(string key) => _appButtons[key].Start;
     internal BarItem AppDock(string key) => _appButtons[key].Dock;
     private bool HasVisibleApp => _replacement
         ? InstalledWindows.Any(row => row.Info.State != "Minimized")
@@ -58,8 +58,6 @@ internal sealed partial class ShellHome
             int index = Keys.Length + _appButtons.Count + 1;
             _appButtons.Add(app.Key, AddApp(app, index));
         }
-        AppMenuItems.Visibility = _appButtons.Count > 0
-            ? Visibility.Visible : Visibility.Collapsed;
         MetricsButton.TabIndex=Keys.Length+_appButtons.Count+7;
         ReturnButton.TabIndex=MetricsButton.TabIndex+1;
         HomeButton.Describe("Minimise all tools and apps");
@@ -106,37 +104,13 @@ internal sealed partial class ShellHome
             _ => ("\uE8A5", "Unsaved text is temporary", Theme.BarWarm)
         };
         string shortcut = $"Ctrl+{index}";
-        var right = new TextBlock { Text = shortcut, Style = (Style)FindResource("Muted") };
-        DockPanel.SetDock(right, Dock.Right);
-        var status = new TextBlock { Text = description, Style = (Style)FindResource("Muted") };
-        var start = new Button
-        {
-            Style = (Style)FindResource("MenuTool"), Tag = app.Key,
-            Content = new DockPanel
-            {
-                Children =
-                {
-                    right,
-                    new TextBlock { Text = symbol, Style = (Style)FindResource("MenuGlyph") },
-                    new StackPanel
-                    {
-                        Children = { new TextBlock { Text = app.Name, FontWeight = FontWeights.SemiBold }, status }
-                    }
-                }
-            }
-        };
-        AutomationProperties.SetName(start, $"Open {app.Name}");
-        AutomationProperties.SetAcceleratorKey(start, shortcut);
-        AppMenuItems.Children.Add(start);
-
+        var start=new ToolRow(app.Key,app.Name,symbol,description){Shortcut=shortcut};
         var dock=new BarItem(app.Key,app.Name,symbol,app.Name){Ink=colour,LabelWidth=133,Shortcut=shortcut};
         dock.Click+=DockClick;
         DockFrame.Add(dock);
         WireSwitchButton(dock, app.Key, app.Name);
-        // In the restricted trial this menu is also on the Start picker.
-        start.ContextMenu = dock.Menu();
         _pinned.Add(app.Key);
-        return new(start,dock,status,description);
+        return new(start,dock);
     }
 
     internal void CloseApp(string key)
@@ -196,16 +170,18 @@ internal sealed partial class ShellHome
                 _ => "Switch to"
             };
             if (busy || active) hint = $"{app.Name} · {status}";
-            buttons.Status.Text = open ? status : buttons.Description;
-            buttons.Dock.IsEnabled = buttons.Start.IsEnabled = !busy;
+            var detail=open?status:"";
+            bool repaint=buttons.Start.Status!=detail || buttons.Start.Enabled==busy;
+            buttons.Start.Status=detail;
+            buttons.Dock.IsEnabled = buttons.Start.Enabled = !busy;
             buttons.Dock.Active=active;
             buttons.Dock.Running=open;
             buttons.Dock.Minimised=state==TrialAppState.Minimised;
-            buttons.Dock.ToolTip = $"{verb} {app.Name} · {AutomationProperties.GetAcceleratorKey(buttons.Start)} to open" +
+            buttons.Dock.ToolTip = $"{verb} {app.Name} · {buttons.Start.Shortcut} to open" +
                 (open ? "\nRight-click to close" : "");
             buttons.Dock.Name=$"{verb} {app.Name}";
             buttons.Dock.Status=status;
-            AutomationProperties.SetItemStatus(buttons.Start, status);
+            if(repaint && MenuRows.IsVisible)MenuRows.Refresh();
         }
         // A failed launch also updates the dock. Keep its explanation visible
         // across those state changes, using the existing clock for expiry.

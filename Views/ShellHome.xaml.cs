@@ -199,7 +199,7 @@ internal sealed partial class ShellHome : Window
             _start = new Popup
             {
                 PlacementTarget = DockFrame, Placement = PlacementMode.Top, VerticalOffset = -9,
-                Child = StartPanel, AllowsTransparency = true, StaysOpen = true
+                Child = StartPanel, AllowsTransparency = false, StaysOpen = true
             };
         }
         PrepareShellStart();
@@ -216,7 +216,7 @@ internal sealed partial class ShellHome : Window
         _start.IsOpen = true;
         Dispatcher.InvokeAsync(() =>
         {
-            if (_start.IsOpen && !_closing) { MenuScroll.ScrollToTop(); ShellQuery.Focus(); }
+            if (_start.IsOpen && !_closing) { ShellQuery.Focus(); }
         }, DispatcherPriority.Input);
     }
 

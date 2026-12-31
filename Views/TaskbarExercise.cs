@@ -105,9 +105,14 @@ internal sealed partial class CommandBar
             };
             try
             {
+                var launcher=new Launcher(profile,snapshot,_=>{}, "",()=>false);
+                menu.Content=launcher.SampleStart();
                 StartAnchor.Attach(menu, startSource);
                 menu.Show();
                 await Settle(stage, () => TaskbarProbe.Anchored(menu, startSource));
+                stage="Win32 Start";
+                await launcher.ExerciseStartAsync();
+                launcher.Close();
             }
             finally { menu.Close(); }
 

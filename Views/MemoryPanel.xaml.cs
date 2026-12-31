@@ -36,7 +36,8 @@ internal sealed partial class MemoryPanel : UserControl
         Ram.Text=Size(reading.Private);
         Change.Text=_history.Change is long d ? $"{d/MiB:+0.00;-0.00;0.00} MiB":"—";
         Peak.Text=Size(_history.Peak);
-        Renderer.Text=NativeTaskbar.Status;
+        Renderer.Text=NativeTaskbar.Status+"\n"+StartCanvas.Status;
+        Renderer.ToolTip="Start estimates four bytes per buffered pixel. Graphics buffers and private process memory can overlap.";
         var first=_history.First!;
         var duration=TimeSpan.FromMilliseconds(reading.At-first.At);
         string count=_history.Count==1?"1 sample":$"{_history.Count} samples";

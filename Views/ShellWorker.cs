@@ -208,7 +208,7 @@ internal static class ShellWorker
         await Task.Delay(100);
         if (view.StartPanel.Visibility != Visibility.Visible) throw new InvalidOperationException();
         stage(111);
-        Press(view.StartCalc);
+        view.MenuRows.Press("calc");
         await Task.Delay(110);
         stage(112);
         view.MonitorButton.Invoke();
@@ -452,11 +452,6 @@ internal static class ShellWorker
 
     private static async Task ExerciseFiles(ShellHome view, Func<Window, int, Task> visible, Action<int> stage)
     {
-        static void Press(Button button)
-        {
-            if (!button.IsEnabled || !button.IsVisible) throw new InvalidOperationException();
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        }
 
         if (!ShellTrial.Hosted) throw new InvalidOperationException();
         stage(230);
@@ -483,8 +478,7 @@ internal static class ShellWorker
         stage(231);
         view.StartButton.Invoke();
         await Task.Delay(120);
-        view.StartFiles.BringIntoView();
-        Press(view.StartFiles);
+        view.MenuRows.Press("files");
         stage(232);
         if (view.Tool("files") is not FilesWindow files) throw new InvalidOperationException();
         await visible(files, 240);
@@ -560,11 +554,6 @@ internal static class ShellWorker
 
     private static async Task ExerciseApps(ShellHome view, TrialApps apps, Action<int> stage, bool checkAbout, string desktop)
     {
-        static void Press(Button button)
-        {
-            if (!button.IsEnabled || !button.IsVisible) throw new InvalidOperationException();
-            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-        }
         async Task Verify(string key, int step, bool minimised = false)
         {
             for (int pass = 0; pass < 80; pass++)
@@ -591,7 +580,7 @@ internal static class ShellWorker
         stage(141);
         view.StartButton.Invoke();
         await Task.Delay(120);
-        Press(view.AppStart(editor));
+        view.MenuRows.Press(editor);
         await Verify(editor, 150);
         int first = apps.ProcessId(editor);
         view.AppDock(symbols).Invoke();

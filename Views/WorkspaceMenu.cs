@@ -122,9 +122,9 @@ internal partial class Launcher
         finally { _busy = false; if (!_closed) Query.Focus(); }
     }
 
-    private void WorkspaceOptions(Button source, Workspace workspace)
+    private void WorkspaceOptions(Workspace workspace)
     {
-        var menu = new ContextMenu { PlacementTarget = source, Background = Theme.Card, Foreground = Theme.Ink };
+        var menu = new ContextMenu { Background = Theme.Card, Foreground = Theme.Ink };
         void Add(string label, Action action)
         {
             var item = new MenuItem { Header = label };
@@ -150,7 +150,7 @@ internal partial class Launcher
         Add("Remove workspace…", () => RemoveWorkspace(workspace));
         _menu = menu;
         menu.Closed += (_, _) => _menu = null;
-        menu.IsOpen = true;
+        Results.ShowMenu(menu);
     }
 
     private void WorkProfilesClick(object sender, RoutedEventArgs e) => ManageProfiles(null);

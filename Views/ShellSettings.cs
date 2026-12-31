@@ -122,10 +122,7 @@ internal sealed partial class ShellHome
         InitShellWidgets();
         RefreshShellDesktop();
         if(sidebar)ToggleAgentSidebar();
-        foreach(var option in _categories.Values)
-        {
-            option.Background=Theme.Soft;
-            option.Foreground=Theme.Ink;
-        }
+        StartChoices.Refresh();
+        MenuRows.Refresh();
     }
 }

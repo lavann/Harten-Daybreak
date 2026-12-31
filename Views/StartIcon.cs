@@ -1,89 +1,60 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Markup;
-using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
 namespace Daybreak;
 
-// One short-lived shell worker across both pickers. Only realised rows ask
-// for icons. Unloading or recycling a row withdraws its queued request.
-[ContentProperty(nameof(Fallback))]
-internal sealed class StartIcon : Grid
+// Each menu owns only its current viewport's requests. A shared STA worker
+// serves both app pickers. No control or bitmap per catalogue entry.
+internal sealed class StartIcons(StartSurface owner)
 {
-    private readonly Image _image = new();
-    public TextBlock? Fallback
-    {
-        get => Children.Count == 2 ? (TextBlock)Children[1] : null;
-        set
-        {
-            if (Children.Count == 2) Children.RemoveAt(1);
-            if (value == null) return;
-            value.Visibility = Source == null ? Visibility.Visible : Visibility.Collapsed;
-            Children.Add(value);
-        }
-    }
-    internal ImageSource? Source
-    {
-        get => _image.Source;
-        private set
-        {
-            _image.Source = value;
-            NativeTaskbar.Changed(Window.GetWindow(this));
-            if (Fallback is { } text) text.Visibility = value == null ? Visibility.Visible : Visibility.Collapsed;
-        }
-    }
-
-    public static readonly DependencyProperty IconKeyProperty = DependencyProperty.Register(
-        nameof(IconKey), typeof(AppCatalog.IconKey?), typeof(StartIcon),
-        new PropertyMetadata(null, (sender, _) => ((StartIcon)sender).UpdateIcon()));
-    public AppCatalog.IconKey? IconKey
-    {
-        get => (AppCatalog.IconKey?)GetValue(IconKeyProperty);
-        set => SetValue(IconKeyProperty, value);
-    }
-
     private const int Limit = 48;
     private static readonly Dictionary<AppCatalog.IconKey, BitmapSource?> Cache = new();
     private static readonly Queue<AppCatalog.IconKey> Order = new();
     private static readonly LinkedList<Request> Pending = new();
     private static bool _running;
-    private sealed record Request(AppCatalog.IconKey Key, WeakReference<StartIcon> Target);
-    private LinkedListNode<Request>? _pending;
-
-    public StartIcon()
+    private sealed record Request(AppCatalog.IconKey Key, WeakReference<StartIcons> Target);
+    private readonly Dictionary<AppCatalog.IconKey,LinkedListNode<Request>> _pending=[];
+    private readonly HashSet<AppCatalog.IconKey> _visible=[];
+    internal void Begin()=>_visible.Clear();
+    internal void End()
     {
-        Width = Height = 24;
-        IsHitTestVisible = false;
-        RenderOptions.SetBitmapScalingMode(_image, BitmapScalingMode.HighQuality);
-        Children.Add(_image);
-        Loaded += (_, _) => UpdateIcon();
-        Unloaded += (_, _) => UpdateIcon(clear: true);
+        lock(Pending)
+        {
+            foreach(var (key,node) in _pending)
+                if(!_visible.Contains(key))
+                {
+                    if(node.List!=null) Pending.Remove(node);
+                    _pending.Remove(key);
+                }
+        }
     }
 
-    private void UpdateIcon(bool clear = false)
+    internal BitmapSource? Get(AppCatalog.IconKey key)
     {
-        Source = null;
-        lock (Pending)
+        _visible.Add(key);
+        lock(Pending)
         {
-            if (_pending?.List != null) Pending.Remove(_pending);
-            _pending = null;
-            if (clear || !IsLoaded || IconKey is not { } key) return;
-            if (Cache.TryGetValue(key, out var icon)) { Source = icon; return; }
-            _pending = Pending.AddLast(new Request(key, new(this)));
-            if (_running)
+            if(Cache.TryGetValue(key,out var icon))return icon;
+            if(_pending.ContainsKey(key))return null;
+            _pending[key]=Pending.AddLast(new Request(key,new(this)));
+            if (_running)Monitor.Pulse(Pending);
+            else
             {
-                Monitor.Pulse(Pending);
-                return;
+                var worker=new Thread(Read){Name="Daybreak app icons",IsBackground=true};
+                worker.SetApartmentState(ApartmentState.STA);
+                worker.Start();
+                _running=true;
             }
-            var worker = new Thread(Read) { Name = "Daybreak app icons", IsBackground = true };
-            worker.SetApartmentState(ApartmentState.STA);
-            worker.Start();
-            _running = true;
+            return null;
         }
+    }
+    private void Complete(LinkedListNode<Request> node)
+    {
+        if(_pending.GetValueOrDefault(node.Value.Key)!=node)return;
+        _pending.Remove(node.Value.Key);
+        owner.Refresh();
     }
 
     private static void Read()
@@ -121,12 +92,8 @@ internal sealed class StartIcon : Grid
                 }
             }
             if (node.Value.Target.TryGetTarget(out var target))
-                target.Dispatcher.InvokeAsync(() =>
-                {
-                    if (target._pending != node) return;
-                    target._pending = null;
-                    target.Source = icon;
-                });
+                target.Post(node);
         }
     }
+    private void Post(LinkedListNode<Request> node)=>owner.Dispatcher.InvokeAsync(()=>Complete(node));
 }
