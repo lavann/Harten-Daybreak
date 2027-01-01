@@ -317,6 +317,10 @@ In the shell preview or disposable desktop, choose **Start → Daybreak Files**,
 
 ### Select, preview and organise
 
+In Command Centre and the active replacement shell, Enter or double-click uses the Windows association for the selected file, including shortcuts, installers and scripts. Only open trusted items. Use Space or Alt+P for a preview. The right-click menu offers Open with, program elevation, Windows properties and shell verbs exposed by the item. Custom dynamic submenus may be unavailable.
+
+Ctrl+N opens another Files window. Use More to switch between instances. The expandable folder tree loads folders on demand. Mouse back and forward follow pane history. Local folders refresh on changes while visible and idle. Use F5 after interruptions or on shares.
+
 | Action | How to use it |
 | --- | --- |
 | Navigate | **Ctrl+L** edits the address. **Alt+Left**, **Alt+Right** and **Alt+Up** move through folders. **F5** refreshes. |

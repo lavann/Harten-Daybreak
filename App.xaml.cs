@@ -52,8 +52,10 @@ public partial class App : Application
         _diskSession.Changed=()=>_bar?.SetTaskbarClock(DateTime.Now);
         window.AttachDisk(_diskSession);
         window.OperationFinished += (key, text) => _notices.Post(key, "Daybreak Files", text, "daybreak-files");
+        window.SpawnFiles=OpenFilesWindow;
+        window.Activated+=(_,_)=>_files=window;
         _files = window;
-        window.Closed += (_, _) => { if (_files==window) _files=null; };
+        window.Closed += (_, _) => { if (_files==window) _files=Windows.OfType<FilesWindow>().FirstOrDefault(w=>w!=window); };
         window.Show();
     }
     private PulseSnapshot _snapshot = new([], DateTimeOffset.Now, null);

@@ -34,12 +34,13 @@ internal sealed partial class FilesWindow
         new(Path.GetDirectoryName(item.Path)!, item.Path, item.ModifiedUtc, item.Size)
             { FileId = item.FileId, Volume = item.Volume };
 
-    internal async void OpenSelected()
+    internal void OpenSelected()=>OpenUsing("");
+    private async void OpenUsing(string verb)
     {
         if (_closed || _writing || Current.Loading || Current.SelectedCount != 1 || Current.Selected is not { } row) return;
         if (row.IsFolder) { await Current.Navigate(row.Path); return; }
         var file = Entry(row);
-        if (PreviewOnly || CanExtract(row) || !FileResults.CanOpen(file, fromFiles:true)) { await PreviewFile(row); return; }
+        if (PreviewOnly || !FileResults.CanOpen(file, fromFiles:true)) { await PreviewFile(row); return; }
         var pane = Current;
         try
         {
@@ -49,7 +50,8 @@ internal sealed partial class FilesWindow
             if (_closed || _writing || pane != Current || pane.SelectedCount != 1 || pane.Selected != row || pane.Loading || Overlay.IsVisible) return;
             if (!current) { ShowNotice("File changed or unavailable for opening. Refresh and try again."); return; }
             if (PreviewOnly) return;
-            var launch = new ProcessStartInfo(file.FullPath) { UseShellExecute = true, Verb = "open" };
+            if(verb=="choose"){ChooseHandler(row.Path);return;}
+            var launch = new ProcessStartInfo(file.FullPath) { UseShellExecute = true, Verb = verb };
             if (Path.GetExtension(row.Name).Equals(".exe", StringComparison.OrdinalIgnoreCase))
                 launch.WorkingDirectory = Path.GetDirectoryName(file.FullPath)!;
             using var process = Process.Start(launch);
@@ -312,6 +314,18 @@ internal sealed partial class FilesWindow
             if (count == 1)
             {
                 AddAction(menu, PreviewOnly && !row.IsFolder ? "Preview" : "Open", OpenSelected, shortcut: "Enter");
+                if(DesktopFiles)
+                {
+                    if(row.IsFolder)AddAction(menu,"Open in new window",()=>NewFiles(row.Path));
+                    else
+                    {
+                        AddAction(menu,"Open with…",()=>OpenUsing("choose"));
+                        if(Path.GetExtension(row.Name).Equals(".exe",StringComparison.OrdinalIgnoreCase))
+                            AddAction(menu,"Run as administrator…",()=>OpenUsing("runas"));
+                    }
+                    AddAction(menu,"Windows properties…",()=>WindowsProperties(row.Path));
+                    AddAction(menu,"Windows context menu…",()=>NativeMenu(row.Path));
+                }
                 if (row.IsFolder)
                 {
                     AddAction(menu, "Open in new tab", () => NewPage(row.Path));
@@ -337,6 +351,19 @@ internal sealed partial class FilesWindow
             if (Recycle.IsEnabled) AddAction(menu, "Move to Recycle Bin…", () => DeleteClick(this, new()), shortcut: "Delete");
             if(CanDeletePermanently()) AddAction(menu,"Delete permanently…",PermanentClick,shortcut:"Shift+Delete");
             AddAction(menu, "Properties", () => PropertiesClick(this, new()), InfoButton.IsEnabled, "Alt+Enter");
+        }
+        if(DesktopFiles)
+        {
+            AddAction(menu,"New window",()=>NewFiles(Current.Folder),shortcut:"Ctrl+N");
+            foreach(var other in Application.Current.Windows.OfType<FilesWindow>().Where(w=>w!=this && w._shell==_shell && w._current!=null))
+                AddAction(menu,"Switch to "+(other.Current.Folder??"Files"),()=>{
+                    if(other._closed)return;
+                    other.Show();
+                    if(other.WindowState==WindowState.Minimized)other.WindowState=WindowState.Normal;
+                    other.Activate();
+                });
+            if(Current.Folder is {} here && !FileShares.IsShare(here))
+                AddAction(menu,"Open PowerShell here",()=>Terminal(here));
         }
         AddHiddenChoice(menu);
         AddSizeChoice(menu);
@@ -403,6 +430,8 @@ internal sealed partial class FilesWindow
         else if (modifiers == ModifierKeys.None && key == Key.F6) ToggleSplit();
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.N) CreateClick(this, new());
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.C) CopyPath();
+        else if(modifiers==ModifierKeys.Control && key==Key.N && DesktopFiles && !e.IsRepeat)NewFiles(Current.Folder);
+        else if(modifiers==ModifierKeys.Alt && key==Key.P)PreviewClick(this,new());
         else if (text) return;
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.D2) ThumbClick(this, new());
         else if (modifiers == ModifierKeys.Control && key == Key.A) Current.Items.SelectAll();

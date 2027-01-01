@@ -214,6 +214,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     {
         StopSizes(clear:true);
         _listing = listing;
+        WatchLocation(listing.Path);
         Query.Text = term;
         LocationText.Text = Caption;
         UpdateAncestor();
@@ -238,6 +239,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
         }
         else
         {
+            StopWatching();
             _listing = null;
             Items.ItemsSource = null;
             Empty.Text = "Choose an available folder.";
@@ -429,6 +431,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     public void Dispose()
     {
         _closed = true;
+        StopWatching();
         StopSizes(clear:true);
         _load?.Cancel();
         _filter?.Cancel();

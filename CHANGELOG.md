@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.24.0 - 2027-01-01
+
+### Added
+
+- Files opens Windows associations on Enter or double-click. Use Open with, Windows properties, registered shell actions, Run as administrator for programs and PowerShell here. Space previews files.
+- Ctrl+N opens another Files window. Expand the folder tree, use mouse back and forward, or press Alt+P for preview. Visible local folders refresh after changes.
+
 ## 3.23.0 - 2027-01-01
 
 ### Added

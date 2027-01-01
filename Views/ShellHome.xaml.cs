@@ -291,7 +291,8 @@ internal sealed partial class ShellHome : Window
             _apps?.Open(key);
             return;
         }
-        if (!Keys.Contains(key, StringComparer.Ordinal) && !ExtraKeys.Contains(key, StringComparer.Ordinal)) return;
+        bool extraFiles=key.StartsWith("files-",StringComparison.Ordinal) && (preparedFiles!=null || _tools.ContainsKey(key));
+        if (!extraFiles && !Keys.Contains(key, StringComparer.Ordinal) && !ExtraKeys.Contains(key, StringComparer.Ordinal)) return;
         if (key=="apps" && !ReplacementActive) return;
         if (key=="disk-usage" && _diskSession.Window==null)return;
         RememberShellTool(key);
@@ -320,7 +321,7 @@ internal sealed partial class ShellHome : Window
                 "settings" => CreateShellSettings(),
                 "calendar" or "notes" or "reminders" or "weather" => OrganiserTool(key),
                 "keyboard" => CreateShellKeyboard(),
-                "files" when preparedFiles != null => preparedFiles,
+                _ when preparedFiles != null && (key=="files" || extraFiles) => preparedFiles,
                 _ => ShellTools.Open(key, folder, selection)
             };
             if (window is FilesWindow browser)
@@ -328,13 +329,17 @@ internal sealed partial class ShellHome : Window
                 _diskSession.Present=_=>OpenTool("disk-usage");
                 _diskSession.Reveal=OpenDesktopItem;
                 browser.AttachDisk(_diskSession);
-                if (_replacement) browser.DesktopActive = () => ReplacementActive;
+                if (_replacement)
+                {
+                    browser.DesktopActive = () => ReplacementActive;
+                    browser.SpawnFiles=w=>OpenTool("files-"+Guid.NewGuid().ToString("N"),null,null,w);
+                }
                 browser.OperationFinished += (eventKey, message) => PostShellNotice(eventKey, "Daybreak Files", message, "files");
             }
             // A native owner rises with its activated tool. Keep the trial
             // backdrop independent so it cannot cover other snapped apps.
-            if (!_trial) window.Owner = this;
-            window.ShowInTaskbar = false;
+            if (!_trial && !extraFiles) window.Owner = this;
+            window.ShowInTaskbar = extraFiles;
             _tools.Add(key, window);
             BindKeyboardTarget(window);
             _restore[key] = WindowState.Normal;
@@ -343,7 +348,7 @@ internal sealed partial class ShellHome : Window
             window.StateChanged += (_, _) =>
             {
                 if (_closing) return;
-                if (window.WindowState == WindowState.Minimized)
+                if (!extraFiles && window.WindowState == WindowState.Minimized)
                 {
                     // Without Explorer, the default minimised caption would
                     // otherwise sit over the bottom of the desktop.
@@ -459,6 +464,7 @@ internal sealed partial class ShellHome : Window
         "note" => "Scratchpad", "calc" => "Calculator", "monitor" => "Performance", "files" => "Daybreak Files",
         "tasks" => "Task Manager", "controls" => "Control Centre",
         "disk-usage" => "Disk usage",
+        _ when key.StartsWith("files-",StringComparison.Ordinal) => "Daybreak Files",
         "activity" => "Agent Activity",
         "briefing" => "Daily briefing",
         "sessions" => "Sessions",
@@ -559,9 +565,9 @@ internal sealed partial class ShellHome : Window
     internal void ReturnToExplorer()
     {
         if (_closing) return;
-        if (_replacement && Tool("files") is FilesWindow { Writing: true } files)
+        if (_replacement && _tools.Values.OfType<FilesWindow>().FirstOrDefault(w=>w.Writing) is {} files)
         {
-            OpenTool("files");
+            OpenTool(_tools.First(pair=>pair.Value==files).Key);
             files.ShowNotice("Wait for the file operation to finish before returning to Explorer.");
             return;
         }
@@ -581,7 +587,7 @@ internal sealed partial class ShellHome : Window
     {
         base.OnClosing(e);
         if (e.Cancel) return;
-        if (!_trial && Tool("files") is FilesWindow { Writing: true } files)
+        if (!_trial && _tools.Values.OfType<FilesWindow>().FirstOrDefault(w=>w.Writing) is {} files)
         {
             e.Cancel = true;
             files.ShowNotice("Wait for the file operation to finish before closing Daybreak.");

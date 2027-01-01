@@ -55,6 +55,13 @@ internal sealed partial class FilesWindow : Window
         _shell = shell;
         InitializeComponent();
         Activated+=(_,_)=>ClipboardUpdate();
+        PreviewMouseDown+=(_,e)=>{
+            if(_current==null || Overlay.IsVisible || Current.Loading)return;
+            if(e.ChangedButton==System.Windows.Input.MouseButton.XButton1)Current.Travel(-1);
+            else if(e.ChangedButton==System.Windows.Input.MouseButton.XButton2)Current.Travel(1);
+            else return;
+            e.Handled=true;
+        };
         Input.TextChanged += (_, _) => _nameChanged?.Invoke(Input.Text);
         Plan.SelectionChanged += (_, _) =>
         {

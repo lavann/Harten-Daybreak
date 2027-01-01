@@ -22,7 +22,7 @@ internal static class FileResults
     // Search results and previews have no execution path.
     internal static bool CanOpen(SearchFile file, bool fromFiles) =>
         (Documents.Contains(Path.GetExtension(file.Name)) ||
-            (fromFiles && Path.GetExtension(file.Name).Equals(".exe", StringComparison.OrdinalIgnoreCase))) &&
+            fromFiles) &&
         !file.Name.Any(c => char.IsControl(c) || char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format);
 
     internal static string Hint(FileHit hit)

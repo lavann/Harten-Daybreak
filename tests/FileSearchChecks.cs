@@ -49,9 +49,11 @@ internal static class FileSearchChecks
         var program = one.File with { FullPath = first + ".EXE" };
         expect(FileResults.CanOpen(program, fromFiles:true) && !FileResults.CanOpen(program),
             "launch executables only on explicit Files open");
-        expect(!FileResults.CanOpen(program with { FullPath=first + ".exe.cmd" }, fromFiles:true) &&
+        expect(FileResults.CanOpen(program with { FullPath=first + ".exe.cmd" }, fromFiles:true) &&
             !FileResults.CanOpen(program with { FullPath=first + "\u202E.exe" }, fromFiles:true),
-            "reject disguised program names and scripts");
+            "respect explicit associations but reject direction overrides");
+        foreach(string ext in new[]{".msi",".csv",".json",".html",".lnk",".bat",".docx",".custom"})
+            expect(FileResults.CanOpen(program with {FullPath=first+ext},fromFiles:true),"explicit Files association "+ext);
         foreach (string type in new[] { ".EXE", ".bat", ".cmd", ".lnk", ".ps1", ".url", ".scr", ".js", ".reg", ".vbs", ".docm", ".html", ".svg" })
             expect(!FileResults.CanOpen(one.File with { FullPath = first + type }), "programs and active content are reveal-only");
         expect(!FileResults.CanOpen(one.File with { FullPath = first + "\u202E.txt" }), "deceptive direction controls are reveal-only");

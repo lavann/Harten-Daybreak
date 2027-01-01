@@ -95,6 +95,9 @@
       <StackPanel Margin="0,0,5,0">
        <TextBlock Text="Locations" Style="{StaticResource GroupTitle}" Margin="10,6,0,6"/>
        <StackPanel Name="Places"/>
+       <Expander Header="Folder tree" Foreground="{DynamicResource DbInk}" Expanded="OpenTree" Collapsed="CloseTree">
+        <TreeView Name="FolderTree" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource DbInk}" MaxHeight="340"/>
+       </Expander>
        <Button Style="{StaticResource Flat}" Name="BinButton" Click="BinClick" Height="37" Padding="10,0" ToolTip="Browse and restore deleted local items">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Width="26" Text="&#xE74D;" Foreground="{DynamicResource DbAccent}"/><TextBlock VerticalAlignment="Center">Recycle Bin</TextBlock></StackPanel>
        </Button>
