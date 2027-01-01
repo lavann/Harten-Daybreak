@@ -108,6 +108,15 @@ internal sealed partial class TaskbarPinController
 
         if (group is { Windows.Count: > 0 })
         {
+            var close=Entry(group.Windows.Count==1?"Close window":"Close all windows","\uE8BB","Ask the app to close. Unsaved work may require confirmation.");
+            close.Click+=(_,_)=>{
+                if(!Current())return;
+                if(group.Windows.Count>1 && MessageBox.Show($"Ask {group.Name} to close {group.Windows.Count} windows?",
+                    "Daybreak taskbar",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                foreach(var w in group.Windows)
+                    if(jumps.Group(key)?.Windows.Any(live=>JumpLists.SameWindow(w,live))==true)WorkspaceWindows.RequestClose(w);
+            };
+            menu.Items.Add(close);
             menu.Items.Add(Heading($"Open windows · {group.Windows.Count}"));
             for (int i = 0; i < Math.Min(group.Windows.Count, 6); i++)
             {

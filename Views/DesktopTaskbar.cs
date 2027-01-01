@@ -114,6 +114,7 @@ internal sealed class DesktopTaskbar : Window
         _tray=CommandItem(new("daybreak-tray","Daybreak tray","\uE70E","status",42){LabelWidth=38,LabelThreshold=530});
         _bell=CommandItem(new("notifications","Notifications","\uEA8F"));
         _clock=CommandItem(new("date","Date and time settings","","",64));
+        _clock.CalendarMenu();
         Surface.Trailing.AddRange([_keyboard,_tray,_bell,_clock]);
         SetUnread(0);
         SetClock(DateTime.Now);
@@ -364,6 +365,10 @@ internal sealed class DesktopTaskbar : Window
                 item=new BarItem(key,group.Name);
                 item.Click+=(_,_)=>{if(item.Group is {} live)Selected?.Invoke(live);};
                 pins?.Attach(item,key,first,image,Surface);
+                item.RaiseTarget=async ()=>{
+                    if(item.Group?.Windows.FirstOrDefault() is {} target && !item.Active)
+                        await WorkspaceWindows.ActivateAsync(target);
+                };
                 _previews.Watch(key,item);
                 _buttons.Add(key,item);
             }

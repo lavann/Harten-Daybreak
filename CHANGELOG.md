@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.26.0 - 2027-01-01
+
+### Added
+
+- The desktop supports copy, cut, paste, rename, properties and recycling personal icons. Double-click uses Windows associations.
+- Drag files over running apps to switch, then drop into the app. Middle-click requests a new instance of supported apps. Right-click the clock for a calendar and use number keys on a focused taskbar. The Command Centre jump menu can request window or group closure.
+
 ## 3.25.0 - 2027-01-01
 
 ### Added

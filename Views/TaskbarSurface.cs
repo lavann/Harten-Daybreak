@@ -49,6 +49,11 @@ internal sealed partial class TaskbarSurface : FrameworkElement
     public TaskbarSurface()
     {
         Focusable=true;
+        AllowDrop=true;
+        DragOver+=HoverFile;
+        DragLeave+=(_,_)=>StopHoverFile();
+        Drop+=(_,e)=>{StopHoverFile();e.Effects=DragDropEffects.None;e.Handled=true;};
+        Unloaded+=(_,_)=>StopHoverFile();
         UseLayoutRounding=true;
         SnapsToDevicePixels=true;
         _back.Click+=(_,_)=>Scroll(-1);
@@ -278,6 +283,35 @@ internal sealed partial class TaskbarSurface : FrameworkElement
         else return;
         TrackDrop();
     }
+    private BarItem? _dragHover;
+    private DispatcherTimer? _dragDelay;
+    private void StopHoverFile(){_dragDelay?.Stop();_dragHover=null;}
+    private void HoverFile(object sender,DragEventArgs e)
+    {
+        e.Handled=true;e.Effects=DragDropEffects.None;
+        var item=At(e.GetPosition(this));
+        if(item==null || item.RaiseTarget==null || !item.IsEnabled || !e.Data.GetDataPresent(DataFormats.FileDrop,false))
+        {StopHoverFile();return;}
+        if(item==_dragHover)return;
+        StopHoverFile();_dragHover=item;
+        if(_dragDelay==null)
+        {
+            _dragDelay=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
+            _dragDelay.Tick+=(_,_)=>{
+                _dragDelay.Stop();
+                if(_dragHover is {IsVisible:true,IsEnabled:true} target && target.Parent==this)
+                    target.RaiseTarget?.Invoke();
+            };
+        }
+        _dragDelay.Start();
+    }
+    protected override void OnMouseDown(MouseButtonEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if(!e.Handled && e.ChangedButton==MouseButton.Middle &&
+           At(e.GetPosition(this)) is {IsEnabled:true,Another:{} launch})
+        {e.Handled=true;launch();}
+    }
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
@@ -370,6 +404,13 @@ internal sealed partial class TaskbarSurface : FrameworkElement
     {
         base.OnKeyDown(e);
         if(e.Handled||Dragging)return;
+        if(Keyboard.Modifiers==ModifierKeys.None && e.Key is >=Key.D0 and <=Key.D9)
+        {
+            int index=e.Key==Key.D0?9:e.Key-Key.D1;
+            var app=Apps.Where(b=>b.Visible && b.IsEnabled).ElementAtOrDefault(index);
+            if(app!=null){app.BringIntoView();app.Invoke();e.Handled=true;}
+            return;
+        }
         var item=FocusItem;
         if(item==null)return;
         int delta=e.Key==Key.Left?-1:1;

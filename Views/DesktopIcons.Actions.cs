@@ -62,7 +62,7 @@ internal sealed partial class DesktopIcons
 
             static void Launch(string path)
             {
-                using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "open" });
+                using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true, Verb = "" });
             }
         }
         catch (Exception ex) when (FilesWindow.Expected(ex)) { Notify("Couldn’t open this item. Try opening its folder in Daybreak Files."); }
@@ -82,6 +82,10 @@ internal sealed partial class DesktopIcons
         var mods = Keyboard.Modifiers;
         if ((key == Key.Apps && mods == ModifierKeys.None) || (key == Key.F10 && mods == ModifierKeys.Shift))
             ShowMenu(icon, pointer: false);
+        else if (!Restricted && mods==ModifierKeys.Control && key==Key.V && !e.IsRepeat)DesktopPaste();
+        else if (!Restricted && icon?.Tag is FileItem selected && !e.IsRepeat &&
+            ((mods==ModifierKeys.Control && key is Key.C or Key.X) || (mods==ModifierKeys.None && key is Key.F2 or Key.Delete)))
+            IconCommand(selected,key);
         else if (key == Key.F5 && mods == ModifierKeys.None) _ = RefreshAsync();
         else if (key == Key.N && mods == (ModifierKeys.Control | ModifierKeys.Shift)) NewFolder();
         else if (key == Key.Escape && _pressed != null) EndDrag();
@@ -132,12 +136,25 @@ internal sealed partial class DesktopIcons
         }
         if (row != null)
         {
+            if(!Restricted)
+            {
+                Add("Copy","\uE8C8",()=>IconCommand(row,Key.C));
+                if(Personal(row))
+                {
+                    Add("Cut","\uE8C6",()=>IconCommand(row,Key.X));
+                    Add("Rename…","\uE8AC",()=>IconCommand(row,Key.F2));
+                    Add("Move to Recycle Bin…","\uE74D",()=>IconCommand(row,Key.Delete));
+                }
+                Add("Properties…","\uE946",()=>FilesWindow.ShowProperties(Window.GetWindow(this),row.Path));
+            }
             Add(OpenLabel(row), "\uE8A7", () => _ = OpenAsync(row));
             if (DesktopItems.ActionFor(row, Restricted) != DesktopAction.Select)
                 Add("Show in Daybreak Files", "\uE8B7", () => _ = OpenAsync(row, reveal: true));
         }
         else
         {
+            if(!Restricted && _listing?.Personal!=null && FileClipboard.IsClipboardFormatAvailable(15))
+                Add("Paste here…","\uE77F",DesktopPaste);
             Add("Open desktop in Files", "\uE8B7", OpenDesktop, _listing != null);
             if (_listing is { Personal: not null, Common: string shared })
                 Add("Open public desktop in Files", "\uE8B7", () => _openFiles(shared, null));
@@ -170,23 +187,23 @@ internal sealed partial class DesktopIcons
         finally { _opening = false; }
     }
 
-    private string? FolderName(string directory)
+    private string? FolderName(string directory,string? original=null)
     {
         var panel = new StackPanel { Margin = new Thickness(22) };
         var dialog = new Window
         {
-            Title = "New folder · Daybreak", Background = Theme.Surface, Foreground = Theme.Ink, Content = panel,
+            Title = original==null?"New folder · Daybreak":"Rename · Daybreak", Background = Theme.Surface, Foreground = Theme.Ink, Content = panel,
             Width = Math.Min(432, SystemParameters.WorkArea.Width), SizeToContent = SizeToContent.Height,
             WindowStartupLocation = _shell ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             FontFamily = new FontFamily("Segoe UI"), FontSize = 14, ResizeMode = ResizeMode.NoResize
         };
         if (_shell) dialog.Owner = Window.GetWindow(this);
-        panel.Children.Add(new TextBlock { Text = "New folder", FontSize = 21, FontWeight = FontWeights.SemiBold });
+        panel.Children.Add(new TextBlock { Text = original==null?"New folder":"Rename", FontSize = 21, FontWeight = FontWeights.SemiBold });
         panel.Children.Add(new TextBlock { Text = directory, Foreground = Theme.Muted,
             TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = directory, Margin = new Thickness(0, 5, 0, 14) });
         var field = new TextBox
         {
-            Text = "New folder", MaxLength = 255, Background = Theme.Card, Foreground = Theme.Ink,
+            Text = original??"New folder", MaxLength = 255, Background = Theme.Card, Foreground = Theme.Ink,
             BorderBrush = Theme.Accent, Padding = new Thickness(9, 8, 9, 8), CaretBrush = Theme.Ink
         };
         AutomationProperties.SetName(field, "Folder name");
@@ -194,7 +211,7 @@ internal sealed partial class DesktopIcons
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
             Margin = new Thickness(0, 18, 0, 0) };
         var cancel = new Button { Content = "Cancel", Style = (Style)FindResource("Pill"), IsCancel = true };
-        var create = new Button { Content = "Create", Style = (Style)FindResource("Pill"), IsDefault = true,
+        var create = new Button { Content = original==null?"Create":"Rename", Style = (Style)FindResource("Pill"), IsDefault = true,
             Background = Theme.Accent, Foreground = Theme.AccentInk, Margin = new Thickness(8, 0, 0, 0) };
         create.Click += (_, _) => dialog.DialogResult = true;
         field.TextChanged += (_, _) => create.IsEnabled = !string.IsNullOrWhiteSpace(field.Text);

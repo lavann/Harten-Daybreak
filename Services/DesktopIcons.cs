@@ -68,7 +68,7 @@ internal static class DesktopItems
             return DesktopAction.Select;
         if (row.Name.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) &&
             row.Size is > 0 and <= 1048576) return DesktopAction.ConfirmShortcut;
-        return FileResults.CanOpen(new SearchFile("", row.Path, row.ModifiedUtc, row.Size))
+        return FileResults.CanOpen(new SearchFile("", row.Path, row.ModifiedUtc, row.Size),fromFiles:true)
             ? DesktopAction.Document : DesktopAction.Select;
     }
 }

@@ -86,6 +86,7 @@ internal sealed partial class ShellHome
             button.ContextMenu=new ContextMenu {Background=Theme.Card,Foreground=Theme.Ink,Items={unpin}};
             AddMoveChoices(button,button.ContextMenu);
         };
+        button.Another=button.Invoke;
         LoadPinnedIcon(button,app);
         button.Click += (_, _) =>
         {

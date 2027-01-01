@@ -47,6 +47,7 @@ internal sealed partial class ShellHome
         ArrangeButton.Click+=ArrangeClick;
         HomeButton.Click+=MinimiseAll;
         TrayButton.Click+=TrayClick;
+        NotificationsButton.CalendarMenu();
         NotificationsButton.Click+=TrayClick;
         DockFrame.Trailing.AddRange([ArrangeButton,HomeButton,TrayButton,NotificationsButton]);
         DockFrame.Sync();

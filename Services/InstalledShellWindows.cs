@@ -44,6 +44,9 @@ internal static partial class WorkspaceWindows
 
     // Ask the app to close normally so it can present its own save/cancel
     // prompt. No timeout, process termination or cross-privilege retry.
+    internal static bool RequestClose(LiveWindow window)=>CanArrange(window) &&
+        PostMessageW(window.Handle,0x0010,0,0);
+
     internal static bool RequestCloseInstalled(LiveWindow window) => CanArrangeInstalled(window) &&
         PostMessageW(window.Handle, 0x0010, 0, 0); // WM_CLOSE
 

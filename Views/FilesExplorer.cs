@@ -36,9 +36,11 @@ internal sealed partial class FilesWindow
         int hr=SHOpenWithDialog(new WindowInteropHelper(this).Handle,ref data);
         if(hr<0 && hr!=unchecked((int)0x800704C7))ShowNotice("No application was selected.");
     }
+    internal static bool ShowProperties(Window owner,string path)=>
+        SHObjectProperties(new WindowInteropHelper(owner).Handle,2,path,null);
     private void WindowsProperties(string path)
     {
-        if(DesktopFiles && !SHObjectProperties(new WindowInteropHelper(this).Handle,2,path,null))
+        if(DesktopFiles && !ShowProperties(this,path))
             ShowNotice("Windows properties unavailable.");
     }
     private void Terminal(string folder)

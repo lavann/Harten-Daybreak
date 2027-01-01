@@ -35,7 +35,7 @@ internal sealed class BarItem
     internal Action? BuildMenu;
     internal ContextMenu? ContextMenu;
     internal event RoutedEventHandler? Click;
-    internal Action? Enter,Leave;
+    internal Action? Enter,Leave,RaiseTarget,Another;
     internal void Describe(string value)=>Name=ToolTip=value;
     internal void Invoke()
     {
@@ -46,6 +46,20 @@ internal sealed class BarItem
     {
         if(Parent==null || Bounds.IsEmpty)throw new InvalidOperationException("Taskbar target unavailable.");
         return Parent.PointToScreen(new Point(Bounds.X+p.X,Bounds.Y+p.Y));
+    }
+    internal void CalendarMenu()
+    {
+        BuildMenu=()=>{
+            var calendar=new Calendar{SelectedDate=DateTime.Today,DisplayDate=DateTime.Today,Foreground=System.Windows.Media.Brushes.Black};
+            var menu=new ContextMenu{Background=Theme.Card,Foreground=Theme.Ink};
+            menu.Items.Add(new MenuItem{Header=calendar,StaysOpenOnClick=true});
+            var today=new MenuItem{Header="Today"};
+            today.Click+=(_,_)=>{calendar.DisplayDate=DateTime.Today;calendar.SelectedDate=DateTime.Today;};
+            today.StaysOpenOnClick=true;
+            menu.Items.Add(today);
+            menu.Closed+=(_,_)=>{ContextMenu=null;CalendarMenu();};
+            ContextMenu=menu;
+        };
     }
     internal ContextMenu? Menu()
     {

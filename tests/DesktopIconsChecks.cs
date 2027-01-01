@@ -59,8 +59,8 @@ internal static class DesktopIconsChecks
             expect(DesktopItems.ActionFor(rows[1], false) == DesktopAction.Document &&
                 DesktopItems.ActionFor(rows[2], false) == DesktopAction.ConfirmShortcut &&
                 DesktopItems.ActionFor(rows[2] with { Name = "Sample\u202e.lnk" }, false) == DesktopAction.Select &&
-                DesktopItems.ActionFor(rows[2] with { Name = "Sample.exe" }, false) == DesktopAction.Select,
-                "desktop shortcuts require explicit confirmation and scripts or disguised names open in Files");
+                DesktopItems.ActionFor(rows[2] with { Name = "Sample.exe", Path="Sample.exe" }, false) == DesktopAction.Document,
+                "desktop shortcuts require confirmation and explicit associations reject disguised names");
             expect(FileBrowser.IsCurrent(rows[1]), "desktop revalidates against the original file");
             File.AppendAllText(report, " changed");
             expect(!FileBrowser.IsCurrent(rows[1]), "desktop rejects changed files");

@@ -49,6 +49,14 @@ internal sealed partial class ShellHome
                 {
                     button=new BarItem(row.Key,row.Name,"\uE8A5"){Ink=Theme.BarCool,Running=true};
                     button.Click+=InstalledWindowClick;
+                    button.RaiseTarget=()=>{
+                        if(ReplacementActive && InstalledTargets().FirstOrDefault(t=>t.Key==button.Tag) is {} target && StillHere(target))
+                            SwitchTo(target);
+                    };
+                    button.Another=()=>{
+                        if(ReplacementActive && InstalledWindows.FirstOrDefault(w=>InstalledKey(w)==button.Tag) is {} live &&
+                            IsInstalledTarget(live) && WindowApp(live) is {} installed)LaunchInstalled(installed);
+                    };
                     WireSwitchButton(button,row.Key,null);
                     strip.Add(button);
                 }

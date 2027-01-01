@@ -40,6 +40,18 @@ internal sealed partial class TaskbarPinController(
     internal void Attach(BarItem item,string key,LiveWindow? window,ImageSource? image,TaskbarSurface surface)
     {
         item.Help="Drag or use Ctrl+Shift+Left or Right to reorder. Right-click or press Shift+F10 for more actions.";
+        item.Another=async ()=>{
+            bool Current()=>item.IsVisible && item.IsEnabled && item.Parent==surface;
+            if(!Current() || !_busy.Add(key))return;
+            try
+            {
+                var pin=Store.Find(key) ?? (window==null?null:await Capture(window));
+                if(pin is {Valid:true} && pin.Key==key)await Launch(pin,Current);
+                else OpenError();
+            }
+            catch(Exception ex) when(Unavailable(ex)){OpenError();}
+            finally{_busy.Remove(key);}
+        };
         item.BuildMenu=()=>item.ContextMenu=BuildMenu(()=>item.IsEnabled && item.IsVisible && item.Parent==surface,key,window,image,item);
     }
 
