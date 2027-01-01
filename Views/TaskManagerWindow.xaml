@@ -42,6 +42,7 @@
     </StackPanel>
    </Button>
    <Button Name="ShellWindows" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Shell windows" Visibility="Collapsed"/>
+   <Button Name="ManageButton" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Manage" ToolTip="Services and process details" Click="ManageClick"/>
    <Button Name="Dashboard" DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Performance" Margin="6,0" ToolTip="Inspect Daybreak resource use"/>
    <Border DockPanel.Dock="Left" Background="{DynamicResource DbSoft}" CornerRadius="10">
     <StackPanel Orientation="Horizontal">

@@ -29,6 +29,11 @@ try
     Expect(SystemTools.Matches("Device Manager","Windows","windows device"),"search across tool and category");
     var relations=SystemTools.ProcessRows([new(1,"parent",20,0,0,1),new(2,"live",30,0,100,2,Parent:1),new(3,"older",10,0,50,1,Parent:1)]);
     Expect(relations[0].Detail.Contains("parent (1)") && !relations[1].Detail.Contains("Parent"),"exclude reused parent PIDs");
+    var runningService=new ServiceManager.State("fixture",16,2,4,1,273,"fixture");
+    Expect(runningService.Supports("Stop") && !runningService.Supports("Start") && runningService.Supports("Manual"),"service controls respect state");
+    Expect(!(runningService with {Kind=1}).Supports("Stop") && !(runningService with {Controls=0}).Supports("Stop") &&
+        !runningService.Supports("Disable"),"never disable, change drivers or force service stops");
+    Expect(ProcessActions.ValidAffinity(3,7) && !ProcessActions.ValidAffinity(0,7) && !ProcessActions.ValidAffinity(8,7),"nonempty CPU affinity subset");
     CheckProfile();
     CheckProfiles();
     LaptopChecks.Run(Expect);

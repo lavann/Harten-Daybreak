@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.34.0 - 2027-01-01
+
+### Added
+
+- Task Manager → Manage opens per-service controls, shared-host membership and process trees. Current-account service changes and per-process CPU affinity require confirmation. No automatic elevation or dependent-service shutdown.
+
 ## 3.33.0 - 2027-01-01
 
 ### Added

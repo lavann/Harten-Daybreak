@@ -139,6 +139,7 @@
     <Compile Include="../Services/WorkspaceLayout.cs" Link="WorkspaceLayout.cs" />
     <Compile Include="../Services/SystemTray.cs" />
     <Compile Include="../Services/SystemTools.cs" />
+    <Compile Include="../Services/ServiceManager.cs" />
     <Compile Include="../Services/SnapLayout.cs" Link="SnapLayout.cs" />
     <Compile Include="../Services/TaskbarClearance.cs" Link="TaskbarClearance.cs" />
     <Compile Include="../Services/ChromeProfiles.cs" Link="ChromeProfiles.cs" />

@@ -15,6 +15,8 @@ internal sealed record ServiceRow(string Name,string Display,int State,int Pid)
 internal sealed record SystemAction(string Title,string Group,string Target);
 internal sealed record SystemRow(string Name,string Detail,long Bytes=0)
 {
+    internal ServiceRow[] Services {get;init;}=[];
+    internal ProcessMonitor.Reading? Process {get;init;}
     public override string ToString()=>Name+"    "+Detail;
 }
 internal static class SystemTools
@@ -93,7 +95,7 @@ internal static class SystemTools
             string parent=row.Id!=row.Parent && byId.TryGetValue(row.Parent,out var p) && p.Started<=row.Started
                 ? $" · Parent {p.Name} ({p.Id})" : "";
             string ram=row.WorkingSet is long bytes?$"{bytes/1048576d:N1} MiB":"Unavailable";
-            return new SystemRow(row.Name,$"{ram} · PID {row.Id} · {row.Threads} threads{parent}",row.WorkingSet??0);
+            return new SystemRow(row.Name,$"{ram} · PID {row.Id} · {row.Threads} threads{parent}",row.WorkingSet??0){Process=row};
         }).ToArray();
     }
     internal static SystemRow[] GroupHosts(IEnumerable<ServiceRow> rows,IReadOnlyDictionary<int,(string Name,long Bytes)> memory)
@@ -104,11 +106,11 @@ internal static class SystemTools
             string Label(ServiceRow r)=>$"{r.Display} ({r.Name}) · {r.Status}";
             if(group.Key<=0)
             {
-                list.AddRange(group.Select(r=>new SystemRow(r.Display,r.Name+" · "+r.Status)));
+                list.AddRange(group.Select(r=>new SystemRow(r.Display,r.Name+" · "+r.Status){Services=[r]}));
                 continue;
             }
             string name=memory.TryGetValue(group.Key,out var host)?$"{host.Name} · {host.Bytes/1048576d:N1} MiB":"Memory unavailable";
-            list.Add(new($"{name} · PID {group.Key}",string.Join("   /   ",group.Select(Label)),host.Bytes));
+            list.Add(new($"{name} · PID {group.Key}",string.Join("   /   ",group.Select(Label)),host.Bytes){Services=group.ToArray()});
         }
         return list.OrderByDescending(r=>r.Bytes).ThenBy(r=>r.Name).ToArray();
     }

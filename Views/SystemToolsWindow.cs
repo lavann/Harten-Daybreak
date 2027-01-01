@@ -32,7 +32,7 @@ internal sealed partial class ControlCentre
     }
 }
 
-internal sealed class SystemToolsWindow:Window
+internal sealed partial class SystemToolsWindow:Window
 {
     private readonly ResourceDictionary _styles=new(){Source=new Uri("pack://application:,,,/Harten.Daybreak;component/Views/SystemToolStyles.xaml")};
     private readonly TextBlock _placeholder=new(){Foreground=Theme.Muted,Margin=new Thickness(12,0,0,10),VerticalAlignment=VerticalAlignment.Center,IsHitTestVisible=false};
@@ -104,7 +104,7 @@ internal sealed class SystemToolsWindow:Window
         var current=++_generation;
         if(page!=_page)_query.Clear();
         _page=page;_data=[];_rows.ItemsSource=null;
-        _open.Visibility=page==0?Visibility.Visible:Visibility.Collapsed;
+        _open.Content=page==0?"Open":page==1?"Manage…":"Details…";
         foreach(var b in _tabs){b.Background=b==_tabs[page]?Theme.Accent:Theme.Soft;b.Foreground=b==_tabs[page]?Theme.AccentInk:Theme.Ink;}
         _info.Text="Reading snapshot…";
         try
@@ -140,7 +140,7 @@ internal sealed class SystemToolsWindow:Window
     }
     private void Detail()
     {
-        _open.IsEnabled=_rows.SelectedItem is SystemAction;
+        _open.IsEnabled=_rows.SelectedItem!=null;
         string prefix=$"{_rows.Items.Count:N0} results · ";
         _info.Text=prefix+(_rows.SelectedItem switch {
             SystemAction a=>a.Group+" · "+(a.Group=="Session"?"Confirmation required.":"Open with Windows"),
@@ -149,7 +149,14 @@ internal sealed class SystemToolsWindow:Window
     }
     private void Run()
     {
-        if(_closed || !_allowed() || _rows.SelectedItem is not SystemAction action)return;
+        if(_closed || !_allowed())return;
+        if(_rows.SelectedItem is SystemRow row)
+        {
+            if(row.Services.Length>0)ManageServices(row);
+            else if(row.Process is {} process)ProcessDetails(process);
+            return;
+        }
+        if(_rows.SelectedItem is not SystemAction action)return;
         try
         {
             if(action.Group=="Session")

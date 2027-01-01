@@ -148,12 +148,38 @@ internal static class ProcessActions
         SecurityException or IOException or InvalidOperationException or ArgumentException or ExternalException or
         NotSupportedException or InvalidCastException;
 
-    private sealed class NativeTarget(int pid, bool force, bool background = false, bool changePriority = false)
+    internal static (ulong Current,ulong System) Affinity(ProcessMonitor.Reading row,ulong? requested=null,ulong? previous=null)
+    {
+        if(row.Started==null || row.Id==Environment.ProcessId || GetActiveProcessorGroupCount()!=1)
+            throw new InvalidOperationException("Select an ordinary app on a single processor group.");
+        using var target=new NativeTarget(row.Id,false,changePriority:requested.HasValue,affinity:true);
+        if(target.Inspect() is not {} info || info.Started!=row.Started ||
+            !string.Equals(Path.GetFileName(info.Image),row.Name,StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Only a verified, non-elevated app with one visible window is eligible.");
+        return target.Affinity(requested,previous);
+    }
+    internal static bool ValidAffinity(ulong mask,ulong system)=>mask!=0 && (mask&~system)==0;
+    [DllImport("kernel32.dll")]private static extern ushort GetActiveProcessorGroupCount();
+    [DllImport("kernel32.dll",SetLastError=true)]private static extern bool GetProcessAffinityMask(SafeProcessHandle p,out nuint current,out nuint system);
+    [DllImport("kernel32.dll",SetLastError=true)]private static extern bool SetProcessAffinityMask(SafeProcessHandle p,nuint value);
+
+    private sealed class NativeTarget(int pid, bool force, bool background = false, bool changePriority = false,bool affinity=false)
         : IBackgroundTarget
     {
         private const uint QueryLimited = 0x1000, Synchronize = 0x100000, Terminate = 1, SetInformation = 0x200, WaitTimeout = 258;
-        private readonly SafeProcessHandle _process = OpenProcess(QueryLimited | Synchronize |
+        private readonly SafeProcessHandle _process = OpenProcess(QueryLimited | Synchronize | (affinity?0x400u:0) |
             (force ? Terminate : changePriority ? SetInformation : 0), false, pid);
+        public (ulong Current,ulong System) Affinity(ulong? requested,ulong? previous)
+        {
+            if(!GetProcessAffinityMask(_process,out var current,out var system))throw new Win32Exception();
+            if(requested is ulong mask)
+            {
+                if(!ValidAffinity(mask,system) || previous!=(ulong)current)throw new InvalidOperationException("Selection changed or empty.");
+                if(!SetProcessAffinityMask(_process,(nuint)mask) || !GetProcessAffinityMask(_process,out current,out system))throw new Win32Exception();
+                if((ulong)current!=mask)throw new InvalidOperationException("Windows did not confirm the new affinity.");
+            }
+            return (current,system);
+        }
         public void Dispose() => _process.Dispose();
 
         public Evidence? Inspect() => Inspect(restoring: false);
