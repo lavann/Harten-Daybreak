@@ -53,6 +53,16 @@ internal static class FileBrowser
         WorkspaceTarget.TryCreate(WorkspaceTarget.Folder, path, null, out var target, out _)
             ? target!.Value : throw new ArgumentException("Enter an absolute local path such as C:\\Projects.");
 
+    // Route only to folder navigation and selection. Never execute the supplied item.
+    internal static (string Folder,string? Selection) Handoff(string option,string path)
+    {
+        if(option is not ("--select" or "--files"))throw new ArgumentException("Expected --files or --select.");
+        var item=FileShares.Normalize(path);
+        if(option=="--files")return (item,null);
+        var parent=FileShares.Parent(item);
+        if(parent==null || FileShares.IsServer(parent))throw new ArgumentException("Select a file or folder below a drive or share root.");
+        return (parent,item);
+    }
     internal static string? Parent(string folder) => FileShares.Parent(folder);
 
     internal static bool IsCurrent(FileItem item) => CheckCurrent(item, default, default);

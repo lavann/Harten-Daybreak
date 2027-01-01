@@ -111,6 +111,21 @@ public partial class App : Application
         if (e.Args is ["--shell-vm-tray", var token, var controller]) { CommandBar.TestTrayClient(this, token, controller); return; }
         if (e.Args is [var flag, ..] && flag.StartsWith("--shell-", StringComparison.Ordinal))
         { Shutdown(2); return; }
+        if(e.Args is ["--files" or "--select",..])
+        {
+            if(e.Args.Length!=2){Shutdown(2);return;}
+            try
+            {
+                var request=FileBrowser.Handoff(e.Args[0],e.Args[1]);
+                _profile=Profile.Load(Profile.Folder);
+                Theme.Apply(_profile.ThemeName);
+                ShutdownMode=ShutdownMode.OnLastWindowClose;
+                OpenFilesWindow(new FilesWindow(false,request.Folder)
+                    {InitialSelection=request.Selection,PrivateSearch=_profile.PulsePrivate});
+            }
+            catch(Exception error) when(FilesWindow.Expected(error) || error is JsonException){Shutdown(2);}
+            return;
+        }
         if (e.Args is ["--controls"] or ["--controls", _])
         {
             Theme.Apply(e.Args.Length == 2 ? e.Args[1] : "Daybreak");

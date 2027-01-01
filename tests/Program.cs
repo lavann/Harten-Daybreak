@@ -36,6 +36,15 @@ try
     Expect(ProcessActions.ValidAffinity(3,7) && !ProcessActions.ValidAffinity(0,7) && !ProcessActions.ValidAffinity(8,7),"nonempty CPU affinity subset");
     Expect(ControlDevices.ValidPanel(10,25,50) && !ControlDevices.ValidPanel(10,51,50) &&
         !ControlDevices.ValidPanel(10,10,10),"external brightness honours monitor limits");
+    var viewRoot=Directory.CreateDirectory(Path.Join(folder,"view-fixture")).FullName;
+    var sampleView=new FolderView(2,"Name",false,true);
+    FolderView.Store(viewRoot,@"C:\Example",sampleView);
+    Expect(FolderView.Load(viewRoot,@"C:\EXAMPLE")==sampleView && FolderView.Load(viewRoot,@"C:\Another")==null,"view snapshot scoped to one folder");
+    Expect(!File.ReadAllText(Path.Join(viewRoot,"folder-views.json")).Contains("Example"),"no plain folder names in layout file");
+    FolderView.Store(viewRoot,@"C:\Example",null);
+    Expect(FolderView.Load(viewRoot,@"C:\Example")==null,"forget view");
+    File.Delete(Path.Join(viewRoot,"folder-views.json"));
+    Directory.Delete(viewRoot);
     CheckProfile();
     CheckProfiles();
     LaptopChecks.Run(Expect);

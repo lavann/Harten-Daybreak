@@ -115,6 +115,13 @@ internal sealed class TaskbarPainter(TaskbarSurface root)
                 1.5,item.Active?1:item.Minimised?.45:.78);
         }
         if(item.Pinned)Text(Centred(r.Left+6*_scale,r.Top+7*_scale,13,14),"\uE718",10,Theme.BarCool,true);
+        if(item.Progress is double amount)
+        {
+            var line=Centred(cx,r.Bottom-4*_scale,Math.Max(10,r.Width/_scale-10),4);
+            Fill(line,Theme.BarMuted,2,.6);
+            line.Width=Math.Max(3*_scale,line.Width*Math.Clamp(amount,0,1));
+            Fill(line,Theme.BarAccent,2);
+        }
         if(item.Badge.Length>0)
         {
             double width=Math.Max(16,6*item.Badge.Length+6);

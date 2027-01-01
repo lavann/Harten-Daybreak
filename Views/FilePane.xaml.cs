@@ -84,6 +84,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     private DataTemplate? _details;
     private ItemsPanelTemplate? _list;
     private int _viewMode;
+    internal FolderView CaptureView()=>new(_viewMode,_order,_descending,_grouped);
     internal void SetThumbnails(int mode)
     {
         if (_viewMode == mode) return;
@@ -105,8 +106,11 @@ internal sealed partial class FilePane : UserControl, IDisposable
     internal FilePane(FilesWindow host)
     {
         _host = host;
-        IsVisibleChanged+=(_,_)=>ResumeRefresh();
         InitializeComponent();
+        WidthGrip(DateHeader,DateWidthProperty);
+        WidthGrip(TypeHeader,TypeWidthProperty);
+        WidthGrip(SizeHeader,SizeWidthProperty);
+        IsVisibleChanged+=(_,_)=>ResumeRefresh();
         InitSizes();
         host.AttachSpaceMenu(Location, () => Loading ? null : Folder);
         host.AttachSpaceMenu(Ancestor, () => !Loading && Folder is { } folder ? FileBrowser.Parent(folder) : null);
@@ -169,18 +173,31 @@ internal sealed partial class FilePane : UserControl, IDisposable
         try
         {
             string term = refresh ? Query.Text : "";
-            string order = _order;
-            bool descending = _descending;
+            string order = refresh?_order:"Name";
+            bool descending = refresh && _descending;
             bool hidden = _host.ShowHidden;
+            var settings=refresh?null:_host.FolderSettings;
+            FolderView? view=null;
             var (listing, result) = await Task.Run(() =>
             {
                 var folder = FileBrowser.Browse(path, token, hidden);
-                return (folder, FileBrowser.Filter(folder.Items, term, order, descending, token));
+                if(settings!=null && !FileShares.IsServer(folder.Path))
+                {
+                    try {view=FolderView.Load(settings,folder.Path);}
+                    catch(Exception error) when(FilesWindow.Expected(error)){}
+                }
+                return (folder, FileBrowser.Filter(folder.Items,term,view?.Sort??order,view?.Descending??descending,token));
             }, token).WaitAsync(TimeSpan.FromSeconds(15), token);
             if (token.IsCancellationRequested || _closed) return;
             if (history < 0) _history.Previous();
             else if (history > 0) _history.Next();
             else _history.Visit(listing.Path);
+            if(!refresh)
+            {
+                SetThumbnails(view?.Mode??_host.DefaultView);
+                _grouped=view?.Group==true;
+                SetSort(view?.Sort??order,view?.Descending??descending);
+            }
             Present(listing, result, term, select);
             _host.NavigationNotice(this, select != null && Selected == null && !refresh
                 ? "The item is no longer listed in this folder." : null);

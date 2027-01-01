@@ -13,6 +13,33 @@ namespace Daybreak;
 
 internal sealed partial class FilePane
 {
+    public static readonly DependencyProperty DateWidthProperty=DependencyProperty.Register(nameof(DateWidth),typeof(double),typeof(FilePane),new PropertyMetadata(148d));
+    public static readonly DependencyProperty TypeWidthProperty=DependencyProperty.Register(nameof(TypeWidth),typeof(double),typeof(FilePane),new PropertyMetadata(116d));
+    public static readonly DependencyProperty SizeWidthProperty=DependencyProperty.Register(nameof(SizeWidth),typeof(double),typeof(FilePane),new PropertyMetadata(85d));
+    public double DateWidth=>(double)GetValue(DateWidthProperty);
+    public double TypeWidth=>(double)GetValue(TypeWidthProperty);
+    public double SizeWidth=>(double)GetValue(SizeWidthProperty);
+    internal void ResetColumns(){SetValue(DateWidthProperty,148d);SetValue(TypeWidthProperty,116d);SetValue(SizeWidthProperty,85d);}
+    private void WidthGrip(Button header,DependencyProperty width)
+    {
+        double x=0,original=0;
+        header.PreviewMouseLeftButtonDown+=(_,e)=>{
+            if(e.GetPosition(header).X>8)return;
+            e.Handled=true;
+            if(e.ClickCount==2){ClearValue(width);return;}
+            original=(double)GetValue(width);x=e.GetPosition(this).X;
+            if(!header.CaptureMouse())original=0;
+        };
+        header.PreviewMouseMove+=(_,e)=>{
+            if(original==0 || !header.IsMouseCaptured){header.Cursor=e.GetPosition(header).X<8?Cursors.SizeWE:Cursors.Hand;return;}
+            if(e.LeftButton!=MouseButtonState.Pressed){original=0;header.ReleaseMouseCapture();return;}
+            double other=new[]{SizeHeader,DateHeader,TypeHeader}.Where(h=>h!=header && h.IsVisible).Sum(h=>h.ActualWidth);
+            SetValue(width,Math.Clamp(original+x-e.GetPosition(this).X,60,Math.Max(60,ActualWidth-other-135)));
+            e.Handled=true;
+        };
+        header.PreviewMouseLeftButtonUp+=(_,e)=>{if(original>0){original=0;header.ReleaseMouseCapture();e.Handled=true;}};
+        header.LostMouseCapture+=(_,_)=>original=0;
+    }
     private bool _grouped;
     internal void GroupByType(bool enabled)
     {
@@ -39,6 +66,16 @@ internal sealed partial class FilesWindow
     private WindowState? _beforeFull;
     private WindowStyle _style;
 
+    private void FocusRegion(bool reverse)
+    {
+        var parts=new List<FrameworkElement>{Current.Items,Current.Location,Current.Query,LocationsButton,NewTab};
+        if(Other!=null)parts.Add(Other.Items);
+        parts.RemoveAll(x=>!x.IsVisible||!x.IsEnabled);
+        if(parts.Count==0)return;
+        int index=parts.FindIndex(x=>x.IsKeyboardFocusWithin);
+        if(Current.Address.IsKeyboardFocusWithin)index=parts.IndexOf(Current.Location);
+        parts[(index+parts.Count+(reverse?-1:1))%parts.Count].Focus();
+    }
     private void FullView()
     {
         if(_beforeFull is {} prior){WindowState=WindowState.Normal;WindowStyle=_style;WindowState=prior;_beforeFull=null;}
@@ -72,6 +109,7 @@ internal sealed partial class FilesWindow
         };
         choose.ContextMenuOpening+=(_,_)=>{
             var menu=FileMenu();
+            if(!page.Active.Loading)AddSpaceAction(menu,page.Active.Folder);
             AddAction(menu,"Move left",()=>MoveTab(page,_pages.IndexOf(page)-1),_pages.IndexOf(page)>0);
             AddAction(menu,"Move right",()=>MoveTab(page,_pages.IndexOf(page)+1),_pages.IndexOf(page)<_pages.Count-1);
             if(DesktopFiles)AddAction(menu,"Move folder to new window",()=>Detach(page),
@@ -118,7 +156,18 @@ internal sealed partial class FilesWindow
         if(item!=null && ReferenceEquals(item,_inspected))return;
         StopInspector();_inspected=item;
         ItemInfo.Visibility=Visibility.Visible;
-        if(item==null){ItemInfo.Text=Current.SelectedCount==0?"Select an item.":CountLabel(Current.SelectedCount);return;}
+        if(item==null)
+        {
+            var selected=Current.Selection();
+            ItemInfo.Text=selected.Length==0?"Select an item.":CountLabel(selected.Length);
+            if(_details && selected.Length>0)
+            {
+                int count=selected.Count(x=>x.IsFolder);
+                decimal bytes=selected.Where(x=>!x.IsFolder).Sum(x=>(decimal)x.Size);
+                ItemInfo.Text+=$"\n{count} folders\n{selected.Length-count} files\n{bytes:N0} bytes excluding folder contents\n\nLatest modification\n{selected.Max(x=>x.ModifiedUtc).ToLocalTime():g}";
+            }
+            return;
+        }
         ItemName.Text=item.Name;
         string info=$"{item.Type}   {item.SizeLabel}\n{item.ModifiedLabel}\n{item.Indicator}\n\n{item.Path}";
         ItemInfo.Text=info;
@@ -159,7 +208,7 @@ internal sealed partial class FilesWindow
                     {
                         dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell",true)!)!;
                         dynamic shortcut=shell.CreateShortcut(link);
-                        shortcut.TargetPath=target.Path;shortcut.Save();
+                        shortcut.TargetPath=target.Path;shortcut.WorkingDirectory=folder;shortcut.Save();
                         File.Move(link,path,false);
                     }
                     finally{File.Delete(link);temp.Delete();}

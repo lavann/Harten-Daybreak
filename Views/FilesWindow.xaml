@@ -46,7 +46,7 @@
     <Button Style="{StaticResource Action}" DockPanel.Dock="Right" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" Click="CreateClick" Name="NewFolder" ToolTip="New folder (Ctrl+Shift+N)">
      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE710;"/><TextBlock Name="NewFolderText" Text="New folder" Margin="8,0,0,0"/></StackPanel>
     </Button>
-    <Button Style="{StaticResource Action}" DockPanel.Dock="Right" Name="SplitButton" Click="SplitClick" ToolTip="Toggle split view (F6)">
+    <Button Style="{StaticResource Action}" DockPanel.Dock="Right" Name="SplitButton" Click="SplitClick" ToolTip="Toggle split view (Ctrl+F6)">
      <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE89F;"/><TextBlock Name="SplitText" Text="Split view" Margin="8,0,0,0"/></StackPanel>
     </Button>
     <Button Name="NewTab" DockPanel.Dock="Right" Style="{StaticResource Action}" Click="NewTabClick" ToolTip="Open new tab (Ctrl+T)" Margin="6,0,10,0">

@@ -156,6 +156,7 @@ internal sealed partial class ShellHome : Window
     private long _clockMinute = -1;
     private void UpdateShellClock(DateTime now)
     {
+        FilesButton.FileProgress(FilesWindow.TotalProgress);
         long minute = now.Ticks / TimeSpan.TicksPerMinute;
         if (_clockMinute == minute) return;
         _clockMinute = minute;

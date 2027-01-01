@@ -14,6 +14,17 @@ namespace Daybreak;
 internal sealed partial class FilesWindow
 {
     private uint _clipboardNumber;
+    private static readonly System.Collections.Generic.Dictionary<FilesWindow,(int Done,int Total)> Jobs=[];
+    internal static double? TotalProgress=>Jobs.Count==0?null:
+        Jobs.Values.Sum(j=>(double)j.Done)/Jobs.Values.Sum(j=>(double)j.Total);
+    private void FileProgress(int done,int total)
+    {
+        if(total>0)Jobs[this]=(done,total);else Jobs.Remove(this);
+        TaskbarItemInfo??=new System.Windows.Shell.TaskbarItemInfo();
+        TaskbarItemInfo.ProgressState=total==0?System.Windows.Shell.TaskbarItemProgressState.None:
+            done==0?System.Windows.Shell.TaskbarItemProgressState.Indeterminate:System.Windows.Shell.TaskbarItemProgressState.Normal;
+        if(total>0)TaskbarItemInfo.ProgressValue=(double)done/total;
+    }
     private bool _transferring,_pauseNext,_stopNext;
     private TaskCompletionSource<bool>? _pauseSignal;
     private bool DesktopFiles=>!_shell || DesktopActive?.Invoke()==true;
@@ -119,6 +130,7 @@ internal sealed partial class FilesWindow
         int completed=0,skipped=0;
         try
         {
+            FileProgress(job.Next,job.Sources.Length);
             using var claim=TransferReceipt.Claim(file);
             job=await Task.Run(()=>receipt==null?job.Save(file):job.Recheck(file));
             while(job.Next<job.Sources.Length && !_stopNext)
@@ -154,6 +166,7 @@ internal sealed partial class FilesWindow
                     skipped++;
                 }
                 job=job with {Next=job.Next+1};
+                FileProgress(job.Next,job.Sources.Length);
                 if(job.Next<job.Sources.Length)await Task.Run(()=>job.Checkpoint(file));
             }
             if(job.Next==job.Sources.Length)
@@ -168,6 +181,7 @@ internal sealed partial class FilesWindow
         finally
         {
             _transferring=false;
+            FileProgress(0,0);
             TransferStrip.Visibility=Visibility.Collapsed;
             if(!_closed)
             {

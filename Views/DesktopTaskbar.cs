@@ -283,6 +283,7 @@ internal sealed class DesktopTaskbar : Window
 
     internal void SetClock(DateTime now)
     {
+        FilesButton.FileProgress(FilesWindow.TotalProgress);
         string time=now.ToString("HH:mm",CultureInfo.InvariantCulture),date=now.ToString("d MMM",CultureInfo.InvariantCulture);
         if(_clock.Label==time && _clock.Detail==date)return;
         _clock.Label=time;_clock.Detail=date;

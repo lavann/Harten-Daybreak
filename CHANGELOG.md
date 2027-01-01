@@ -4,6 +4,21 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 4.0.0 - 2027-01-01
+
+Desktop 4.0 brings together file recovery, Explorer interoperability, device controls, window management and per-user MSI upgrades. Explorer replacement stays opt-in. Finish transfers and exit Daybreak before upgrading. When moving from portable to MSI, update existing startup and provider hook paths. [Coverage and remaining differences](https://github.com/lavann/Harten-Daybreak/blob/v4.0.0/docs/desktop-4.md).
+
+### Added
+
+- Open a standalone Files window with --files or highlight an item with --select. Windows folder associations remain unchanged.
+- View can save sort, grouping and thumbnail size per folder. Folder identifiers are hashed locally. Ctrl+Shift+1–4 and 6 switch sizes or details.
+- Drag column edges to resize, cycle focus with F6, use Ctrl+F6 for split view and Backspace for history. Details summarises multi-selection.
+- The Files taskbar button shows selected-item transfer progress. Windows can also display progress on the Files window.
+
+### Fixed
+
+- Tab management and disk usage share a single context menu, including on shares where local disk scanning is unavailable.
+
 ## 3.37.0 - 2027-01-01
 
 ### Added

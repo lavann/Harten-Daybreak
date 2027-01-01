@@ -37,7 +37,9 @@ internal sealed partial class FilesWindow : Window
     private readonly bool _shell;
     private bool _closed, _placesHidden, _drawer, _writing;
     private int _viewMode;
-    private bool _largeThumbnails => _viewMode == 2;
+    internal int DefaultView=>_viewMode;
+    internal string? FolderSettings=>PrivateSearch?null:_sizeSettings;
+    private bool _largeThumbnails => _current==null ? _viewMode==2 : Current.CaptureView().Mode==2;
     private FilePane? _navigationNotice;
     internal bool Writing => _writing || _transferring;
     internal string StartFolder { get; }
@@ -58,7 +60,7 @@ internal sealed partial class FilesWindow : Window
         PreviewMouseWheel+=(_,e)=>{
             if(_current==null || Overlay.IsVisible || Keyboard.Modifiers!=ModifierKeys.Control || !Panes.IsMouseOver)return;
             e.Handled=true;
-            SetView(Math.Clamp(_viewMode+Math.Sign(e.Delta),0,2));
+            SetView(Math.Clamp(Current.CaptureView().Mode+Math.Sign(e.Delta),0,2));
         };
         Overlay.IsVisibleChanged+=(_,_)=>{
             if(!_closed && _current!=null && !Overlay.IsVisible)
@@ -208,7 +210,7 @@ internal sealed partial class FilesWindow : Window
         };
         WireTab(page,choose);
         choose.Click += (_, _) => SelectPage(page);
-        AttachSpaceMenu(choose, () => page.Active.Loading ? null : page.Active.Folder);
+        // WireTab owns one menu for both tab management and disk usage.
         var close = new Button
         {
             Style = (Style)FindResource("Icon"), Width = 26, MinWidth = 26, Height = 30, FontSize = 10,
@@ -305,7 +307,7 @@ internal sealed partial class FilesWindow : Window
         RightSpace.Width = split ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         Gutter.Width = new GridLength(split ? 8 : 0);
         SplitButton.Background = split ? Theme.Hover : Theme.Soft;
-        SplitButton.ToolTip = split ? "Keep active pane (F6)" : "Split view (F6)";
+        SplitButton.ToolTip = split ? "Keep active pane (Ctrl+F6)" : "Split view (Ctrl+F6)";
         SplitText.Text = split ? "Single view" : "Split view";
         ViewText.Visibility = SplitText.Visibility = NewFolderText.Visibility = TabText.Visibility =
             ActualWidth < 725 ? Visibility.Collapsed : Visibility.Visible;
@@ -334,6 +336,7 @@ internal sealed partial class FilesWindow : Window
         }
         PaintPlaces();
         var row = pane.Selected;
+        ThumbButton.Background=pane.CaptureView().Mode>0?Theme.Hover:Theme.Soft;
         UpdateInspector();
         bool ready = !pane.Loading && pane.Folder != null;
         int count = pane.SelectedCount;
@@ -492,8 +495,8 @@ internal sealed partial class FilesWindow : Window
         {
             var option = AddAction(menu, name, () => SetView(mode));
             option.IsCheckable = true;
-            option.IsChecked = mode == _viewMode;
-            if (option.Icon is TextBlock icon) icon.Text = mode == _viewMode ? "\uE73E" : "";
+            option.IsChecked = mode == Current.CaptureView().Mode;
+            if (option.Icon is TextBlock icon) icon.Text = option.IsChecked ? "\uE73E" : "";
         }
         Mode("Details", 0);
         Mode("Small thumbnails", 1);
@@ -502,6 +505,22 @@ internal sealed partial class FilesWindow : Window
         AddAction(menu,"Details pane",()=>ToggleInspector(true),shortcut:"Alt+Shift+P");
         AddAction(menu,"Group by type",()=>Current.GroupByType(true));
         AddAction(menu,"Remove grouping",()=>Current.GroupByType(false));
+        if(_sizeSettings is {} root && !PrivateSearch && Current.Folder is {} folder && !FileShares.IsServer(folder))
+        {
+            var pane=Current;
+            void StoreFolder(bool save)
+            {
+                if(pane!=Current || !Same(folder,pane.Folder) || pane.Loading)return;
+                try
+                {
+                    FolderView.Store(root,folder,save?pane.CaptureView():null);
+                    ShowNotice(save?"Saved view for this folder.":"Folder view forgotten. Reopen to use the default.");
+                }
+                catch(Exception ex) when(Expected(ex)){ShowNotice(ex.Message);}
+            }
+            AddAction(menu,"Save view for this folder",()=>StoreFolder(true));
+            AddAction(menu,"Forget folder view",()=>StoreFolder(false));
+        }
         menu.Items.Add(new Separator());
         AddHiddenChoice(menu);
         AddSizeChoice(menu);
@@ -513,7 +532,8 @@ internal sealed partial class FilesWindow : Window
     private void SetView(int mode, bool save = true)
     {
         _viewMode = mode is 1 or 2 ? mode : 0;
-        foreach (var pane in _pages.SelectMany(page => page.Panes())) pane.SetThumbnails(_viewMode);
+        if(save && _current!=null)Current.SetThumbnails(_viewMode);
+        else foreach(var pane in _pages.SelectMany(page=>page.Panes()))pane.SetThumbnails(_viewMode);
         ThumbButton.Background = _viewMode > 0 ? Theme.Hover : Theme.Soft;
         if (save) SaveView();
     }

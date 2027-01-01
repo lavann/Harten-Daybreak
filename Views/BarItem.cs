@@ -25,6 +25,13 @@ internal sealed class BarItem
     internal double Width,LabelWidth,MinWidth,LabelThreshold;
     internal Brush? Ink;
     internal ImageSource? Icon;
+    internal double? Progress;
+    internal void FileProgress(double? value)
+    {
+        if(Progress==value)return;
+        Progress=value;
+        if(Parent!=null)Parent.InvalidateBar();
+    }
     internal SwitchGroup? Group;
     internal TaskbarSurface? Parent;
     internal Rect Bounds=Rect.Empty;

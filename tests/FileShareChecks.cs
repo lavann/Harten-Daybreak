@@ -14,6 +14,12 @@ internal static class FileShareChecks
         const string share = @"\\example.invalid\Shared project";
         const string server = @"\\example.invalid";
         string child = share + @"\Design plans";
+        expect(FileBrowser.Handoff("--select",child)==(share,child) &&
+            FileBrowser.Handoff("--files",share)==(share,null),"explicit folder and selection handoff");
+        expect(FileBrowser.Handoff("--select",@"C:\Files\program.exe")==(@"C:\Files",@"C:\Files\program.exe"),
+            "program handoff selects rather than launching it");
+        expect(Rejected(()=>FileBrowser.Handoff("--select",@"C:\")) &&
+            Rejected(()=>FileBrowser.Handoff("--files","relative")),"no selection handoff for drive roots or ambiguous paths");
         expect(FileShares.ChildPath(share,"Design plans")==child,"new SMB item stays under its parent");
         foreach(string leaf in new[]{"..","NUL","a/b","a\\b","a:stream","."})
         {

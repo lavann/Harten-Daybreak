@@ -1,5 +1,7 @@
 # Harten Daybreak
 
+[Desktop 4.0 coverage, acceptance checks and Windows differences](docs/desktop-4.md)
+
 A Windows 11 desktop with [application switching](#application-switching), [named workspaces](#workspaces), a [searchable Start menu](#daybreak-start), [four themes](#themes) and optional [Agent Pulse](#agent-pulse-for-codex) for Codex and local status feeds. Classic and [Command Centre](#command-centre) run alongside Explorer. The portable ZIP also includes an [opt-in independent shell](docs/replacement.md) for a separate Windows 11 VM account. Built with C# and WPF.
 
 [Download for Windows](https://github.com/lavann/Harten-Daybreak/releases/latest) · [Changelog](CHANGELOG.md) · [Project Workspaces](#project-workspaces) · [My Attention](#my-attention) · [Roadmap](ROADMAP.md) · [Contribute](CONTRIBUTING.md) · [Connect your own tool](docs/agent-providers.md) · [Fork on GitHub](https://github.com/lavann/Harten-Daybreak/fork)
@@ -354,7 +356,7 @@ Ctrl+N opens another Files window. Use More to switch between instances. Additio
 | Action | How to use it |
 | --- | --- |
 | Navigate | **Ctrl+L** edits the address. **Alt+Left**, **Alt+Right** and **Alt+Up** move through folders. **F5** refreshes. |
-| Tabs and panes | **Ctrl+T** opens a tab, **Ctrl+Tab** switches and **Ctrl+W** closes. **F6** toggles split view. Each pane has its own folder history and filter. |
+| Tabs and panes | **Ctrl+T** opens a tab, **Ctrl+Tab** switches and **Ctrl+W** closes. **Ctrl+F6** toggles split view. F6 and Shift+F6 cycle focus. Backspace follows history and Alt+Up opens the parent. Each pane has its own folder history and filter. |
 | Select | **Ctrl+click** adds or removes an item. **Shift+click** selects a range. **Ctrl+A** selects all visible matches. |
 | Run a Windows app | Double-click an `.exe`, press **Enter** on its row or right-click **Open**. **Space** displays its details. In the filter box, Enter selects the first matching application. Press Enter on the selected row to launch it. The windowed preview and timed trial stay preview-only. |
 | Filter | **Ctrl+F** searches the current folder. Use [Start file search](#file-search) to search subfolders or file contents. |
@@ -457,6 +459,17 @@ Daybreak supplies its own home, launcher, switching and meters on a separate des
 The [Windows workflow](.github/workflows/windows.yml) tests the packaged EXE in a disposable hosted Windows VM. It opens classic Notepad and Character Map, verifies their process and window identities, checks actual foreground and minimised states, closes one app and deliberately leaves the other running. The normal return test also opens and closes About Windows. The workflow checks that the trial job has no remaining processes and the original Explorer window is back after a normal return, a worker exit, a stalled UI and a simulated supervisor disconnect. A fifth check withholds startup readiness and requires zero app launches and no desktop switch.
 
 The trial uses a fixed set of installed Windows utilities. It cannot run arbitrary commands or guarantee compatibility with packaged apps or apps that reuse an existing process. The hosted VM exercises real windows on one screen. Additional display layouts and mixed scales are tested with simulated monitors. Physical hot-plug testing is still needed. The trial leaves the sign-in shell unchanged.
+
+### File manager integration
+
+Use **View → Save view for this folder** to remember the current sort, type grouping and thumbnail mode. The local settings file stores up to 256 hashed folder keys. Use Forget to remove one. Drag the left edge of Modified, Type or Size to change the width in that pane. Double-click that edge to reset it, or press Ctrl+keypad plus to reset all widths.
+
+Programs that let you specify a file manager can call either of these forms with an absolute path. The selection form highlights the item without launching it. Both open a standalone window and leave the Windows default handlers intact.
+
+~~~powershell
+& "$env:LOCALAPPDATA\Programs\Harten Daybreak\Harten.Daybreak.exe" --files "$env:USERPROFILE\Documents"
+& "$env:LOCALAPPDATA\Programs\Harten Daybreak\Harten.Daybreak.exe" --select "$env:USERPROFILE\Documents\example.txt"
+~~~
 
 ## Getting started
 

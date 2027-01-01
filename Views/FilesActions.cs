@@ -458,14 +458,17 @@ internal sealed partial class FilesWindow
         else if (modifiers == ModifierKeys.Alt && key == Key.Right) Current.Travel(1);
         else if (modifiers == ModifierKeys.Alt && key == Key.Up) Current.Travel(0);
         else if (modifiers == ModifierKeys.None && key == Key.F5) { RefreshSpace(); Current.Reload(); }
-        else if (modifiers == ModifierKeys.None && key == Key.F6) ToggleSplit();
+        else if(modifiers==ModifierKeys.Control && key==Key.F6)ToggleSplit();
+        else if(key==Key.F6 && modifiers is ModifierKeys.None or ModifierKeys.Shift)FocusRegion(modifiers==ModifierKeys.Shift);
+        else if(modifiers==ModifierKeys.Control && key==Key.Add)Current.ResetColumns();
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.N) CreateClick(this, new());
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.C) CopyPath();
         else if(modifiers==ModifierKeys.Control && key==Key.N && DesktopFiles && !e.IsRepeat)NewFiles(Current.Folder);
         else if(modifiers==ModifierKeys.Alt && key==Key.P && !e.IsRepeat)ToggleInspector(false);
         else if(modifiers==(ModifierKeys.Alt|ModifierKeys.Shift) && key==Key.P && !e.IsRepeat)ToggleInspector(true);
         else if (text) return;
-        else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.D2) ThumbClick(this, new());
+        else if (modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && key is Key.D1 or Key.D2 or Key.D3 or Key.D4 or Key.D6)
+            SetView(key switch{Key.D6=>0,Key.D1 or Key.D2=>2,_=>1});
         else if(modifiers==ModifierKeys.Control && key==Key.D && !e.IsRepeat && Current.Items.IsKeyboardFocusWithin)DeleteClick(this,new());
         else if (modifiers == ModifierKeys.Control && key == Key.A) Current.Items.SelectAll();
         else if (modifiers == ModifierKeys.Control && key == Key.Z && !e.IsRepeat) Replay(false);
@@ -491,7 +494,7 @@ internal sealed partial class FilesWindow
         else if (!Current.Items.IsKeyboardFocusWithin) return;
         else if (key == Key.Enter && !e.IsRepeat) OpenSelected();
         else if (key == Key.Space) PreviewClick(this, new());
-        else if (key == Key.Back) Current.Travel(0);
+        else if (key == Key.Back) Current.Travel(-1);
         else return;
         e.Handled = true;
     }

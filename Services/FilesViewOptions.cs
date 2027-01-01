@@ -35,3 +35,43 @@ internal sealed record FilesViewOptions(bool ShowFolderSizes=false)
         finally{if(File.Exists(temp))File.Delete(temp);}
     }
 }
+
+// Explicit snapshots only. No path history or filenames in the settings file.
+internal sealed record FolderView(int Mode,string Sort,bool Descending,bool Group)
+{
+    internal bool Valid=>Mode is >=0 and <=2 && Sort is "Name" or "Type" or "Modified" or "Size";
+    private const string Filename="folder-views.json";
+    private static readonly object Gate=new();
+    private static string Key(string folder)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+        System.Text.Encoding.UTF8.GetBytes(FileShares.Normalize(folder).ToUpperInvariant())));
+    private static System.Collections.Generic.Dictionary<string,FolderView> Read(string root)
+    {
+        var path=Path.Join(root,Filename);
+        if(!File.Exists(path))return [];
+        try
+        {
+            var data=JsonSerializer.Deserialize<System.Collections.Generic.Dictionary<string,FolderView>>(LaptopProfiles.ReadBounded(path,65536));
+            if(data==null || data.Count>256)throw new InvalidDataException();
+            foreach(var entry in data)
+                if(entry.Key.Length!=64 || entry.Value?.Valid!=true)throw new InvalidDataException();
+            return data;
+        }
+        catch(JsonException ex){throw new InvalidDataException("Invalid folder view settings.",ex);}
+    }
+    internal static FolderView? Load(string root,string folder)
+    {
+        lock(Gate)return Read(root).TryGetValue(Key(folder),out var view)?view:null;
+    }
+    internal static void Store(string root,string folder,FolderView? view)
+    {
+        lock(Gate)
+        {
+            var data=Read(root);string key=Key(folder);
+            if(view==null)data.Remove(key);
+            else if(!view.Valid)throw new ArgumentException("Invalid folder view.");
+            else data[key]=view;
+            if(data.Count>256)throw new IOException("Forget an older folder view first.");
+            LaptopProfiles.Atomic(root,Filename,JsonSerializer.SerializeToUtf8Bytes(data));
+        }
+    }
+}
