@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Linq;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,7 +20,9 @@ internal sealed class PortableFolders:Window
     private readonly Stack<object> _history=new();
     private readonly List<object> _entries=new();
     private dynamic? _shell,_folder;
-    private bool _closed,_busy;
+    private bool _closed,_busy,_deviceFolder;
+    private readonly Button _upload=new(){Content="Send files…",IsEnabled=false,Margin=new Thickness(6,0,0,0)};
+    private bool CanCopy=>!_busy && _deviceFolder && _items.SelectedItems.Count>0;
     private sealed record Entry(string Caption,bool Folder);
     internal PortableFolders(FilesWindow owner)
     {
@@ -28,7 +31,7 @@ internal sealed class PortableFolders:Window
         Width=570;Height=520;MinWidth=360;MinHeight=270;Background=Theme.Surface;Foreground=Theme.Ink;
         var panel=new DockPanel{Margin=new Thickness(18)};
         var refresh=new Button{Content="Refresh",Margin=new Thickness(6,0,6,0)};
-        var bar=new WrapPanel{Margin=new Thickness(0,0,0,12),Children={_back,refresh,_copy}};
+        var bar=new WrapPanel{Margin=new Thickness(0,0,0,12),Children={_back,refresh,_copy,_upload}};
         DockPanel.SetDock(bar,Dock.Top);DockPanel.SetDock(_status,Dock.Bottom);
         _items.DisplayMemberPath=nameof(Entry.Caption);
         panel.Children.Add(bar);panel.Children.Add(_status);panel.Children.Add(_items);Content=panel;
@@ -36,7 +39,9 @@ internal sealed class PortableFolders:Window
         refresh.Click+=(_,_)=>Read(-1);
         _items.MouseDoubleClick+=(_,_)=>Open();
         _items.KeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter)Open();};
-        _items.SelectionChanged+=(_,_)=>_copy.IsEnabled=!_busy && _items.SelectedItem is Entry{Folder:false};
+        _items.SelectionMode=SelectionMode.Extended;
+        _items.SelectionChanged+=(_,_)=>_copy.IsEnabled=CanCopy;
+        _upload.Click+=(_,_)=>Upload();
         _copy.Click+=(_,_)=>Copy();
         Loaded+=(_,_)=>{
             var thread=new Thread(()=>{
@@ -52,12 +57,13 @@ internal sealed class PortableFolders:Window
     private void Busy(bool value)
     {
         _busy=value;_items.IsEnabled=!value;
-        _copy.IsEnabled=!value && _items.SelectedItem is Entry{Folder:false};
+        _copy.IsEnabled=CanCopy;
+        _upload.IsEnabled=!value && _deviceFolder;
     }
     private async void Read(int index)
     {
         if(_busy || _closed)return;
-        Busy(true);_status.Text="Reading devices…";
+        _deviceFolder=false;Busy(true);_status.Text="Reading devices…";
         try
         {
             var worker=await _worker.Task;
@@ -81,24 +87,42 @@ internal sealed class PortableFolders:Window
                 return (labels,root:_history.Count==0);
             });
             if(_closed)return;
-            _items.ItemsSource=result.labels;_back.IsEnabled=!result.root;
-            _status.Text=result.root?"Unlock your device and enable file transfer. Open a device to browse.":"Double-click a folder or select a file to copy.";
+            _deviceFolder=!result.root;_items.ItemsSource=result.labels;_back.IsEnabled=!result.root;
+            _status.Text=result.root?"Unlock your device and enable file transfer. Open a device to browse.":"Double-click to browse. Select files or folders to copy. Send files requires a writable folder.";
         }
         catch(Exception ex) when(ex is not OutOfMemoryException){_items.ItemsSource=null;_status.Text=ex.Message;}
         finally{Busy(false);}
     }
+    private async void Upload()
+    {
+        if(_closed || _busy || !_deviceFolder)return;
+        var picker=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Title="Choose files to send to this device folder"};
+        if(picker.ShowDialog(this)!=true)return;
+        var paths=picker.FileNames;
+        if(MessageBox.Show(this,$"Send {paths.Length} file(s) to the current device folder?\n"+string.Join("\n",paths.Take(6)),
+            "Copy to device",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        Busy(true);
+        try
+        {
+            var worker=await _worker.Task;
+            await worker.InvokeAsync(()=>{foreach(var path in paths)_folder!.CopyHere(path,0);});
+            _status.Text="Upload requested. Check the device and Windows progress, then refresh.";
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException){_status.Text=ex.Message;}
+        finally{Busy(false);}
+    }
     private async void Copy()
     {
-        if(_busy || _closed || _items.SelectedItem is not Entry{Folder:false})return;
-        int index=_items.SelectedIndex;
-        var picker=new Microsoft.Win32.OpenFolderDialog{Title="Copy selected device file to"};
+        if(!CanCopy || _closed)return;
+        var indexes=Enumerable.Range(0,_items.Items.Count).Where(i=>_items.SelectedItems.Contains(_items.Items[i])).ToArray();
+        var picker=new Microsoft.Win32.OpenFolderDialog{Title="Copy selected device items to"};
         if(picker.ShowDialog(this)!=true)return;
         string target=picker.FolderName;
         Busy(true);
         try
         {
             var worker=await _worker.Task;
-            await worker.InvokeAsync(()=>{dynamic folder=_shell!.NameSpace(target);folder.CopyHere(_entries[index],0);});
+            await worker.InvokeAsync(()=>{dynamic folder=_shell!.NameSpace(target);foreach(int index in indexes)folder.CopyHere(_entries[index],0);});
             _status.Text="Copy requested. Check Windows progress and the destination for completion.";
         }
         catch(Exception ex) when(ex is not OutOfMemoryException){_status.Text=ex.Message;}

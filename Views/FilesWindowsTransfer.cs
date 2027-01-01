@@ -95,7 +95,7 @@ internal sealed partial class FilesWindow
         var remaining=job.Sources.Skip(job.Next).ToArray();
         string action=job.Move?"Move":"Copy";
         string note=receipt!=null?"Recheck both locations. The first remaining item may be partially complete.":
-            "Windows handles hidden files, merges and conflicts. Daybreak Undo does not cover this job.";
+            "Windows handles merges and hidden files. Cloud files may download. Daybreak Undo does not cover this job.";
         ShowDialogCard($"{action} {CountLabel(remaining.Length)} with Windows?",
             $"To {job.Destination}\n{note}"+(job.Move?" Moved originals leave the source.":""),
             null,action,_=>RunTransfer(job,receipt,KeepBoth.IsChecked==true),remaining);

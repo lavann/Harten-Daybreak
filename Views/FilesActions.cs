@@ -73,6 +73,12 @@ internal sealed partial class FilesWindow
     private void CreateClick(object sender, RoutedEventArgs e)
     {
         if (Current.Folder is not string directory || !NewFolder.IsEnabled) return;
+        if(FileShares.IsShare(directory))
+        {
+            ShowDialogCard("New network folder",directory+" · No Daybreak Undo","New folder","Create",
+                name=>Change("Create network folder",(token,_)=>FileShares.MakeDirectory(directory,name,token),directory));
+            return;
+        }
         ShowDialogCard("New folder", directory + CreationWarning(directory), "New folder", "Create",
             name => Change("New folder", (token, progress) => _history.CreateFolder(directory, name, token, progress), directory));
     }
@@ -81,6 +87,12 @@ internal sealed partial class FilesWindow
     {
         if (!Rename.IsEnabled || Current.Folder is not string directory || Current.Selected is not { } first) return;
         var rows = Current.Selection();
+        if(first.OnShare)
+        {
+            ShowDialogCard("Rename network item",first.Path+" · No Daybreak Undo",first.Name,"Rename",
+                name=>Change("Rename network item",(token,_)=>FileShares.RenameOne(first,name,token),directory,rows));
+            return;
+        }
         bool batch = rows.Length > 1;
         ShowDialogCard(batch ? $"Rename {CountLabel(rows.Length)}" : "Rename", batch ?
             "Enter a base name. Numbers follow the order shown. File extensions stay the same." : first.Path,
@@ -323,7 +335,7 @@ internal sealed partial class FilesWindow
                         if(Path.GetExtension(row.Name).Equals(".exe",StringComparison.OrdinalIgnoreCase))
                             AddAction(menu,"Run as administrator…",()=>OpenUsing("runas"));
                     }
-                    if(row.Cloud && !row.IsFolder && !row.OnShare)
+                    if(row.Cloud && !row.OnShare && !row.IsFolder)
                     {
                         AddAction(menu,"Always keep on this device…",()=>CloudPin(row,true));
                         AddAction(menu,"Make online-only…",()=>CloudPin(row,false));

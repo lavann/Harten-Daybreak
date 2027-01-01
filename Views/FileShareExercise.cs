@@ -128,7 +128,12 @@ internal static class FileShareExercise
             var disposable=FileShares.Pick(Path.Join(share,"Project"));
             new FileBatch().PermanentDelete([disposable],token);
             if(Directory.Exists(uploadedProject) || !Matches(incoming,sample))throw new IOException("Wrong permanent deletion result.");
-            return "localhost SMB browse, preview, upload, download, verified move, auto-rename, hidden project and read-only files verified · permanent deletion verified";
+            step="network folder creation and rename";
+            var added=FileShares.MakeDirectory(share,"Created",token).Single();
+            var changed=FileShares.RenameOne(FileShares.Pick(added),"Renamed",token).Single();
+            if(Directory.Exists(added)||!Directory.Exists(changed))throw new IOException("Rename did not take effect.");
+            new FileBatch().PermanentDelete([FileShares.Pick(changed)],token);
+            return "localhost SMB browse, preview, upload, download, verified move, auto-rename, hidden project and read-only files verified · permanent deletion verified · new folder and rename verified";
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

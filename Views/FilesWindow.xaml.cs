@@ -338,10 +338,13 @@ internal sealed partial class FilesWindow : Window
         bool ready = !pane.Loading && pane.Folder != null;
         int count = pane.SelectedCount;
         bool local = ready && !FileShares.IsShare(pane.Folder);
-        NewFolder.IsEnabled = local;
+        bool writableShare=DesktopFiles && ready && FileShares.IsShare(pane.Folder) && !FileShares.IsServer(pane.Folder);
+        NewFolder.IsEnabled = !Writing && (local || writableShare);
         SplitButton.IsEnabled = ready || page.Second != null;
         bool ordinary = count > 0 && !pane.Items.SelectedItems.Cast<FileItem>().Any(item => item.ViewOnly);
-        Rename.IsEnabled = local && ordinary;
+        bool shellSelection=ordinary || (DesktopFiles && count>0 &&
+            pane.Items.SelectedItems.Cast<FileItem>().All(x=>!x.ViewOnly || (x.Cloud && !x.Hidden)));
+        Rename.IsEnabled = !Writing && (local || (writableShare && count==1)) && ordinary;
         Move.IsEnabled = ready && ordinary && !FileShares.IsServer(pane.Folder) && (local || DesktopFiles) && !_transferring;
         Recycle.IsEnabled = local && ordinary && !pane.LegacyIds;
         Recycle.ToolTip = pane.LegacyIds || FileShares.IsShare(pane.Folder)
@@ -350,7 +353,7 @@ internal sealed partial class FilesWindow : Window
         ToolTipService.SetShowOnDisabled(Recycle, pane.LegacyIds);
         Rename.Content = count > 1 ? "Rename all" : "Rename";
         bool server=FileShares.IsServer(pane.Folder);
-        Copy.IsEnabled = ready && !server && ordinary && !_transferring;
+        Copy.IsEnabled = ready && !server && shellSelection && !_transferring;
         Preview.IsEnabled = ready && count == 1 && row is { IsFolder: false };
         InfoButton.IsEnabled = ready && !server && count > 0;
         bool extract = count == 1 && row != null && CanExtract(row);

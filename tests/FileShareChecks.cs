@@ -14,6 +14,13 @@ internal static class FileShareChecks
         const string share = @"\\example.invalid\Shared project";
         const string server = @"\\example.invalid";
         string child = share + @"\Design plans";
+        expect(FileShares.ChildPath(share,"Design plans")==child,"new SMB item stays under its parent");
+        foreach(string leaf in new[]{"..","NUL","a/b","a\\b","a:stream","."})
+        {
+            bool invalidLeaf=false;
+            try{FileShares.ChildPath(share,leaf);}catch(ArgumentException){invalidLeaf=true;}
+            expect(invalidLeaf,"reject invalid SMB child "+leaf);
+        }
         expect(FileShares.Normalize("//example.invalid/Shared project/") == share &&
             FileShares.Normalize(child) == child && FileBrowser.Parent(child) == share &&
             FileBrowser.Parent(share) == server && FileShares.LabelFor(share) == "Shared project" &&

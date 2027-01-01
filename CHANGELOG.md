@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.31.0 - 2027-01-01
+
+### Added
+
+- Create folders and rename individual items on writable network shares without overwriting. Copy cloud selections through Windows, with a download warning. Select multiple portable items or send files to a writable device folder with confirmation.
+
 ## 3.30.0 - 2027-01-01
 
 ### Added
