@@ -150,6 +150,10 @@ In Pinned, right-click a supported entry to assign a group or move it within the
 
 When Daybreak handles the Windows key, Win+Z opens Arrange and Win+R opens the Run box. Quote an executable path that includes spaces when passing arguments. Run never saves a command history. Selecting Left or Right in Arrange offers a second window for the opposite half.
 
+## Playback and external displays
+
+In Control Centre, choose **Mixer → Playback devices** to review connected output levels, including non-default devices. Set volume or mute after confirmation. Windows still owns default and per-app routing. Only **Displays → DDC brightness** queries an external monitor. The action requires one physical panel, reported brightness support and a matching device on readback. Some docks and monitors do not expose these controls. Daybreak does not change GPU routing.
+
 ## System tools
 
 Search Start for **System tools**, or open **Control Centre → Overview → System tools**. This works on the normal desktop and the active replacement shell. Windows settings and management consoles still depend on the installed Windows components. Screen capture and clipboard history shortcuts are offered on the Explorer desktop.

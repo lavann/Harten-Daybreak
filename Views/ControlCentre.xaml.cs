@@ -61,7 +61,7 @@ internal sealed partial class ControlCentre : Window
                 item.Cursor = Cursors.Arrow;
             }
         }
-        Loaded+=(_,_)=>SystemToolsButton.Visibility=HasSystemAccess?Visibility.Visible:Visibility.Collapsed;
+        Loaded+=(_,_)=>OutputDevices.Visibility=SystemToolsButton.Visibility=HasSystemAccess?Visibility.Visible:Visibility.Collapsed;
         SelectPage(SummaryTab, new());
         SizeChanged += (_,_) =>
         {

@@ -82,6 +82,7 @@
     <Compile Include="../Services/ShellRecovery.cs" Link="ShellRecovery.cs" />
     <Compile Include="../Services/ReplacementRules.cs" Link="ReplacementRules.cs" />
     <Compile Include="../Services/TrialApp.cs" Link="TrialApp.cs" />
+    <Compile Include="../Services/ControlOutputs.cs" />
     <Compile Include="../Services/ControlDevices.cs" Link="ControlDevices.cs" />
     <Compile Include="../Services/ControlMixer.cs" Link="ControlMixer.cs" />
     <Compile Include="../Services/ControlRadios.cs" Link="ControlRadios.cs" />

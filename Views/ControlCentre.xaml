@@ -347,6 +347,7 @@
      </Border>
     </StackPanel>
     <StackPanel Name="MixerPage" Visibility="Collapsed">
+     <Button Name="OutputDevices" Style="{StaticResource Action}" Content="Playback devices…" Click="OpenOutputs" HorizontalAlignment="Left" Margin="0,0,0,8"/>
      <TextBlock Text="App volume" Style="{StaticResource Caption}" FontSize="17" Margin="0,6,0,5"/>
      <TextBlock FontSize="13" Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap" Text="Default playback device · Each row controls one audio session. Refresh to pick up newly opened apps."/>
      <TextBlock Name="MixerMessage" Text="Checking playback sessions…" TextWrapping="Wrap" Margin="0,12,0,3" Foreground="{DynamicResource DbMuted}"/>

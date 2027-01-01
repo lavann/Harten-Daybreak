@@ -33,6 +33,10 @@ internal static class SystemTools
         new("Sound output","Audio","ms-settings:sound"),
         new("Volume mixer","Audio","ms-settings:apps-volume"),
         new("Wi-Fi","Network","ms-settings:network-wifi"),
+        new("Join a network","Network","ms-availablenetworks:"),
+        new("Manage saved networks","Network","ms-settings:network-wifisettings"),
+        new("Advanced sound devices","Audio","ms-settings:sound-devices"),
+        new("Project to a display","Display","ms-settings:project"),
         new("Bluetooth","Network","ms-settings:bluetooth"),
         new("VPN","Network","ms-settings:network-vpn"),
         new("Mobile hotspot","Network","ms-settings:network-mobilehotspot"),
@@ -66,7 +70,7 @@ internal static class SystemTools
     {
         if(!Actions.Any(a=>a.Target==target))return null;
         string dir=Environment.SystemDirectory;
-        if(target.StartsWith("ms-settings:",StringComparison.Ordinal))return new(target){UseShellExecute=true};
+        if(target.StartsWith("ms-settings:",StringComparison.Ordinal) || target=="ms-availablenetworks:")return new(target){UseShellExecute=true};
         if(target.EndsWith(".msc",StringComparison.Ordinal))
             return new(Path.Join(dir,"mmc.exe")){UseShellExecute=true,ArgumentList={Path.Join(dir,target)}};
         if(target.EndsWith(".exe",StringComparison.Ordinal))return new(Path.Join(dir,target)){UseShellExecute=true};

@@ -219,6 +219,7 @@ internal sealed partial class ControlCentre
             var actions = new WrapPanel { Margin = new(-6,3,0,0) };
             actions.Children.Add(ActionButton("Identify", "Identify "+caption, () => Place(screen,caption,false)));
             actions.Children.Add(ActionButton("Move controls here", "Move Control Centre to "+caption, () => Place(screen,caption,true)));
+            if(HasSystemAccess)actions.Children.Add(ActionButton("DDC brightness…","Query monitor brightness",()=>MonitorBrightness(screen,caption)));
             row.Children.Add(actions);
         }
         Report(number == 0 ? "No display information available." : "Refresh after connecting or disconnecting a display.",number == 0);

@@ -34,6 +34,8 @@ try
     Expect(!(runningService with {Kind=1}).Supports("Stop") && !(runningService with {Controls=0}).Supports("Stop") &&
         !runningService.Supports("Disable"),"never disable, change drivers or force service stops");
     Expect(ProcessActions.ValidAffinity(3,7) && !ProcessActions.ValidAffinity(0,7) && !ProcessActions.ValidAffinity(8,7),"nonempty CPU affinity subset");
+    Expect(ControlDevices.ValidPanel(10,25,50) && !ControlDevices.ValidPanel(10,51,50) &&
+        !ControlDevices.ValidPanel(10,10,10),"external brightness honours monitor limits");
     CheckProfile();
     CheckProfiles();
     LaptopChecks.Run(Expect);

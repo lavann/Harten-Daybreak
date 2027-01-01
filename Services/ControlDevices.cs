@@ -198,7 +198,7 @@ internal static partial class ControlDevices
     [ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IDeviceEnumerator
     {
-        [PreserveSig] int EnumAudioEndpoints(int flow, uint mask, out nint collection);
+        [PreserveSig] int EnumAudioEndpoints(int flow, uint mask, out IOutputs collection);
         [PreserveSig] int GetDefaultAudioEndpoint(int flow, int role, out IDevice device);
     }
 
@@ -206,7 +206,7 @@ internal static partial class ControlDevices
     private interface IDevice
     {
         [PreserveSig] int Activate(in Guid iid, uint context, nint options, [MarshalAs(UnmanagedType.IUnknown)] out object service);
-        [PreserveSig] int OpenPropertyStore(uint access, out nint store);
+        [PreserveSig] int OpenPropertyStore(uint access, out IProperties store);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
     }
 

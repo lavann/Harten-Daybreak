@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.35.0 - 2027-01-01
+
+### Added
+
+- Mixer lists available playback devices for confirmed per-output volume and mute changes. Displays offers on-demand DDC brightness for eligible monitors. System tools links to network selection and device settings.
+
 ## 3.34.0 - 2027-01-01
 
 ### Added
