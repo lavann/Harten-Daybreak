@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.22.0 - 2027-01-01
+
+### Added
+
+- Edit Silent, Balanced and Turbo directly in Laptop Control. Drag CPU or GPU points vertically or use arrow keys. The editor keeps ASUS temperature points, minimum speeds and non-decreasing curves.
+- Adjust sustained and boost limits from 15 to 30 W. Save each mode locally without writing to hardware, or apply once without saving. Saved choices survive restarts. Charging, lighting and XG Mobile settings stay separate.
+
 ## 3.21.2 - 2027-01-01
 
 ### Fixed

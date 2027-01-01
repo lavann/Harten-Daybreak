@@ -18,6 +18,26 @@ internal static class ModePlanChecks
         var report=new LaptopReport(new("ASUS","Sample","GV301QH",true),"90%","Balanced",40,60,15,0,"Driver",true,false,false,[])
             {Native=native,Plugged=true};
         var plan=new LaptopModePlan(LaptopChoice.Balanced,profile,basis,false);
+        var edited=ModeDraft.Move(plan.Cpu!,firmware,1,100);
+        expect(edited[9]==edited[10] && !edited.SequenceEqual(plan.Cpu!) && plan.Gpu![9]==25,
+            "drag clamps at next duty and leaves the other series intact");
+        var tail=ModeDraft.Move(edited,firmware,7,92);
+        expect(tail[14]==92 && tail[15]==92 && AsusLaptop.ValidTable(tail,firmware),
+            "repeated temperatures share one point");
+        expect(ModeDraft.Move(tail,firmware,7,0)[15]==70 && ModeDraft.Move(tail,firmware,1,0)[9]==20,
+            "respect firmware reference floors");
+        var power=ModeDraft.Power(turbo,true,21);
+        expect(power is {Sustained:21,Boost:30} && turbo.Boost==37 && ModeDraft.Power(power,false,17) is {Sustained:17,Boost:17},
+            "editing enforces supported pairs and does not mutate imports");
+        var changed=ModeDraft.SaveForMode([profile,turbo,custom],custom with {Cpu=tail});
+        expect(LaptopModePlan.Candidates(LaptopChoice.Balanced,changed,null)[0].Name=="Coding" &&
+            changed.Length==3 && changed[1]==turbo && changed[2].Dock==custom.Dock && changed[2].Charge==custom.Charge,
+            "saved draft takes priority only for its mode");
+        var again=ModeDraft.SaveForMode(changed,profile);
+        expect(again.Count(p=>p.Preferred)==1 && again[0].Preferred,"one preferred draft per mode");
+        bool collision=false;
+        try{ModeDraft.SaveForMode(again,profile with {Name="Turbo"});}catch(ArgumentException){collision=true;}
+        expect(collision,"cannot overwrite a profile belonging to another mode");
         expect(LaptopModePlan.Candidates(LaptopChoice.Balanced,[turbo,custom,profile],null).First()==profile &&
             LaptopModePlan.Candidates(LaptopChoice.Balanced,[turbo,profile,custom],custom).First()==custom &&
             LaptopModePlan.Candidates(LaptopChoice.Silent,[turbo,custom,profile],turbo).Length==0,"select only matching drafts");

@@ -23,7 +23,7 @@ internal sealed record LaptopModePlan(LaptopChoice Choice,LaptopPreset? Profile,
 
     internal static LaptopPreset[] Candidates(LaptopChoice choice,LaptopPreset[] all,LaptopPreset? selected)=>
         all.Where(p=>p.Valid && p.Mode==Index(choice))
-            .OrderByDescending(p=>p==selected).ThenByDescending(p=>p.Name==p.ModeName).ToArray();
+            .OrderByDescending(p=>p==selected).ThenByDescending(p=>p.Preferred).ThenByDescending(p=>p.Name==p.ModeName).ToArray();
 
     internal bool NeedsCap=>Profile is {Sustained:>=15,Boost:>30} p && p.Boost>=p.Sustained;
     internal bool HasPower=>Profile?.Sustained!=null || Profile?.Boost!=null;

@@ -149,7 +149,7 @@ internal sealed partial class ControlCentre
         ProfileActions.Visibility=Visibility.Visible;
         PresetMode.Tag=profile.ModeName;
         PresetMode.Content="Review "+profile.ModeName;
-        PresetMode.IsEnabled=AsusLaptop.Blocked(data,Enum.Parse<LaptopChoice>(profile.ModeName),data.Plugged)==null;
+        PresetMode.IsEnabled=CanSaveModes || AsusLaptop.Blocked(data,Enum.Parse<LaptopChoice>(profile.ModeName),data.Plugged)==null;
         PresetCharge.Visibility=profile.Charge is 60 or 80 or 100?Visibility.Visible:Visibility.Collapsed;
         if(PresetCharge.Visibility==Visibility.Visible)
         {
@@ -170,6 +170,10 @@ internal sealed partial class ControlCentre
     private void Stage(LaptopPreset preset)
     {
         if(_writing || !ProfilesCard.IsVisible)return;
+        StageSavedProfile(preset);
+    }
+    private void StageSavedProfile(LaptopPreset preset)
+    {
         _selectedPreset=preset;
         ProfileActionsState();
         DeletePreset.IsEnabled=true;

@@ -35,137 +35,201 @@ internal sealed class ModeReview : Window
         Padding=new Thickness(14,8,14,8),Margin=new Thickness(0,0,7,4)
     };
 
-    internal ModeReview(LaptopChoice choice,LaptopReport report,AsusTuning reference,LaptopPreset[] profiles,LaptopPreset? selected)
+    private readonly Button _save=Btn("Save mode"),_reset=Btn("Reset edits");
+    private readonly Button _cpu=Btn("CPU"),_gpu=Btn("GPU");
+    private readonly TextBlock _point=Label("",13,Theme.Accent,true),_cpuValues=Label("",12),_gpuValues=Label("",12);
+    private readonly Slider _watts=PowerSlider("Sustained CPU power"),_boost=PowerSlider("CPU boost power");
+    private readonly TextBlock _wattsLabel=Label("",20,null,true),_boostLabel=Label("",20,null,true);
+    private readonly TextBlock _note=Label("",13,Theme.Muted);
+    private readonly FanChart _graph;
+    private readonly Func<LaptopPreset,bool>? _saveProfile;
+    private LaptopPreset[] _available;
+    private LaptopPreset? _draft;
+    private bool _editingGpu,_sync,_dirty;
+
+    private static Slider PowerSlider(string label)
     {
-        _choice=choice;_reference=reference;_report=report;
-        Title=$"Review {choice} · Daybreak Laptop Control";Background=Theme.Surface;
+        var slider=new Slider{Minimum=15,Maximum=30,TickFrequency=1,IsSnapToTickEnabled=true,
+            SmallChange=1,LargeChange=2,Height=25,Cursor=Cursors.Hand,VerticalAlignment=VerticalAlignment.Center};
+        AutomationProperties.SetName(slider,label+" in watts");
+        return slider;
+    }
+
+    internal ModeReview(LaptopChoice choice,LaptopReport report,AsusTuning reference,LaptopPreset[] profiles,
+        LaptopPreset? selected,Func<LaptopPreset,bool>? save=null,Style? sliderStyle=null)
+    {
+        _choice=choice;_reference=reference;_report=report;_saveProfile=save;
+        _available=LaptopModePlan.Candidates(choice,profiles,selected);
+        Title=$"Edit {choice} · Daybreak Laptop Control";Background=Theme.Surface;
         FontFamily=new FontFamily("Segoe UI");FontSize=14;ShowInTaskbar=false;
         WindowStartupLocation=WindowStartupLocation.CenterOwner;
         var work=SystemParameters.WorkArea;
-        Width=Math.Min(650,work.Width);Height=Math.Min(722,work.Height);
-        MinWidth=Math.Min(405,work.Width);MinHeight=Math.Min(365,work.Height);
-        var root=new DockPanel{Margin=new Thickness(20,16,14,12)};
+        Width=Math.Min(700,work.Width);Height=Math.Min(828,work.Height);
+        MinWidth=Math.Min(412,work.Width);MinHeight=Math.Min(435,work.Height);
+        var root=new DockPanel{Margin=new Thickness(20,14,14,12)};
         Content=root;
-        var footer=new StackPanel{Margin=new(0,10,0,0)};
+        var footer=new StackPanel{Margin=new(0,8,0,0)};
         DockPanel.SetDock(footer,Dock.Bottom);root.Children.Add(footer);
-        _issue.Foreground=Theme.Warning;
         footer.Children.Add(_issue);
         var buttons=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right,Margin=new(0,9,0,0)};
-        var cancel=Btn("Cancel");cancel.IsCancel=true;
-        buttons.Children.Add(cancel);buttons.Children.Add(_apply);footer.Children.Add(buttons);
+        var cancel=Btn("Close");cancel.IsCancel=true;
+        buttons.Children.Add(cancel);buttons.Children.Add(_reset);buttons.Children.Add(_save);buttons.Children.Add(_apply);
+        footer.Children.Add(buttons);
         _apply.Click+=(_,_)=>{if(_apply.IsEnabled)DialogResult=true;};
+        _save.Click+=(_,_)=>Save();
+        _reset.Click+=(_,_)=>LoadDraft(_profile);
         Loaded+=(_,_)=>cancel.Focus();
-        var header=Label($"Review {choice}",24,null,true);
+        Closing+=(_,e)=>{if(_dirty && DialogResult!=true && !Discard())e.Cancel=true;};
+        var header=Label($"{choice} settings",23,null,true);
         DockPanel.SetDock(header,Dock.Top);root.Children.Add(header);
-        var stack=new StackPanel{Margin=new(0,10,6,0)};
+        var stack=new StackPanel{Margin=new(0,9,6,0)};
         root.Children.Add(new ScrollViewer{VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=stack});
         stack.Children.Add(_options);stack.Children.Add(_cap);stack.Children.Add(_body);
-        var matches=LaptopModePlan.Candidates(choice,profiles,selected);
-        void Option(string name,LaptopPreset? profile)
-        {
-            var button=Btn(name);
-            button.Tag=profile;
-            button.Click+=(_,_)=>{_profile=profile;_cap.IsChecked=false;RenderPlan();};
-            _options.Children.Add(button);
-        }
-        foreach(var profile in matches)Option(profile.Name+" profile",profile);
-        Option("ASUS defaults",null);
-        _profile=matches.FirstOrDefault();
-        _cap.Click+=(_,_)=>RenderPlan();
-        RenderPlan();
-    }
-
-    private void RenderPlan()
-    {
-        foreach(Button b in _options.Children)
-        {
-            bool match=ReferenceEquals(b.Tag,_profile);
-            b.Background=match?Theme.Accent:Theme.Soft;b.Foreground=match?Theme.AccentInk:Theme.Ink;
-            AutomationProperties.SetItemStatus(b,match?"Selected":"");
-        }
-        Plan=new LaptopModePlan(_choice,_profile,_reference,_cap.IsChecked==true);
-        _cap.Visibility=Plan.NeedsCap?Visibility.Visible:Visibility.Collapsed;
-        _cap.Content=new TextBlock{Text=$"Saved {_profile?.Sustained} / {_profile?.Boost} W exceeds the limit. Cap each at 30 W for this application only.",
-            TextWrapping=TextWrapping.Wrap,Foreground=Theme.Ink};
-        _body.Children.Clear();
-        var grid=new UniformGrid{Columns=2,Margin=new(0,8,0,10)};
-        void Metric(string name,int? watts)
+        _cap.Click+=(_,_)=>Update();
+        var grid=new UniformGrid{Columns=2,Margin=new(0,7,0,9)};
+        void Metric(string name,Slider slider,TextBlock caption)
         {
             var lines=new StackPanel();
-            lines.Children.Add(Label(name,13,Theme.Muted));
-            lines.Children.Add(Label(watts is int n?$"{n} W":"Firmware default",21,null,true));
-            grid.Children.Add(new Border{Background=Theme.Card,CornerRadius=new(10),Padding=new(14,10,14,10),Margin=new(0,0,5,0),Child=lines});
+            lines.Children.Add(Label(name,13,Theme.Muted));lines.Children.Add(caption);
+            if(sliderStyle!=null)slider.Style=sliderStyle;
+            lines.Children.Add(slider);
+            grid.Children.Add(new Border{Background=Theme.Card,CornerRadius=new(10),Padding=new(13,8,13,7),Margin=new(0,0,6,0),Child=lines});
+            slider.ValueChanged+=(_,_)=>{
+                if(_sync)return;
+                _draft=ModeDraft.Power(Editing(),slider==_watts,(int)Math.Round(slider.Value));
+                _cap.IsChecked=false;Changed();
+            };
         }
-        Metric("Sustained CPU",Plan.Watts);Metric("Boost CPU",Plan.Boost);
+        Metric("Sustained CPU",_watts,_wattsLabel);Metric("Boost CPU",_boost,_boostLabel);
         _body.Children.Add(grid);
         var card=new StackPanel();
-        card.Children.Add(Label("Fan duty by temperature",16,null,true));
-        var cpu=Plan.Cpu??_reference.Cpu;
-        var gpu=Plan.Gpu??_reference.Gpu;
-        var graph=new Canvas{Height=200,Margin=new(0,8,0,4),Background=Theme.Surface};
-        graph.SizeChanged+=(_,_)=>Plot(graph,cpu,gpu);
-        card.Children.Add(graph);
-        void Series(string title,byte[]? table,bool custom,Brush ink)
+        var top=new DockPanel();
+        var toggle=new StackPanel{Orientation=Orientation.Horizontal};
+        toggle.Children.Add(_cpu);toggle.Children.Add(_gpu);
+        DockPanel.SetDock(toggle,Dock.Right);top.Children.Add(toggle);
+        top.Children.Add(Label("Fan duty by temperature",16,null,true));
+        card.Children.Add(top);
+        _graph=new FanChart(reference,(gpu,curve)=>{
+            _draft=gpu?Editing() with {Gpu=curve}:Editing() with {Cpu=curve};
+            Changed();
+        },text=>_point.Text=text);
+        _graph.SelectChannel=ChooseChannel;
+        _cpu.Click+=(_,_)=>ChooseChannel(false);_gpu.Click+=(_,_)=>ChooseChannel(true);
+        card.Children.Add(Label("Drag points up or down. Use ← → to select and ↑ ↓ to adjust.",13,Theme.Muted));
+        card.Children.Add(_graph);card.Children.Add(_point);
+        void Legend(string text,Brush ink,TextBlock detail)
         {
-            var label=Label(title+(custom?" · Profile":" · Firmware reference"),13,ink,true);
-            label.Margin=new(0,7,0,2);card.Children.Add(label);
-            string points=table==null?"Unavailable":string.Join("     ",Enumerable.Range(0,8).DistinctBy(i=>table[i])
-                .Select(i=>$"{table[i]}°  {table[i+8]}%"));
-            card.Children.Add(Label(points,12));
+            var row=new DockPanel{Margin=new(0,6,0,0)};
+            var key=Label(text,12,ink,true);key.Width=78;
+            row.Children.Add(key);row.Children.Add(detail);card.Children.Add(row);
         }
-        Series("CPU",cpu,Plan.Cpu!=null,Theme.Accent);
-        Series("GPU",gpu,Plan.Gpu!=null,Theme.Ink);
+        Legend("CPU  ━━",Theme.Accent,_cpuValues);
+        Legend("GPU  ┄┄",Theme.Ink,_gpuValues);
         _body.Children.Add(new Border{Background=Theme.Card,CornerRadius=new(12),Padding=new(14),Child=card});
-        var note=Label(Plan.Overrides
-            ?"Profile curves use the selected mode’s temperature points and never go below its reference duty. Battery charging, lights and XG Mobile stay unchanged."
-            :"Only the ASUS mode will be sent. Power and fan behaviour follow the firmware. Battery charging, lights and XG Mobile stay unchanged.",
-            13,Theme.Muted);
-        note.Margin=new(0,10,0,0);_body.Children.Add(note);
-        string? error=Plan.Problem(_report,_reference);
-        _issue.Text=error??(Plan.Overrides?"Changes are sent in sequence. A failure can leave earlier changes applied.":"The mode may remain active after closing Daybreak.");
-        _apply.IsEnabled=error==null;
-        _apply.Content=Plan.Overrides?$"Apply {_choice} profile":$"Apply {_choice} only";
+        _note.Margin=new(0,9,0,0);_body.Children.Add(_note);
+        LoadDraft(_available.FirstOrDefault());
     }
 
-    private static void Plot(Canvas chart,byte[]? cpu,byte[]? gpu)
+    private bool Discard()=>MessageBox.Show(this,"Discard unsaved changes to this mode?",
+        "Laptop Control",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+
+    private void LoadDraft(LaptopPreset? profile)
     {
-        chart.Children.Clear();
-        double width=chart.ActualWidth-72,height=chart.ActualHeight-42;
-        if(width<=0||height<=0)return;
-        var tables=new[]{cpu,gpu}.OfType<byte[]>().ToArray();
-        if(tables.Length==0){chart.Children.Add(Label("Fan data unavailable"));return;}
-        int min=tables.Min(t=>t[0])/10*10;
-        int max=(tables.Max(t=>t[7])+9)/10*10;
-        double X(double t)=>46+(t-min)*width/(max-min);
-        double Y(int duty)=>14+(100-duty)*height/100;
-        void Put(UIElement element,double x,double y)
+        _profile=_draft=profile;
+        _dirty=false;_cap.IsChecked=false;
+        _options.Children.Clear();
+        void Option(string name,LaptopPreset? preset)
         {
-            Canvas.SetLeft(element,x);Canvas.SetTop(element,y);chart.Children.Add(element);
+            var button=Btn(name,preset==profile);
+            if(preset==profile)AutomationProperties.SetItemStatus(button,"Selected");
+            button.Click+=(_,_)=>{if(_profile!=preset && (!_dirty||Discard()))LoadDraft(preset);};
+            _options.Children.Add(button);
         }
-        for(int n=0;n<=100;n+=25)
+        foreach(var p in _available)Option(p.Name+" profile",p);
+        Option("ASUS defaults",null);
+        Update();
+    }
+
+    private LaptopPreset Editing()
+    {
+        if(_draft!=null)return _draft;
+        string name=_choice.ToString();
+        for(int n=2;_available.Any(p=>p.Name.Equals(name,StringComparison.OrdinalIgnoreCase));n++)name=$"{_choice} {n}";
+        return new(name,LaptopModePlan.Index(_choice),null,null,null,null,null,null,null,null);
+    }
+
+    private void ChooseChannel(bool gpu)
+    {
+        _editingGpu=gpu;
+        UpdateGraph();
+        _graph.Focus();
+    }
+
+    private void Changed(){_dirty=true;Update();}
+
+    private void Save()
+    {
+        if(!_save.IsEnabled || _draft==null || _saveProfile==null)return;
+        if(!_saveProfile(_draft))
         {
-            chart.Children.Add(new Line{X1=46,X2=46+width,Y1=Y(n),Y2=Y(n),Stroke=Theme.Line,StrokeThickness=1});
-            Put(Label($"{n}%",11,Theme.Muted),6,Y(n)-8);
+            _issue.Text="Couldn’t save. Check the profile file, name and 12-profile limit.";
+            _issue.Foreground=Theme.Warning;
+            return;
         }
-        int step=max-min>50 && width<390?20:10;
-        for(int t=min;t<=max;t+=step)Put(Label($"{t}°C",11,Theme.Muted),X(t)-13,Y(0)+6);
-        void LineFor(byte[]? table,string name,Brush colour,bool dashed)
+        var saved=_draft with {Preferred=true};
+        _available=LaptopModePlan.Candidates(_choice,ModeDraft.SaveForMode(_available,saved),saved);
+        LoadDraft(saved);
+        _issue.Foreground=Theme.Positive;
+        _issue.Text=$"Saved {saved.Name} for {_choice}. Hardware settings haven’t changed.";
+    }
+
+    private void Update()
+    {
+        Plan=new LaptopModePlan(_choice,_draft,_reference,_cap.IsChecked==true);
+        _cap.Visibility=Plan.NeedsCap?Visibility.Visible:Visibility.Collapsed;
+        _cap.Content=Label($"Saved {_draft?.Sustained} / {_draft?.Boost} W exceeds 30 W. Cap once to apply, or edit the sliders to save lower limits.",13);
+        _sync=true;
+        void Metric(Slider slider,TextBlock caption,int? n,int fallback)
         {
-            if(table==null)return;
-            var line=new Polyline{Stroke=colour,StrokeThickness=2.5,StrokeLineJoin=PenLineJoin.Round};
-            if(dashed)line.StrokeDashArray=new DoubleCollection{3,2};
-            chart.Children.Add(line);
-            foreach(int i in Enumerable.Range(0,8).DistinctBy(i=>table[i]))
-            {
-                double x=X(table[i]),y=Y(table[8+i]);
-                line.Points.Add(new(x,y));
-                var dot=new Ellipse{Width=8,Height=8,Fill=dashed?Theme.Surface:colour,Stroke=colour,StrokeThickness=2,
-                    ToolTip=$"{name} · {table[i]} °C · {table[8+i]}%"};
-                Put(dot,x-4,y-4);
-            }
+            slider.Value=Math.Clamp(n??fallback,15,30);
+            caption.Text=n is int watts?$"{watts} W":"Auto";
+            slider.ToolTip="15–30 W. Adjust either slider to set a power pair.";
         }
-        LineFor(cpu,"CPU",Theme.Accent,false);
-        LineFor(gpu,"GPU",Theme.Ink,true);
+        Metric(_watts,_wattsLabel,Plan.Watts,20);
+        Metric(_boost,_boostLabel,Plan.Boost,25);
+        _sync=false;
+        UpdateGraph();
+        _note.Text="Temperatures are fixed by ASUS. Fan duty stays above the firmware minimum and cannot decrease as temperature rises. Save stores this mode locally. Apply sends the displayed settings once.";
+        var error=Plan.Problem(_report,_reference);
+        _issue.Foreground=error==null?Theme.Muted:Theme.Warning;
+        _issue.Text=error??(Plan.Overrides?"Applying can leave earlier changes in place if a later step fails.":"ASUS defaults only. Drag a fan point or change power to create a profile.");
+        _apply.IsEnabled=error==null;
+        _apply.Content=Plan.Overrides?"Apply once":"Apply defaults";
+        _save.Content=$"Save {_choice}";
+        _save.IsEnabled=_saveProfile!=null && _draft!=null && _dirty && _draft.Valid;
+        _reset.IsEnabled=_dirty || _cap.IsChecked==true;
+        if(_dirty && _draft!=null && Plan.NeedsCap && Plan.Cap)
+            _issue.Text="The cap applies once. Saving keeps the original power pair. Move a slider to save lower limits.";
+    }
+
+    private void UpdateGraph()
+    {
+        var cpu=Plan.Cpu??_reference.Cpu;
+        var gpu=Plan.Gpu??_reference.Gpu;
+        _cpu.IsEnabled=cpu!=null;_gpu.IsEnabled=gpu!=null;
+        if(cpu==null)_editingGpu=true;
+        if(gpu==null)_editingGpu=false;
+        foreach(var button in new[]{_cpu,_gpu})
+        {
+            bool active=button.IsEnabled && (button==_gpu)==_editingGpu;
+            button.Background=active?Theme.Accent:Theme.Soft;
+            button.Foreground=active?Theme.AccentInk:Theme.Ink;
+            AutomationProperties.SetItemStatus(button,active?"Selected":"");
+        }
+        string Points(byte[]? t)=>t==null?"Unavailable":string.Join("    ",Enumerable.Range(0,8)
+            .DistinctBy(i=>t[i]).Select(i=>$"{t[i]}°  {t[i+8]}%"));
+        _cpuValues.Text=Points(cpu);_gpuValues.Text=Points(gpu);
+        _graph.Display(cpu,gpu,_editingGpu);
     }
 }

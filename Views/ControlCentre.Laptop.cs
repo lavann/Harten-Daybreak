@@ -151,8 +151,9 @@ internal sealed partial class ControlCentre
         {
             var choice=Enum.Parse<LaptopChoice>((string)button.Tag);
             var reason=AsusLaptop.Blocked(data,choice,data.Plugged);
-            button.IsEnabled=reason==null;
-            button.ToolTip=reason??"Review this change";
+            bool editor=CanSaveModes && choice is LaptopChoice.Silent or LaptopChoice.Balanced or LaptopChoice.Turbo;
+            button.IsEnabled=editor || reason==null;
+            button.ToolTip=editor ? (reason==null ? "Edit fan curves and power limits" : "Edit only. "+reason) : reason??"Review this change";
             ToolTipService.SetShowOnDisabled(button,true);
         }
         if(data.Helper || data.Armoury)
@@ -161,11 +162,25 @@ internal sealed partial class ControlCentre
             HardwareResult.Text="Changes apply once. Daybreak does not reapply them at startup.";
     }
 
+    private bool CanSaveModes=>LocalFolder!=null && _loadedProfiles && ProfilePanel.IsEnabled;
+    private bool SaveMode(LaptopPreset preset)
+    {
+        if(!CanSaveModes || _closed)return false;
+        try
+        {
+            var profiles=ModeDraft.SaveForMode(_presets,preset);
+            if(!Store(profiles))return false;
+            StageSavedProfile(profiles.Single(p=>p.Mode==preset.Mode && p.Preferred));
+            return true;
+        }
+        catch(Exception e) when(e is not OutOfMemoryException){return false;}
+    }
+
     private async void ApplyLaptop(object sender,RoutedEventArgs e)
     {
         if(_session==null || _writing || _lastLaptop is not {} data || !LaptopPage.IsVisible || !DirectControls.IsVisible ||
            sender is not Button { IsEnabled:true,Tag:string tag } button ||
-           !Enum.TryParse<LaptopChoice>(tag,out var choice) || AsusLaptop.Blocked(data,choice,data.Plugged)!=null)return;
+           !Enum.TryParse<LaptopChoice>(tag,out var choice))return;
         var token=_session.Token;
         _writing=true;
         LockPage(true);
@@ -175,6 +190,7 @@ internal sealed partial class ControlCentre
             (LaptopChoice? Accepted,string Message) outcome;
             if(charging)
             {
+                if(AsusLaptop.Blocked(data,choice,data.Plugged)!=null)return;
                 if(!Approve($"Set the battery charge limit to {tag[6..]}%? This can stop charging until the battery falls below the limit.\n\nThis setting may remain after closing Daybreak. GPU routing will stay unchanged."))return;
                 outcome=await Task.Run(()=>AsusLaptop.Apply(choice,token),token);
             }
@@ -182,7 +198,8 @@ internal sealed partial class ControlCentre
             {
                 var reference=await Task.Run(()=>AsusLaptop.ModeReference(choice),token);
                 if(token.IsCancellationRequested || !LaptopPage.IsVisible)return;
-                var review=new ModeReview(choice,data,reference,_presets,_selectedPreset){Owner=this};
+                var review=new ModeReview(choice,data,reference,_presets,_selectedPreset,
+                    CanSaveModes ? SaveMode : null,(Style)FindResource("Level")){Owner=this};
                 if(review.ShowDialog()!=true || token.IsCancellationRequested)return;
                 var plan=review.Plan;
                 outcome=await Task.Run(()=>AsusLaptop.ApplyMode(plan,token),token);

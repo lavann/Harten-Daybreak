@@ -98,6 +98,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.19.0 | Native ASUS temperature and fan readings, XG Mobile status and confirmation-based Flow X13 performance and charging presets. |
 | 3.20.0 | [Laptop Control](README.md#control-centre) adds thermal history, laptop fan and power drafts and experimental XG Mobile transitions with confirmation and readback. |
 | 3.21.0 | Review G-Helper profiles, save local power drafts, inspect 24-hour temperature peaks and control supported keyboard and XG Mobile lights. |
+| 3.22.0 | Drag fan points, adjust CPU limits and save settings per performance mode in [Laptop Control](README.md#control-centre). |
 
 ## Where we’re heading
 

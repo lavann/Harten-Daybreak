@@ -9,6 +9,8 @@ namespace Daybreak;
 internal sealed record LaptopPreset(string Name,int Mode,int? Sustained,int? Boost,int? Charge,
     int? Keyboard,bool? DockLight,byte[]? Cpu,byte[]? Gpu,byte[]? Dock)
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Preferred {get;init;}
     internal bool CanStagePower=>Sustained is >=15 and <=30 && Boost is >=15 and <=30 && Sustained<=Boost;
     internal string ModeName=>Mode switch {0=>"Balanced",1=>"Turbo",2=>"Silent",_=>"Unknown"};
     internal bool Valid=>Name is {Length:>0 and <=40} && !Name.Any(char.IsControl) && Mode is >=0 and <=2 &&

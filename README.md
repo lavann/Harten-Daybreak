@@ -677,9 +677,13 @@ Some Windows builds only allow auto-hide at the bottom. If Windows refuses a req
 
 ### Control Centre
 
-**Laptop Control → Performance mode** opens a review before making any change. The matching selected profile takes priority, then the standard profile for that mode. Choose a different matching draft or **ASUS defaults** in the review. With no saved profile only the ASUS preset is sent. The graph and point labels show the proposed CPU and GPU duty at the mode’s temperature points. The dashed line is the GPU. Power figures are requests, not measured consumption.
+**Laptop Control → Performance mode** opens the editor for Silent, Balanced or Turbo. A selected matching draft takes priority, then the last saved profile for that mode, then the standard profile. Choose **ASUS defaults** to start with the firmware reference.
 
-Review uses saved values. Save edits as a named draft first. Limits above 30 W require an explicit one-time cap. Charging, lighting, XG Mobile and graphics settings are excluded. Daybreak checks the firmware again, then applies the mode, available laptop curves and CPU power pair in sequence. If any step is unconfirmed, earlier changes may remain. Check the result before retrying. Cancel sends no commands.
+Drag a point vertically to change fan duty. Select **CPU** (solid) or **GPU** (dashed) to edit overlapping points. With the graph focused, left and right choose a point, up and down change duty by one percentage point and Shift steps by five. The displayed range respects neighbouring points and the ASUS minimum. Repeated temperatures move together.
+
+Move either power slider to set a 15–30 W pair. Boost stays at least as high as sustained power. **Save** updates the selected profile and remembers it for that mode. Editing ASUS defaults creates a new local draft. **Reset edits** discards unsaved changes. **Apply once** sends the proposed settings without saving. Saving alone never changes hardware or applies anything at startup.
+
+Limits above 30 W require an explicit one-time cap or new slider values. Charging, lighting, XG Mobile and graphics settings are excluded. Daybreak checks the firmware again, then applies the mode, available laptop curves and CPU power pair in sequence. If any step is unconfirmed, earlier changes may remain. Check the result before retrying. Closing the editor sends no commands.
 
 On a laptop, choose **Laptop Control** for battery and cooling diagnostics. **Ctrl+Alt+L** opens this page when available in Command Centre or when the independent desktop has focus. The page refreshes every ten seconds while visible. Battery health estimates the ratio of full-charge capacity to design capacity for one reporting battery. Battery flow measures charge or discharge at the battery. Missing values are marked unavailable. Supported ASUS firmware provides temperature and fan readings directly. An existing local Libre Hardware Monitor or Open Hardware Monitor WMI feed can supplement them. Daybreak starts neither utility.
 
