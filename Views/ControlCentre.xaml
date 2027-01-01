@@ -2,7 +2,7 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
  Title="Daybreak Control Centre" WindowStartupLocation="CenterScreen"
- Width="570" Height="778" MinWidth="390" MinHeight="365"
+ Width="630" Height="778" MinWidth="390" MinHeight="365"
  FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
  Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}">
  <Window.Resources>
@@ -139,6 +139,7 @@
     <Button Style="{StaticResource Action}" Name="SummaryTab" Click="SelectPage" Content="Overview" Margin="2,0" Padding="2,0"/>
     <Button Style="{StaticResource Action}" Name="Mixer" Click="SelectPage" Content="Mixer" Margin="2,0" Padding="2,0" AutomationProperties.Name="App volume mixer"/>
     <Button Style="{StaticResource Action}" Name="PanelsTab" Click="SelectPage" Content="Displays" Margin="2,0" Padding="2,0"/>
+    <Button Style="{StaticResource Action}" Name="LaptopTab" Visibility="Collapsed" Click="SelectPage" Content="Laptop Control" AutomationProperties.Name="Laptop Control" ToolTip="Laptop Control" Margin="2,0" Padding="1,0"/>
     <Button Style="{StaticResource Action}" Name="Performance" Visibility="Collapsed" Click="PerformanceClick" Content="Performance" Margin="2,0" Padding="2,0" ToolTip="Open Daybreak performance"/>
    </UniformGrid>
   </StackPanel>
@@ -178,6 +179,45 @@
     <Button Name="Battery" Tag="battery" Style="{StaticResource Setting}"/>
     <Button Name="Power" Tag="power" Style="{StaticResource Setting}"/>
    </UniformGrid>
+    </StackPanel>
+    <StackPanel Name="LaptopPage" Visibility="Collapsed">
+     <TextBlock Text="Laptop Control" FontSize="20" FontWeight="SemiBold" Margin="1,4,0,2"/>
+     <TextBlock Name="LaptopTitle" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="1,0,0,12"/>
+     <Border Background="{DynamicResource DbCard}" CornerRadius="12" Padding="16,12">
+      <StackPanel>
+       <DockPanel>
+        <TextBlock Name="LaptopCharge" Foreground="{DynamicResource DbAccent}" DockPanel.Dock="Right" FontWeight="SemiBold"/>
+        <TextBlock Text="Battery health" FontWeight="SemiBold"/>
+       </DockPanel>
+       <TextBlock Name="HealthValue" FontSize="30" FontWeight="SemiBold" Margin="0,3,0,5"/>
+       <Grid Height="7" Margin="0,0,0,9">
+        <Border Background="{DynamicResource DbLine}" CornerRadius="4"/>
+        <Border Name="HealthBar" Background="{DynamicResource DbAccent}" CornerRadius="4">
+         <Border.RenderTransform><ScaleTransform x:Name="HealthScale" ScaleX="0"/></Border.RenderTransform>
+        </Border>
+       </Grid>
+       <TextBlock Name="CapacityText" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}"/>
+       <UniformGrid Columns="2" Margin="0,14,0,0">
+        <StackPanel><TextBlock Text="Battery flow" Foreground="{DynamicResource DbMuted}"/><TextBlock Name="LaptopRate" FontWeight="SemiBold" TextWrapping="Wrap"/></StackPanel>
+        <StackPanel><TextBlock Text="Battery voltage" Foreground="{DynamicResource DbMuted}"/><TextBlock Name="LaptopVoltage" FontWeight="SemiBold"/></StackPanel>
+       </UniformGrid>
+      </StackPanel>
+     </Border>
+     <Border Background="{DynamicResource DbCard}" CornerRadius="12" Padding="16,12" Margin="0,10,0,0">
+      <StackPanel>
+       <TextBlock Text="Power and cooling" FontWeight="SemiBold" FontSize="15"/>
+       <TextBlock Name="LaptopPlan" TextWrapping="Wrap" Margin="0,6,0,5"/>
+       <TextBlock Name="SensorText" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" LineHeight="21"/>
+      </StackPanel>
+     </Border>
+     <Border Name="AsusCard" Background="{DynamicResource DbCard}" CornerRadius="12" Padding="16,12" Margin="0,10,0,0" Visibility="Collapsed">
+      <StackPanel>
+       <TextBlock Name="AsusStatus" TextWrapping="Wrap" FontWeight="SemiBold" FontSize="15"/>
+       <TextBlock Name="AsusDriver" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="0,6,0,8"/>
+       <TextBlock Name="Controllers" TextWrapping="Wrap"/>
+       <TextBlock Name="ControllerWarning" Foreground="{DynamicResource DbWarning}" TextWrapping="Wrap" Margin="0,7,0,0"/>
+      </StackPanel>
+     </Border>
     </StackPanel>
     <StackPanel Name="MixerPage" Visibility="Collapsed">
      <TextBlock Text="App volume" Style="{StaticResource Caption}" FontSize="17" Margin="0,6,0,5"/>

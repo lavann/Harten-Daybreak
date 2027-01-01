@@ -191,7 +191,7 @@ public partial class App : Application
         bool recovered = TaskbarGuard.RecoveryPending;
         RecoverTaskbar();
         bool signingIn = e.Args is [SessionStartup.Argument];
-        bool desktopStart = e.Args is ["--desktop"] or ["--desktop","--pulse" or "--agent-search"] || (_profile.CommandCentre && e.Args is not ["--preview"]);
+        bool desktopStart = e.Args is ["--desktop"] or ["--desktop","--pulse" or "--agent-search" or "--laptop"] || (_profile.CommandCentre && e.Args is not ["--preview"]);
         if (desktopStart) _preview.ShowActivated = false;
         _preview.Show();
         ConfigureStartShortcut();
@@ -201,6 +201,8 @@ public partial class App : Application
         Pulse(null, EventArgs.Empty);
         StartSessions(signingIn,recovered);
         if (e.Args is ["--desktop", "--resources"]) Dispatch("resources");
+        if (e.Args is ["--desktop", "--laptop"])
+            Dispatcher.InvokeAsync(() => { Dispatch("controls"); _controls?.ShowLaptop(); }, DispatcherPriority.Background);
         if (e.Args is ["--desktop", "--memory"]) Dispatcher.InvokeAsync(() => Dispatch("memory"), DispatcherPriority.Background);
         if (e.Args is ["--desktop", "--pulse"] && _profile.PulseThreads.Length > 0)
             Dispatcher.InvokeAsync(() => Dispatch("pulse"), DispatcherPriority.Background);

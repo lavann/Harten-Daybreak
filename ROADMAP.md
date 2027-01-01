@@ -94,6 +94,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.16.0 | [Move and keep both](README.md#move-conflicts-and-reconcile) numbers incoming files and folders on name conflicts. Reconcile compares folders, exact file contents, document revisions, photos and video samples. |
 | 3.16.1 | [Large network transfers](README.md#archives-and-network-shares) can exceed the file list limit and optionally include hidden project data and read-only files. |
 | 3.17.0 | [Side by side and edge snapping](README.md#arrange-windows) in both desktops. Files adds picture grids, OneDrive locations and a hidden and system item toggle. |
+| 3.18.0 | [Laptop Control](README.md#control-centre) adds read-only battery, power and cooling diagnostics with ASUS interface and controller checks. |
 
 ## Where we’re heading
 

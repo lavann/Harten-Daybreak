@@ -18,6 +18,7 @@ try
 {
     CheckProfile();
     CheckProfiles();
+    LaptopChecks.Run(Expect);
     CodexQuotaChecks.Run(folder,Expect);
     AgentWatchChecks.Run(folder,Expect);
     HookProtocolChecks.Run(Expect);

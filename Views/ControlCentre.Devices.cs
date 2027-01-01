@@ -29,7 +29,7 @@ internal sealed partial class ControlCentre
         if (_writing) return;
         CancelGesture();
         _mixerVersion++;
-        foreach (var tab in new[] { SummaryTab, Mixer, PanelsTab })
+        foreach (var tab in new[] { SummaryTab, Mixer, PanelsTab, LaptopTab })
         {
             tab.Background = tab == sender ? Theme.Accent : Theme.Soft;
             tab.Foreground = tab == sender ? Theme.AccentInk : Theme.Ink;
@@ -38,6 +38,7 @@ internal sealed partial class ControlCentre
         SummaryPage.Visibility = sender == SummaryTab ? Visibility.Visible : Visibility.Collapsed;
         MixerPage.Visibility = sender == Mixer ? Visibility.Visible : Visibility.Collapsed;
         PanelPage.Visibility = sender == PanelsTab ? Visibility.Visible : Visibility.Collapsed;
+        LaptopPage.Visibility = sender == LaptopTab ? Visibility.Visible : Visibility.Collapsed;
         Body.ScrollToHome();
         if (_session == null) return;
         RefreshPage();
@@ -45,7 +46,7 @@ internal sealed partial class ControlCentre
 
     private void LockPage(bool busy)
     {
-        SummaryTab.IsEnabled = Mixer.IsEnabled = PanelsTab.IsEnabled = !busy;
+        SummaryTab.IsEnabled = Mixer.IsEnabled = PanelsTab.IsEnabled = LaptopTab.IsEnabled = !busy;
         Body.IsEnabled = !busy;
         RefreshButton.IsEnabled = !busy && !_reading;
     }
@@ -284,6 +285,15 @@ internal sealed partial class ControlCentre
         SelectPage(PanelsTab,new());
         if (!PanelPage.IsVisible || WindowsDisplays.IsVisible || Monitors.Children.Count < 1)
             throw new InvalidOperationException("Display information unavailable.");
+        var sample = new LaptopReport(new("Other","Sample notebook","",true),"50%","Balanced",
+            48,60,15,-8,null,false,false,false,["CPU   ·   42 °C"]);
+        PresentLaptop(sample);
+        if (AsusCard.Visibility!=Visibility.Collapsed || HealthScale.ScaleX!=0.8 || !SensorText.Text.Contains("42"))
+            throw new InvalidOperationException("Generic laptop diagnostics mismatch.");
+        PresentLaptop(sample with { Model=new("ASUS","Sample notebook","",true), Helper=true, Armoury=true, Full=null });
+        if (AsusCard.Visibility!=Visibility.Visible || ControllerWarning.Visibility!=Visibility.Visible ||
+            HealthValue.Text!="Unavailable" || AsusStatus.Text!="ASUS driver unavailable")
+            throw new InvalidOperationException("Laptop fallback mismatch.");
         SelectPage(SummaryTab,new());
         if (!SummaryPage.IsVisible || Network.IsHitTestVisible || _writing)
             throw new InvalidOperationException("Shell exposed a Windows handoff.");

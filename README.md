@@ -677,6 +677,10 @@ Some Windows builds only allow auto-hide at the bottom. If Windows refuses a req
 
 ### Control Centre
 
+On a laptop, choose **Laptop Control** for battery and cooling diagnostics. The page refreshes every ten seconds while visible. Battery health estimates the ratio of full-charge capacity to design capacity for one reporting battery. Battery flow measures charge or discharge at the battery, not total laptop power. Values that Windows does not supply are marked unavailable. Temperature and fan readings use an existing local Libre Hardware Monitor or Open Hardware Monitor WMI feed if available. Daybreak starts neither utility and keeps no reading history.
+
+On ASUS laptops, Daybreak checks the manufacturer, mobile computer type, healthy ASUS ACPI device and ATKACPI interface. Detection does not guarantee every firmware function is supported. The page reports when G-Helper and Armoury Crate are running together. It makes no changes to their settings, power limits, fan curves, charge limits or services. Both desktop modes support the page. Developers can add read-only sensor sources through `ILaptopSensors` in `Services/LaptopControl.cs`.
+
 See [Mixer, wireless and display controls](docs/devices.md) for details. These controls work in both desktop modes. Wi-Fi and Bluetooth switches require confirmation. Changes can affect remote connections and wireless input devices. Windows still handles pairing, network selection and resolution changes.
 
 Click the **sliders** on the Command Centre sidebar or choose **Control Centre** in its right-click menu, Daybreak Start → Tools or the tray menu. The menu remains available when the display is too short for the sliders button. Use **F5** to refresh or **Esc** to close.

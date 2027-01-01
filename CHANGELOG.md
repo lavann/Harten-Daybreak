@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.18.0 - 2027-01-01
+
+### Added
+
+- **Control Centre → Laptop Control** shows battery charge, estimated health, voltage, battery flow, power plan and available temperature or fan readings. Both desktop modes use the same read-only page.
+- ASUS laptops get a separate driver and interface check and a warning when G-Helper and Armoury Crate are both detected. Daybreak leaves firmware, drivers and services unchanged.
+
 ## 3.17.2 - 2026-12-31
 
 ### Added

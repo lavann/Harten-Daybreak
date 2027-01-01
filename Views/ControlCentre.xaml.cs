@@ -18,6 +18,7 @@ internal sealed partial class ControlCentre : Window
         Func<string, int, bool> SetBrightness, Func<string, bool> Open)
     {
         internal Func<MixerTrack[]?> ReadMixer { get; init; } = () => null;
+        internal Func<LaptopModel>? IdentifyLaptop { get; init; }
         internal Func<MixerTrack,int?,bool?,bool> SetTrack { get; init; } = (_,_,_) => false;
         internal Func<RadioReading,CancellationToken,Task<RadioChange>> SetRadio { get; init; } =
             (_,_) => Task.FromResult(RadioChange.Denied);
@@ -39,7 +40,8 @@ internal sealed partial class ControlCentre : Window
     internal ControlCentre(bool shell) : this(new Inputs(ControlSystem.Read, ControlDevices.ReadAudio,
         ControlDevices.ReadBrightness, ControlDevices.SetVolume, ControlDevices.SetMute,
         ControlDevices.SetBrightness, ControlSystem.Open)
-        { ReadMixer = ControlDevices.Mixer, SetTrack = ControlDevices.ChangeTrack, SetRadio = ControlSystem.ChangeRadio }, shell) { }
+        { ReadMixer = ControlDevices.Mixer, SetTrack = ControlDevices.ChangeTrack, SetRadio = ControlSystem.ChangeRadio,
+          IdentifyLaptop = LaptopControl.Identify }, shell) { }
 
     internal ControlCentre(Inputs inputs, bool shell = false)
     {
@@ -60,6 +62,11 @@ internal sealed partial class ControlCentre : Window
             }
         }
         SelectPage(SummaryTab, new());
+        SizeChanged += (_,_) =>
+        {
+            LaptopTab.Content = ActualWidth<585 ? "Laptop" : "Laptop Control";
+            Performance.Content = ActualWidth<510 ? "Stats" : "Performance";
+        };
         SizeChanged += (_,_) => RefreshLabel.Visibility = ActualWidth < 428 ? Visibility.Collapsed : Visibility.Visible;
         var area = SystemParameters.WorkArea;
         MinWidth = Math.Min(area.Width, MinWidth);
@@ -80,7 +87,7 @@ internal sealed partial class ControlCentre : Window
             }
             else if (e.IsRepeat && e.Key is Key.Space or Key.Enter) e.Handled = true;
         };
-        _timer.Tick += (_, _) => Refresh();
+        _timer.Tick += (_, _) => { if (LaptopPage.IsVisible) RefreshLaptop(); else Refresh(); };
         IsVisibleChanged += (_, _) => Sync();
         StateChanged += (_, _) =>
         {
@@ -115,6 +122,7 @@ internal sealed partial class ControlCentre : Window
         }
         if (_session != null) return;
         _session = new CancellationTokenSource();
+        DetectLaptop();
         if (MixerPage.IsVisible) _ = LoadMixer();
         else if (PanelPage.IsVisible) ListDisplays();
         _timer.Start();
@@ -131,6 +139,7 @@ internal sealed partial class ControlCentre : Window
 
     private void RefreshPage()
     {
+        if (LaptopPage.IsVisible) { RefreshLaptop(); return; }
         if (MixerPage.IsVisible) _ = LoadMixer();
         else if (PanelPage.IsVisible) ListDisplays();
         else Refresh();
