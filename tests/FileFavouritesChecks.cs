@@ -20,6 +20,11 @@ internal static class FileFavouritesChecks
         static string Document(params string[] paths) =>
             JsonSerializer.Serialize(new { Version = 1, Revision = Guid.NewGuid(), Paths = paths });
 
+        var shares=new FileFavourites(null);
+        shares.Toggle(@"\\example\share\Docs");
+        expect(shares.Contains(@"\\EXAMPLE\Share\docs"),"pin network address without connecting");
+        shares.Toggle(@"\\example\share\docs");
+        expect(shares.Paths.Count==0,"unpin a share without touching it");
         var session = new FileFavourites(null);
         session.Toggle(first);
         session.Toggle("r:/Sample/Delta/");
@@ -27,7 +32,7 @@ internal static class FileFavouritesChecks
             new FileFavourites(null).Paths.Count == 0, "session favourites stay private and normalise paths");
         session.Toggle(@"q:\OFFLINE\RÉSUMÉ");
         expect(session.Paths.SequenceEqual([second]), "case-insensitive favourite removal");
-        foreach (var invalid in new[] { "", "relative", @"C:\NUL", @"\\example\share", @"C:\..\here", null! })
+        foreach (var invalid in new[] { "", "relative", @"C:\NUL", @"\\example\IPC$", @"C:\..\here", null! })
             expect(!session.Contains(invalid) && Rejected(() => session.Toggle(invalid)) &&
                 session.Paths.SequenceEqual([second]), "invalid favourite leaves the previous list intact");
 
@@ -71,7 +76,7 @@ internal static class FileFavouritesChecks
             expect(new FileFavourites(root).Paths.Count == 0, "an empty list survives reopening");
             foreach (string invalid in new[]
             {
-                "", "{", "null", "{}", "[]", Document("bad path"), Document(@"\\example\share"),
+                "", "{", "null", "{}", "[]", Document("bad path"), Document(@"\\example\PIPE"),
                 Document(first, "q:/offline/Résumé/"), Document([null!]), Document(first).Replace("\"Version\":1", "\"Version\":2"),
                 Document(Enumerable.Range(0, 33).Select(i => $@"C:\Folder {i}").ToArray())
             })

@@ -61,6 +61,14 @@ internal sealed partial class FilesWindow
             dynamic? dir=shell.NameSpace(Path.GetDirectoryName(path));
             dynamic? item=dir?.ParseName(Path.GetFileName(path));
             if(item==null){ShowNotice("Windows could not resolve that item.");return;}
+            ShowVerbs(item);
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException){ShowNotice(ex.Message);}
+    }
+    private void ShowVerbs(dynamic item)
+    {
+        try
+        {
             var menu=FileMenu();
             foreach(dynamic action in item.Verbs())
             {

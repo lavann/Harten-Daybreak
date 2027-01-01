@@ -323,6 +323,11 @@ internal sealed partial class FilesWindow
                         if(Path.GetExtension(row.Name).Equals(".exe",StringComparison.OrdinalIgnoreCase))
                             AddAction(menu,"Run as administrator…",()=>OpenUsing("runas"));
                     }
+                    if(row.Cloud && !row.IsFolder && !row.OnShare)
+                    {
+                        AddAction(menu,"Always keep on this device…",()=>CloudPin(row,true));
+                        AddAction(menu,"Make online-only…",()=>CloudPin(row,false));
+                    }
                     AddAction(menu,"Windows properties…",()=>WindowsProperties(row.Path));
                     AddAction(menu,"Windows context menu…",()=>NativeMenu(row.Path));
                 }

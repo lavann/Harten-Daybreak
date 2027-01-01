@@ -108,6 +108,7 @@
        <StackPanel Name="Drives"/>
        <TextBlock Text="Network" Style="{StaticResource GroupTitle}"/>
        <StackPanel Name="Mapped"/>
+       <Button Name="DeviceTools" Style="{StaticResource Flat}" Visibility="Collapsed" Click="StorageMenu" Padding="10,0" Height="37" Content="Drives and devices…"/>
        <Button Style="{StaticResource Flat}" Click="ShareClick" Height="37" Padding="10,0" ToolTip="Open a network share">
         <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource ToolGlyph}" Text="&#xE968;" Width="26" Foreground="{DynamicResource DbAccent}"/><TextBlock VerticalAlignment="Center">Open share…</TextBlock></StackPanel>
        </Button>

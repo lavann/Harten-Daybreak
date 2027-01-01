@@ -143,9 +143,9 @@ internal sealed partial class FilePane : UserControl, IDisposable
         Forward.IsEnabled = _history.Forward != null;
         Up.IsEnabled = Folder != null && FileBrowser.Parent(Folder) != null;
         RefreshButton.IsEnabled = _history.Current != null;
-        FavouriteButton.IsEnabled = Folder != null && !FileShares.IsShare(Folder);
+        FavouriteButton.IsEnabled = Folder != null && !FileShares.IsServer(Folder);
         DeepSearch.Visibility = _host.PrivateSearch ? Visibility.Collapsed : Visibility.Visible;
-        DeepSearch.IsEnabled = !_host.PrivateSearch && !Loading && FavouriteButton.IsEnabled && Folder is { Length: > 3 };
+        DeepSearch.IsEnabled = !_host.PrivateSearch && !Loading && FavouriteButton.IsEnabled && !FileShares.IsShare(Folder) && Folder is { Length: > 3 };
         bool saved = FavouriteButton.IsEnabled && Folder != null && _host.Favourites.Contains(Folder);
         FavouriteButton.Content = saved ? "\uE735" : "\uE734";
         FavouriteButton.Foreground = saved ? Theme.Accent : Theme.Ink;

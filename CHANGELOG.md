@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.25.0 - 2027-01-01
+
+### Added
+
+- Pin shared folders, map and disconnect drives with Windows, open registered WSL distributions and refresh drive meters after device changes.
+- Browse phones and cameras through the Windows shell and request a file copy. Cloud files have offline and online-only actions with confirmation.
+
 ## 3.24.0 - 2027-01-01
 
 ### Added

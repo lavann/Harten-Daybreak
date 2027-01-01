@@ -79,6 +79,7 @@ internal sealed partial class FilesWindow : Window
             Favourites = new FileFavourites(null);
             ShowNotice("Couldn’t load favourites. Changes will last for this window only.");
         }
+        SourceInitialized+=SetupDevices;
         _home = LocalFolder(Environment.SpecialFolder.UserProfile) ?? Environment.SystemDirectory[..3];
         string? documents = LocalFolder(Environment.SpecialFolder.MyDocuments);
         StartFolder = folder ?? documents ?? _home;
@@ -154,6 +155,7 @@ internal sealed partial class FilesWindow : Window
                 return (local, remote);
             });
             if (_closed) return;
+            Drives.Children.Clear();Mapped.Children.Clear();_meters.Clear();
             foreach (string drive in drives) AddPlace(Drives, drive, drive, "\uEDA2");
             RefreshSpace();
             foreach (string drive in mapped) AddPlace(Mapped, drive, drive, "\uE968");
@@ -388,6 +390,11 @@ internal sealed partial class FilesWindow : Window
             AddMeter(button,icon,label,path);
             AddAction(menu,"Refresh free space",RefreshSpace);
         }
+        if(DesktopFiles && (group==Drives || group==Mapped))
+        {
+            AddAction(menu,"Drive properties…",()=>WindowsProperties(path));
+            AddAction(menu,"Windows drive actions…",()=>DriveActions(path));
+        }
         if (group == Saved) AddAction(menu, "Remove from favourites", () => ToggleFavourite(path));
         button.ContextMenu = menu;
         group.Children.Add(button);
@@ -411,7 +418,7 @@ internal sealed partial class FilesWindow : Window
 
     internal void ToggleFavourite(string folder)
     {
-        if (FileShares.IsShare(folder)) return;
+        if (FileShares.IsServer(folder)) return;
         try
         {
             Favourites.Toggle(folder);

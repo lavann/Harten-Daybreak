@@ -24,7 +24,7 @@ internal sealed class FileFavourites
     internal FileFavourites(string? settingsFolder)
     {
         if (settingsFolder == null) return;
-        _folder = Normalise(settingsFolder);
+        _folder = FileBrowser.Normalize(settingsFolder);
         try
         {
             var bytes = Read(Location(_folder));
@@ -48,7 +48,7 @@ internal sealed class FileFavourites
 
     internal bool Contains(string path)
     {
-        try { return Paths.Contains(FileBrowser.Normalize(path), IgnoreCase); }
+        try { return Paths.Contains(FileShares.Normalize(path), IgnoreCase); }
         catch (ArgumentException) { return false; }
     }
 
@@ -71,8 +71,8 @@ internal sealed class FileFavourites
 
     private static string Normalise(string path)
     {
-        try { return FileBrowser.Normalize(path); }
-        catch (ArgumentException ex) { throw new InvalidDataException("Choose a valid local folder for favourites.", ex); }
+        try { return FileShares.Normalize(path); }
+        catch (ArgumentException ex) { throw new InvalidDataException("Choose a valid folder or network share for favourites.", ex); }
     }
 
     private static string Location(string folder)

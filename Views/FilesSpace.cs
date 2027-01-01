@@ -100,7 +100,7 @@ internal sealed partial class FilesWindow
             {
                 var space=await Task.Run(()=>DriveSpace.Read(path));
                 if(_closed)return;
-                _meters[path](space);
+                if(_meters.TryGetValue(path,out var render))render(space);
                 if(_usage?.Drive==path)_usage.SetCapacity(space);
             }
         }
