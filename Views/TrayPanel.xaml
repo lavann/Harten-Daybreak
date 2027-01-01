@@ -127,6 +127,16 @@
     </StackPanel>
    </ScrollViewer>
    <DockPanel Name="AlertPane" Visibility="Collapsed">
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+     <Button Name="WindowsNotices" Style="{StaticResource Action}" Content="Windows history" Tag="notifications" Click="ShortcutClick" Margin="0,0,5,0"/>
+     <Button Style="{StaticResource Glyph}" Content="&#xE892;" Tag="media-back" Click="ShortcutClick" ToolTip="Previous track"/>
+     <Button Style="{StaticResource Glyph}" Content="&#xE768;" Tag="media-play" Click="ShortcutClick" ToolTip="Play or pause"/>
+     <Button Style="{StaticResource Glyph}" Content="&#xE893;" Tag="media-next" Click="ShortcutClick" ToolTip="Next track"/>
+    </WrapPanel>
+    <DockPanel Name="Filters" DockPanel.Dock="Top" Margin="0,0,0,6">
+     <CheckBox Name="OnlyUnread" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" Foreground="{DynamicResource DbInk}" Content="Unread only"/>
+     <TextBox Name="FilterNotices" Padding="6,4" AutomationProperties.Name="Search Daybreak notifications" ToolTip="Search Daybreak notifications" Foreground="{DynamicResource DbInk}" Background="{DynamicResource DbSoft}" BorderThickness="0"/>
+    </DockPanel>
     <DockPanel Name="ReadActions" DockPanel.Dock="Top" Margin="0,0,0,8">
      <Button DockPanel.Dock="Right" Name="ClearButton" Style="{StaticResource Action}" Content="Clear all" Click="ClearClick"/>
      <Button DockPanel.Dock="Right" Name="ReadButton" Style="{StaticResource Action}" Content="Mark all read" Margin="0,0,6,0" Click="ReadClick"/>

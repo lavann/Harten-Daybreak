@@ -26,6 +26,9 @@ internal sealed partial class TrayPanel : Window
         _session = session;
         _feed = session.Feed;
         InitializeComponent();
+        FilterNotices.TextChanged+=(_,_)=>DrawFeed();
+        OnlyUnread.Click+=(_,_)=>DrawFeed();
+        WindowsNotices.Visibility=session.Shell?Visibility.Collapsed:Visibility.Visible;
         Today.Text = DateTime.Now.ToString("ddd, d MMM");
         ExplorerLinks.Visibility = session.Shell || session.NativeIcons != null ? Visibility.Collapsed : Visibility.Visible;
         IconsButton.Visibility = session.Private() ? Visibility.Collapsed : Visibility.Visible;
@@ -115,6 +118,13 @@ internal sealed partial class TrayPanel : Window
             ShowingAlerts ? "Daybreak history · This session only" : "Updated locally · Select the moon to pause banners";
     }
 
+    private void ShortcutClick(object sender,RoutedEventArgs e)
+    {
+        if(sender is not Button {Tag:string key} || (_session.Shell && key=="notifications"))return;
+        if(SystemTray.Request(key)){if(key=="notifications")Close();}
+        else MessageBox.Show(this,"Release modifier keys and try again.","System shortcut");
+    }
+
     internal void DrawFeed()
     {
         int count = _feed.Unread;
@@ -132,8 +142,16 @@ internal sealed partial class TrayPanel : Window
         Alerts.Children.Clear();
         AllClear.Visibility = _feed.Items.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         if (!ShowingAlerts) return;
+        Filters.Visibility=_feed.Items.Count==0?Visibility.Collapsed:Visibility.Visible;
+        string filter=FilterNotices.Text.Trim();
+        if(_feed.Items.Count>0 && !_feed.Items.Any(n=>(OnlyUnread.IsChecked!=true || !n.Read) &&
+           (n.Title.Contains(filter,StringComparison.OrdinalIgnoreCase) || n.Message.Contains(filter,StringComparison.OrdinalIgnoreCase))))
+            Alerts.Children.Add(new TextBlock{Text="No matching notifications",Margin=new Thickness(10)});
         foreach (var item in _feed.Items)
         {
+            if(OnlyUnread.IsChecked==true && item.Read)continue;
+            if(filter.Length>0 && !item.Title.Contains(filter,StringComparison.OrdinalIgnoreCase) &&
+                !item.Message.Contains(filter,StringComparison.OrdinalIgnoreCase))continue;
             var line = new DockPanel();
             var close = new Button { Content = "\uE711", ToolTip = "Dismiss notification", Style = (Style)FindResource("Glyph"),
                 Background = Brushes.Transparent, FontSize = 12, VerticalAlignment = VerticalAlignment.Top };

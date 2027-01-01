@@ -167,6 +167,12 @@ While the panel has focus, use **Ctrl+Left**, **Ctrl+Right**, **Ctrl+Up** and **
 
 *Captured during a [disposable VM rehearsal](https://github.com/lavann/Harten-Daybreak/actions/runs/51998382154) on one real display with sample text. The release test checks that both windows are reachable and that Undo restores both placements.*
 
+### Desks and pairs
+
+Choose **Arrange windows → Desks** to save visible eligible windows in one of four session slots. **Recall** restores positions and leaves other windows alone. **Switch** asks first and minimises others only if every saved window returned. Closed apps stay closed. A successful side-by-side placement records the last pair. Daybreak forgets these groups when the arrangement session ends.
+
+Command Centre can request Windows Task View, a new desktop or a desktop switch through Windows shortcuts. The independent shell uses the session groups above. These groups do not isolate processes or create Windows virtual desktops.
+
 ### Side by side and edge snapping
 
 In **Arrange windows**, select the window you want on the left. Pick the other window in the dropdown, choose a display and click **Side by side**. Select either window to undo its placement. Both windows must be resizable and able to fit their half. You can arrange **Disk usage** or **Search in folder** beside **Daybreak Files**.
@@ -267,6 +273,8 @@ Open the **chevron** on the taskbar or full sidebar. In Command Centre you can a
 In Windows and Companion modes, **Show Windows icons** requests accessible icons from Explorer’s notification area. Use **Windows tray** or **Win+B** to reach the original overflow menu. The independent VM desktop has a separate tray for shell tools and trial apps.
 
 ### Notification centre
+
+Filter Daybreak cards by text or unread status. Mark all read and Clear all act on the whole feed. The media buttons send previous, play/pause and next to the active media session. **Windows history** in Command Centre requests the Windows notification panel with Win+N. System notifications are not copied into Daybreak.
 
 Click the **bell** or select **Notifications** in the tray. Daybreak keeps up to 50 notification cards in memory per session. Select a row to mark it read and follow its action if available. Dismiss a single entry, mark everything read or clear the history. Clearing the history leaves My Attention and its outstanding questions intact.
 

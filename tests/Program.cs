@@ -16,6 +16,9 @@ int passed = 0;
 string folder = Directory.CreateTempSubdirectory("DaybreakChecks-").FullName;
 try
 {
+    Expect(SystemTray.KeysFor("notifications").SequenceEqual(new ushort[]{0x5B,0x4E}),"notification shortcut");
+    Expect(SystemTray.KeysFor("new").SequenceEqual(new ushort[]{0x5B,0x11,0x44}),"new desktop shortcut");
+    Expect(SystemTray.KeysFor("other").Length==0,"reject unknown shortcuts");
     CheckProfile();
     CheckProfiles();
     LaptopChecks.Run(Expect);

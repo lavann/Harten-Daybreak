@@ -33,6 +33,41 @@ internal static class SystemTray
         return false;
     }
 
+    // Only explicitly chosen system shortcuts. Never take keystrokes from a message or file.
+    internal static ushort[] KeysFor(string action)=>action switch
+    {
+        "view"=>[LeftWindows,0x09],"new"=>[LeftWindows,0x11,0x44],
+        "left"=>[LeftWindows,0x11,0x25],"right"=>[LeftWindows,0x11,0x27],
+        "notifications"=>[LeftWindows,0x4E],"clipboard"=>[LeftWindows,0x56],
+        "snip"=>[LeftWindows,0x10,0x53],"record"=>[LeftWindows,0x10,0x52],
+        "media-back"=>[0xB1],"media-play"=>[0xB3],"media-next"=>[0xB0],
+        _=>[]
+    };
+    internal static bool Request(string action)
+    {
+        var keys=KeysFor(action);
+        if(keys.Length==0 || !OperatingSystem.IsWindows())return false;
+        foreach(int key in new[]{0x10,0x11,0x12,LeftWindows,0x5C,(int)keys[^1]})
+            if((GetAsyncKeyState(key)&0x8000)!=0)return false;
+        if(GetWindowThreadProcessId(GetForegroundWindow(),out var process)==0 || process!=Environment.ProcessId)return false;
+        var input=new Input[keys.Length*2];
+        for(int i=0;i<keys.Length;i++)
+        {
+            uint flags=keys[i] is 0x25 or 0x27 or LeftWindows or >=0xB0 ? 1u : 0;
+            input[i]=Key(keys[i],flags);
+            input[^(i+1)]=Key(keys[i],flags|KeyUp);
+        }
+        int size=Marshal.SizeOf<Input>();
+        int count=(int)SendInput((uint)input.Length,input,size);
+        if(count==input.Length)return true;
+        if(count>0)
+        {
+            int down=Math.Min(count,input.Length-count);
+            SendInput((uint)down,input[^down..],size);
+        }
+        return false;
+    }
+
     private static Input Key(ushort code, uint flags = 0) => new()
     {
         Type = Keyboard, Data = new InputData { Key = new KeyInput { Code = code, Flags = flags } }

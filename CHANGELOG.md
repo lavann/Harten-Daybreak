@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.27.0 - 2027-01-01
+
+### Added
+
+- Recall the last snapped pair or save four session window groups under Arrange windows → Desks. Command Centre can also open Windows Task View and create or switch desktops.
+- Notifications includes text and unread filters, media controls and a Windows history shortcut when Explorer is available.
+
 ## 3.26.0 - 2027-01-01
 
 ### Added

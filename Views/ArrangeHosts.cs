@@ -126,7 +126,7 @@ internal sealed partial class ShellHome
     }
 
     private SnapSession ShellArrange() => _arrange ??= new SnapSession(Arrangeable, ArrangeScreens,
-        message => PostShellNotice("arrange", "Arrange windows", message), _trial);
+        message => PostShellNotice("arrange", "Arrange windows", message), _trial){Independent=true};
 
     private void OpenArrange(string? device = null)
     {

@@ -67,11 +67,17 @@ internal static class ArrangeExercise
             var moved = SnapLayout.Move(left, left, right);
             if (moved != right || left.Right != right.Left || right.Right != work.Right)
                 throw new InvalidOperationException("Two-region placement check failed.");
+            var entry=ArrangeItem.Owned(sample,"Test window",Owns);
+            using var session=new SnapSession(()=>[entry],WorkspaceWindows.Screens,_=>{});
+            if(session.SaveGroup(1)!=1)throw new InvalidOperationException("Desk save failed.");
             await Apply("move across regions", moved);
             await Apply("minimise", moved, "Minimized");
             await Apply("restore", moved);
             await Apply("maximise", moved, "Maximized");
             await Apply("restore after maximising", moved);
+            _=await session.Recall(1,false);
+            if(entry.Inspect() is not {} recalled || !WindowPlacement.Matches(recalled,left,"Normal"))
+                throw new InvalidOperationException("Desk recall failed.");
             await Apply("undo", original.Bounds);
             if (await WindowPlacement.ApplyAsync(handle, () => false, left, "Normal"))
                 throw new InvalidOperationException("A revoked placement request succeeded.");

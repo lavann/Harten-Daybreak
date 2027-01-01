@@ -31,7 +31,7 @@ internal sealed record ArrangeItem(string Identity, string Name, string Detail, 
     }
 }
 
-internal sealed class SnapSession : IDisposable
+internal sealed partial class SnapSession : IDisposable
 {
     private sealed record Step(WindowPose Pose, WorkspaceScreen Screen);
     private readonly Dictionary<string, Step> _undo = new(StringComparer.Ordinal);
@@ -134,7 +134,10 @@ internal sealed class SnapSession : IDisposable
                 if (!Placed(item, target)) break;
             }
             if (!_disposed && Screens().Contains(screen) && plan.All(x => Placed(x.Item, x.Target)))
-                return "Side by side. Select either window to undo its placement.";
+            {
+                SaveGroup(0,[left,right]);
+                return "Side by side. Use Desks → Recall pair to bring both back.";
+            }
 
             bool restored = true;
             changed.Reverse();
