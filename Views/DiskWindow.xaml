@@ -2,7 +2,7 @@
  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:d="clr-namespace:Daybreak"
  Title="Disk usage · Daybreak Files" Width="1040" Height="714" MinWidth="570" MinHeight="535"
- WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+ WindowStartupLocation="CenterScreen" ShowInTaskbar="True" UseLayoutRounding="True"
  Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}" Icon="/Assets/Daybreak.ico"
  FontFamily="Segoe UI" FontSize="14" PreviewKeyDown="Keys">
  <Window.Resources>

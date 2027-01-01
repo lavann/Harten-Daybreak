@@ -27,6 +27,7 @@ internal sealed class DesktopTaskbar : Window
     private readonly Dictionary<string,BarItem> _launchers=new(StringComparer.Ordinal);
     private TaskbarPinController? _buttonOwner;
     private readonly BarItem _picker,_tray,_bell,_clock,_keyboard;
+    private readonly BarItem _diskButton;
     private string? _active;
     private bool _released;
     private nint _lastForeground, _activatingFrom, _pressedFrom;
@@ -106,7 +107,9 @@ internal sealed class DesktopTaskbar : Window
         var arrange=CommandItem(new("arrange","Arrange windows","\uE89F"){Ink=Theme.BarCool,MinWidth=480});
         _picker=new("picker","Open windows","\uE7C4","0"){Ink=Theme.BarAccent,Active=true,LabelWidth=25};
         _picker.Click+=(_,_)=>Selected?.Invoke(null);
-        Surface.Leading.AddRange([StartButton,FilesButton,arrange,_picker]);
+        _diskButton=CommandItem(new("disk-usage","Disk usage","\uEDA2","Disk usage",44)
+            {Visible=false,Ink=Theme.BarWarm,LabelWidth=84,LabelThreshold=960,Running=true});
+        Surface.Leading.AddRange([StartButton,FilesButton,_diskButton,arrange,_picker]);
         _keyboard=CommandItem(new("osk","Show Windows On-Screen Keyboard","\uE765"){Visible=false,MinWidth=560});
         _tray=CommandItem(new("daybreak-tray","Daybreak tray","\uE70E","status",42){LabelWidth=38,LabelThreshold=530});
         _bell=CommandItem(new("notifications","Notifications","\uEA8F"));
@@ -266,6 +269,17 @@ internal sealed class DesktopTaskbar : Window
 
     private void HideRequested() =>
         Command?.Invoke(Device == null ? "toggle-taskbar" : "toggle-extra-taskbars", null);
+    internal void SetDisk(DiskWindow? disk)
+    {
+        bool visible=disk!=null, active=disk?.IsActive==true, minimized=disk?.WindowState==WindowState.Minimized;
+        if(_released || (_diskButton.Visible==visible && _diskButton.Active==active && _diskButton.Minimised==minimized))return;
+        _diskButton.Visible=visible;
+        _diskButton.Active=active;
+        _diskButton.Minimised=minimized;
+        _diskButton.Describe(minimized?"Restore Disk usage":active?"Minimise Disk usage":"Disk usage");
+        Surface.Sync();
+    }
+
     internal void SetClock(DateTime now)
     {
         string time=now.ToString("HH:mm",CultureInfo.InvariantCulture),date=now.ToString("d MMM",CultureInfo.InvariantCulture);

@@ -10,10 +10,32 @@ using System.Windows.Threading;
 
 namespace Daybreak;
 
+// The desktop owns the inventory. Files can be closed and reopened without
+// retaining its panes or ending the scanner.
+internal sealed class DiskSession
+{
+    internal DiskWindow? Window;
+    internal FilesWindow? Files;
+    internal Action<DiskWindow>? Present;
+    internal Action<string,string?>? Reveal;
+    internal Action? Changed;
+    internal void Show(DiskWindow window)
+    {
+        if(Present!=null)Present(window);
+        else window.BringForward();
+    }
+}
+
 internal sealed partial class FilesWindow
 {
     private readonly Dictionary<string,Action<DriveSpace?>> _meters=new(StringComparer.OrdinalIgnoreCase);
-    private DiskWindow? _usage;
+    private DiskSession _diskSession=new();
+    private DiskWindow? _usage=>_diskSession.Window;
+    internal void AttachDisk(DiskSession session)
+    {
+        _diskSession=session;
+        session.Files=this;
+    }
     private bool _readingSpace;
     private readonly DispatcherTimer _spaceTimer=new(DispatcherPriority.Background){Interval=TimeSpan.FromSeconds(30)};
 
@@ -23,7 +45,6 @@ internal sealed partial class FilesWindow
         void Sync()
         {
             _spaceTimer.IsEnabled=IsVisible && !_closed && WindowState!=WindowState.Minimized;
-            if(!_spaceTimer.IsEnabled && _usage!=null)_usage.Close();
         }
         Activated+=(_,_)=>RefreshSpace();
         StateChanged+=(_,_)=>Sync();
@@ -116,18 +137,32 @@ internal sealed partial class FilesWindow
             return;
         }
         path=target!.Value;
-        if(_usage?.ScanRoot==path)
+        var session=_diskSession;
+        if(_usage is {} existing)
         {
-            if(_usage.WindowState==WindowState.Minimized)_usage.WindowState=WindowState.Normal;
-            _usage.ReturnToRoot();
-            _usage.Activate();
-            return;
+            if(Same(existing.ScanRoot,path))
+            {
+                session.Show(existing);
+                return;
+            }
+            if(existing.Scanning && MessageBox.Show(this,
+                "Stop the current Disk Usage scan and replace its map with a new scan?","Disk usage",
+                MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            existing.Close();
+            if(session.Window!=null)return;
         }
-        _usage?.Close();
-        var window=new DiskWindow(this,path);
-        _usage=window;
+        session.Files=this;
+        var window=new DiskWindow(session,path);
+        session.Window=window;
         UpdateSizeWork();
-        window.Closed+=(_,_)=>{if(_usage==window)_usage=null;UpdateSizeWork();RefreshSpace();};
-        window.Show();
+        window.Closed+=(_,_)=>
+        {
+            if(session.Window==window)session.Window=null;
+            session.Files?.UpdateSizeWork();
+            session.Files?.RefreshSpace();
+            session.Changed?.Invoke();
+        };
+        session.Show(window);
+        session.Changed?.Invoke();
     }
 }

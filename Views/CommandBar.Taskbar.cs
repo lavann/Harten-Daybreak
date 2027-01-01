@@ -22,6 +22,7 @@ internal sealed partial class CommandBar
     internal Action<string?>? ArrangeRequested { get; set; }
     internal Action<DesktopTaskbar>? TaskbarStartRequested { get; set; }
     internal Func<FilesWindow?>? CurrentFiles { get; set; }
+    internal Func<DiskWindow?>? CurrentDisk { get; set; }
     internal DesktopTaskbar? DefaultStartTaskbar => CodexMode ? _taskbar : null;
     internal event Action? TaskbarFailed;
     internal event Action? ExtraTaskbarFailed;
@@ -72,6 +73,17 @@ internal sealed partial class CommandBar
         if (_closing || _taskbar == null) return;
         var source = origin?.Parent is {} parent ? Window.GetWindow(parent) as DesktopTaskbar : null;
         if (source?.Device is string device && _extras.GetValueOrDefault(device) != source) return;
+        if(command=="disk-usage" && source!=null && IsEnabled)
+        {
+            if(CurrentDisk?.Invoke() is {IsEnabled:true} disk)
+            {
+                if(disk.WindowState!=WindowState.Minimized &&
+                    source.ClickForeground==new System.Windows.Interop.WindowInteropHelper(disk).Handle)
+                    disk.WindowState=WindowState.Minimized;
+                else disk.BringForward();
+            }
+            return;
+        }
         if (command == "daybreak-files" && source != null && IsEnabled &&
             CurrentFiles?.Invoke() is { IsVisible: true, IsEnabled: true } files)
         {
@@ -161,10 +173,13 @@ internal sealed partial class CommandBar
 
     internal void SetTaskbarClock(DateTime now)
     {
+        var disk=CurrentDisk?.Invoke();
+        _taskbar?.SetDisk(disk);
         _taskbar?.SetClock(now);
         _taskbar?.Surface.UpdateQuota(_profile.ShowCodexQuota);
         foreach (var bar in _extras.Values)
         {
+            bar.SetDisk(disk);
             bar.SetClock(now);
             bar.Surface.UpdateQuota(_profile.ShowCodexQuota);
         }

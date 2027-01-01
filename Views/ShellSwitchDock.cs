@@ -54,7 +54,7 @@ internal sealed partial class ShellHome
 
     internal void TogglePin(string key)
     {
-        if (_closing || !(Keys.Contains(key) || ExtraKeys.Contains(key) || _appButtons.ContainsKey(key))) return;
+        if (_closing || key=="disk-usage" || !(Keys.Contains(key) || ExtraKeys.Contains(key) || _appButtons.ContainsKey(key))) return;
         if (!_pinned.Remove(key)) _pinned.Add(key);
         RefreshSwitcher();
         PinsChanged?.Invoke();
@@ -95,7 +95,7 @@ internal sealed partial class ShellHome
                     "activity"=>"\uE9D2","settings"=>"\uE713","attention"=>"\uEA8F","controls"=>"\uE9E9",
                     "pulse"=>"\uE9D9","projects"=>"\uE821","search"=>"\uE721","calendar"=>"\uE787",
                     "sessions"=>"\uE81C","reminders"=>"\uE73A","notes"=>"\uE70B","weather"=>"\uE706",
-                    "keyboard"=>"\uE765","briefing"=>"\uE8A1",_=>"\uE950"
+                    "keyboard"=>"\uE765","briefing"=>"\uE8A1","disk-usage"=>"\uEDA2",_=>"\uE950"
                 };
                 button=new BarItem(key,ToolName(key),glyph){Ink=Theme.BarCool};
                 WireSwitchButton(button,key,ToolName(key));
@@ -133,7 +133,7 @@ internal sealed partial class ShellHome
             menu.Items.Add(open); menu.Items.Add(minimise); menu.Items.Add(close);
             menu.Items.Add(new Separator());
             if (installed) AddWindowPinChoice(menu, key);
-            else menu.Items.Add(pin);
+            else if(key!="disk-usage")menu.Items.Add(pin);
             AddMoveChoices(button,menu);
             menu.Items.Add(windows);
             ShellTarget? selected=null;

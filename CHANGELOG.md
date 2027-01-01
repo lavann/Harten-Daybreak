@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.22.4 - 2027-01-01
+
+### Fixed
+
+- Disk Usage now has its own taskbar entry. Minimising either window, hiding or closing Files, or using Show in Files leaves the inventory running. Reopening the same location restores its map, zoom, filter and tags without another scan.
+- Starting a different inventory while a scan is active asks before replacing it. Closing Disk Usage or exiting Daybreak still ends the inventory.
+
 ## 3.22.3 - 2027-01-01
 
 ### Fixed

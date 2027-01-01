@@ -23,7 +23,18 @@ internal sealed partial class DiskWindow : Window
         public Brush Colour {get;}=Colour;
     }
 
-    private readonly FilesWindow _files;
+    private readonly DiskSession _session;
+    private WindowState _restoreState=WindowState.Normal;
+    private bool _started;
+    internal bool Scanning=>_job!=null || _delay.IsEnabled;
+    internal int ScanCount {get;private set;}
+    internal void BringForward()
+    {
+        if(_closed)return;
+        if(WindowState==WindowState.Minimized)WindowState=_restoreState;
+        if(!IsVisible)Show();
+        Activate();
+    }
     private readonly Dictionary<string,(SpaceItem Item,int Tag)> _tags=new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _worker=new(1);
     private readonly Dictionary<string,SpaceFrame> _parents=new(StringComparer.Ordinal);
@@ -37,10 +48,10 @@ internal sealed partial class DiskWindow : Window
     internal string Drive {get;}
     internal string ScanRoot {get;}
 
-    internal DiskWindow(FilesWindow files,string start)
+    internal DiskWindow(DiskSession session,string start)
     {
         InitializeComponent();
-        Owner=_files=files;
+        _session=session;
         ScanRoot=_folder=FileBrowser.Normalize(start);
         Drive=_folder[..3];
         Title="Disk usage · "+FilesWindow.LabelFor(ScanRoot)+" · Daybreak Files";
@@ -85,7 +96,24 @@ internal sealed partial class DiskWindow : Window
             _delay.Start();
             Progress.Text="Waiting for filter…";
         };
-        Loaded+=(_,_)=>Scan();
+        Loaded+=(_,_)=>
+        {
+            if(_started)return;
+            _started=true;
+            Scan();
+        };
+        StateChanged+=(_,_)=>
+        {
+            if(WindowState!=WindowState.Minimized)
+            {
+                _restoreState=WindowState;
+                if(IsVisible && _frame!=null)Paint();
+            }
+            _session.Changed?.Invoke();
+        };
+        IsVisibleChanged+=(_,_)=>{if(IsVisible && WindowState!=WindowState.Minimized && _frame!=null)Paint();};
+        Activated+=(_,_)=>_session.Changed?.Invoke();
+        Deactivated+=(_,_)=>_session.Changed?.Invoke();
         Closed+=(_,_)=>{_closed=true;_job?.Cancel();_delay.Stop();_tags.Clear();};
         Details.ToolTip="Folder sizes estimate allocated bytes. Filters use file length. Links, online-only files and protected folders may be skipped. Tags stay in this window.";
     }
@@ -123,6 +151,7 @@ internal sealed partial class DiskWindow : Window
     {
         _delay.Stop();
         if(_closed)return;
+        ScanCount++;
         if(!navigation)_parents.Clear();
         _job?.Cancel();
         _job=null;
@@ -179,7 +208,7 @@ internal sealed partial class DiskWindow : Window
                 if(token.IsCancellationRequested)return;
                 _frame=finished;
                 Paint();
-                _files.RefreshSpace();
+                _session.Files?.RefreshSpace();
             }
             finally{_worker.Release();}
         }
@@ -209,7 +238,7 @@ internal sealed partial class DiskWindow : Window
 
     private void Paint()
     {
-        if(_closed)return;
+        if(_closed || !IsVisible || WindowState==WindowState.Minimized)return;
         var frame=_frame;
         bool filtered=!string.IsNullOrWhiteSpace(Filter.Text);
         if(_folder==Drive)
@@ -300,11 +329,17 @@ internal sealed partial class DiskWindow : Window
     }
     private void ShowFiles(object sender,RoutedEventArgs args)
     {
-        if(_selected is not {Path:{} path} item || _files.Writing)return;
-        if(item.Folder)_files.Reveal(path,null);
-        else if(Path.GetDirectoryName(path) is {} folder)_files.Reveal(folder,path);
-        Close();
-        _files.Activate();
+        if(_selected is not {Path:{} path} item || _session.Files?.Writing==true)return;
+        string? folder=item.Folder?path:Path.GetDirectoryName(path);
+        if(folder==null)return;
+        string? selection=item.Folder?null:path;
+        if(_session.Reveal!=null)_session.Reveal(folder,selection);
+        else if(_session.Files is {} files)
+        {
+            if(files.WindowState==WindowState.Minimized)files.WindowState=WindowState.Normal;
+            files.Reveal(folder,selection);
+            files.Activate();
+        }
     }
     private void UpClick(object sender,RoutedEventArgs args)
     {

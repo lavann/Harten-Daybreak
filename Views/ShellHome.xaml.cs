@@ -23,7 +23,8 @@ internal sealed partial class ShellHome : Window
 {
     private static readonly string[] Keys = ["note", "calc", "monitor", "files"];
     private readonly string[] ExtraKeys = ["controls", "tasks", "activity", "briefing", "sessions", "pulse",
-        "attention", "projects", "settings", "search", "calendar", "notes", "reminders", "weather", "keyboard"];
+        "attention", "projects", "settings", "search", "calendar", "notes", "reminders", "weather", "keyboard","disk-usage"];
+    private readonly DiskSession _diskSession=new();
     private readonly Dictionary<string, Window> _tools = new(StringComparer.Ordinal);
     private readonly Dictionary<string, WindowState> _restore = new(StringComparer.Ordinal);
     private readonly DispatcherTimer _timer = new(DispatcherPriority.Background) { Interval = TimeSpan.FromSeconds(1) };
@@ -292,6 +293,7 @@ internal sealed partial class ShellHome : Window
         }
         if (!Keys.Contains(key, StringComparer.Ordinal) && !ExtraKeys.Contains(key, StringComparer.Ordinal)) return;
         if (key=="apps" && !ReplacementActive) return;
+        if (key=="disk-usage" && _diskSession.Window==null)return;
         RememberShellTool(key);
         CloseStart();
         bool opening = false;
@@ -300,6 +302,7 @@ internal sealed partial class ShellHome : Window
             opening = true;
             window = key switch
             {
+                "disk-usage" => _diskSession.Window!,
                 "apps" => CreateInstalledWindow(),
                 "monitor" => new PerformanceWindow(true, () => OpenTool("tasks"), () => OpenTool("controls"),
                     index: () => _shellSearch?.Stats, windowStats: () => _installedWatch?.Summary),
@@ -322,6 +325,9 @@ internal sealed partial class ShellHome : Window
             };
             if (window is FilesWindow browser)
             {
+                _diskSession.Present=_=>OpenTool("disk-usage");
+                _diskSession.Reveal=OpenDesktopItem;
+                browser.AttachDisk(_diskSession);
                 if (_replacement) browser.DesktopActive = () => ReplacementActive;
                 browser.OperationFinished += (eventKey, message) => PostShellNotice(eventKey, "Daybreak Files", message, "files");
             }
@@ -355,7 +361,7 @@ internal sealed partial class ShellHome : Window
                 if (!_closing)
                 {
                     PaintDock();
-                    PostShellNotice("tool-" + key, ToolName(key) + " closed", "Open again from the taskbar.", key);
+                    if(key!="disk-usage")PostShellNotice("tool-" + key, ToolName(key) + " closed", "Open again from the taskbar.", key);
                 }
             };
             if (_trial) PlaceTrialTool(window, key);
@@ -379,7 +385,7 @@ internal sealed partial class ShellHome : Window
     private void PlaceTrialTool(Window window, string key)
     {
         // Leave both the return control and the taskbar exposed on the VM display.
-        bool files = key is "files" or "monitor" or "controls" or "tasks" or "activity" or "sessions" or "apps" or "briefing";
+        bool files = key is "files" or "disk-usage" or "monitor" or "controls" or "tasks" or "activity" or "sessions" or "apps" or "briefing";
         window.ResizeMode = ResizeMode.CanResize;
         window.WindowStartupLocation = WindowStartupLocation.Manual;
         double screen = Math.Max(1,(ActualWidth > 0 ? ActualWidth : Width) - AgentInset);
@@ -452,6 +458,7 @@ internal sealed partial class ShellHome : Window
     {
         "note" => "Scratchpad", "calc" => "Calculator", "monitor" => "Performance", "files" => "Daybreak Files",
         "tasks" => "Task Manager", "controls" => "Control Centre",
+        "disk-usage" => "Disk usage",
         "activity" => "Agent Activity",
         "briefing" => "Daily briefing",
         "sessions" => "Sessions",

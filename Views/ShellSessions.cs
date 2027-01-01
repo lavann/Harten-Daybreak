@@ -25,7 +25,7 @@ internal sealed partial class ShellHome
             windows.Add(new(key, screen.Device, screen.Area, pose.Bounds, pose.State, maximized));
         }
         // Explicit slots exclude the session picker and every modal surface.
-        foreach (string key in Keys.Concat(ExtraKeys.Where(k=>k is not ("sessions" or "apps"))))
+        foreach (string key in Keys.Concat(ExtraKeys.Where(k=>k is not ("sessions" or "apps" or "disk-usage"))))
         {
             if (Tool(key) is not { } tool || SessionTool(key, tool).Inspect() is not { } pose) continue;
             if (tool is FilesWindow browser)

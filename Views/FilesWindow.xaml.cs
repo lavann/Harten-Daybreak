@@ -102,7 +102,7 @@ internal sealed partial class FilesWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
-            _usage?.Close();
+            if(_diskSession.Files==this)_diskSession.Files=null;
             _tabRestore?.Cancel();
             _previewJob?.Cancel();
             foreach (var pane in _pages.SelectMany(tab => tab.Panes())) pane.Dispose();

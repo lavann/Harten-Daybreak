@@ -293,6 +293,8 @@ Open **… → Show folder sizes** or right-click the **Size** heading. The opti
 
 ### Drive space and storage maps
 
+**Disk Usage has its own taskbar button.** Minimise it or close Files while a scan runs. Use the taskbar button or choose **Explore disk usage** on the same location to return to your existing map. **Show in Files** leaves the map open. Starting another root asks before stopping an active scan. The inventory lives in memory until you close Disk Usage, replace the map or exit Daybreak.
+
 **Right-click a local folder → Explore disk usage** to scan just that folder and its descendants. This also works on an open folder’s tab, the address breadcrumbs, sidebar locations and favourites. Right-click empty space in either pane to scan its current folder. The map shows allocated storage in the folder. The capacity bar reads the drive’s free space directly from Windows. **Up** and **Alt+Up** stop at your starting folder, and **Top folder** returns there. Network shares and mapped network drives are excluded.
 
 **Drives** shows free space, total capacity and the percentage free for each local drive. The coloured end of the meter is free space. Press **F5** to refresh. Capacity also updates when Files becomes active and about every 30 seconds while the drives or map are visible. Hover for used space and any account quota difference.

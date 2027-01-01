@@ -87,6 +87,14 @@ internal sealed partial class FilesWindow
             usage.Rows.SelectedIndex=0;
             Press((Button)usage.Tags.Children[0]);
             if(!usage.Review.Content.ToString()!.EndsWith("1"))throw new InvalidOperationException("Missing review tag.");
+            int scans=usage.ScanCount;
+            usage.WindowState=WindowState.Minimized;
+            await Until(()=>usage.WindowState==WindowState.Minimized || !usage.IsVisible);
+            ExploreSpace(scope.FullName);
+            await Until(()=>usage.IsVisible && usage.WindowState!=WindowState.Minimized);
+            if(_usage!=usage || usage.ScanCount!=scans || usage.Location.Text!=child.FullName ||
+                !usage.Review.Content.ToString()!.EndsWith("1"))
+                throw new InvalidOperationException("Minimising lost the inventory, zoom or tag.");
             Press(usage.Up);
             if(usage.Location.Text!=scope.FullName || usage.Up.IsEnabled || usage.Stop.IsEnabled)
                 throw new InvalidOperationException("Missing parent map.");

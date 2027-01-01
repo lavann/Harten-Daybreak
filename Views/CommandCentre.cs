@@ -98,6 +98,7 @@ public partial class App
             _bar = bar;
             bar.TaskbarStartRequested = source => DispatchCommand("search", source);
             bar.CurrentFiles = () => _files;
+            bar.CurrentDisk = () => _diskSession.Window;
             UpdateWorkIndicator();
             bar.ReadTaskbar = () => _taskbarSession.Status;
             bar.AttachTray(_notices, SaveQuiet);

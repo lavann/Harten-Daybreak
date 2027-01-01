@@ -33,6 +33,7 @@ public partial class App : Application
     private ControlCentre? _controls;
     private ShellHome? _shellPreview;
     private FilesWindow? _files;
+    private readonly DiskSession _diskSession=new();
 
     private void ShowFiles(string? folder = null, string? selected = null)
     {
@@ -47,6 +48,9 @@ public partial class App : Application
     }
     private void OpenFilesWindow(FilesWindow window)
     {
+        _diskSession.Reveal=ShowFiles;
+        _diskSession.Changed=()=>_bar?.SetTaskbarClock(DateTime.Now);
+        window.AttachDisk(_diskSession);
         window.OperationFinished += (key, text) => _notices.Post(key, "Daybreak Files", text, "daybreak-files");
         _files = window;
         window.Closed += (_, _) => { if (_files==window) _files=null; };

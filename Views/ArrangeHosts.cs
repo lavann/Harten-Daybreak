@@ -118,8 +118,8 @@ internal sealed partial class ShellHome
                 () => !_closing && ReferenceEquals(Tool(key), tool), () => OpenTool(key)));
             if (tool is FilesWindow)
                 foreach (Window child in tool.OwnedWindows)
-                    if (child is DiskWindow or FolderSearchWindow && child.IsVisible && child.IsEnabled)
-                        result.Add(ArrangeItem.Owned(child, child is DiskWindow ? "Disk usage" : "Search in folder",
+                    if (child is FolderSearchWindow && child.IsVisible && child.IsEnabled)
+                        result.Add(ArrangeItem.Owned(child, "Search in folder",
                             () => !_closing && child.IsVisible && child.Owner == tool && ReferenceEquals(Tool(key), tool)));
         }
         return result;
