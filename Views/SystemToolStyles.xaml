@@ -1,0 +1,34 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Style TargetType="ListBoxItem" x:Key="ToolRow">
+  <Setter Property="Foreground" Value="{DynamicResource DbInk}"/>
+  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="ListBoxItem">
+     <Border x:Name="Row" CornerRadius="7" Padding="12,8" Background="Transparent" Margin="3,1" BorderBrush="Transparent" BorderThickness="1">
+      <ContentPresenter/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource DbSoft}"/></Trigger>
+      <Trigger Property="IsSelected" Value="True">
+       <Setter TargetName="Row" Property="Background" Value="{DynamicResource DbHover}"/>
+       <Setter TargetName="Row" Property="BorderBrush" Value="{DynamicResource DbAccent}"/>
+      </Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+ <DataTemplate x:Key="ToolAction">
+  <DockPanel>
+   <TextBlock DockPanel.Dock="Right" Text="{Binding Group}" FontSize="12" Foreground="{DynamicResource DbMuted}" VerticalAlignment="Center" Margin="8,0,0,0"/>
+   <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+  </DockPanel>
+ </DataTemplate>
+ <DataTemplate x:Key="ToolSnapshot">
+  <StackPanel ToolTip="{Binding Detail}">
+   <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+   <TextBlock Text="{Binding Detail}" Margin="0,2,0,0" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbMuted}"/>
+  </StackPanel>
+ </DataTemplate>
+</ResourceDictionary>

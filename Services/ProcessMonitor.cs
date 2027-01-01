@@ -18,7 +18,7 @@ internal sealed record ProcessRow(int Id, string Name, double? Cpu, long? Workin
 internal sealed class ProcessMonitor(bool background = false, bool includeGpu = true, bool resources = false) : IDisposable
 {
     internal readonly record struct Reading(int Id, string Name, long? Started, long? CpuTicks, long? WorkingSet,
-        int? Threads, uint? BackgroundPriority = null, long? PrivateRam = null, long? Commit = null);
+        int? Threads, uint? BackgroundPriority = null, long? PrivateRam = null, long? Commit = null, int Parent=0);
 
     private readonly MachineMeter _machine = new();
     private readonly GpuMonitor? _gpu = includeGpu ? new() : null;
@@ -100,7 +100,7 @@ internal sealed class ProcessMonitor(bool background = false, bool includeGpu = 
         return rows;
     }
 
-    private static IEnumerable<Reading> ReadProcesses(bool background, bool resources)
+    internal static IEnumerable<Reading> ReadProcesses(bool background, bool resources)
     {
         const uint processesOnly = 0x00000002, queryLimitedInformation = 0x1000;
         const int invalidParameter = 87, noMoreFiles = 18;
@@ -146,7 +146,7 @@ internal sealed class ProcessMonitor(bool background = false, bool includeGpu = 
             yield return new Reading(entry.Id, string.IsNullOrWhiteSpace(name) ? "Unknown" : name,
                 started, cpu, workingSet, entry.Threads >= 0 ? entry.Threads : null,
                 background || resources && ResourceAdvice.Optional(name) ? scan?.Inspect(process, entry.Id, name, started) : null,
-                privateRam, commit);
+                privateRam, commit, (int)entry.ParentId);
         } while (Process32NextW(snapshot, ref entry));
         int error = Marshal.GetLastPInvokeError();
         if (error != noMoreFiles) throw new Win32Exception(error);

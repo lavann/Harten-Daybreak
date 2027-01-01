@@ -52,6 +52,7 @@ internal sealed partial class ShellHome
         Add("calc","Calculator","Quick calculations","\uE8EF","Tools","Ctrl+2");
         Add("monitor","Performance","Daybreak and whole PC","\uE9D9","Tools","Ctrl+3");
         Add("files","Daybreak Files","Browse local folders","\uE8B7","Tools","Ctrl+4");
+        if(_replacement)Add("system-tools","System tools","Services, processes, settings, security and power","\uE90F","Tools");
         Add("controls","Control Centre","Sound, radios and displays","\uE713","Tools","Ctrl+8");
         Add("tasks","Task Manager","Inspect running processes","\uE950","Tools","Ctrl+9");
         Add("activity","Agent Activity","Sources, timeline and rules","\uE9D2","Agents","Ctrl+0");

@@ -398,6 +398,7 @@ public partial class App : Application
                     if (_performance?.WindowState == WindowState.Minimized) _performance.WindowState = WindowState.Normal;
                     _performance?.Activate();
                     break;
+                case "system-tools":
                 case "laptop":
                 case "controls":
                     if (_controls == null)
@@ -408,6 +409,7 @@ public partial class App : Application
                     }
                     _controls?.BringForward();
                     if(key=="laptop")_controls?.ShowLaptop();
+                    if(key=="system-tools")_controls?.ShowSystemTools();
                     break;
                 case "project-centre": ShowProjectCentre(null); break;
                 case string project when project.StartsWith("project-centre:", StringComparison.Ordinal) &&

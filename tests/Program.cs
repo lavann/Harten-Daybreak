@@ -19,6 +19,16 @@ try
     Expect(SystemTray.KeysFor("notifications").SequenceEqual(new ushort[]{0x5B,0x4E}),"notification shortcut");
     Expect(SystemTray.KeysFor("new").SequenceEqual(new ushort[]{0x5B,0x11,0x44}),"new desktop shortcut");
     Expect(SystemTray.KeysFor("other").Length==0,"reject unknown shortcuts");
+    var hosts=SystemTools.GroupHosts([new("a","First",4,30),new("b","Second",4,30),new("c","Third",1,0)],
+        new System.Collections.Generic.Dictionary<int,(string,long)>{{30,("service",5000)}});
+    Expect(hosts.Length==2 && hosts.Sum(r=>r.Bytes)==5000 && hosts[0].Detail.Contains("Second"),"count shared service memory once");
+    Expect(SystemTools.Program("unknown.exe")==null && SystemTools.Program("../cmd.exe")==null,"no arbitrary system action");
+    Expect(SystemTools.Actions.Select(x=>x.Target).Distinct().Count()==SystemTools.Actions.Length,"unique system actions");
+    Expect(SystemTools.Program("restart")!.ArgumentList.SequenceEqual(new[]{"/r","/t","0"}) &&
+        SystemTools.Program("logoff")!.ArgumentList.SequenceEqual(new[]{"/l"}),"never force applications closed");
+    Expect(SystemTools.Matches("Device Manager","Windows","windows device"),"search across tool and category");
+    var relations=SystemTools.ProcessRows([new(1,"parent",20,0,0,1),new(2,"live",30,0,100,2,Parent:1),new(3,"older",10,0,50,1,Parent:1)]);
+    Expect(relations[0].Detail.Contains("parent (1)") && !relations[1].Detail.Contains("Parent"),"exclude reused parent PIDs");
     CheckProfile();
     CheckProfiles();
     LaptopChecks.Run(Expect);

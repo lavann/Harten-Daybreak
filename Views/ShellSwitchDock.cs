@@ -78,7 +78,7 @@ internal sealed partial class ShellHome
         foreach (var (key,app) in _appButtons)
             app.Dock.Visible=IsPinned(key) || _apps?.State(key)!=TrialAppState.Closed;
         // New tools join the same strip as running apps and existing pins.
-        string[] show=_pinned.Concat(_tools.Keys).Where(k=>ExtraKeys.Contains(k)).Distinct().ToArray();
+        string[] show=_pinned.Concat(_tools.Keys).Where(k=>ExtraKeys.Contains(k) || k.StartsWith("files-",StringComparison.Ordinal)).Distinct().ToArray();
         foreach (var old in _extraTools.Keys.Except(show).ToArray())
         {
             var b=_extraTools[old];
@@ -133,7 +133,7 @@ internal sealed partial class ShellHome
             menu.Items.Add(open); menu.Items.Add(minimise); menu.Items.Add(close);
             menu.Items.Add(new Separator());
             if (installed) AddWindowPinChoice(menu, key);
-            else if(key!="disk-usage")menu.Items.Add(pin);
+            else if(key!="disk-usage" && !key.StartsWith("files-",StringComparison.Ordinal))menu.Items.Add(pin);
             AddMoveChoices(button,menu);
             menu.Items.Add(windows);
             ShellTarget? selected=null;

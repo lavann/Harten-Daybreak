@@ -105,6 +105,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     internal FilePane(FilesWindow host)
     {
         _host = host;
+        IsVisibleChanged+=(_,_)=>ResumeRefresh();
         InitializeComponent();
         InitSizes();
         host.AttachSpaceMenu(Location, () => Loading ? null : Folder);

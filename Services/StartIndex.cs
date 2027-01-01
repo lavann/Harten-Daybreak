@@ -135,6 +135,7 @@ internal static class StartIndex
         yield return new("cmd:session-signin", "Restore at sign-in", "Start Daybreak and recover your last session after a reboot", "Tools", "\uE823");
         yield return new("cmd:activity", "Agent Activity", "Codex, Claude Code, VS Code and local feeds", "Tools", "\uE9D2");
         yield return new("cmd:automation", "Local automation", "Activity rules, bookmarks and suggested actions", "Tools", "\uE945");
+        yield return new("cmd:system-tools","System tools","Services, memory, Windows Update, security, startup, lock, sign out, restart, shutdown","Tools","\uE90F");
         yield return new("cmd:controls", "Control Centre", "Volume, mute, brightness, displays, network, Bluetooth, battery and power", "Tools", "\uE713");
         yield return new("cmd:osk", "On-Screen Keyboard", "Show or restore the Windows accessibility keyboard · OSK", "Tools", "\uE765");
         yield return new("cmd:shell-preview", "Daybreak Shell preview", "Try the prototype desktop in a window", "Tools", "\uE7F4");

@@ -39,7 +39,7 @@ internal sealed partial class FilesWindow
     private Task? _opening;
     private CancellationTokenSource? _tabRestore;
     private string? _sessionNotice;
-    private bool EditingFiles => _writing || _pending != null || _folderSearch != null ||
+    private bool EditingFiles => Writing || _pending != null || _folderSearch != null ||
         Overlay.Visibility == Visibility.Visible || _pages.SelectMany(p => p.Panes()).Any(p =>
             p.Loading || p.Address.Visibility == Visibility.Visible);
     internal bool SessionBusy => _closed || _current == null || _tabRestore != null || EditingFiles;

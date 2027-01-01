@@ -4,6 +4,18 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.28.0 - 2027-01-01
+
+### Added
+
+- Open System tools from Start or Control Centre for searchable process and service snapshots, memory by host, settings and management consoles. No background sampling.
+- Lock, sign out, restart and shut down require confirmation. Daybreak does not force applications closed.
+
+### Fixed
+
+- Additional Files windows now appear on the independent taskbar and in keyboard cycling.
+- Files refreshes pending changes when you return to a tab or dismiss a dialog. Session recovery now recognises active Windows transfers.
+
 ## 3.27.0 - 2027-01-01
 
 ### Added

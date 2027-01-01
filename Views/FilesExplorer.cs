@@ -138,8 +138,15 @@ internal sealed partial class FilePane
     private FileSystemWatcher? _watch;
     private DispatcherTimer? _settle;
     private int _queued;
+    private bool _refreshDue;
+    internal void ResumeRefresh()
+    {
+        if(_refreshDue && !_closed && IsVisible && !Loading && _host.CanRefresh &&
+            _settle is {IsEnabled:false})_settle.Start();
+    }
     private void StopWatching()
     {
+        _refreshDue=false;
         _watch?.Dispose();_watch=null;
         _settle?.Stop();_settle=null;
     }
@@ -156,6 +163,7 @@ internal sealed partial class FilePane
                 if(_closed || _watch!=watch || Folder!=path){timer.Stop();return;}
                 if(!IsVisible || Loading || !_host.CanRefresh){timer.Stop();return;}
                 timer.Stop();
+                _refreshDue=false;
                 var selection=Selection().Select(x=>x.Path).ToArray();
                 await Navigate(path,selection.FirstOrDefault(),refresh:true);
                 if(!_closed && Folder==path && selection.Length>1)SelectPaths(selection);
@@ -166,7 +174,9 @@ internal sealed partial class FilePane
                 Dispatcher.InvokeAsync(()=>{
                     Interlocked.Exchange(ref _queued,0);
                     if(_watch!=watch || _closed)return;
-                    timer.Stop();timer.Start();
+                    _refreshDue=true;
+                    timer.Stop();
+                    ResumeRefresh();
                 });
             }
             watch.Created+=Queue;watch.Deleted+=Queue;watch.Renamed+=Queue;watch.Changed+=Queue;watch.Error+=Queue;

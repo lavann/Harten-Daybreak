@@ -106,7 +106,7 @@ internal sealed class ResourceProbe : IDisposable
 
     // Enumerate only. Windows may omit restricted services. A shared host
     // appears once with all its service names, never once per service.
-    internal static Dictionary<int, string>? Services()
+    internal static Dictionary<int, string>? Services(List<ServiceRow>? inventory=null)
     {
         const int enumerate = 4, win32 = 0x30, active = 1, moreData = 234;
         const int capacity = 256 * 1024;
@@ -120,12 +120,14 @@ internal sealed class ResourceProbe : IDisposable
             var result = new Dictionary<int, string>();
             for (int page = 0; page < 16; page++)
             {
-                bool complete = EnumServicesStatusExW(manager, 0, win32, active, buffer, capacity,
+                bool complete = EnumServicesStatusExW(manager, 0, win32, inventory==null?active:3, buffer, capacity,
                     out _, out int count, ref cursor, null);
                 if (!complete && (Marshal.GetLastPInvokeError() != moreData || count == 0)) return null;
                 for (int i = 0; i < count; i++)
                 {
                     var entry = Marshal.PtrToStructure<ServiceEntry>(buffer + i * stride);
+                    inventory?.Add(new ServiceRow(Marshal.PtrToStringUni(entry.Name)??"",
+                        Marshal.PtrToStringUni(entry.Display)??"",entry.State,entry.Pid));
                     if (entry.Pid <= 0 || entry.State is 1 or 2 or 3) continue;
                     string? name = Marshal.PtrToStringUni(entry.Display) ?? Marshal.PtrToStringUni(entry.Name);
                     if (string.IsNullOrWhiteSpace(name)) continue;

@@ -55,6 +55,10 @@ internal sealed partial class FilesWindow : Window
         _shell = shell;
         InitializeComponent();
         Activated+=(_,_)=>ClipboardUpdate();
+        Overlay.IsVisibleChanged+=(_,_)=>{
+            if(!_closed && _current!=null && !Overlay.IsVisible)
+                foreach(var pane in _current.Panes())pane.ResumeRefresh();
+        };
         PreviewMouseDown+=(_,e)=>{
             if(_current==null || Overlay.IsVisible || Current.Loading)return;
             if(e.ChangedButton==System.Windows.Input.MouseButton.XButton1)Current.Travel(-1);
@@ -303,6 +307,7 @@ internal sealed partial class FilesWindow : Window
     internal void Changed(FilePane pane)
     {
         if (_closed || _current == null) return;
+        pane.ResumeRefresh();
         var page = _pages.FirstOrDefault(t => t.Active == pane);
         if (page == null) return;
         page.Label.Text = pane.Caption;

@@ -46,7 +46,7 @@ internal sealed partial class ShellHome : Window
     {
         _replacement = trial && supervised != null;
         _supervised = supervised;
-        if (_replacement) ExtraKeys = [.. ExtraKeys, "apps"];
+        if (_replacement) ExtraKeys = [.. ExtraKeys, "apps", "system-tools"];
         InitializeComponent();
         _trial = trial;
         DesktopPreferences.Shell = new() { Enabled = true, Icons = _replacement };
@@ -293,7 +293,7 @@ internal sealed partial class ShellHome : Window
         }
         bool extraFiles=key.StartsWith("files-",StringComparison.Ordinal) && (preparedFiles!=null || _tools.ContainsKey(key));
         if (!extraFiles && !Keys.Contains(key, StringComparer.Ordinal) && !ExtraKeys.Contains(key, StringComparer.Ordinal)) return;
-        if (key=="apps" && !ReplacementActive) return;
+        if (key is "apps" or "system-tools" && !ReplacementActive) return;
         if (key=="disk-usage" && _diskSession.Window==null)return;
         RememberShellTool(key);
         CloseStart();
@@ -307,7 +307,8 @@ internal sealed partial class ShellHome : Window
                 "apps" => CreateInstalledWindow(),
                 "monitor" => new PerformanceWindow(true, () => OpenTool("tasks"), () => OpenTool("controls"),
                     index: () => _shellSearch?.Stats, windowStats: () => _installedWatch?.Summary),
-                "controls" => new ControlCentre(true) { OpenPerformance = () => OpenTool("monitor"),
+                "system-tools" => new SystemToolsWindow(()=>ReplacementActive,true),
+                "controls" => new ControlCentre(true) { SystemAccess=()=>ReplacementActive, OpenSystem=()=>OpenTool("system-tools"), OpenPerformance = () => OpenTool("monitor"),
                     DiagnosticsFolder = _replacement && !ShellTrial.Hosted ? Profile.Folder : null },
                 "activity" => ActivityTool(),
                 "briefing" => CreateBriefingWindow(),
@@ -338,8 +339,8 @@ internal sealed partial class ShellHome : Window
             }
             // A native owner rises with its activated tool. Keep the trial
             // backdrop independent so it cannot cover other snapped apps.
-            if (!_trial && !extraFiles) window.Owner = this;
-            window.ShowInTaskbar = extraFiles;
+            if (!_trial) window.Owner = this;
+            window.ShowInTaskbar = false;
             _tools.Add(key, window);
             BindKeyboardTarget(window);
             _restore[key] = WindowState.Normal;
@@ -348,7 +349,7 @@ internal sealed partial class ShellHome : Window
             window.StateChanged += (_, _) =>
             {
                 if (_closing) return;
-                if (!extraFiles && window.WindowState == WindowState.Minimized)
+                if (window.WindowState == WindowState.Minimized)
                 {
                     // Without Explorer, the default minimised caption would
                     // otherwise sit over the bottom of the desktop.
@@ -462,7 +463,7 @@ internal sealed partial class ShellHome : Window
     private static string ToolName(string key) => key switch
     {
         "note" => "Scratchpad", "calc" => "Calculator", "monitor" => "Performance", "files" => "Daybreak Files",
-        "tasks" => "Task Manager", "controls" => "Control Centre",
+        "tasks" => "Task Manager", "controls" => "Control Centre", "system-tools"=>"System tools",
         "disk-usage" => "Disk usage",
         _ when key.StartsWith("files-",StringComparison.Ordinal) => "Daybreak Files",
         "activity" => "Agent Activity",

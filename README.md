@@ -142,6 +142,14 @@ In **Daybreak Shell**, choose **Personalise** in the top bar. The windowed previ
 
 **Privacy and reset.** Private display hides desktop icons and gallery widgets in Command Centre. Personalisation saves local picture paths and settings in `desktop.json`, hashed icon positions in `desktop-icons-*.json` and gallery data in `widgets.json` under `%LOCALAPPDATA%\Harten\Daybreak`. You can quit Daybreak and move those files aside to reset personalisation. Built-in desktop widgets retain their existing settings.
 
+## System tools
+
+Search Start for **System tools**, or open **Control Centre → Overview → System tools**. This works on the normal desktop and the active replacement shell. Windows settings and management consoles still depend on the installed Windows components. Screen capture and clipboard history shortcuts are offered on the Explorer desktop.
+
+The **Services** and **Processes** tabs take a snapshot on demand. Press F5 to refresh or Ctrl+F to search. Process rows include the thread count and parent when its start time rules out PID reuse. Service rows sharing a process show its working set once. Shared pages can also appear in other processes, so these figures do not add up to physical RAM used. Stopped services have no live process. Open the Windows Services console to manage a service. Daybreak does not change service startup or hardware settings when displaying this view.
+
+Session actions ask before proceeding. Save work and finish transfers and scans before signing out, restarting or shutting down. Daybreak asks Windows to close normally and does not force apps to exit.
+
 ## Arrange windows
 
 **Codex quota** is available under **Settings → Application switching → Show Codex quota on the taskbar**. The ring shows the lowest percentage remaining across active limits. It turns amber at 25% and red at 10%. Hover or click to see the individual limits, local reset times and when Codex reported them. A dim diamond means there is no current reading. The setting is off by default. The independent desktop reads it at startup.
@@ -329,7 +337,7 @@ In the shell preview or disposable desktop, choose **Start → Daybreak Files**,
 
 In Command Centre and the active replacement shell, Enter or double-click uses the Windows association for the selected file, including shortcuts, installers and scripts. Only open trusted items. Use Space or Alt+P for a preview. The right-click menu offers Open with, program elevation, Windows properties and shell verbs exposed by the item. Custom dynamic submenus may be unavailable.
 
-Ctrl+N opens another Files window. Use More to switch between instances. The expandable folder tree loads folders on demand. Mouse back and forward follow pane history. Local folders refresh on changes while visible and idle. Use F5 after interruptions or on shares.
+Ctrl+N opens another Files window. Use More to switch between instances. Additional windows are session-only. Save important tabs in the main window before signing out. The expandable folder tree loads folders on demand. Mouse back and forward follow pane history. Local folders refresh on changes while visible and idle. Use F5 after interruptions or on shares.
 
 | Action | How to use it |
 | --- | --- |

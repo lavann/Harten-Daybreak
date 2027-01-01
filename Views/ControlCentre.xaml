@@ -164,6 +164,7 @@
      <Slider Name="Brightness" Style="{StaticResource Level}" IsEnabled="False" AutomationProperties.Name="Built-in display brightness, percent"/>
     </StackPanel>
    </Border>
+   <Button Style="{StaticResource Action}" Name="SystemToolsButton" Visibility="Collapsed" Content="System tools · Services, memory and settings" Margin="0,10,0,0" Click="SystemToolsClick"/>
    <TextBlock Text="Wireless" Style="{StaticResource Caption}" FontSize="15" Margin="1,12,0,4"/>
    <UniformGrid Columns="2" Margin="-4,0,-4,0">
     <Button Name="WifiSwitch" Style="{StaticResource Setting}" IsEnabled="False" />

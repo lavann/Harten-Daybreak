@@ -29,7 +29,32 @@ internal static class ClipboardCheck
             if(!FileClipboard.Paths().SequenceEqual(paths)||FileClipboard.RequestedMove())
                 throw new Exception("Incoming file list mismatch.");
             Console.WriteLine("Cross-framework file drop and preferred effect passed.");
+            // Use Explorer's registered shell verbs on the disposable runner, never on a user's desktop.
+            dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application",true));
+            dynamic source=shell.NameSpace(dir.FullName);
+            string target=Directory.CreateDirectory(Path.Join(dir.FullName,"out")).FullName;
+            dynamic destination=shell.NameSpace(target);
+            Forms.Clipboard.Clear();
+            source.ParseName(Path.GetFileName(paths[0])).InvokeVerb("copy");
+            WaitUntil(()=>FileClipboard.Paths().SequenceEqual(paths.Take(1)) && !FileClipboard.RequestedMove(),
+                "Explorer copy to Daybreak");
+            FileClipboard.Publish(paths,false);
+            destination.Self.InvokeVerb("paste");
+            WaitUntil(()=>paths.All(path=>File.Exists(Path.Join(target,Path.GetFileName(path))) &&
+                File.ReadAllText(Path.Join(target,Path.GetFileName(path)))=="fixture"),"Daybreak to Explorer paste");
         }
         finally { Forms.Clipboard.Clear();dir.Delete(true); }
+    }
+
+    private static void WaitUntil(Func<bool> test,string label)
+    {
+        for(int i=0;i<120;i++)
+        {
+            Forms.Application.DoEvents();
+            try { if(test()){Console.WriteLine(label+" passed.");return;} }
+            catch(Exception ex) when(ex is IOException or System.Runtime.InteropServices.ExternalException) {}
+            System.Threading.Thread.Sleep(50);
+        }
+        throw new TimeoutException(label);
     }
 }

@@ -34,7 +34,7 @@ internal sealed partial class ShellHome
     private void CycleTools()
     {
         var apps = _replacement ? InstalledTargets().ToArray() : [];
-        var open = Keys.Concat(ExtraKeys).Where(_tools.ContainsKey).Concat(RunningApps())
+        var open = Keys.Concat(ExtraKeys).Concat(_tools.Keys.Where(k=>k.StartsWith("files-",StringComparison.Ordinal))).Where(_tools.ContainsKey).Concat(RunningApps())
             .Concat(apps.Select(row => row.Key)).ToArray();
         if (open.Length == 0) return;
         string next = open[(Array.IndexOf(open, _front) + 1) % open.Length];
