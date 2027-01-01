@@ -111,6 +111,7 @@ internal sealed partial class ShellHome
     private void ShellKey(DaybreakKeyAction action)
     {
         if (_closing || !IsEnabled) { DismissSwitch(); return; }
+        if(action is >=DaybreakKeyAction.Slot1 and <=DaybreakKeyAction.Slot10){DismissSwitch();DockFrame.InvokeSlot(action);return;}
         switch (action)
         {
             case DaybreakKeyAction.Next:

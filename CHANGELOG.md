@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.32.0 - 2027-01-01
+
+### Added
+
+- Sort desktop icons by name, type, date or size. Reorder or hide hosted tray icons for their current registration session. Win+number selects a taskbar slot when Daybreak owns Windows key handling.
+
 ## 3.31.0 - 2027-01-01
 
 ### Added

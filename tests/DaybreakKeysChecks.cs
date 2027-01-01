@@ -11,6 +11,17 @@ internal static class DaybreakKeysChecks
         const ShortcutModifiers alt = ShortcutModifiers.Alt;
         const ShortcutModifiers shift = ShortcutModifiers.Shift;
         var state = new DaybreakKeysState(true, true);
+        for(int digit=0;digit<10;digit++)
+        {
+            int code=0x30+digit;
+            var slots=new DaybreakKeysState(true,false);
+            expect(slots.Step(code,true,None)==default && slots.Step(code,true,Windows|shift)==default,"ordinary and modified digits pass through");
+            slots.Step(LeftWin,true,None);
+            var action=slots.Step(code,true,Windows);
+            expect(action.Consume && (int)action.Action! ==(int)DaybreakKeyAction.Slot1+(digit==0?9:digit-1) &&
+                slots.Step(code,true,Windows).Action==null && slots.Step(code,false,Windows).Consume &&
+                slots.Step(LeftWin,false,Windows).Action==null && !slots.Tracking,"Win+number runs once without Start");
+        }
         var tasks = new DaybreakKeysState(false, false, tasks: true);
         const ShortcutModifiers chord = Control | shift;
         expect(state.Step(Escape, true, chord) == default && tasks.Step(Escape, true, chord, canStart:false) == default,

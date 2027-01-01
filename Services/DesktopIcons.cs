@@ -146,6 +146,8 @@ internal sealed class DesktopIconsLayout
             p => p.Key == name ? to : p.Value == to ? source : p.Value));
     }
 
+    internal bool Sort(IEnumerable<string> ordered,IReadOnlyList<IconCell> cells)=>
+        Save(ordered.Zip(cells,(name,cell)=>(name,cell)).ToDictionary(p=>Hash(p.name),p=>p.cell));
     internal bool Reset() => Save(new());
 
     private bool Save(Dictionary<string, IconCell> cells)

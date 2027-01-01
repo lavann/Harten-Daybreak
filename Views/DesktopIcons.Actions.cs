@@ -161,6 +161,20 @@ internal sealed partial class DesktopIcons
         }
         Add("New folder…", "\uE8F4", NewFolder, _listing?.Personal != null);
         Add("Refresh", "\uE72C", () => _ = RefreshAsync());
+        if(_listing!=null)
+        {
+            void Sort(Func<FileItem,IComparable> key,bool reverse=false)
+            {
+                if(_listing==null)return;
+                var sorted=reverse?_listing.Items.OrderByDescending(key):_listing.Items.OrderBy(key);
+                if(!_layout.Sort(sorted.ThenBy(i=>i.Name).Select(i=>i.Name),_cells))Notify("Order will last for this session only.");
+                Reflow();
+            }
+            Add("Sort by name","\uE8CB",()=>Sort(i=>i.Name));
+            Add("Sort by type","\uE8CB",()=>Sort(i=>i.Type));
+            Add("Newest first","\uE8CB",()=>Sort(i=>i.ModifiedUtc,true));
+            Add("Largest first","\uE8CB",()=>Sort(i=>i.Size,true));
+        }
         Add("Reset icon positions", "\uE80A", () =>
         {
             if (!_layout.Reset()) Notify("Icon positions will reset for this session only.");

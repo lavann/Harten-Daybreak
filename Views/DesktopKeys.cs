@@ -57,6 +57,8 @@ internal sealed partial class CommandBar
                     CancelCycle();
                     return;
                 }
+                if(action is >=DaybreakKeyAction.Slot1 and <=DaybreakKeyAction.Slot10)
+                {CancelCycle();HidePreviews();_taskbar?.Surface.InvokeSlot(action);return;}
                 if (action is DaybreakKeyAction.Start or DaybreakKeyAction.Files or DaybreakKeyAction.Tasks)
                 {
                     CancelCycle();

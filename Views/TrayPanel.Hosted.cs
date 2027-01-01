@@ -14,6 +14,52 @@ internal sealed partial class TrayPanel
     private int _revision = -1;
     private bool _subscribed;
 
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<NativeTrayHost,TrayOrder> TrayOrders=new();
+    private sealed class TrayOrder
+    {
+        internal readonly System.Collections.Generic.List<long> Order=[];
+        internal readonly System.Collections.Generic.HashSet<long> Hidden=[];
+        internal TrayApp[] Apply(TrayApp[] rows)
+        {
+            var lookup=rows.ToDictionary(x=>x.Registration);
+            Order.RemoveAll(id=>!lookup.ContainsKey(id));
+            Hidden.RemoveWhere(id=>!lookup.ContainsKey(id));
+            foreach(var row in rows)if(!Order.Contains(row.Registration))Order.Add(row.Registration);
+            return Order.Where(id=>!Hidden.Contains(id)).Select(id=>lookup[id]).ToArray();
+        }
+    }
+    private void OrganiseTray(object sender,RoutedEventArgs e)
+    {
+        if(_session.Private() || _session.NativeIcons is not {} host)return;
+        var state=TrayOrders.GetOrCreateValue(host);
+        var rows=host.Snapshot();state.Apply(rows);
+        var menu=new ContextMenu{PlacementTarget=ArrangeIcons,Background=Theme.Card,Foreground=Theme.Ink};
+        void Paint(){HostedIcons.Children.Clear();_revision=-1;RefreshHosted();}
+        foreach(var id in state.Order.ToArray())
+        {
+            var row=rows.First(a=>a.Registration==id);
+            bool hidden=state.Hidden.Contains(id);
+            var parent=new MenuItem{Header=(hidden?"Hidden · ":"")+(string.IsNullOrWhiteSpace(row.Name)?"Tray app "+row.Process:row.Name)};
+            var visibility=new MenuItem{Header=hidden?"Show":"Hide"};
+            visibility.Click+=(_,_)=>{if(hidden)state.Hidden.Remove(id);else state.Hidden.Add(id);Paint();};
+            parent.Items.Add(visibility);
+            foreach(int direction in new[]{-1,1})
+            {
+                int to=state.Order.IndexOf(id)+direction;
+                if(to<0 || to>=state.Order.Count)continue;
+                var move=new MenuItem{Header=direction<0?"Move earlier":"Move later"};
+                move.Click+=(_,_)=>{
+                    if(!state.Order.Remove(id))return;
+                    state.Order.Insert(Math.Clamp(to,0,state.Order.Count),id);Paint();
+                };
+                parent.Items.Add(move);
+            }
+            menu.Items.Add(parent);
+        }
+        var reset=new MenuItem{Header="Reset tray layout"};
+        reset.Click+=(_,_)=>{state.Order.Clear();state.Hidden.Clear();Paint();};
+        menu.Items.Add(reset);menu.IsOpen=true;
+    }
     private void RestoreClick(object sender, RoutedEventArgs e)
     {
         if (!_session.Shell) _session.Run("restore-windows-taskbar");
@@ -40,9 +86,12 @@ internal sealed partial class TrayPanel
         if (_revision == revision) return;
         _revision = revision;
         ReloadIcons.Visibility = revision == -2 ? Visibility.Collapsed : Visibility.Visible;
-        SyncIcons(host, revision == -2 ? [] : host.Snapshot());
+        ArrangeIcons.Visibility=ReloadIcons.Visibility;
+        var order=TrayOrders.GetOrCreateValue(host);
+        var icons=revision == -2 ? [] : host.Snapshot();
+        SyncIcons(host,order.Apply(icons));
         TrayCount.Text = HostedIcons.Children.Count == 0 ? "Tray apps" : $"Tray apps  ·  {HostedIcons.Children.Count}";
-        TrayHint.Text = revision == -2 ? "Tray apps are hidden in private display." :
+        TrayHint.Text = revision!=-2 && order.Hidden.Count>0 ? "Use Organise tray icons to show hidden apps." : revision == -2 ? "Tray apps are hidden in private display." :
             _session.Shell ? "No tray apps have registered yet. Refresh the icons or reopen the app." :
             "No apps have registered yet. Refresh the icons or choose Restore taskbar to use Windows.";
         TrayHint.Visibility = HostedIcons.Children.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -56,7 +105,8 @@ internal sealed partial class TrayPanel
         for (int i = HostedIcons.Children.Count - 1; i >= 0; i--)
             if (HostedIcons.Children[i] is Button { Tag: TrayApp app } && !live.Contains(app.Registration))
                 HostedIcons.Children.RemoveAt(i);
-        // Host order only changes when a registration is removed or replaced.
+        if(HostedIcons.Children.OfType<Button>().Where((b,i)=>i>=rows.Length || b.Tag is not TrayApp a || a.Registration!=rows[i].Registration).Any())
+            HostedIcons.Children.Clear();
         for (int i = 0; i < rows.Length; i++)
         {
             var app = rows[i];

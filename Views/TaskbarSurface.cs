@@ -377,6 +377,14 @@ internal sealed partial class TaskbarSurface : FrameworkElement
             if(Apps[i].Visible && Apps[i].IsEnabled)return Apps[i];
         return null;
     }
+    internal void InvokeSlot(DaybreakKeyAction action)
+    {
+        int index=(int)action-(int)DaybreakKeyAction.Slot1;
+        if(index<0||index>9||Dragging)return;
+        var item=Apps.Where(a=>a.Visible && a.IsEnabled).ElementAtOrDefault(index);
+        if(item==null)return;
+        item.BringIntoView();item.Invoke();
+    }
     internal bool CanMove(BarItem item,int delta)=>Neighbour(item,delta)!=null;
     internal void Move(BarItem item,int delta)
     {

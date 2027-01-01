@@ -2,7 +2,7 @@ using System;
 
 namespace Daybreak;
 
-internal enum DaybreakKeyAction { Start, Next, Previous, Accept, Cancel, Files, Tasks }
+internal enum DaybreakKeyAction { Start, Next, Previous, Accept, Cancel, Files, Tasks, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9, Slot10 }
 
 [Flags]
 internal enum ShortcutModifiers { None = 0, Windows = 1, Alt = 2, Control = 4, Shift = 8 }
@@ -14,7 +14,7 @@ internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files
     internal const int LeftWin = 0x5b, RightWin = 0x5c, LeftAlt = 0xa4, RightAlt = 0xa5,
         Alt = 0x12, Shift = 0x10, LeftShift = 0xa0, RightShift = 0xa1, Tab = 9, Escape = 0x1b;
     internal readonly record struct Response(DaybreakKeyAction? Action = null, bool Consume = false, bool Mask = false);
-    private int _candidate;
+    private int _candidate,_numberMask;
     internal const int FileKey = 0x45;
     private bool _masked, _tabHeld, _escHeld, _filesHeld;
     internal bool FilesEnabled => files;
@@ -23,10 +23,11 @@ internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files
     internal bool FilesHeld => _filesHeld;
     internal bool Switching { get; private set; }
     internal bool Pending => _candidate != 0;
-    internal bool Tracking => Pending || Switching || _tabHeld || _escHeld || _filesHeld;
+    internal bool Tracking => Pending || _numberMask!=0 || Switching || _tabHeld || _escHeld || _filesHeld;
 
     internal void Reset()
     {
+        _numberMask=0;
         _candidate = 0;
         _masked = _tabHeld = _escHeld = _filesHeld = Switching = false;
     }
@@ -39,6 +40,20 @@ internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files
     internal Response Step(int key, bool down, ShortcutModifiers modifiers, bool canSwitch = true, bool canStart = true)
     {
         if (Pending && key != _candidate) _candidate = 0;
+        if(windowsKey && key is >=0x30 and <=0x39)
+        {
+            int bit=1<<(key-0x30);
+            if((_numberMask&bit)!=0)
+            {
+                if(!down)_numberMask&=~bit;
+                return new(Consume:true);
+            }
+            if(down && canStart && !Switching && modifiers==ShortcutModifiers.Windows)
+            {
+                _numberMask|=bit;
+                return new((DaybreakKeyAction)((int)DaybreakKeyAction.Slot1+(key==0x30?9:key-0x31)),true,true);
+            }
+        }
         if (key == FileKey && _filesHeld)
         {
             _filesHeld = down;
