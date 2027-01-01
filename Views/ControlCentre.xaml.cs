@@ -77,6 +77,8 @@ internal sealed partial class ControlCentre : Window
         Setting(Sound, "\uE767", "Sound", "Output and input");
         Wire(Volume);
         Wire(Brightness);
+        SustainedDraft.ValueChanged+=(_,_)=>CheckDraft();
+        BoostDraft.ValueChanged+=(_,_)=>CheckDraft();
         PreviewKeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape) { e.Handled = true; Close(); }

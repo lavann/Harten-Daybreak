@@ -11,6 +11,10 @@ internal sealed record AsusReading(int? Cpu, int? Gpu, int? CpuFan, int? GpuFan,
     bool? DockConnected, bool? DockActive, bool ModeSupported, bool ChargeSupported, int? Limit)
 {
     internal bool Controller { get; init; }
+    internal bool OriginalDock { get; init; }
+    internal bool PanelOnly { get; init; }
+    internal bool? AdapterPresent { get; init; }
+    internal AsusTuning? Tuning { get; init; }
     internal string? Adapter { get; init; }
     internal bool ShowDock => Controller || DockConnected.HasValue || DockActive.HasValue;
     internal string DockState => (DockConnected,DockActive) switch
@@ -30,7 +34,7 @@ internal sealed record AsusReading(int? Cpu, int? Gpu, int? CpuFan, int? GpuFan,
 
 // Fixed ASUS ATKACPI methods and device identifiers. There is deliberately
 // no control for changing the graphics route, uploading curves or raw values.
-internal static class AsusLaptop
+internal static partial class AsusLaptop
 {
     private const uint Mode=0x120075, Charge=0x120057;
     private static readonly object Gate=new();
@@ -67,13 +71,14 @@ internal static class AsusLaptop
             charge is 0 or (>=40 and <=100),charge is >=40 and <=100 ? charge : null);
     }
 
-    internal static AsusReading? Sample()
+    internal static AsusReading? Sample(bool tuning=false)
     {
         lock(Gate)
         {
             using var h=CreateFileW(@"\\.\ATKACPI",0x80000000,3,0,3,0,0);
             if(h.IsInvalid)return null;
-            return Interpret(id=>Decode(Exchange(h,0x53545344,id,0)));
+            var value=Interpret(id=>Decode(Exchange(h,0x53545344,id,0)));
+            return tuning ? value with { Tuning=ReadTuning(h) } : value;
         }
     }
 

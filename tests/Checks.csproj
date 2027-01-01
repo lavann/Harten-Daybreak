@@ -72,6 +72,7 @@
     <Compile Include="../Services/ControlSystem.cs" Link="ControlSystem.cs" />
     <Compile Include="../Services/LaptopControl.cs" Link="LaptopControl.cs" />
     <Compile Include="../Services/AsusLaptop.cs" Link="AsusLaptop.cs" />
+    <Compile Include="../Services/AsusTuning.cs" Link="AsusTuning.cs" />
     <Compile Include="../Services/DaybreakNotifications.cs" Link="DaybreakNotifications.cs" />
     <Compile Include="../Services/ShellCalculator.cs" Link="ShellCalculator.cs" />
     <Compile Include="../Services/ShellRecovery.cs" Link="ShellRecovery.cs" />

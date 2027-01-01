@@ -62,6 +62,7 @@ internal sealed partial class ControlCentre
             {
                 Updated.Text="Reading unavailable";
                 DirectControls.Visibility=XgCard.Visibility=ThermalCard.Visibility=Visibility.Collapsed;
+                Tuning.Visibility=Visibility.Collapsed;
                 _lastLaptop=null;
                 Report("Couldn’t refresh laptop diagnostics. Try F5.",true);
                 return;
@@ -117,6 +118,7 @@ internal sealed partial class ControlCentre
         ThermalCard.Visibility=r!=null ? Visibility.Visible : Visibility.Collapsed;
         DirectControls.Visibility=r!=null && data.AsusReady && data.Model.Board.Equals("GV301QH",StringComparison.OrdinalIgnoreCase)
             ? Visibility.Visible : Visibility.Collapsed;
+        AdvancedControls(data);
         if(r==null)return;
         XgState.Text=r.DockState;
         XgHardware.Text=(r.Adapter==null ? "" : r.Adapter+"   ·   ")+(r.Controller?"USB controller detected":"USB controller not detected");

@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.20.0 - 2027-01-01
+
+### Added
+
+- Laptop Control plots CPU and GPU temperature history for up to 30 minutes while visible. History stays in this window and can be cleared.
+- Flow X13 GV301QH users can draft laptop fan curves and separate sustained and boost CPU limits. Applying a draft requires explicit confirmation. The controller checks hardware support again before writing. Limits may be applied only partially and firmware changes may persist.
+- Experimental XG Mobile activation and deactivation for the original Flow X13 dock require AC power, the internal display alone, matching hardware state and confirmation. Daybreak never closes GPU apps. Keep the dock locked until the physical indicator turns white. No automatic ejection or unplugging.
+- Changes remain disabled when G-Helper or Armoury Crate is detected. Tests simulate firmware changes. Physical switching, fan and power writes are unverified.
+
 ## 3.19.0 - 2027-01-01
 
 ### Added

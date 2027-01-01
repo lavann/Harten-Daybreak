@@ -49,6 +49,8 @@ internal static class LaptopControl
 {
     [DllImport("kernel32.dll",CharSet=CharSet.Unicode)]
     private static extern uint QueryDosDevice(string name,[Out] char[] target,int count);
+    [DllImport("user32.dll",EntryPoint="GetSystemMetrics")]
+    private static extern int DisplayMetric(int metric);
 
     private const string Windows = @"root\cimv2", Battery = @"root\wmi";
     private static void Release(object? value)
@@ -114,19 +116,28 @@ internal static class LaptopControl
         id.Split('\\')[1].Split('&').ElementAtOrDefault(1)?.ToUpperInvariant() is
             "PID_1970" or "PID_1A9A" or "PID_1C28" or "PID_1C29" or "PID_1BC1";
 
-    private static AsusReading? ReadAsus()
+    private static AsusReading? ReadAsus(LaptopModel model)
     {
-        var native=AsusLaptop.Sample();
-        bool usb=Query(Windows,"Win32_PnPEntity","PNPDeviceID",
-            @" WHERE PNPDeviceID LIKE 'USB\\VID_0B05&PID_%' AND ConfigManagerErrorCode=0")
-            .Any(d=>IsDockController(d[0]));
+        var native=AsusLaptop.Sample(model.Board.Equals("GV301QH",StringComparison.OrdinalIgnoreCase));
+        var devices=Query(Windows,"Win32_PnPEntity","PNPDeviceID",
+            @" WHERE PNPDeviceID LIKE 'USB\\VID_0B05&PID_%' AND ConfigManagerErrorCode=0");
+        bool usb=devices.Any(d=>IsDockController(d[0]));
         if(native==null && !usb)return null;
         native??=AsusLaptop.Interpret(_=>null);
-        var adapter=usb && native.DockActive==true ? Query(Windows,"Win32_VideoController","Name,PNPDeviceID",
-            " WHERE ConfigManagerErrorCode=0").FirstOrDefault(d=>d[1].StartsWith(
-                @"PCI\VEN_10DE&DEV_249C&SUBSYS_217B1043",StringComparison.OrdinalIgnoreCase))?[0] : null;
-        return native with { Controller=usb,Adapter=adapter };
+        if(!usb)return native;
+        var graphics=Query(Windows,"Win32_VideoController","Name,PNPDeviceID"," WHERE ConfigManagerErrorCode=0");
+        var adapter=graphics.FirstOrDefault(d=>d[1].StartsWith(
+            @"PCI\VEN_10DE&DEV_249C&SUBSYS_217B1043",StringComparison.OrdinalIgnoreCase))?[0];
+        var displays=Query(Battery,"WmiMonitorConnectionParams","VideoOutputTechnology"," WHERE Active=TRUE");
+        bool internalOnly=PanelOnly(displays.Select(d=>d[0]).ToArray(),DisplayMetric(80),DisplayMetric(0x1000)!=0);
+        return native with {Controller=true,Adapter=adapter,PanelOnly=internalOnly,
+            AdapterPresent=graphics.Count==0 ? null : adapter!=null,
+            OriginalDock=devices.Any(d=>d[0].StartsWith(@"USB\VID_0B05&PID_1970\",StringComparison.OrdinalIgnoreCase))};
     }
+
+    // Require agreement between connected display metadata and this local session.
+    internal static bool PanelOnly(string[] outputs,int active,bool remote) =>
+        !remote && active==1 && outputs is ["6" or "11" or "13" or "2147483648" or "-2147483648"];
 
     internal static LaptopModel Identify()
     {
@@ -196,7 +207,7 @@ internal static class LaptopControl
         var input=Number(pack?[2]);
         var output=Number(pack?[3]);
         double? rate=input>0 ? input/1000 : output>0 ? -output/1000 : input==0 && output==0 ? 0 : null;
-        var native=model.Asus && driver!=null && endpoint ? ReadAsus() : null;
+        var native=model.Asus && driver!=null && endpoint ? ReadAsus(model) : null;
         var sensors=native is { Cpu:not null, Gpu:not null, CpuFan:not null, GpuFan:not null }
             ? Array.Empty<string>() : Providers.SelectMany(p=>p.Read(model,token)).ToArray();
         return new(model,power.Charge,power.Plan,full,design,Number(pack?[1])/1000,rate,driver,endpoint,
