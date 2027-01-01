@@ -20,6 +20,7 @@ try
     CheckProfiles();
     LaptopChecks.Run(Expect);
     TuningChecks.Run(Expect);
+    LaptopProfileChecks.Run(folder,Expect);
     CodexQuotaChecks.Run(folder,Expect);
     AgentWatchChecks.Run(folder,Expect);
     HookProtocolChecks.Run(Expect);

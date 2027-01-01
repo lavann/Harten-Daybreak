@@ -16,6 +16,7 @@ internal sealed partial class ControlCentre
     private bool _gpuDraft;
     private void ClearHistory(object sender,RoutedEventArgs e)
     {
+        if(!ClearJournal())return;
         _thermal.Samples.Clear();
         PlotHistory();
     }
@@ -24,7 +25,7 @@ internal sealed partial class ControlCentre
     private void PlotHistory()
     {
         if(HistoryPlot==null || !HistoryPlot.IsVisible)return;
-        var samples=_thermal.Samples;
+        var samples=PlotSamples();
         HistoryPlot.Children.Clear();
         double width=HistoryPlot.ActualWidth-12,height=HistoryPlot.ActualHeight-10;
         if(width<=0 || height<=0)return;
@@ -35,8 +36,9 @@ internal sealed partial class ControlCentre
             return;
         }
         var span=samples[^1].Time-samples[0].Time;
-        double seconds=Math.Max(60,span.TotalSeconds);
-        TimeSpanLabel.Text=samples.Count==1 ? "First reading · sampling every 10 s" :
+        double seconds=Math.Max(_dayView?600:60,span.TotalSeconds);
+        TimeSpanLabel.Text=samples.Count==1 ? (_dayView?"First minute":"First reading · sampling every 10 s") :
+            _dayView ? $"{samples.Count} minutes · {samples[0].Time.LocalDateTime:HH:mm} – {samples[^1].Time.LocalDateTime:HH:mm}" :
             $"{samples.Count} samples · {samples[0].Time.LocalDateTime:HH:mm:ss} – {samples[^1].Time.LocalDateTime:HH:mm:ss}";
         foreach(int level in new[]{25,50,75,100})
         {
@@ -54,7 +56,7 @@ internal sealed partial class ControlCentre
                 peak=Math.Max(peak??t,t);
                 double x=6+width*(1-(samples[^1].Time-sample.Time).TotalSeconds/seconds);
                 double y=5+height*(1-t/125d);
-                bool connect=line!=null && (sample.Time-prior).TotalSeconds<25;
+                bool connect=line!=null && (sample.Time-prior).TotalSeconds<(_dayView?90:25);
                 if(!connect)
                 {
                     line=new Polyline { Stroke=colour,StrokeThickness=2,StrokeLineJoin=PenLineJoin.Round };
@@ -123,7 +125,7 @@ internal sealed partial class ControlCentre
     private void PickCurve(object sender,RoutedEventArgs e)
     {
         if(_gpuDraft==(sender==EditGpu))return;
-        if(_draft!=null && !_draft.SequenceEqual(_reference!) &&
+        if(_draft!=null && !_draft.SequenceEqual(LaptopPreset.Map(_gpuDraft?_selectedPreset?.Gpu:_selectedPreset?.Cpu,_reference)??_reference!) &&
             MessageBox.Show(this,"Discard this draft and switch fans?","Laptop Control",MessageBoxButton.YesNo,
                 MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
         _gpuDraft=sender==EditGpu;
@@ -136,7 +138,7 @@ internal sealed partial class ControlCentre
         var t=_lastLaptop?.Native?.Tuning;
         var table=_gpuDraft?t?.Gpu:t?.Cpu;
         _reference=AsusLaptop.ValidTable(table) ? table!.ToArray() : null;
-        _draft=_reference?.ToArray();
+        _draft=LaptopPreset.Map(_gpuDraft?_selectedPreset?.Gpu:_selectedPreset?.Cpu,_reference)??_reference?.ToArray();
         EditCpu.Background=_gpuDraft?Theme.Soft:Theme.Hover;
         EditGpu.Background=_gpuDraft?Theme.Hover:Theme.Soft;
         FanPoints.Children.Clear();
@@ -145,11 +147,11 @@ internal sealed partial class ControlCentre
         {
             int floor=draft[group.First()+8];
             var row=new DockPanel{Margin=new Thickness(0,3,0,3)};
-            var value=new TextBlock{Width=54,TextAlignment=TextAlignment.Right,Text=$"{floor}%"};
+            var value=new TextBlock{Width=54,TextAlignment=TextAlignment.Right,Text=$"{draft[group.First()+8]}%"};
             DockPanel.SetDock(value,Dock.Right);
             row.Children.Add(value);
             row.Children.Add(new TextBlock{Text=$"{group.Key} °C",Width=64});
-            var slider=new Slider{Style=(Style)FindResource("Level"),Minimum=0,Maximum=100,Value=floor,TickFrequency=1,IsSnapToTickEnabled=true,
+            var slider=new Slider{Style=(Style)FindResource("Level"),Minimum=0,Maximum=100,Value=draft[group.First()+8],TickFrequency=1,IsSnapToTickEnabled=true,
                 ToolTip=$"Reference {floor}%"};
             AutomationProperties.SetName(slider,$"Fan duty at {group.Key} degrees Celsius, percent");
             slider.ValueChanged+=(_,_)=>{

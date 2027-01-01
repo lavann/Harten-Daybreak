@@ -17,6 +17,8 @@ internal sealed partial class CommandBar : Window
 {
     private const double BarWidth = 54;
     private const int Shortcut = 0x4442;
+    private const int LaptopKey = 0x4C50;
+    private bool _laptopShortcut;
     private readonly CommandStrip _strip = new();
     private CodexRail? _codexRail;
     private AttentionSnapshot _railAttention = AttentionSnapshot.Empty;
@@ -166,6 +168,7 @@ internal sealed partial class CommandBar : Window
         _source?.AddHook(WindowMessage);
         // MOD_NOREPEAT | MOD_CONTROL | MOD_ALT. A conflicting shortcut is left alone.
         ShortcutAvailable = RegisterHotKey(hwnd, Shortcut, 0x4003, 0x50);
+        if(ControlSystem.HasBattery())_laptopShortcut=RegisterHotKey(hwnd,LaptopKey,0x4003,0x4C);
         _strip.ShortcutAvailable = ShortcutAvailable;
         _lastReadings = readings;
         _strip.Update(_profile, _snapshot, readings, DateTime.Now);
@@ -195,6 +198,11 @@ internal sealed partial class CommandBar : Window
         {
             handled = true;
             Queue("switch-windows");
+        }
+        else if(message==0x0312 && wParam==LaptopKey && _laptopShortcut)
+        {
+            handled=true;
+            Queue("laptop");
         }
         else if (message == 0x0312 && wParam == Shortcut)
         {
@@ -483,6 +491,7 @@ internal sealed partial class CommandBar : Window
         if (_source is { IsDisposed: false })
         {
             if (ShortcutAvailable) UnregisterHotKey(_source.Handle, Shortcut);
+            if (_laptopShortcut) UnregisterHotKey(_source.Handle,LaptopKey);
             _source.RemoveHook(WindowMessage);
         }
         _shell.Dispose();

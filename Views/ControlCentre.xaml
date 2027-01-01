@@ -183,6 +183,35 @@
     <StackPanel Name="LaptopPage" Visibility="Collapsed">
      <TextBlock Text="Laptop Control" FontSize="20" FontWeight="SemiBold" Margin="1,4,0,2"/>
      <TextBlock Name="LaptopTitle" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="1,0,0,12"/>
+     <Border Name="ProfilesCard" Visibility="Collapsed" Background="{DynamicResource DbCard}" CornerRadius="12" Padding="16,11" Margin="0,0,0,10">
+      <StackPanel>
+       <Expander Name="ProfilePanel" Header="Power profiles and lighting" Foreground="{DynamicResource DbInk}" FontWeight="SemiBold">
+        <StackPanel Margin="0,9,0,0">
+         <TextBlock Text="Select a draft to review. No hardware changes are applied automatically." FontWeight="Normal" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}"/>
+         <WrapPanel Name="PresetButtons" Margin="0,7,0,0"/>
+         <TextBlock Name="ProfileInfo" TextWrapping="Wrap" FontWeight="Normal" Margin="0,5,0,6"/>
+         <WrapPanel Name="ProfileActions" Visibility="Collapsed">
+          <Button Name="PresetMode" Style="{StaticResource Action}" Click="ApplyLaptop" Margin="0,0,5,5"/>
+          <Button Name="PresetCharge" Style="{StaticResource Action}" Click="ApplyLaptop" Margin="0,0,5,5"/>
+          <Button Style="{StaticResource Action}" Content="Edit limits" Click="EditPreset" Margin="0,0,5,5"/>
+         </WrapPanel>
+         <TextBlock Text="Save current draft as" Foreground="{DynamicResource DbMuted}" FontWeight="Normal" Margin="0,4,0,4"/>
+         <TextBox Name="DraftName" MaxLength="40" Padding="7,4" Margin="0,0,0,8" Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}" BorderBrush="{DynamicResource DbLine}" AutomationProperties.Name="New draft name" ToolTip="Name for a new draft"/>
+         <WrapPanel>
+          <Button Style="{StaticResource Action}" Content="Import G-Helper" Click="ImportProfiles" Margin="0,0,5,5"/>
+          <Button Style="{StaticResource Action}" Content="Save draft" Click="SaveDraft" Margin="0,0,5,5"/>
+          <Button Name="DeletePreset" Style="{StaticResource Action}" Content="Remove" Click="RemoveDraft" Margin="0,0,5,5"/>
+         </WrapPanel>
+         <TextBlock Text="Laptop keyboard" Margin="0,7,0,4"/>
+         <UniformGrid Name="LightKeys" Columns="4"/>
+         <WrapPanel Name="DockLights" Margin="0,9,0,0"/>
+         <TextBlock Name="LightNote" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource DbMuted}" FontWeight="Normal" Margin="0,5,0,4"/>
+         <TextBlock Name="ProfileNote" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource DbAccent}" FontWeight="Normal" AutomationProperties.LiveSetting="Polite"/>
+        </StackPanel>
+       </Expander>
+       <TextBlock Text="Alt+1–9   Select profile      Alt+H   History" FontSize="12" Foreground="{DynamicResource DbMuted}" Margin="0,5,0,0"/>
+      </StackPanel>
+     </Border>
      <Border Name="XgCard" Visibility="Collapsed" Background="{DynamicResource DbCard}" BorderBrush="{DynamicResource DbLine}" BorderThickness="1" CornerRadius="12" Padding="15,11" Margin="0,0,0,10">
       <StackPanel>
        <WrapPanel>
@@ -224,8 +253,13 @@
         <TextBlock Name="GpuPeak" FontSize="12" Foreground="{DynamicResource DbInk}" Margin="0,0,14,0"/>
         <TextBlock Name="TimeSpanLabel" FontSize="12" Foreground="{DynamicResource DbMuted}"/>
        </WrapPanel>
+       <WrapPanel Margin="0,8,0,0">
+        <CheckBox Name="KeepHistory" VerticalAlignment="Center" Foreground="{DynamicResource DbInk}" Content="Keep 24 h of local peaks" Click="KeepHistoryClick" Margin="0,0,12,0"/>
+        <Button Name="HistoryRange" Style="{StaticResource Action}" Height="27" Click="HistoryRangeClick" Content="Show 24 h" Padding="9,0"/>
+       </WrapPanel>
+       <TextBlock Name="HistoryNotice" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" FontSize="12"/>
        <StackPanel Name="Tuning" Visibility="Collapsed" Margin="0,12,0,0">
-        <Expander Foreground="{DynamicResource DbInk}" Header="Fan curves and CPU power limits" FontWeight="SemiBold">
+        <Expander Name="TuningPanel" Foreground="{DynamicResource DbInk}" Header="Fan curves and CPU power limits" FontWeight="SemiBold">
          <StackPanel Margin="0,10,0,0">
           <TextBlock Name="TuningGate" FontWeight="Normal" TextWrapping="Wrap" Foreground="{DynamicResource DbWarning}"/>
           <WrapPanel Margin="0,10,0,8">

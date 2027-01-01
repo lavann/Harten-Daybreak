@@ -303,7 +303,8 @@ internal sealed partial class ShellHome : Window
                 "apps" => CreateInstalledWindow(),
                 "monitor" => new PerformanceWindow(true, () => OpenTool("tasks"), () => OpenTool("controls"),
                     index: () => _shellSearch?.Stats, windowStats: () => _installedWatch?.Summary),
-                "controls" => new ControlCentre(true) { OpenPerformance = () => OpenTool("monitor") },
+                "controls" => new ControlCentre(true) { OpenPerformance = () => OpenTool("monitor"),
+                    DiagnosticsFolder = _replacement && !ShellTrial.Hosted ? Profile.Folder : null },
                 "activity" => ActivityTool(),
                 "briefing" => CreateBriefingWindow(),
                 "sessions" => SessionToolWindow(),
@@ -489,6 +490,12 @@ internal sealed partial class ShellHome : Window
     {
         if (_closing || e.Handled) return;
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
+        if(key==Key.L && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Alt) && ControlSystem.HasBattery())
+        {
+            e.Handled=true;
+            if(!e.IsRepeat){OpenTool("controls");(Tool("controls") as ControlCentre)?.ShowLaptop();}
+            return;
+        }
         if (HandleShellNavigation(key,e)) return;
         if (ShellShortcut(key, e)) return;
         if (Keyboard.Modifiers==(ModifierKeys.Control | ModifierKeys.Shift) && key==Key.S)

@@ -4,6 +4,15 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.21.0 - 2027-01-01
+
+### Added
+
+- Laptop Control can import standard G-Helper settings as local Daybreak drafts and save named power profiles. Original settings remain untouched. Out-of-range power values and dock fan tables are retained for reference.
+- **Ctrl+Alt+L** opens Laptop Control where available. Use **Alt+1–9** to select drafts and **Alt+H** to switch between live and saved thermal views.
+- Optional 24-hour temperature history stores one-minute CPU and GPU peaks locally while the page is visible. Disabling history removes the file.
+- Experimental Flow X13 keyboard brightness and original XG Mobile lighting require compatible devices, confirmation and no competing controller. Device detection was tested without sending physical lighting commands.
+
 ## 3.20.0 - 2027-01-01
 
 ### Added

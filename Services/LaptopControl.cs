@@ -24,6 +24,8 @@ internal sealed record LaptopReport(LaptopModel Model,string Charge,string Plan,
     internal double? Health => Full is >0 && Design is >0 ? 100*Full/Design : null;
     internal bool AsusReady => Model.Asus && Driver!=null && Endpoint;
     internal AsusReading? Native { get; init; }
+    internal bool KeyboardLight {get;init;}
+    internal bool DockLight {get;init;}
     internal bool Plugged { get; init; }
     internal string Status => !Model.Asus ? "Windows" : AsusReady ? "ASUS interface detected" :
         Driver==null ? "ASUS driver unavailable" : "ASUS interface unavailable";
@@ -210,8 +212,15 @@ internal static class LaptopControl
         var native=model.Asus && driver!=null && endpoint ? ReadAsus(model) : null;
         var sensors=native is { Cpu:not null, Gpu:not null, CpuFan:not null, GpuFan:not null }
             ? Array.Empty<string>() : Providers.SelectMany(p=>p.Read(model,token)).ToArray();
-        return new(model,power.Charge,power.Plan,full,design,Number(pack?[1])/1000,rate,driver,endpoint,
+        var result=new LaptopReport(model,power.Charge,power.Plan,full,design,Number(pack?[1])/1000,rate,driver,endpoint,
             model.Asus && Running("GHelper"),model.Asus && (Running("ArmouryCrate.Service") || Running("ArmouryCrate") || Running("ArmouryCrateSE")),sensors)
             {Native=native,Plugged=ControlSystem.OnMains()};
+        if(!LaptopLighting.Supported(result,false))return result;
+        try
+        {
+            return result with {KeyboardLight=LaptopLighting.Find(false)!=null,
+                DockLight=LaptopLighting.Supported(result,true) && LaptopLighting.Find(true)!=null};
+        }
+        catch(Exception ex) when(ex is not OutOfMemoryException){return result;}
     }
 }

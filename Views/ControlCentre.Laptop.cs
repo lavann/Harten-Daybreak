@@ -103,6 +103,7 @@ internal sealed partial class ControlCentre
         ControllerWarning.Text=data.Warning??"";
         ControllerWarning.Visibility=data.Warning==null ? Visibility.Collapsed : Visibility.Visible;
         PresentAsus(data);
+        UpdateMigration(data);
         Updated.Text=$"Updated {DateTime.Now:HH:mm:ss}";
         Report(DirectControls.Visibility==Visibility.Visible && (data.Helper || data.Armoury)
             ? "Monitoring only   ·   Another ASUS controller is running."
@@ -154,12 +155,16 @@ internal sealed partial class ControlCentre
         try
         {
             bool charging=tag.StartsWith("Charge",StringComparison.Ordinal);
-            string prompt=charging ? $"Set the battery charge limit to {button.Content}? This can stop charging until the battery falls below the limit." :
+            string prompt=charging ? $"Set the battery charge limit to {tag[6..]}%? This can stop charging until the battery falls below the limit." :
                 $"Apply the ASUS {choice} preset? This changes firmware power and fan behaviour.";
             if(MessageBox.Show(this,prompt+"\n\nThis setting may remain after closing Daybreak. GPU routing will stay unchanged.",
                 "Laptop Control",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             var outcome=await Task.Run(()=>AsusLaptop.Apply(choice,token),token);
-            if(!token.IsCancellationRequested) HardwareResult.Text=outcome;
+            if(!token.IsCancellationRequested)
+            {
+                HardwareResult.Text=outcome;
+                if(button==PresetMode || button==PresetCharge)ProfileNote.Text=outcome;
+            }
         }
         catch(OperationCanceledException) { }
         catch(Exception error) when(error is not OutOfMemoryException)
