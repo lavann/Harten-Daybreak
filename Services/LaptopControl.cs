@@ -23,6 +23,8 @@ internal sealed record LaptopReport(LaptopModel Model,string Charge,string Plan,
 {
     internal double? Health => Full is >0 && Design is >0 ? 100*Full/Design : null;
     internal bool AsusReady => Model.Asus && Driver!=null && Endpoint;
+    internal AsusReading? Native { get; init; }
+    internal bool Plugged { get; init; }
     internal string Status => !Model.Asus ? "Windows" : AsusReady ? "ASUS interface detected" :
         Driver==null ? "ASUS driver unavailable" : "ASUS interface unavailable";
     internal string? Warning => Model.Asus && Helper && Armoury ?
@@ -31,12 +33,13 @@ internal sealed record LaptopReport(LaptopModel Model,string Charge,string Plan,
 
 internal static partial class ControlSystem
 {
+    internal static bool OnMains() => GetSystemPowerStatus(out var status) && status.Ac==1;
     internal static bool HasBattery() => GetSystemPowerStatus(out var p) && p.Flags!=255 && (p.Flags&128)==0;
     internal static (string Charge,string Plan) LaptopPower() =>
         (GetSystemPowerStatus(out var p) ? BatteryLabel(p.Ac,p.Flags,p.Percent) : Unknown, ReadSafely(ActivePlan));
 }
 
-// Query-only provider contract. No extra process, firmware writes or service changes.
+// Sensor providers never write hardware settings.
 internal interface ILaptopSensors
 {
     IEnumerable<string> Read(LaptopModel model,CancellationToken token);
@@ -92,7 +95,7 @@ internal static class LaptopControl
         return rows;
     }
 
-    private static bool Running(string name)
+    private static bool Running(string name,bool unknown=false)
     {
         try
         {
@@ -100,7 +103,29 @@ internal static class LaptopControl
             foreach(var process in list)process.Dispose();
             return list.Length>0;
         }
-        catch(Exception ex) when(ex is not OutOfMemoryException){return false;}
+        catch(Exception ex) when(ex is not OutOfMemoryException){return unknown;}
+    }
+
+    internal static bool ControllerBusy()=>Running("GHelper",true)||Running("ArmouryCrate.Service",true)||
+        Running("ArmouryCrate",true)||Running("ArmouryCrateSE",true);
+
+    internal static bool IsDockController(string id) =>
+        id.StartsWith(@"USB\VID_0B05&PID_",StringComparison.OrdinalIgnoreCase) &&
+        id.Split('\\')[1].Split('&').ElementAtOrDefault(1)?.ToUpperInvariant() is
+            "PID_1970" or "PID_1A9A" or "PID_1C28" or "PID_1C29" or "PID_1BC1";
+
+    private static AsusReading? ReadAsus()
+    {
+        var native=AsusLaptop.Sample();
+        bool usb=Query(Windows,"Win32_PnPEntity","PNPDeviceID",
+            @" WHERE PNPDeviceID LIKE 'USB\\VID_0B05&PID_%' AND ConfigManagerErrorCode=0")
+            .Any(d=>IsDockController(d[0]));
+        if(native==null && !usb)return null;
+        native??=AsusLaptop.Interpret(_=>null);
+        var adapter=usb && native.DockActive==true ? Query(Windows,"Win32_VideoController","Name,PNPDeviceID",
+            " WHERE ConfigManagerErrorCode=0").FirstOrDefault(d=>d[1].StartsWith(
+                @"PCI\VEN_10DE&DEV_249C&SUBSYS_217B1043",StringComparison.OrdinalIgnoreCase))?[0] : null;
+        return native with { Controller=usb,Adapter=adapter };
     }
 
     internal static LaptopModel Identify()
@@ -171,8 +196,11 @@ internal static class LaptopControl
         var input=Number(pack?[2]);
         var output=Number(pack?[3]);
         double? rate=input>0 ? input/1000 : output>0 ? -output/1000 : input==0 && output==0 ? 0 : null;
-        var sensors=Providers.SelectMany(p=>p.Read(model,token)).ToArray();
+        var native=model.Asus && driver!=null && endpoint ? ReadAsus() : null;
+        var sensors=native is { Cpu:not null, Gpu:not null, CpuFan:not null, GpuFan:not null }
+            ? Array.Empty<string>() : Providers.SelectMany(p=>p.Read(model,token)).ToArray();
         return new(model,power.Charge,power.Plan,full,design,Number(pack?[1])/1000,rate,driver,endpoint,
-            model.Asus && Running("GHelper"),model.Asus && (Running("ArmouryCrate.Service") || Running("ArmouryCrate")),sensors);
+            model.Asus && Running("GHelper"),model.Asus && (Running("ArmouryCrate.Service") || Running("ArmouryCrate") || Running("ArmouryCrateSE")),sensors)
+            {Native=native,Plugged=ControlSystem.OnMains()};
     }
 }

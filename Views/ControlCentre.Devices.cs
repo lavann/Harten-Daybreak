@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
 namespace Daybreak;
@@ -294,6 +295,15 @@ internal sealed partial class ControlCentre
         if (AsusCard.Visibility!=Visibility.Visible || ControllerWarning.Visibility!=Visibility.Visible ||
             HealthValue.Text!="Unavailable" || AsusStatus.Text!="ASUS driver unavailable")
             throw new InvalidOperationException("Laptop fallback mismatch.");
+        var dockSample=sample with {Model=new("ASUS","Sample laptop","GV301QH",true),Helper=true,
+            Driver="Sample interface",Endpoint=true,Native=new AsusReading(64,51,3000,2400,true,true,true,true,80)};
+        PresentLaptop(dockSample);
+        if(XgState.Text!="Connected · Active" || CpuHeat.Text!="64 °C" ||
+            DirectControls.Children.OfType<UniformGrid>().SelectMany(g=>g.Children.OfType<Button>()).Any(b=>b.IsEnabled))
+            throw new InvalidOperationException("XG Mobile or competing controller mismatch.");
+        PresentLaptop(sample);
+        if(XgCard.Visibility!=Visibility.Collapsed || DirectControls.Visibility!=Visibility.Collapsed)
+            throw new InvalidOperationException("ASUS controls visible on generic laptop.");
         SelectPage(SummaryTab,new());
         if (!SummaryPage.IsVisible || Network.IsHitTestVisible || _writing)
             throw new InvalidOperationException("Shell exposed a Windows handoff.");

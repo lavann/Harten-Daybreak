@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.19.0 - 2027-01-01
+
+### Added
+
+- **Laptop Control** reads CPU and GPU temperatures and fan channels from supported ASUS firmware. **ROG XG Mobile** reports connection and activation separately, with USB and graphics adapter details where identified. GPU switching and ejection remain external.
+- On the Flow X13 GV301QH, supported performance presets and battery limits require confirmation. Daybreak blocks changes while G-Helper or Armoury Crate is detected. Hardware settings may persist after closing Daybreak. The release tests exercise command selection without changing a physical laptop.
+
 ## 3.18.0 - 2027-01-01
 
 ### Added

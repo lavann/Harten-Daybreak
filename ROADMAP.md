@@ -95,6 +95,7 @@ The [changelog](CHANGELOG.md) covers each published version and upcoming changes
 | 3.16.1 | [Large network transfers](README.md#archives-and-network-shares) can exceed the file list limit and optionally include hidden project data and read-only files. |
 | 3.17.0 | [Side by side and edge snapping](README.md#arrange-windows) in both desktops. Files adds picture grids, OneDrive locations and a hidden and system item toggle. |
 | 3.18.0 | [Laptop Control](README.md#control-centre) adds read-only battery, power and cooling diagnostics with ASUS interface and controller checks. |
+| 3.19.0 | Native ASUS temperature and fan readings, XG Mobile status and confirmation-based Flow X13 performance and charging presets. |
 
 ## Where we’re heading
 

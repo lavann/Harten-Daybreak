@@ -1,6 +1,9 @@
 using System;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Linq;
 
 namespace Daybreak;
 
@@ -43,7 +46,7 @@ internal sealed partial class ControlCentre
 
     private async void RefreshLaptop()
     {
-        if (_session==null || _laptop is not {Portable:true} model || _samplingLaptop || !LaptopPage.IsVisible)return;
+        if (_session==null || _laptop is not {Portable:true} model || _samplingLaptop || _writing || !LaptopPage.IsVisible)return;
         var token=_session.Token;
         _samplingLaptop=true;
         if (HealthValue.Text.Length==0)
@@ -54,10 +57,12 @@ internal sealed partial class ControlCentre
         try
         {
             var data=await Task.Run(()=>Probe(()=>LaptopControl.Read(model,token)));
-            if(token.IsCancellationRequested || !LaptopPage.IsVisible)return;
+            if(token.IsCancellationRequested || !LaptopPage.IsVisible || _writing)return;
             if(data==null)
             {
                 Updated.Text="Reading unavailable";
+                DirectControls.Visibility=XgCard.Visibility=ThermalCard.Visibility=Visibility.Collapsed;
+                _lastLaptop=null;
                 Report("Couldn’t refresh laptop diagnostics. Try F5.",true);
                 return;
             }
@@ -86,6 +91,7 @@ internal sealed partial class ControlCentre
             >0=>$"{data.Rate:0.#} W charging", _=>$"{-data.Rate:0.#} W discharging"
         };
         LaptopPlan.Text="Windows power plan   ·   "+data.Plan;
+        SensorText.Visibility=data.Native!=null && data.Sensors.Length==0 ? Visibility.Collapsed : Visibility.Visible;
         SensorText.Text=data.Sensors.Length>0 ? string.Join("\n",data.Sensors) :
             "No temperature or fan readings available. Daybreak can read an existing Libre Hardware Monitor or Open Hardware Monitor feed.";
         AsusCard.Visibility=data.Model.Asus ? Visibility.Visible : Visibility.Collapsed;
@@ -95,7 +101,72 @@ internal sealed partial class ControlCentre
         Controllers.Text=$"G-Helper   {(data.Helper?"Running":"Not detected")}     ·     Armoury Crate   {(data.Armoury?"Running":"Not detected")}";
         ControllerWarning.Text=data.Warning??"";
         ControllerWarning.Visibility=data.Warning==null ? Visibility.Collapsed : Visibility.Visible;
+        PresentAsus(data);
         Updated.Text=$"Updated {DateTime.Now:HH:mm:ss}";
-        Report("Read-only diagnostics  ·  Refreshes every 10 seconds while visible.");
+        Report(DirectControls.Visibility==Visibility.Visible && (data.Helper || data.Armoury)
+            ? "Monitoring only   ·   Another ASUS controller is running."
+            : "Refreshes every 10 seconds while visible. Hardware changes require confirmation.");
+    }
+
+    private LaptopReport? _lastLaptop;
+    private void PresentAsus(LaptopReport data)
+    {
+        _lastLaptop=data;
+        var r=data.Native;
+        XgCard.Visibility=r?.ShowDock==true ? Visibility.Visible : Visibility.Collapsed;
+        ThermalCard.Visibility=r!=null ? Visibility.Visible : Visibility.Collapsed;
+        DirectControls.Visibility=r!=null && data.AsusReady && data.Model.Board.Equals("GV301QH",StringComparison.OrdinalIgnoreCase)
+            ? Visibility.Visible : Visibility.Collapsed;
+        if(r==null)return;
+        XgState.Text=r.DockState;
+        XgHardware.Text=(r.Adapter==null ? "" : r.Adapter+"   ·   ")+(r.Controller?"USB controller detected":"USB controller not detected");
+        XgAdvice.Text=r.DockAdvice;
+        static string Heat(int? t)=>t.HasValue ? $"{t} °C" : "Unavailable";
+        static string Fan(int? rpm)=>rpm.HasValue ? $"Fan   {rpm:N0} RPM" : "Fan unavailable";
+        CpuHeat.Text=Heat(r.Cpu);GpuHeat.Text=Heat(r.Gpu);
+        CpuSpeed.Text=Fan(r.CpuFan);GpuSpeed.Text=Fan(r.GpuFan);
+        ChargeCaption.Text=r.Limit is int limit ? $"Charge limit   ·   {limit}%" : "Charge limit   ·   Current value unavailable";
+        if(DirectControls.Visibility!=Visibility.Visible)return;
+        foreach(var button in DirectControls.Children.OfType<UniformGrid>().SelectMany(g=>g.Children.OfType<Button>()))
+        {
+            var choice=Enum.Parse<LaptopChoice>((string)button.Tag);
+            var reason=AsusLaptop.Blocked(data,choice,data.Plugged);
+            button.IsEnabled=reason==null;
+            button.ToolTip=reason??"Review this change";
+            ToolTipService.SetShowOnDisabled(button,true);
+        }
+        if(data.Helper || data.Armoury)
+            HardwareResult.Text="Monitoring only while another controller is running. Refresh after exiting it.";
+        else if(HardwareResult.Text.StartsWith("Monitoring only",StringComparison.Ordinal) || HardwareResult.Text.Length==0)
+            HardwareResult.Text="Changes apply once. Daybreak does not reapply them at startup.";
+    }
+
+    private async void ApplyLaptop(object sender,RoutedEventArgs e)
+    {
+        if(_session==null || _writing || _lastLaptop is not {} data || !LaptopPage.IsVisible || !DirectControls.IsVisible ||
+           sender is not Button { IsEnabled:true,Tag:string tag } button ||
+           !Enum.TryParse<LaptopChoice>(tag,out var choice) || AsusLaptop.Blocked(data,choice,data.Plugged)!=null)return;
+        var token=_session.Token;
+        _writing=true;
+        LockPage(true);
+        try
+        {
+            bool charging=tag.StartsWith("Charge",StringComparison.Ordinal);
+            string prompt=charging ? $"Set the battery charge limit to {button.Content}? This can stop charging until the battery falls below the limit." :
+                $"Apply the ASUS {choice} preset? This changes firmware power and fan behaviour.";
+            if(MessageBox.Show(this,prompt+"\n\nThis setting may remain after closing Daybreak. GPU routing will stay unchanged.",
+                "Laptop Control",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+            var outcome=await Task.Run(()=>AsusLaptop.Apply(choice,token),token);
+            if(!token.IsCancellationRequested) HardwareResult.Text=outcome;
+        }
+        catch(OperationCanceledException) { }
+        catch(Exception error) when(error is not OutOfMemoryException)
+        { HardwareResult.Text="Could not verify the ASUS response. Check the device before retrying."; }
+        finally
+        {
+            _writing=false;
+            LockPage(false);
+            if(!token.IsCancellationRequested)RefreshLaptop();
+        }
     }
 }
