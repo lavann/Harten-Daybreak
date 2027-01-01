@@ -126,6 +126,12 @@ internal sealed partial class ShellHome
             case DaybreakKeyAction.Cancel:
                 DismissSwitch();
                 break;
+            case DaybreakKeyAction.Arrange:
+                DismissSwitch();OpenArrange();break;
+            case DaybreakKeyAction.Run:
+                DismissSwitch();
+                if(ReplacementActive)RunBox.ShowPath(this);
+                break;
             case DaybreakKeyAction.Start:
                 DismissSwitch();
                 if (_start?.IsOpen == true) CloseStart(); else ShowStart();

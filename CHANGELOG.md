@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.33.0 - 2027-01-01
+
+### Added
+
+- Organise pinned Start entries into named groups and change order. Shell groups last for the session. Win+Z opens Arrange and Win+R opens Run when Daybreak handles the Windows key. Left and right layout choices offer another window for the other half.
+
 ## 3.32.0 - 2027-01-01
 
 ### Added

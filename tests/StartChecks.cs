@@ -20,6 +20,10 @@ internal static class StartChecks
         var library = new StartLibrary().Put(project).Put(files)
             .Toggle(project.Key).Toggle("thread:" + Agent).Toggle(files.Key)
             .Used(files.Key).Used("thread:" + Agent).Used(project.Key);
+        var groups=library.GroupPin(project.Key,"Build").GroupPin(files.Key,"Build");
+        var reordered=groups.ShiftPin(files.Key,-1);
+        expect(reordered.Pins[0]==files.Key && library.Pins[0]==project.Key,"move pins within groups");
+        expect(reordered.Toggle(files.Key).GroupOf(files.Key)=="" && reordered.GroupOf(project.Key)=="Build","unpin removes membership");
         CheckSearch(expect);
         var tools = StartIndex.Core(new Profile(), new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary()).ToArray();
         var centre = StartIndex.Core(new Profile { CommandCentre = true }, new PulseSnapshot([], DateTimeOffset.Now, null), new StartLibrary());

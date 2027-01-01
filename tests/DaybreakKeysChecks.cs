@@ -22,6 +22,10 @@ internal static class DaybreakKeysChecks
                 slots.Step(code,true,Windows).Action==null && slots.Step(code,false,Windows).Consume &&
                 slots.Step(LeftWin,false,Windows).Action==null && !slots.Tracking,"Win+number runs once without Start");
         }
+        var hotkeys=new DaybreakKeysState(true,false);
+        expect(hotkeys.Step(0x5a,true,Windows).Action==DaybreakKeyAction.Arrange && hotkeys.Step(0x5a,false,None).Consume,"Windows Z arrangement");
+        expect(hotkeys.Step(0x52,true,Windows).Action==DaybreakKeyAction.Run && hotkeys.Step(0x52,false,None).Consume &&
+            hotkeys.Step(0x52,true,Control)==default,"Windows R only");
         var tasks = new DaybreakKeysState(false, false, tasks: true);
         const ShortcutModifiers chord = Control | shift;
         expect(state.Step(Escape, true, chord) == default && tasks.Step(Escape, true, chord, canStart:false) == default,
@@ -61,7 +65,7 @@ internal static class DaybreakKeysChecks
             state.MaskApplied();
             expect(state.Step(key, false, Windows, canStart: false) == default,
                 "do not open Start after losing UI availability");
-            foreach (int next in new[] { 0x45, 0x52, 0x44, 0x4c, 0x53, Tab, LeftShift, RightShift, LeftAlt })
+            foreach (int next in new[] { 0x45, 0x49, 0x44, 0x4c, 0x53, Tab, LeftShift, RightShift, LeftAlt })
             {
                 state.Step(key, true, None);
                 state.MaskApplied();

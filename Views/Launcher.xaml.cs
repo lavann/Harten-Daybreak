@@ -218,7 +218,7 @@ internal partial class Launcher : Window
         var previous = retain ? (Results.SelectedItem as Row)?.Entry.Key : null;
         var matches = FileResults.Merge(_scope is "Files" or "Chats" ? [] : StartIndex.Find(Items(), _library, Query.Text, _scope),
             _filePage?.Matches, Query.Text, _scope);
-        var rows = matches.Select(t => new Row(t, _library.Pins.Contains(t.Key))).ToArray();
+        var rows = matches.Select(t => new Row(_scope=="Pinned" && _library.GroupOf(t.Key) is {Length:>0} g?t with {Detail=g+" · "+t.Detail}:t, _library.Pins.Contains(t.Key))).ToArray();
         int found = Array.FindIndex(rows, r => r.Entry.Key == previous);
         Results.SetItems(rows,Math.Max(0,found),keepScroll);
         Prompt.Visibility = Query.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -304,6 +304,10 @@ internal partial class Launcher : Window
         { if (!e.IsRepeat) Choose("Files"); }
         else if (e.Key == Key.Enter && Keyboard.Modifiers == ModifierKeys.Control && Results.SelectedItem is Row { Entry.File: { } hit })
         { if (!e.IsRepeat) FileAction(hit, FileIntent.Reveal); }
+        else if(Results.SelectedItem is Row {Pinned:true} r && Keyboard.Modifiers==ModifierKeys.Control && e.Key==Key.G)
+            EditPin(r.Entry.Key);
+        else if(Results.SelectedItem is Row {Pinned:true} p && Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && e.Key is Key.Up or Key.Down)
+            ShiftPin(p.Entry.Key,e.Key==Key.Up?-1:1);
         else if (e.Key == Key.F5) RefreshClick(sender,e);
         else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.D && Results.SelectedItem is Row { Entry.File: null } pin)
             Pin(pin);
@@ -346,6 +350,7 @@ internal partial class Launcher : Window
             var pin=new MenuItem {Header=row.Pinned?"Unpin from Start":"Pin to Start"};
             pin.Click+=(_,_)=>Pin(row);
             menu.Items.Add(pin);
+            PinActions(menu,entry.Key);
             menu.Closed+=(_,_)=>_menu=null;
             _menu=menu;
             Results.ShowMenu(menu);
@@ -416,6 +421,26 @@ internal partial class Launcher : Window
         else Notice("Couldn’t open the selection. Check the target or refresh with F5.");
     }
 
+    private void PinActions(ContextMenu menu,string key)
+    {
+        if(!_library.Pins.Contains(key))return;
+        PinEditor.Actions(menu,()=>EditPin(key),n=>ShiftPin(key,n));
+    }
+    private void EditPin(string key)
+    {
+        if(_busy || _closed || _readOnly)return;
+        _busy=true;
+        try
+        {
+            var name=PinEditor.Ask(this,_library.GroupOf(key));
+            if(name!=null && Store(_library.GroupPin(key,name)))Refresh(true,true);
+        }
+        finally{_busy=false;Query.Focus();}
+    }
+    private void ShiftPin(string key,int step)
+    {
+        if(Store(_library.ShiftPin(key,step)))Refresh(true,true);
+    }
     private void Pin(Row row)
     {
         if (row.Entry.File is { } hit) { FileAction(hit, FileIntent.Reveal); return; }
@@ -447,6 +472,7 @@ internal partial class Launcher : Window
         edit.Click += (_,_) => Edit(place);
         remove.Click += (_,_) => { if (Store(_library.Forget(place.Key))) Refresh(true); };
         menu.Items.Add(edit); menu.Items.Add(remove);
+        PinActions(menu,place.Key);
         menu.Closed += (_,_) => _menu = null;
         _menu = menu;
         Results.ShowMenu(menu);

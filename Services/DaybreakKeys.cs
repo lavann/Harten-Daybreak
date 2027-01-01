@@ -134,10 +134,10 @@ internal sealed class DaybreakKeys : IDisposable
         }
         if (!_state.Tracking && key is not (DaybreakKeysState.LeftWin or DaybreakKeysState.RightWin
             or DaybreakKeysState.Tab) && !(key == DaybreakKeysState.Escape && _state.TasksEnabled) &&
-            !(key is >=0x30 and <=0x39 && HeldWin()) && !(key == DaybreakKeysState.FileKey && _state.FilesEnabled && HeldWin())) return false;
+            !(key is >=0x30 and <=0x39 or 0x5A or 0x52 && HeldWin()) && !(key == DaybreakKeysState.FileKey && _state.FilesEnabled && HeldWin())) return false;
         if (!_available()) { _state.Reset(); return false; }
         ShortcutModifiers mods = 0;
-        if (key is >=0x30 and <=0x39 or DaybreakKeysState.LeftWin or DaybreakKeysState.RightWin or DaybreakKeysState.Tab or DaybreakKeysState.FileKey or DaybreakKeysState.Escape)
+        if (key is >=0x30 and <=0x39 or 0x5A or 0x52 or DaybreakKeysState.LeftWin or DaybreakKeysState.RightWin or DaybreakKeysState.Tab or DaybreakKeysState.FileKey or DaybreakKeysState.Escape)
         {
             // The current event has not changed the async state yet. Test
             // modifiers only, never characters or keyboard-layout data.

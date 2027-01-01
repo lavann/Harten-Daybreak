@@ -144,6 +144,12 @@ Right-click the desktop to arrange icons by name, type, size or date. In the Day
 
 **Privacy and reset.** Private display hides desktop icons and gallery widgets in Command Centre. Personalisation saves local picture paths and settings in `desktop.json`, hashed icon positions in `desktop-icons-*.json` and gallery data in `widgets.json` under `%LOCALAPPDATA%\Harten\Daybreak`. You can quit Daybreak and move those files aside to reset personalisation. Built-in desktop widgets retain their existing settings.
 
+## Pin groups and shortcuts
+
+In Pinned, right-click a supported entry to assign a group or move it within the group. Search for the group name to find its members. Ctrl+G and Ctrl+Shift+Up or Down also work on selected pins in Command Centre. Pin groups are local. Independent Start groups are session-only.
+
+When Daybreak handles the Windows key, Win+Z opens Arrange and Win+R opens the Run box. Quote an executable path that includes spaces when passing arguments. Run never saves a command history. Selecting Left or Right in Arrange offers a second window for the opposite half.
+
 ## System tools
 
 Search Start for **System tools**, or open **Control Centre → Overview → System tools**. This works on the normal desktop and the active replacement shell. Windows settings and management consoles still depend on the installed Windows components. Screen capture and clipboard history shortcuts are offered on the Explorer desktop.

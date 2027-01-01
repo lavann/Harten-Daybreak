@@ -274,12 +274,16 @@ internal sealed partial class ArrangeWindow : Window
     private async void Apply(string action, SnapZone? zone = null)
     {
         if (_closed || _selected == null || _destination == null || _session.Busy) return;
+        var source=_selected;var destination=_destination;
         Controls.IsEnabled = Targets.IsEnabled = UndoButton.IsEnabled = false;
         try
         {
             Status.Text = action == "pair" && Other is { } other
                 ? await _session.SideBySide(_selected, other, _destination)
                 : await _session.Apply(_selected, _destination, action, zone);
+            if(!_closed && IsActive && action=="snap" && zone is SnapZone.Left or SnapZone.Right &&
+                source.Inspect() is {} placed && WindowPlacement.Matches(placed,SnapLayout.Target(destination.Area,zone.Value),"Normal"))
+                OfferPartner(source,destination,zone.Value);
         }
         finally
         {
@@ -289,6 +293,23 @@ internal sealed partial class ArrangeWindow : Window
                 Refresh();
             }
         }
+    }
+
+    private void OfferPartner(ArrangeItem source,WorkspaceScreen display,SnapZone side)
+    {
+        var menu=new ContextMenu{PlacementTarget=PairButton,Background=Theme.Card,Foreground=Theme.Ink};
+        foreach(var candidate in _rows.Where(r=>r.Handle!=source.Handle && r.Inspect()?.Resizable==true))
+        {
+            var choice=new MenuItem{Header="Pair with "+candidate.Name,ToolTip=candidate.Detail};
+            choice.Click+=async (_,_)=>{
+                if(_closed || _session.Busy)return;
+                Status.Text=side==SnapZone.Left?await _session.SideBySide(source,candidate,display):
+                    await _session.SideBySide(candidate,source,display);
+                if(!_closed)Refresh();
+            };
+            menu.Items.Add(choice);
+        }
+        if(menu.Items.Count!=0)menu.IsOpen=true;
     }
 
     private void KeyPressed(object sender, KeyEventArgs e)

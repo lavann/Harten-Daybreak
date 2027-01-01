@@ -20,6 +20,7 @@ internal sealed partial class ShellHome
     }
     private readonly List<ToolRow> _menuTools = [];
     private readonly Dictionary<string,string> _categoriesByKey = [];
+    private StartLibrary _shellGroups=new();
     private string _category="All";
     private string _initialSearch="";
     private AgentSearchSession _chatSession=null!;
@@ -96,6 +97,13 @@ internal sealed partial class ShellHome
         menu.Items.Add(item);
         menu.Opened+=(_,_)=>item.Header=IsPinned(key)?"Unpin from taskbar":"Pin to taskbar";
         item.Click+=(_,_)=>TogglePin(key);
+        if(IsPinned(key))PinEditor.Actions(menu,()=>{
+            string? name=PinEditor.Ask(this,_shellGroups.GroupOf(key));
+            if(name!=null){_shellGroups=(_shellGroups with {Pins=_pinned.ToArray()}).GroupPin(key,name);FilterShellStart();}
+        },delta=>{
+            var sorted=(_shellGroups with {Pins=_pinned.ToArray()}).ShiftPin(key,delta);
+            _pinned.Clear();_pinned.AddRange(sorted.Pins);FilterShellStart();
+        });
         MenuRows.ShowMenu(menu);
     }
 
@@ -134,13 +142,17 @@ internal sealed partial class ShellHome
             if (!ok) return -1;
             if (query.Length==0) return _category=="Recent"?100-_recentTools.IndexOf(key):1;
             if (key=="apps" && _category is "All" or "Apps") return _category=="Apps" ? int.MaxValue : 1;
-            string label=b.Title;
+            string label=(b.Title+" "+_shellGroups.GroupOf(key)).Trim();
             if (label.Equals(query,StringComparison.OrdinalIgnoreCase)) return int.MaxValue;
             return FileMatcher.NameScore(label,query);
         }
         var rows=_menuTools.Concat(_appButtons.Values.Select(a=>a.Start))
             .Select(b=>(Row:b,Score:score(b))).Where(x=>x.Score>0)
-            .OrderByDescending(x=>x.Score).Select(x=>x.Row).ToArray();
+            .OrderByDescending(x=>x.Score)
+            .ThenBy(x=>_category=="Pinned"?_shellGroups.GroupOf(x.Row.Key):"",StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(x=>_category=="Pinned"?_pinned.IndexOf(x.Row.Key):0)
+            .Select(x=>_category=="Pinned" && x.Row is ToolRow t && _shellGroups.GroupOf(t.Key) is {Length:>0} g?
+                new ToolRow(t.Id,t.TitleText,t.Glyph,g+" · "+t.Description){Shortcut=t.Shortcut}:x.Row).ToArray();
         MenuRows.SetItems(rows,Array.FindIndex(rows,b=>b.Enabled));
         NoMatches.Visibility=rows.Length==0?Visibility.Visible:Visibility.Collapsed;
         NoMatches.Text=query.Length>0?"No matching tools":_category=="Pinned"?"Right-click a tool in All to pin it here.":"No recent tools in this session.";

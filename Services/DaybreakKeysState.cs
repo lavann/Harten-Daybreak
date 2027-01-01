@@ -2,7 +2,7 @@ using System;
 
 namespace Daybreak;
 
-internal enum DaybreakKeyAction { Start, Next, Previous, Accept, Cancel, Files, Tasks, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9, Slot10 }
+internal enum DaybreakKeyAction { Start, Next, Previous, Accept, Cancel, Files, Tasks, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9, Slot10, Arrange, Run }
 
 [Flags]
 internal enum ShortcutModifiers { None = 0, Windows = 1, Alt = 2, Control = 4, Shift = 8 }
@@ -40,6 +40,20 @@ internal sealed class DaybreakKeysState(bool windowsKey, bool altTab, bool files
     internal Response Step(int key, bool down, ShortcutModifiers modifiers, bool canSwitch = true, bool canStart = true)
     {
         if (Pending && key != _candidate) _candidate = 0;
+        if(windowsKey && key is 0x5A or 0x52)
+        {
+            int bit=key==0x5A?1024:2048;
+            if((_numberMask&bit)!=0)
+            {
+                if(!down)_numberMask&=~bit;
+                return new(Consume:true);
+            }
+            if(down && canStart && !Switching && modifiers==ShortcutModifiers.Windows)
+            {
+                _numberMask|=bit;
+                return new(key==0x5A?DaybreakKeyAction.Arrange:DaybreakKeyAction.Run,true,true);
+            }
+        }
         if(windowsKey && key is >=0x30 and <=0x39)
         {
             int bit=1<<(key-0x30);

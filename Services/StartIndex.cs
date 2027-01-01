@@ -25,9 +25,32 @@ internal sealed record StartLibrary
 {
     public StartPlace[] Places { get; init; } = [];
     public string[] Pins { get; init; } = [];
+    public Dictionary<string,string> Groups {get;init;}=[];
+    internal string GroupOf(string key)=>Groups.GetValueOrDefault(key,"");
+    internal StartLibrary GroupPin(string key,string text)
+    {
+        var group=text.Trim();
+        if(group.Length>40 || group.Any(char.IsControl))throw new ArgumentException("Use up to 40 printable characters.");
+        var updated=new Dictionary<string,string>(Groups);
+        if(group.Length==0)updated.Remove(key);
+        else if(Pins.Contains(key))updated[key]=group;
+        return this with {Groups=updated};
+    }
+    internal StartLibrary ShiftPin(string key,int direction)
+    {
+        var copy=Pins.ToArray();
+        int from=Array.IndexOf(copy,key);
+        if(from<0 || direction is not (-1 or 1))return this;
+        for(int to=from+direction;to>=0 && to<copy.Length;to+=direction)
+        {
+            if(!GroupOf(key).Equals(GroupOf(copy[to]),StringComparison.OrdinalIgnoreCase))continue;
+            (copy[from],copy[to])=(copy[to],copy[from]);break;
+        }
+        return this with {Pins=copy};
+    }
     public string[] Recent { get; init; } = [];
 
-    internal StartLibrary Toggle(string key) => this with
+    internal StartLibrary Toggle(string key) => GroupPin(key,"") with
     {
         Pins = Pins.Contains(key) ? Pins.Where(id => id != key).ToArray() : [.. Pins, key]
     };
@@ -35,7 +58,7 @@ internal sealed record StartLibrary
     {
         Recent = Recent.Prepend(key).Distinct().Take(20).ToArray()
     };
-    internal StartLibrary Forget(string key) => this with
+    internal StartLibrary Forget(string key) => GroupPin(key,"") with
     {
         Places = Places.Where(x => x.Key != key).ToArray(),
         Recent = Recent.Where(x => x != key).ToArray(),
@@ -56,7 +79,7 @@ internal sealed record StartLibrary
         var file = Path.Combine(folder, "start.json");
         if (!File.Exists(file)) return new();
         var library = JsonSerializer.Deserialize<StartLibrary>(File.ReadAllText(file));
-        if (library?.Places == null || library.Pins == null || library.Recent == null ||
+        if (library?.Places == null || library.Groups==null || library.Groups.Any(pair=>pair.Value==null || pair.Value.Length>40 || pair.Value.Any(char.IsControl)) || library.Pins == null || library.Recent == null ||
             library.Places.Any(p => p == null || !p.Valid) ||
             library.Places.Select(x => x.Id).Distinct().Count() != library.Places.Length ||
             library.Pins.Concat(library.Recent).Any(string.IsNullOrWhiteSpace))
@@ -161,7 +184,7 @@ internal static class StartIndex
             if (query.Length == 0) return 0;
             if (e.Name.Equals(query, compare) || e.Alias.Split(' ').Contains(query, StringComparer.OrdinalIgnoreCase)) return 0;
             if (e.Name.StartsWith(query, compare)) return 1;
-            string search = $"{e.Name} {e.Alias} {e.Status} {e.Kind}";
+            string search = $"{e.Name} {e.Alias} {e.Status} {e.Kind} {library.GroupOf(e.Key)}";
             if (e.Kind is "Folders" or "Projects" or "Tools") search += " " + e.Detail;
             if (words.All(w => search.Contains(w, compare))) return 2;
             if (query.Length is >= 3 and <= 64 && query.IndexOfAny([':', '"', '\\', '/']) < 0)
@@ -186,7 +209,7 @@ internal static class StartIndex
             return 10104;
         }
         return source.Where(Filter).Select(entry => (entry, rank: Rank(entry))).Where(x => x.rank < int.MaxValue)
-            .OrderBy(x => x.rank).ThenBy(x => Priority(x.entry)).ThenByDescending(x => x.entry.Updated)
+            .OrderBy(x => x.rank).ThenBy(x=>section=="Pinned"?library.GroupOf(x.entry.Key):"",StringComparer.CurrentCultureIgnoreCase).ThenBy(x => Priority(x.entry)).ThenByDescending(x => x.entry.Updated)
             .ThenBy(x => x.entry.Name, StringComparer.CurrentCultureIgnoreCase).Select(x => x.entry).ToArray();
     }
 }
