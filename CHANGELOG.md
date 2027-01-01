@@ -4,11 +4,21 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.22.2 - 2027-01-01
+
+### Added
+
+- Use **Shift+Delete** or **Delete permanently** for selected files and folders on local drives and writable SMB shares. Confirm the paths carefully. Hidden, system and read-only contents are included. **No Recycle Bin or Undo.** Ordinary Delete continues to use the Recycle Bin.
+
+### Fixed
+
+- The permanent deletion result clears on navigation so the next folder error remains visible.
+
 ## 3.22.1 - 2027-01-01
 
 ### Added
 
-- **Shift+Delete** and right-click **Delete permanently** in Daybreak Files work on single files, folders and multi-selections, including exFAT and writable SMB locations. A confirmation lists the targets and defaults to Cancel. Hidden, system and read-only contents are included. **No Recycle Bin or Undo.** Windows locks and permissions still apply. Ordinary Delete retains its Recycle Bin behaviour.
+- The initial permanent deletion build was held back after a shell navigation test failed. The feature shipped in 3.22.2.
 
 ## 3.22.0 - 2027-01-01
 

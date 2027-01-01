@@ -102,7 +102,7 @@ internal sealed partial class FilesWindow
                     $"Kept both versions for {renamed.Length:N0} conflicts.";
             }
             if (problem != null) ShowNotice(problem);
-            else if(action==PermanentAction) ShowNotice("Permanently deleted. No Undo.");
+            else if(action==PermanentAction) NavigationNotice(Current,"Permanently deleted. No Undo.");
             else if (action is "Copy" or "Move" && (FileShares.IsShare(destination) || _history.NetworkSkipped>0))
             {
                 string summary=FileShares.IsShare(destination)
@@ -119,6 +119,7 @@ internal sealed partial class FilesWindow
             string key = action switch
             {
                 "Copy" => "copied", "Move" => "moved", "New folder" => "created", "Rename" => "renamed",
+                PermanentAction => "deleted",
                 _ => action.ToLowerInvariant()
             };
             OperationFinished?.Invoke(problem == null ? "file-" + key : "file-error",
