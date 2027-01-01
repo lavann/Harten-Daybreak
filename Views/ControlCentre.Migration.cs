@@ -39,6 +39,12 @@ internal sealed partial class ControlCentre
             }
             RebuildProfiles();
             BuildLights();
+            if(_presets.FirstOrDefault(p=>p.Preferred && p.LastEditor is "CPU" or "GPU") is {} last)
+            {
+                _gpuDraft=last.LastEditor=="GPU";
+                StageSavedProfile(last);
+            }
+            else CheckDraft();
         }
         ProfileActionsState();
         if(report.Native is { } r && _journal.Enabled)

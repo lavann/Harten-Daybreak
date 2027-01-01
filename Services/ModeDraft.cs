@@ -32,6 +32,16 @@ internal static class ModeDraft
         return preset with {Sustained=sustained?watts:Math.Min(other,watts),Boost=sustained?Math.Max(other,watts):watts};
     }
 
+    internal static LaptopPreset CurveTarget(LaptopPreset[] profiles,LaptopPreset? selected)=>
+        selected ?? LaptopModePlan.Candidates(LaptopChoice.Balanced,profiles,null).FirstOrDefault()
+        ?? new LaptopPreset("Balanced",0,null,null,null,null,null,null,null,null);
+
+    internal static LaptopPreset WithCurve(LaptopPreset target,bool gpu,byte[] curve,byte[] floor)
+    {
+        if(!AsusLaptop.ValidTable(curve,floor))throw new ArgumentException("Invalid curve.");
+        return gpu ? target with {Gpu=curve.ToArray()} : target with {Cpu=curve.ToArray()};
+    }
+
     internal static LaptopPreset[] SaveForMode(LaptopPreset[] profiles,LaptopPreset draft)
     {
         if(!draft.Valid)throw new ArgumentException("Invalid profile.");
@@ -41,7 +51,9 @@ internal static class ModeDraft
         if(index<0 && output.Count>=12)throw new ArgumentException("Remove a draft before adding another.");
         for(int i=0;i<output.Count;i++)
             if(output[i].Mode==draft.Mode && output[i].Preferred)output[i]=output[i] with {Preferred=false};
-        var preferred=draft with {Preferred=true};
+        for(int i=0;i<output.Count;i++)
+            if(output[i].LastEditor!=null)output[i]=output[i] with {LastEditor=null};
+        var preferred=draft with {Preferred=true,LastEditor=draft.LastEditor??"CPU"};
         if(index<0)output.Add(preferred);
         else output[index]=preferred;
         return output.ToArray();

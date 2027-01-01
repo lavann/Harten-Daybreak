@@ -128,6 +128,7 @@ internal sealed class ModeReview : Window
         Legend("GPU  ┄┄",Theme.Ink,_gpuValues);
         _body.Children.Add(new Border{Background=Theme.Card,CornerRadius=new(12),Padding=new(14),Child=card});
         _note.Margin=new(0,9,0,0);_body.Children.Add(_note);
+        _editingGpu=_available.FirstOrDefault()?.LastEditor=="GPU";
         LoadDraft(_available.FirstOrDefault());
     }
 
@@ -171,7 +172,7 @@ internal sealed class ModeReview : Window
     private void Save()
     {
         if(!_save.IsEnabled || _draft==null || _saveProfile==null)return;
-        if(!_saveProfile(_draft))
+        if(!_saveProfile(_draft with {LastEditor=_editingGpu?"GPU":"CPU"}))
         {
             _issue.Text="Couldn’t save. Check the profile file, name and 12-profile limit.";
             _issue.Foreground=Theme.Warning;

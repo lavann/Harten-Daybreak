@@ -269,7 +269,11 @@
           </WrapPanel>
           <TextBlock Foreground="{DynamicResource DbMuted}" TextWrapping="Wrap" FontWeight="Normal" FontSize="13" Text="Adjust fan duty at each firmware temperature. Keep each point at or above its reference and the preceding point. These channels belong to the laptop."/>
           <StackPanel Name="FanPoints" Margin="0,8,0,6"/>
-          <Button Name="SendFan" Style="{StaticResource Action}" HorizontalAlignment="Left" Content="Review curve" Click="ReviewFan"/>
+          <WrapPanel>
+            <Button Name="SaveFan" Style="{StaticResource Action}" Content="Save curve" Click="SaveCurve" Margin="0,0,6,0"/>
+            <Button Name="SendFan" Style="{StaticResource Action}" Content="Review and apply once…" Click="ReviewFan"/>
+          </WrapPanel>
+          <TextBlock Name="CurveStatus" TextWrapping="Wrap" Margin="0,5,0,0"/>
           <TextBlock Name="FanNote" FontWeight="Normal" TextWrapping="Wrap" Margin="0,5,0,0" Foreground="{DynamicResource DbMuted}"/>
           <TextBlock Text="CPU power limits" Margin="0,15,0,5"/>
           <TextBlock Name="PowerReadback" FontWeight="Normal" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}"/>

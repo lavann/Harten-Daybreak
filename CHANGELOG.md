@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.22.5 - 2027-01-01
+
+### Fixed
+
+- Laptop Control saves CPU and GPU curves directly from the sliders. Saving makes the profile the default for its mode and reopens the last saved editor without applying hardware settings.
+
 ## 3.22.4 - 2027-01-01
 
 ### Fixed

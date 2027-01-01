@@ -170,6 +170,7 @@ internal sealed partial class ControlCentre
         {
             var profiles=ModeDraft.SaveForMode(_presets,preset);
             if(!Store(profiles))return false;
+            _gpuDraft=preset.LastEditor=="GPU";
             StageSavedProfile(profiles.Single(p=>p.Mode==preset.Mode && p.Preferred));
             return true;
         }

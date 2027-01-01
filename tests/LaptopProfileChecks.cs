@@ -35,6 +35,17 @@ internal static class LaptopProfileChecks
             bool rejected=false;
             try{LaptopProfiles.Save(root,[p[0],p[0]]);}catch(InvalidDataException){rejected=true;}
             expect(rejected && File.ReadAllText(Path.Join(root,LaptopProfiles.FileName))==saved,"duplicates cannot damage profiles");
+            var cpu=ModeDraft.WithCurve(p[0],false,reference,reference);
+            LaptopProfiles.Save(root,ModeDraft.SaveForMode(p,cpu));
+            var reopened=LaptopProfiles.Load(root);
+            var chosen=ModeDraft.CurveTarget(reopened,null);
+            expect(chosen.Preferred && chosen.LastEditor=="CPU" && chosen.Cpu!.SequenceEqual(reference)
+                && chosen.Sustained==24 && chosen.Dock!.SequenceEqual(p[0].Dock!),"saved CPU default survives closing");
+            var gpu=ModeDraft.WithCurve(chosen,true,reference,reference) with {LastEditor="GPU"};
+            LaptopProfiles.Save(root,ModeDraft.SaveForMode(reopened,gpu));
+            var next=LaptopModePlan.Candidates(LaptopChoice.Balanced,LaptopProfiles.Load(root),null).First();
+            expect(next.LastEditor=="GPU" && next.Gpu!.SequenceEqual(reference) && next.Cpu!.SequenceEqual(reference)
+                && next.Boost==28,"GPU default keeps CPU and power after restart");
             var start=DateTimeOffset.UnixEpoch;
             var log=ThermalJournal.Load(root,start);
             expect(!log.Enabled && !log.Add(start,61,53),"no logging without opt-in");

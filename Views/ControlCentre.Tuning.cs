@@ -103,8 +103,28 @@ internal sealed partial class ControlCentre
         _reference?.ToArray(),_draft?.ToArray());
     private LaptopRequest PowerRequest()=>new(LaptopOperation.Power,Watts:(int)SustainedDraft.Value,Boost:(int)BoostDraft.Value);
 
+    private void SaveCurve(object sender,RoutedEventArgs e)
+    {
+        if(!CanSaveModes || _draft==null || _reference==null || !AsusLaptop.ValidTable(_draft,_reference))return;
+        var target=ModeDraft.CurveTarget(_presets,_selectedPreset);
+        string channel=_gpuDraft?"GPU":"CPU";
+        var edited=ModeDraft.WithCurve(target,_gpuDraft,_draft,_reference) with {LastEditor=channel};
+        double sustained=SustainedDraft.Value,boost=BoostDraft.Value;
+        if(!SaveMode(edited))
+        {
+            CurveStatus.Text="Save failed. Check profile names, the 12-profile limit and local file access.";
+            return;
+        }
+        SustainedDraft.Value=sustained;
+        BoostDraft.Value=boost;
+        CurveStatus.Text=$"Saved {channel} curve to {target.Name}, the default for {target.ModeName}. Hardware unchanged.";
+    }
+
     private void CheckDraft()
     {
+        var target=ModeDraft.CurveTarget(_presets,_selectedPreset);
+        SaveFan.Content=$"Save {(_gpuDraft?"GPU":"CPU")} curve to {target.Name}";
+        SaveFan.IsEnabled=CanSaveModes && _reference!=null && AsusLaptop.ValidTable(_draft,_reference);
         if(_lastLaptop==null || _draft==null)
         {
             SendFan.IsEnabled=false;
@@ -141,11 +161,12 @@ internal sealed partial class ControlCentre
         _draft=LaptopPreset.Map(_gpuDraft?_selectedPreset?.Gpu:_selectedPreset?.Cpu,_reference)??_reference?.ToArray();
         EditCpu.Background=_gpuDraft?Theme.Soft:Theme.Hover;
         EditGpu.Background=_gpuDraft?Theme.Hover:Theme.Soft;
+        CurveStatus.Text=_selectedPreset?.Preferred==true ? $"Default for {_selectedPreset.ModeName} · {_selectedPreset.Name}" : "";
         FanPoints.Children.Clear();
         if(_reference!=null && _draft is {} draft)
         foreach(var group in Enumerable.Range(0,8).GroupBy(i=>draft[i]))
         {
-            int floor=draft[group.First()+8];
+            int floor=_reference[group.First()+8];
             var row=new DockPanel{Margin=new Thickness(0,3,0,3)};
             var value=new TextBlock{Width=54,TextAlignment=TextAlignment.Right,Text=$"{draft[group.First()+8]}%"};
             DockPanel.SetDock(value,Dock.Right);
@@ -157,6 +178,7 @@ internal sealed partial class ControlCentre
             slider.ValueChanged+=(_,_)=>{
                 if(slider.Value<floor){slider.Value=floor;return;}
                 foreach(int i in group)draft[i+8]=(byte)slider.Value;
+                CurveStatus.Text="Unsaved changes";
                 value.Text=$"{slider.Value:0}%";
                 CheckDraft();
             };
