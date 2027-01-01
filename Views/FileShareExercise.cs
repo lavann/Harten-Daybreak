@@ -124,7 +124,11 @@ internal static class FileShareExercise
                 !File.GetAttributes(uploadedPack).HasFlag(FileAttributes.ReadOnly) ||
                 !File.GetAttributes(uploadedHistory).HasFlag(FileAttributes.Hidden))
                 throw new IOException("Project metadata did not survive the transfer.");
-            return "localhost SMB browse, preview, upload, download, verified move, auto-rename, hidden project and read-only files verified";
+            step="permanent deletion of uploaded fixture";
+            var disposable=FileShares.Pick(Path.Join(share,"Project"));
+            new FileBatch().PermanentDelete([disposable],token);
+            if(Directory.Exists(uploadedProject) || !Matches(incoming,sample))throw new IOException("Wrong permanent deletion result.");
+            return "localhost SMB browse, preview, upload, download, verified move, auto-rename, hidden project and read-only files verified · permanent deletion verified";
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {

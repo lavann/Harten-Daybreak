@@ -115,6 +115,7 @@ try
     FileFavouritesChecks.Run(folder, Expect);
     FileOperationsChecks.Run(folder, Expect);
     FileBatchChecks.Run(folder, Expect);
+    PermanentChecks.Run(folder,Expect);
     ReconcileChecks.Run(folder, Expect);
     FileArchiveChecks.Run(folder, Expect);
     FileShareChecks.Run(folder, Expect);

@@ -314,8 +314,9 @@ internal sealed partial class FilesWindow : Window
         bool ordinary = count > 0 && !pane.Items.SelectedItems.Cast<FileItem>().Any(item => item.ViewOnly);
         Rename.IsEnabled = Move.IsEnabled = local && ordinary;
         Recycle.IsEnabled = local && ordinary && !pane.LegacyIds;
-        Recycle.ToolTip = pane.LegacyIds ? "Daybreak can’t verify Recycle Bin recovery on FAT or exFAT." :
-            "Move to Recycle Bin (Delete)";
+        Recycle.ToolTip = pane.LegacyIds || FileShares.IsShare(pane.Folder)
+            ? "Recycle Bin unavailable here. Use Shift+Delete for permanent deletion."
+            : "Move to Recycle Bin (Delete) · Delete permanently (Shift+Delete)";
         ToolTipService.SetShowOnDisabled(Recycle, pane.LegacyIds);
         Rename.Content = count > 1 ? "Rename all" : "Rename";
         bool server=FileShares.IsServer(pane.Folder);

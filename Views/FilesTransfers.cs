@@ -78,7 +78,7 @@ internal sealed partial class FilesWindow
                 foreach (var row in originals) affected.Add(Path.GetDirectoryName(row.Path)!);
             foreach (string path in result) affected.Add(Path.GetDirectoryName(path)!);
             var changes = action is "Rename" or "Move" or "Undo" or "Redo" ? _history.Relocations : null;
-            var removed = action is "Recycle" or "Undo" or "Redo" ? _history.RecycledFolders : null;
+            var removed = action is "Recycle" or "Undo" or "Redo" or PermanentAction ? _history.RecycledFolders : null;
             var reloads = new List<Task>();
             foreach (var pane in _pages.SelectMany(page => page.Panes()))
             {
@@ -102,6 +102,7 @@ internal sealed partial class FilesWindow
                     $"Kept both versions for {renamed.Length:N0} conflicts.";
             }
             if (problem != null) ShowNotice(problem);
+            else if(action==PermanentAction) ShowNotice("Permanently deleted. No Undo.");
             else if (action is "Copy" or "Move" && (FileShares.IsShare(destination) || _history.NetworkSkipped>0))
             {
                 string summary=FileShares.IsShare(destination)

@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.22.1 - 2027-01-01
+
+### Added
+
+- **Shift+Delete** and right-click **Delete permanently** in Daybreak Files work on single files, folders and multi-selections, including exFAT and writable SMB locations. A confirmation lists the targets and defaults to Cancel. Hidden, system and read-only contents are included. **No Recycle Bin or Undo.** Windows locks and permissions still apply. Ordinary Delete retains its Recycle Bin behaviour.
+
 ## 3.22.0 - 2027-01-01
 
 ### Added

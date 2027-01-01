@@ -67,6 +67,8 @@ internal sealed partial class FilesWindow
         Confirm.IsEnabled = true;
         Confirm.Visibility = preview ? Visibility.Collapsed : Visibility.Visible;
         Confirm.Content = action;
+        Confirm.Background = action==PermanentAction ? Theme.Danger : Theme.Accent;
+        Confirm.Foreground = action==PermanentAction ? Theme.Surface : Theme.AccentInk;
         Confirm.ToolTip = action;
         Plan.ItemsSource = lines;
         SizePlan();

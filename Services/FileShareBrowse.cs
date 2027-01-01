@@ -81,18 +81,18 @@ internal static partial class FileShares
         catch { handle.Dispose(); throw; }
     }
 
-    internal static FolderListing List(string directory, CancellationToken token,Action<FileItem>? visit=null,bool showHidden=false)
+    internal static FolderListing List(string directory, CancellationToken token,Action<FileItem>? visit=null,bool showHidden=false,bool permanent=false)
     {
         string folder = Normalize(directory);
         using var pins = new SharePins();
-        return ListPinned(pins.Add(folder, token), folder, token,visit,showHidden);
+        return ListPinned(pins.Add(folder, token), folder, token,visit,showHidden,permanent);
     }
 
     // SMB servers commonly expose FILE_ID_BOTH_DIR_INFO even when the
     // 128-bit local inventory format isn't supported. One page per request,
     // without a separate network call for every row.
     internal static FolderListing ListPinned(SafeFileHandle handle, string folder, CancellationToken token,
-        Action<FileItem>? visit=null,bool showHidden=false)
+        Action<FileItem>? visit=null,bool showHidden=false,bool permanent=false)
     {
         if (!GetFileInformationByHandle(handle, out var info)) throw Error();
         var items = new List<FileItem>();
@@ -123,7 +123,7 @@ internal static partial class FileShares
                         return new(folder, items.ToArray(), true, skipped);
                     string name = leaf.ToString();
                     bool hidden=(row.Attributes&(FileAttributes.Hidden|FileAttributes.System))!=0;
-                    if ((row.Attributes&Unsafe)!=0 || (hidden && (!showHidden || visit!=null)) || row.Id == 0 ||
+                    if ((row.Attributes&Unsafe)!=0 || (hidden && !permanent && (!showHidden || visit!=null)) || row.Id == 0 ||
                         row.Modified < 0 || row.Modified > DateTime.MaxValue.ToFileTimeUtc() || row.Size < 0 ||
                         name.Contains('\\') || name.Contains('/') || folder.Length + name.Length + 1 > 32758 ||
                         name.Any(c => char.GetUnicodeCategory(c) == System.Globalization.UnicodeCategory.Format) ||

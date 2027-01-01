@@ -130,6 +130,14 @@ internal sealed partial class FilesWindow
             }
             SetView(0);
             await Until(()=>Current.Headings.IsVisible && Current.Selected?.Path==photo);
+            PermanentClick();
+            if(!Overlay.IsVisible || !Equals(Confirm.Content,PermanentAction) || Plan.Items.Count!=1 ||
+                !Equals(Plan.Items[0],photo))throw new InvalidOperationException("Missing permanent delete review.");
+            Press(Cancel);
+            if(!File.Exists(photo))throw new InvalidOperationException("Cancel deleted the test file.");
+            PermanentClick();
+            Press(Confirm);
+            await Until(()=>!_writing && !Current.Loading && !File.Exists(photo));
         }
         finally
         {

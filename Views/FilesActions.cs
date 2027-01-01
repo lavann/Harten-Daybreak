@@ -109,6 +109,29 @@ internal sealed partial class FilesWindow
                 folder, rows), rows.Select(item => item.Path).ToArray());
     }
 
+    private const string PermanentAction="Delete permanently";
+    private bool CanDeletePermanently()=>!_closed && !_writing && !Current.Loading &&
+        Current.Folder!=null && !FileShares.IsServer(Current.Folder) && Current.SelectedCount>0 &&
+        Current.Items.SelectedItems.Cast<FileItem>().All(FileBatch.CanPermanentlyDelete);
+
+    private void PermanentClick()
+    {
+        if(!CanDeletePermanently() || Current.Folder is not string folder)
+        {
+            if(Current.SelectedCount>0)ShowNotice("Cannot permanently delete this selection. Check for share roots, links or cloud placeholders.");
+            return;
+        }
+        var rows=Current.Selection();
+        string what=rows.Length==1 ? $"“{rows[0].Name}”" : CountLabel(rows.Length);
+        string detail=rows.Any(r=>r.IsFolder) ? "All contents, including hidden and read-only items, will be deleted." :
+            "Read-only files are included.";
+        ShowDialogCard($"Permanently delete {what}?",
+            "No Recycle Bin or Undo. "+detail+(FileShares.IsShare(folder)?" This affects the network share.":""),
+            null,PermanentAction,_=>Change(PermanentAction,(token,progress)=>_history.PermanentDelete(rows,token,progress),folder,rows),
+            rows.Select(item=>item.Path).ToArray());
+        Cancel.Focus();
+    }
+
     private void ArchiveClick(object sender, RoutedEventArgs e)
     {
         if (!ArchiveButton.IsEnabled) return;
@@ -215,7 +238,7 @@ internal sealed partial class FilesWindow
             "Paste here…" => "\uE77F",
             "Properties" => "\uE946",
             "Reconcile…" => "\uE8C8",
-            "Move to Recycle Bin…" or "Recycle Bin" => "\uE74D",
+            "Move to Recycle Bin…" or "Recycle Bin" or "Delete permanently…" => "\uE74D",
             "Open network share…" => "\uE968",
             "Compress to ZIP…" or "Extract archive…" => "\uF012",
             "Select all" => "\uE8B3",
@@ -303,6 +326,7 @@ internal sealed partial class FilesWindow
             if (count == 1 && CanExtract(row)) AddAction(menu, "Extract archive…", () => Extract(row));
             if (ArchiveButton.IsEnabled) AddAction(menu, "Compress to ZIP…", Compress);
             if (Recycle.IsEnabled) AddAction(menu, "Move to Recycle Bin…", () => DeleteClick(this, new()), shortcut: "Delete");
+            if(CanDeletePermanently()) AddAction(menu,"Delete permanently…",PermanentClick,shortcut:"Shift+Delete");
             AddAction(menu, "Properties", () => PropertiesClick(this, new()), InfoButton.IsEnabled, "Alt+Enter");
         }
         AddHiddenChoice(menu);
@@ -338,7 +362,8 @@ internal sealed partial class FilesWindow
         {
             if (key == Key.Escape) { DismissCard(); e.Handled = true; }
             else if (key == Key.Enter && ReviewVersions.IsKeyboardFocused) return;
-            else if (key == Key.Enter && Confirm.IsEnabled && !Cancel.IsKeyboardFocused && _accept != null && !e.IsRepeat)
+            else if (key == Key.Enter && Confirm.IsEnabled && !Cancel.IsKeyboardFocused && _accept != null && !e.IsRepeat &&
+                (!Equals(Confirm.Content,PermanentAction) || Confirm.IsKeyboardFocused))
             { ConfirmClick(this, new()); e.Handled = true; }
             return;
         }
@@ -368,6 +393,8 @@ internal sealed partial class FilesWindow
         else if (modifiers == ModifierKeys.Control && key == Key.Z && !e.IsRepeat) Replay(false);
         else if (modifiers == ModifierKeys.Control && key == Key.Y && !e.IsRepeat) Replay(true);
         else if (modifiers == ModifierKeys.Alt && key == Key.Enter && !e.IsRepeat) PropertiesClick(this, new());
+        else if (modifiers == ModifierKeys.Shift && key == Key.Delete && !e.IsRepeat && Current.Items.IsKeyboardFocusWithin)
+            PermanentClick();
         else if (modifiers == ModifierKeys.None && key == Key.Delete && !e.IsRepeat && Current.Items.IsKeyboardFocusWithin)
             DeleteClick(this, new());
         else if (modifiers == ModifierKeys.Control && key == Key.C) Prepare(false);

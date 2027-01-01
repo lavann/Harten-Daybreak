@@ -225,7 +225,7 @@ internal static partial class FileInventory
     // Browsing lists exactly one folder and includes ordinary project folders
     // such as bin, obj and dot names that the recursive index omits.
     internal static FolderListing ListFolder(string folder, CancellationToken token, int limit,
-        Action<FileItem>? visit=null,bool includeHidden=false,bool interactive=false)
+        Action<FileItem>? visit=null,bool includeHidden=false,bool interactive=false,bool permanent=false)
     {
         if(interactive && visit!=null || includeHidden && !interactive && visit==null)
             throw new InvalidOperationException("Invalid folder listing mode.");
@@ -234,7 +234,7 @@ internal static partial class FileInventory
         using var handle = Open(folder, directory: true);
         if (!Identify(handle, folder, new char[folder.Length + 5], out var volume, out var info,
                 listing:true,diskUsage:includeHidden,interactive:interactive) || !info.Attributes.HasFlag(FileAttributes.Directory) ||
-            (includeHidden && !interactive && info.Attributes.HasFlag(FileAttributes.System)))
+            (includeHidden && !interactive && !permanent && info.Attributes.HasFlag(FileAttributes.System)))
             throw new IOException("This folder is unavailable. Choose an accessible local folder with file ID support.");
 
         var items = new List<FileItem>();
@@ -257,7 +257,8 @@ internal static partial class FileInventory
                 if (name is not ("." or ".."))
                 {
                     if (visit==null && ++examined > MaxEntries) return new(folder, items.ToArray(), true, skipped) { LegacyIds = volume.Legacy };
-                    bool excluded=interactive?!VisibleInFiles(entry.Attributes,entry.ReparseTag,includeHidden):
+                    bool excluded=permanent ? ExcludedAttributes(entry.Attributes & ~(FileAttributes.Hidden|FileAttributes.System)) :
+                        interactive?!VisibleInFiles(entry.Attributes,entry.ReparseTag,includeHidden):
                         ExcludedAttributes(includeHidden?entry.Attributes & ~FileAttributes.Hidden:entry.Attributes);
                     if (excluded || entry.Id == Guid.Empty || entry.Length < 0 ||
                         entry.Modified < 0 || entry.Modified > DateTime.MaxValue.ToFileTimeUtc() ||
