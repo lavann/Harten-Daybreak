@@ -31,6 +31,38 @@ internal static class FileBatchChecks
             string prior=Path.Join(library,Path.GetFileName(cv));
             File.WriteAllText(cv,"later");File.WriteAllText(prior,"earlier");
             File.WriteAllText(Path.Join(library,"example.person.cv-1-reconcile.docx"),"occupied");
+            var ledger=Path.Join(home,"transfer.json");
+            var receipt=new TransferReceipt([cv,project],library,false,1,true);
+            (receipt with {Next=0}).Save(ledger);
+            receipt.Checkpoint(ledger);
+            var restored=TransferReceipt.Read(ledger);
+            expect(restored.Next==1 && restored.KeepBoth && restored.Sources.SequenceEqual(receipt.Sources)
+                && restored.Destination==library && !restored.Move,"recover transfer position and collision preference");
+            expect(!(receipt with {Destination=Path.Join(project,"sub")}).Valid &&
+                !(receipt with {Next=-1}).Valid && !(receipt with {Sources=[cv,cv]}).Valid,
+                "reject recursive transfers, corrupt checkpoints and duplicate selections");
+            File.WriteAllBytes(ledger+".step",BitConverter.GetBytes(9));
+            bool corrupt=false;
+            try { TransferReceipt.Read(ledger); } catch(InvalidDataException) { corrupt=true; }
+            expect(corrupt,"refuse a damaged resume position");
+            TransferReceipt.Forget(ledger);
+            expect(!File.Exists(ledger) && !File.Exists(ledger+".step") && File.Exists(cv),"forget only the job files");
+            string staging=Directory.CreateDirectory(Path.Join(home,"stage")).FullName;
+            string staged=Path.Join(staging,Path.GetFileName(cv));
+            expect(WindowsTransfer.Run(cv,staging,false).GetAwaiter().GetResult() &&
+                File.ReadAllText(staged)=="later" && File.Exists(cv),"Windows shell copies disposable file");
+            expect(WindowsTransfer.Run(prior,staging,false,true).GetAwaiter().GetResult() &&
+                Directory.GetFiles(staging).Length==2 && File.ReadAllText(staged)=="later",
+                "keep both preserves existing destination");
+            string shellMoved=Directory.CreateDirectory(Path.Join(home,"moved")).FullName;
+            expect(WindowsTransfer.Run(staged,shellMoved,true).GetAwaiter().GetResult() && !File.Exists(staged)
+                && File.ReadAllText(Path.Join(shellMoved,Path.GetFileName(cv)))=="later","Windows moves disposable file");
+            string shellTree=Directory.CreateDirectory(Path.Join(home,"tree")).FullName;
+            string hiddenShell=Path.Join(shellTree,"hidden.txt");
+            File.WriteAllText(hiddenShell,"inside");
+            File.SetAttributes(hiddenShell,FileAttributes.Hidden);
+            expect(WindowsTransfer.Run(shellTree,staging,false).GetAwaiter().GetResult() &&
+                File.ReadAllText(Path.Join(staging,"tree","hidden.txt"))=="inside","Windows copies hidden descendants");
             var collisionRows=new[]{FileBatch.Pick(project),FileBatch.Pick(cv)};
             var planned=FileShares.MoveTargets(collisionRows,library,default);
             expect(planned.SequenceEqual([Path.Join(library,"dev-1-reconcile"),Path.Join(library,"example.person.cv-2-reconcile.docx")]),

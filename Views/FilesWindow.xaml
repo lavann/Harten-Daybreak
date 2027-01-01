@@ -68,6 +68,11 @@
     <Button Style="{StaticResource Action}" Name="Preview" Content="Preview" DockPanel.Dock="Right" Click="PreviewClick" ToolTip="Quick preview (Space)"/>
     <TextBlock Name="Status" Margin="7,0" Foreground="{DynamicResource DbMuted}" FontSize="13" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
    </DockPanel>
+   <DockPanel Name="TransferStrip" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,6">
+    <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Content="Stop after item" Click="StopJob"/>
+    <Button DockPanel.Dock="Right" Style="{StaticResource Action}" Name="PauseTransfer" Content="Pause after item" Click="PauseJob"/>
+    <TextBlock Name="JobLabel" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource DbAccent}"/>
+   </DockPanel>
    <Border Name="NoticeBar" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,6,0,0" Background="{DynamicResource DbSoft}" CornerRadius="8">
     <DockPanel>
      <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE711;" Click="DismissNotice" ToolTip="Dismiss"/>
@@ -119,6 +124,7 @@
       <Button Style="{StaticResource Action}" Name="Confirm" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" ToolTip="Confirm (Enter)" Click="ConfirmClick"/>
      </StackPanel>
      <TextBlock Name="Explanation" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="0,0,0,10" MaxHeight="75" TextTrimming="CharacterEllipsis"/>
+     <CheckBox Name="KeepBoth" DockPanel.Dock="Top" Visibility="Collapsed" Foreground="{DynamicResource DbInk}" Margin="0,0,0,10" Content="Keep both on conflicts (otherwise ask Windows)"/>
      <CheckBox Name="ProjectMove" DockPanel.Dock="Top" Visibility="Collapsed" Foreground="{DynamicResource DbInk}"
                VerticalContentAlignment="Center" Margin="0,0,0,10">
       <TextBlock TextWrapping="Wrap" Text="Include hidden items (including .git) and move read-only files after verification"/>

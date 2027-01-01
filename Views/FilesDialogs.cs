@@ -26,7 +26,7 @@ internal sealed partial class FilesWindow
     {
         if (Plan.Items.Count == 0) { Plan.Visibility = Visibility.Collapsed; return; }
         Plan.Visibility = Visibility.Visible;
-        int extra=ProjectMove.Visibility==Visibility.Visible?40:0;
+        int extra=ProjectMove.Visibility==Visibility.Visible || KeepBoth.Visibility==Visibility.Visible?40:0;
         Plan.Height = Math.Min(Plan.Items.Count * 38 + 6, Math.Max(48, Math.Min(380, ActualHeight - 276-extra)));
         if (_recycled != null) Plan.Height = Math.Max(74, Math.Min(456, ActualHeight - 230));
     }
@@ -39,6 +39,7 @@ internal sealed partial class FilesWindow
         _accept = accept;
         ReviewVersions.Visibility=Visibility.Collapsed;
         ProjectMove.Visibility=Visibility.Collapsed;
+        KeepBoth.Visibility=Visibility.Collapsed;
         ProjectMove.IsChecked=false;
         _moveReview=null;
         _nameChanged = null;

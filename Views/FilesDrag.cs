@@ -101,8 +101,8 @@ internal sealed partial class FilesWindow
             _drag = rows;
             var data = new DataObject();
             data.SetData(InternalDrop, "Daybreak", false);
-            // The VM shell never exports file paths to another program.
-            if (!_shell && rows.All(f => !f.OnShare))
+            // A shell trial never exports file paths to another program.
+            if (DesktopFiles && rows.All(f => !f.OnShare))
                 data.SetData(DataFormats.FileDrop, rows.Select(r => r.Path).ToArray(), false);
             Status.Text = "Drop to copy · Hold Shift to move within Daybreak";
             // External apps may copy. Only a confirmed in-app action can move an original.
@@ -120,12 +120,12 @@ internal sealed partial class FilesWindow
     {
         e.Handled = true;
         e.Effects = DragDropEffects.None;
-        if (_closed || _writing || Overlay.IsVisible || destination == null || FileShares.IsServer(destination) ||
+        if (_closed || Writing || Overlay.IsVisible || destination == null || FileShares.IsServer(destination) ||
             !e.AllowedEffects.HasFlag(DragDropEffects.Copy)) return;
         try
         {
             if (_drag != null && e.Data.GetDataPresent(InternalDrop, false) ||
-                !_shell && e.Data.GetDataPresent(DataFormats.FileDrop, false))
+                DesktopFiles && e.Data.GetDataPresent(DataFormats.FileDrop, false))
                 e.Effects = DragDropEffects.Copy;
         }
         catch (Exception ex) when (Expected(ex)) { }
@@ -146,21 +146,14 @@ internal sealed partial class FilesWindow
             }
             // No deserialisation of custom data. The drop itself never authorises
             // a move or a network connection to a path supplied by another app.
-            if (_shell || e.Data.GetData(DataFormats.FileDrop, false) is not string[] paths ||
+            if (!DesktopFiles || e.Data.GetData(DataFormats.FileDrop, false) is not string[] paths ||
                 paths.Length is 0 or > 10000 || paths.Any(p => !Path.IsPathFullyQualified(p) ||
                     FileShares.IsShare(p) || !char.IsAsciiLetter(p[0]) || FileShares.IsMapped(p)))
             {
                 ShowNotice("Drop local items only. To copy from a share, open it in Daybreak Files.");
                 return;
             }
-            string[] snapshot = paths.ToArray();
-            string detail = "To " + destination + (FileShares.IsShare(destination) ? "\nHidden items are skipped. Network copies have no Undo." : CreationWarning(destination));
-            ShowDialogCard($"Copy {CountLabel(paths.Length)}?", detail, null, "Copy",
-                _ => Change("Copy", (token, progress) =>
-                {
-                    var items = snapshot.Select(p => { token.ThrowIfCancellationRequested(); return FileBatch.Pick(p); }).ToArray();
-                    return _history.Transfer(items, destination, false, token, progress);
-                }, destination), snapshot);
+            ReviewWindows(new(paths.ToArray(),destination,false));
         }
         catch (Exception ex) when (Expected(ex)) { ShowNotice("This selection cannot be dropped here."); }
     }

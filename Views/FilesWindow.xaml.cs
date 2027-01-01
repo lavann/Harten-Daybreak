@@ -39,7 +39,7 @@ internal sealed partial class FilesWindow : Window
     private int _viewMode;
     private bool _largeThumbnails => _viewMode == 2;
     private FilePane? _navigationNotice;
-    internal bool Writing => _writing;
+    internal bool Writing => _writing || _transferring;
     internal string StartFolder { get; }
     private readonly string _home;
     internal FileFavourites Favourites { get; }
@@ -54,6 +54,7 @@ internal sealed partial class FilesWindow : Window
     {
         _shell = shell;
         InitializeComponent();
+        Activated+=(_,_)=>ClipboardUpdate();
         Input.TextChanged += (_, _) => _nameChanged?.Invoke(Input.Text);
         Plan.SelectionChanged += (_, _) =>
         {
@@ -97,7 +98,7 @@ internal sealed partial class FilesWindow : Window
         StateChanged+=(_,_)=>UpdateSizeWork();
         Closing += (_, e) =>
         {
-            if (_writing) { e.Cancel = true; ShowNotice("Wait for the file operation to finish."); }
+            if (Writing) { e.Cancel = true; ShowNotice("Wait for the file operation to finish."); }
         };
         Closed += (_, _) =>
         {
@@ -312,7 +313,8 @@ internal sealed partial class FilesWindow : Window
         NewFolder.IsEnabled = local;
         SplitButton.IsEnabled = ready || page.Second != null;
         bool ordinary = count > 0 && !pane.Items.SelectedItems.Cast<FileItem>().Any(item => item.ViewOnly);
-        Rename.IsEnabled = Move.IsEnabled = local && ordinary;
+        Rename.IsEnabled = local && ordinary;
+        Move.IsEnabled = ready && ordinary && !FileShares.IsServer(pane.Folder) && (local || DesktopFiles) && !_transferring;
         Recycle.IsEnabled = local && ordinary && !pane.LegacyIds;
         Recycle.ToolTip = pane.LegacyIds || FileShares.IsShare(pane.Folder)
             ? "Recycle Bin unavailable here. Use Shift+Delete for permanent deletion."
@@ -320,16 +322,16 @@ internal sealed partial class FilesWindow : Window
         ToolTipService.SetShowOnDisabled(Recycle, pane.LegacyIds);
         Rename.Content = count > 1 ? "Rename all" : "Rename";
         bool server=FileShares.IsServer(pane.Folder);
-        Copy.IsEnabled = ready && !server && ordinary;
+        Copy.IsEnabled = ready && !server && ordinary && !_transferring;
         Preview.IsEnabled = ready && count == 1 && row is { IsFolder: false };
         InfoButton.IsEnabled = ready && !server && count > 0;
         bool extract = count == 1 && row != null && CanExtract(row);
         ArchiveButton.IsEnabled = local && ordinary;
         ArchiveButton.Content = extract ? "Extract" : "Zip";
         ArchiveButton.ToolTip = extract ? "Extract to a new folder" : "Compress selection to ZIP";
-        Paste.IsEnabled = ready && !server && _pending != null;
-        UndoFile.IsEnabled = !_writing && _history.CanUndo;
-        RedoFile.IsEnabled = !_writing && _history.CanRedo;
+        Paste.IsEnabled = ready && !server && HasPaste && !_transferring;
+        UndoFile.IsEnabled = !Writing && _history.CanUndo;
+        RedoFile.IsEnabled = !Writing && _history.CanRedo;
         if (!_writing)
         {
             UndoFile.ToolTip = $"Undo {_history.UndoLabel} (Ctrl+Z)";

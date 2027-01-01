@@ -30,7 +30,7 @@ internal sealed partial class FilesWindow
     private async void Change(string action, Func<CancellationToken, IProgress<string>, string[]> operation,
         string? destination, FileItem[]? originals = null, Transfer? transfer = null)
     {
-        if (_writing || _closed) return;
+        if (Writing || _closed) return;
         using var job = _operation = new CancellationTokenSource();
         var progress = new OperationProgress();
         _writing = true;

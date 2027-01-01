@@ -134,7 +134,9 @@ internal static partial class WorkspaceWindows
             {
                 // A user may have switched elsewhere during the asynchronous restore.
                 if (active != 0 && active != before && active != owner) return false;
-                if (!SetForegroundWindow(target)) return false;
+                // A foreground transition can already be in flight. Observe
+                // the actual foreground identity even if Windows returns false.
+                _ = SetForegroundWindow(target);
             }
             // Foreground activation on another input queue can finish later.
             // Observe only. Never retry or force a denied foreground request.

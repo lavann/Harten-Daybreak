@@ -163,7 +163,7 @@ internal sealed partial class FilesWindow
     private void RedoClick(object sender, RoutedEventArgs e) => Replay(true);
     private void Replay(bool redo)
     {
-        if (_writing || (redo ? !_history.CanRedo : !_history.CanUndo)) return;
+        if (Writing || (redo ? !_history.CanRedo : !_history.CanUndo)) return;
         string action = redo ? "Redo" : "Undo";
         string label = redo ? _history.RedoLabel : _history.UndoLabel;
         string detail = label == "Move" ? "Across drives, Daybreak restores one copy and recycles the other after verification." :
@@ -183,18 +183,27 @@ internal sealed partial class FilesWindow
 
     private void Prepare(bool move)
     {
-        if (_writing || Current.Loading || !(move ? Move.IsEnabled : Copy.IsEnabled)) return;
+        if (Writing || Current.Loading || !(move ? Move.IsEnabled : Copy.IsEnabled)) return;
         _pending = new Transfer(Current.Selection(), move);
+        try{PublishFiles(_pending);}
+        catch(Exception ex) when(Expected(ex)){_clipboardNumber=0;ShowNotice("Clipboard busy. The selection is available in this window.");}
         Changed(Current);
     }
 
     private void PasteClick(object sender, RoutedEventArgs e)
     {
-        if (_pending != null && Paste.IsEnabled && Current.Folder != null) TransferTo(_pending, Current.Folder);
+        if(Writing||Current.Folder==null||Current.Loading||FileShares.IsServer(Current.Folder))return;
+        if(DesktopFiles && (_clipboardNumber!=0 || _pending==null))PasteWindows(Current.Folder);
+        else if(_pending!=null)TransferTo(_pending,Current.Folder);
     }
 
-    private void TransferTo(Transfer transfer, string directory)
+    private void TransferTo(Transfer transfer, string directory,bool verified=false)
     {
+        if(DesktopFiles && !verified)
+        {
+            ReviewWindows(new(transfer.Rows.Select(row=>row.Path).ToArray(),directory,transfer.Move));
+            return;
+        }
         string action = transfer.Move ? "Move" : "Copy";
         if (FileShares.IsServer(directory)) { ShowNotice("Open a shared folder before pasting."); return; }
         string detail = "To " + directory;
@@ -331,10 +340,17 @@ internal sealed partial class FilesWindow
         }
         AddHiddenChoice(menu);
         AddSizeChoice(menu);
-        if (_pending != null)
+        AddRecovery(menu);
+        if (HasPaste)
         {
             AddAction(menu, "Paste here…", () => PasteClick(this, new()), Paste.IsEnabled, "Ctrl+V");
-            AddAction(menu, "Cancel transfer", () => { _pending = null; Changed(Current); }, shortcut: "Esc");
+            if(_pending!=null)
+            {
+                if(DesktopFiles)AddAction(menu,"Daybreak verified transfer…",()=>{
+                    if(_pending!=null && Current.Folder!=null)TransferTo(_pending,Current.Folder,true);
+                },Paste.IsEnabled);
+                AddAction(menu, "Cancel transfer", () => { CancelPending(); Changed(Current); }, shortcut: "Esc");
+            }
         }
         AddAction(menu, "Copy path", CopyPath, Current.Folder != null, "Ctrl+Shift+C");
         AddAction(menu, "New folder…", () => CreateClick(this, new()), NewFolder.IsEnabled, "Ctrl+Shift+N");
@@ -405,7 +421,7 @@ internal sealed partial class FilesWindow
         else if (key == Key.Escape)
         {
             _drawer = false;
-            _pending = null;
+            CancelPending();
             NoticeBar.Visibility = Visibility.Collapsed;
             Adapt();
             Changed(Current);

@@ -47,6 +47,14 @@ internal sealed class WindowSwitcher : Window
     internal Action<LiveWindow>? SwitchRequested { get; set; }
     internal Action<LiveWindow>? ArrangeRequested { get; set; }
     private readonly Button _arrange;
+    private readonly Button _recoverBar = new() { Content="Restore Windows taskbar", Visibility=Visibility.Collapsed,
+        HorizontalAlignment=HorizontalAlignment.Left, Margin=new Thickness(0,0,0,8), Padding=new Thickness(10,5,10,5) };
+    internal Action? RecoverBar {get;set;}
+    internal void SwitchFailed()
+    {
+        Notice("Windows couldn’t switch to this window. Try Alt+Tab in Windows. Elevated apps can refuse a restore request.");
+        if (RecoverBar!=null) _recoverBar.Visibility=Visibility.Visible;
+    }
 
     internal WindowSwitcher(string? groupKey, bool privacy, Func<LiveWindow, ImageSource?> icon,
         TaskbarPinController? pins = null)
@@ -160,10 +168,11 @@ internal sealed class WindowSwitcher : Window
         _feedback.Margin = new Thickness(0, 0, 0, 6);
         _feedback.TextWrapping = TextWrapping.Wrap;
         AutomationProperties.SetLiveSetting(_feedback, AutomationLiveSetting.Polite);
+        _recoverBar.Click+=(_,_)=>RecoverBar?.Invoke();
         Place(root, new Border
         {
             Background = Theme.Card, BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(14, 8, 14, 8), Child = new StackPanel { Children = { _feedback, footer } }
+            Padding = new Thickness(14, 8, 14, 8), Child = new StackPanel { Children = { _feedback, _recoverBar, footer } }
         }, Dock.Bottom);
         _empty.TextAlignment = TextAlignment.Center;
         _empty.TextWrapping = TextWrapping.Wrap;
@@ -211,6 +220,7 @@ internal sealed class WindowSwitcher : Window
 
     private void Hint()
     {
+        _recoverBar.Visibility=Visibility.Collapsed;
         _feedback.Foreground = Theme.Muted;
         _feedback.Text = _privacy ? "Private display" : "";
         _feedback.Visibility = _privacy ? Visibility.Visible : Visibility.Collapsed;

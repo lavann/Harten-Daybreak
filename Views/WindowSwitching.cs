@@ -218,6 +218,12 @@ internal sealed partial class CommandBar
         _collapse.Stop();
         var panel = new WindowSwitcher(key, _profile.PrivateWindows, w => _images.Get(w), HasTaskbar ? ActivePins : null);
         _switcher = panel;
+        if(_profile.DaybreakOnly)panel.RecoverBar=()=>
+        {
+            if(_switcher!=panel || _closing || _activating || !_profile.DaybreakOnly)return;
+            panel.Close();
+            Queue("restore-windows-taskbar");
+        };
         _switcherDevice = device;
         panel.ArrangeRequested = window =>
         {
@@ -306,8 +312,8 @@ internal sealed partial class CommandBar
             if (_switcher == null && (WorkspaceWindows.Foreground == _source?.Handle || _taskbar?.IsActive == true ||
                 _extras.Values.Any(bar => bar.IsActive)))
                 ShowSwitcher(null);
-            _switcher?.Notice(minimise ? "Windows couldn’t minimise this window. Check for an open dialog." :
-                "Windows couldn’t bring this window forward. Check the app or choose another window.");
+            if(minimise)_switcher?.Notice("Windows couldn’t minimise this window. Check for an open dialog.");
+            else _switcher?.SwitchFailed();
         }
         RefreshRunningApps();
     }

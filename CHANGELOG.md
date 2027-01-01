@@ -4,6 +4,17 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.23.0 - 2027-01-01
+
+### Added
+
+- Copy and cut files between Explorer and Daybreak Files. Windows handles merge, replacement, skip and retry prompts. Choose Keep both to rename incoming conflicts.
+- Pause or stop between selected items. Use More → Recover transfer to review unfinished jobs, or forget a record without deleting files.
+
+### Fixed
+
+- Open windows checks the actual foreground result after a switch request. In Daybreak-only mode a failed switch offers to restore the Windows taskbar without quitting Daybreak.
+
 ## 3.22.5 - 2027-01-01
 
 ### Fixed

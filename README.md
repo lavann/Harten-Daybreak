@@ -329,11 +329,17 @@ In the shell preview or disposable desktop, choose **Start → Daybreak Files**,
 | Quick preview | **Space** previews a supported text document up to 2 MiB, a supported image up to 16 MiB or the contents of a supported local archive. |
 | New folder | **Ctrl+Shift+N** creates a local folder. |
 | Batch rename | Select items and press **F2**. Enter a base name and check every proposed name. Numbering follows display order and preserves file extensions. |
-| Copy or move | **Ctrl+C** or **Ctrl+X** prepares a selection inside Files. **Ctrl+V** offers to paste it into the current folder. **Esc** cancels the selection for transfer. |
+| Copy or move | **Ctrl+C** or **Ctrl+X** places a selection on the Windows clipboard in Command Centre and the active independent shell. **Ctrl+V** offers to paste it into the current folder. **Esc** cancels the selection for transfer. |
 
 Right-click for actions, including **Copy to other pane** and **Move to other pane**. The **…** menu keeps commands accessible when the window is narrow. Use the star beside the address to save up to 32 local favourites. Command Centre saves them in `%LOCALAPPDATA%\Harten\Daybreak\file-favourites.json`. Shell favourites last until the window closes.
 
 ### Transfers and recovery
+
+Copy or cut files in Explorer and paste in Files, or go the other way. Daybreak shows the source paths, destination and action before starting a Windows transfer. Choose **Keep both** to have Windows rename incoming conflicts. Otherwise use Windows prompts for merge, replacement or skip. Windows transfers can include hidden children, move originals from writable shares and download cloud files. They are outside Daybreak Undo.
+
+**Pause after item** and **Stop after item** operate between selections. A selected folder counts as one item. Use Windows progress controls for the current item when available. If a selection fails, retry it, skip it or stop. **More → Recover transfer** shows the remaining paths for confirmation after an interruption. Check both locations first because the current item may already have been copied or moved. Recovery records store paths and progress locally. **Forget transfer** removes the record only.
+
+For the previous transfer behaviour, copy or cut in Files and choose **More → Daybreak verified transfer**. The following verification rules and reconcile names apply to that option. A shell trial keeps its internal clipboard.
 
 - Drag a selection onto a folder, a pane, a tab or a local location to copy. Within Files, hold **Shift** to move local items to another folder or a network share. Check the destination before confirming. Command Centre also accepts local files dropped from Explorer and offers local files to other apps for copying.
 - Files copies nested folders and refuses existing destinations. A local copy stops on unsupported items. Network transfers skip entries omitted by the browser and report the count. Cross-drive moves between local drives compare copied contents before recycling originals. Check both locations if an operation stops early.
@@ -351,7 +357,7 @@ On **exFAT, FAT32 and FAT**, Files checks each selected item using its volume, f
 
 If a folder won’t open, the notice identifies the folder still displayed. If the current folder becomes unavailable during refresh, Files clears the listing. Reconnect the drive and press **F5** to retry.
 
-### Move conflicts and Reconcile
+### Verified moves and Reconcile
 
 When you move an item to a different folder and its name is taken, Files proposes the next available name. For example, **dev** becomes **dev-1-reconcile**, and **Studio.CV.docx** becomes **Studio.CV-1-reconcile.docx**. The next conflict uses **-2-reconcile** if the first number is occupied. The entire incoming folder stays together. Existing contents are never merged or replaced. Files reserves the other incoming names before choosing suffixes. If the proposed names change before confirmation, review the move again. Copy continues to refuse existing destinations.
 
@@ -370,10 +376,12 @@ Choose **Zip** or **Compress to ZIP** to create an archive. Select a local archi
 
 Open **Network → Open share** or press **Ctrl+L**. Enter a trusted server such as `\\server` or a plain IPv4 address. Open one of its visible disk shares. **Alt+Up** returns to the server. A server may restrict listing. In that case enter `\\server\share` or a deeper path directly. Mapped drives still work. Daybreak uses your existing Windows access, never saves network passwords and keeps network locations outside the background search index.
 
+For **Daybreak verified transfer** on a network share, these additional rules apply.
+
 - Copy files and folders in either direction. By default, hidden and system items, links and offline placeholders excluded from a listing are skipped and reported. Existing names are never overwritten. Incomplete listings, changed files and read errors can still stop a transfer.
 - For a local project, tick **Include hidden items** in the network move confirmation to include hidden descendants such as `.git` and move read-only files after verification. The option resets each time. Read-only files must retain that attribute at the destination. System items, links and offline placeholders are still excluded. Git worktrees can refer to repositories outside the selected folder. Those external repositories are never moved or rewritten.
 - A selected folder can contain more than 50,000 items. Files reads directory pages as it plans the transfer and spills large plans to temporary local files. These contain names and metadata only, are held exclusively and are deleted on close. The UI still displays at most 50,000 entries per folder. Transfer trees support up to 128 levels subject to Windows path, share and disk limits. Progress includes the planned item count and bytes copied.
-- To move local items to a share, use **Ctrl+X**, open the destination and press **Ctrl+V**, or choose **Move to other pane** in split view. Review the destination before confirming. Local FAT and exFAT sources are supported. Remote originals remain copy-only.
+- To move local items to a share, use **Ctrl+X**, open the destination and choose **More → Daybreak verified transfer**. Review the destination before confirming. Local FAT and exFAT sources are supported. Remote originals remain copy-only.
 - **Network uploads have no Undo.** A move uploads the full plan before removing anything. Each local file is compared byte for byte with the uploaded file before permanent removal. Extra data streams that cannot be verified keep the original in place. Only empty source folders can be removed. Skipped children and their containing folders stay local. If interrupted during verification, some files may already have moved. Check both folders before retrying.
 
 ## Daybreak Shell
