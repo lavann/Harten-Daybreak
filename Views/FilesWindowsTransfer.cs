@@ -13,6 +13,7 @@ namespace Daybreak;
 
 internal sealed partial class FilesWindow
 {
+    private System.Threading.CancellationTokenSource? _snapshotCancel;
     private uint _clipboardNumber;
     private static readonly System.Collections.Generic.Dictionary<FilesWindow,(int Done,int Total)> Jobs=[];
     internal static double? TotalProgress=>Jobs.Count==0?null:
@@ -110,6 +111,9 @@ internal sealed partial class FilesWindow
         ShowDialogCard($"{action} {CountLabel(remaining.Length)} with Windows?",
             $"To {job.Destination}\n{note}"+(job.Move?" Moved originals leave the source.":""),
             null,action,_=>RunTransfer(job,receipt,KeepBoth.IsChecked==true),remaining);
+        CheckContents.IsChecked=job.CheckContents;
+        CheckContents.IsEnabled=receipt==null;
+        CheckContents.Visibility=job.Sources.Any(FileShares.IsShare)?Visibility.Collapsed:Visibility.Visible;
         KeepBoth.Visibility=Visibility.Visible;
         KeepBoth.IsChecked=job.KeepBoth;
         SizePlan();
@@ -118,7 +122,9 @@ internal sealed partial class FilesWindow
     private async void RunTransfer(TransferReceipt job,string? receipt,bool keepBoth)
     {
         if(_closed||Writing||!DesktopFiles)return;
-        job=job with {KeepBoth=keepBoth};
+        using var cancel=_snapshotCancel=new System.Threading.CancellationTokenSource();
+        job=job with {KeepBoth=keepBoth,CheckContents=receipt==null?CheckContents.IsChecked==true:job.CheckContents};
+        JobLabel.Text=job.CheckContents?"Checking source contents...":"Preparing transfer...";
         uint cut=job.Move && receipt==null && _pending is {Move:true} pending &&
             pending.Rows.Select(r=>r.Path).SequenceEqual(job.Sources,StringComparer.OrdinalIgnoreCase) ? _clipboardNumber : 0;
         _transferring=true;
@@ -132,7 +138,7 @@ internal sealed partial class FilesWindow
         {
             FileProgress(job.Next,job.Sources.Length);
             using var claim=TransferReceipt.Claim(file);
-            job=await Task.Run(()=>receipt==null?job.Save(file):job.Recheck(file));
+            job=await Task.Run(()=>receipt==null?job.Save(file,cancel.Token):job.Recheck(file));
             while(job.Next<job.Sources.Length && !_stopNext)
             {
                 if(_pauseNext)
@@ -149,7 +155,7 @@ internal sealed partial class FilesWindow
                 JobLabel.ToolTip=path+"\n"+job.Destination;
                 try
                 {
-                    await Task.Run(()=>job.BeginItem(file,receipt!=null));
+                    await Task.Run(()=>job.BeginItem(file,receipt!=null,cancel.Token));
                     if(!await WindowsTransfer.Run(path,job.Destination,job.Move,keepBoth))break;
                     completed++;
                 }
@@ -177,9 +183,11 @@ internal sealed partial class FilesWindow
             ShowNotice($"Windows processed {completed:N0} selections · {skipped:N0} skipped."+
                 (job.Next<job.Sources.Length?" Use More → Recover transfer to review remaining paths.":" Check the destination for any items skipped in Windows."));
         }
+        catch(OperationCanceledException) when(cancel.IsCancellationRequested){ShowNotice("Stopped before starting the next selection.");}
         catch(Exception ex) when(Expected(ex)){ShowNotice("Transfer interrupted. Check both locations. "+ex.Message);}
         finally
         {
+            _snapshotCancel=null;
             _transferring=false;
             FileProgress(0,0);
             TransferStrip.Visibility=Visibility.Collapsed;
@@ -225,6 +233,7 @@ internal sealed partial class FilesWindow
     private void StopJob(object sender,RoutedEventArgs e)
     {
         _stopNext=true;
+        _snapshotCancel?.Cancel();
         _pauseSignal?.TrySetResult(true);
         JobLabel.Text="Stopping after current item. Use Cancel in Windows to interrupt it.";
     }

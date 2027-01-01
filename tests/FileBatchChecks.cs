@@ -69,6 +69,26 @@ internal static class FileBatchChecks
             expect(pending.Uncertain && Rejected(()=>pending.BeginItem(ledger,true)) &&
                 Rejected(()=>savedJob.Recheck(ledger)) && Directory.GetDirectories(replayTarget).Length==1,"never replay uncertain copy");
             TransferReceipt.Forget(ledger);
+            var treeRoot=Directory.CreateDirectory(Path.Join(home,"checked")).FullName;
+            var checkedFolder=Directory.CreateDirectory(Path.Join(treeRoot,"nested")).FullName;
+            var leaf=Path.Join(checkedFolder,"example.txt");
+            File.WriteAllText(leaf,"one");
+            File.SetAttributes(leaf,FileAttributes.Hidden);
+            var tracked=new TransferReceipt([treeRoot],library,false){CheckContents=true}.Save(ledger);
+            var firstDigest=TransferSnapshot.Capture(treeRoot,default);
+            expect(firstDigest==tracked.Snapshots![0],"snapshot is reproducible");
+            var modified=File.GetLastWriteTimeUtc(leaf);
+            using(var update=File.Open(leaf,FileMode.Open,FileAccess.Write))update.Write("two"u8);
+            File.SetLastWriteTimeUtc(leaf,modified);
+            expect(firstDigest!=TransferSnapshot.Capture(treeRoot,default) &&
+                Rejected(()=>TransferReceipt.Read(ledger).BeginItem(ledger,true)) && !TransferReceipt.Read(ledger).Uncertain,
+                "changed hidden descendant with same size and timestamp blocks recovery");
+            expect(Rejected(()=>TransferSnapshot.Capture(treeRoot,new CancellationToken(true))),"snapshot cancellation");
+            File.Delete(ledger+".step");
+            bool missingStep=false;
+            try{TransferReceipt.Read(ledger);}catch(InvalidDataException){missingStep=true;}
+            expect(missingStep,"missing checkpoint cannot rewind a transfer");
+            TransferReceipt.Forget(ledger);
             string staging=Directory.CreateDirectory(Path.Join(home,"stage")).FullName;
             string staged=Path.Join(staging,Path.GetFileName(cv));
             expect(WindowsTransfer.Run(cv,staging,false).GetAwaiter().GetResult() &&

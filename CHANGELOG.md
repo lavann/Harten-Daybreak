@@ -4,6 +4,16 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 4.1.0 - 2027-01-01
+
+### Added
+
+- Files offers optional source content checks for recovery. This reads local selections before transfer and rechecks remaining items on recovery. Normal transfers skip this scan.
+
+### Fixed
+
+- A missing progress file no longer rewinds recovery to the first selection. Older jobs without progress records require manual review.
+
 ## 4.0.0 - 2027-01-01
 
 Desktop 4.0 brings together file recovery, Explorer interoperability, device controls, window management and per-user MSI upgrades. Explorer replacement stays opt-in. Finish transfers and exit Daybreak before upgrading. When moving from portable to MSI, update existing startup and provider hook paths. [Coverage and remaining differences](https://github.com/lavann/Harten-Daybreak/blob/v4.0.0/docs/desktop-4.md).

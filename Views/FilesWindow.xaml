@@ -142,6 +142,7 @@
       <Button Style="{StaticResource Action}" Name="Confirm" Background="{DynamicResource DbAccent}" Foreground="{DynamicResource DbAccentInk}" ToolTip="Confirm (Enter)" Click="ConfirmClick"/>
      </StackPanel>
      <TextBlock Name="Explanation" DockPanel.Dock="Top" TextWrapping="Wrap" Foreground="{DynamicResource DbMuted}" Margin="0,0,0,10" MaxHeight="75" TextTrimming="CharacterEllipsis"/>
+     <CheckBox Name="CheckContents" DockPanel.Dock="Top" Visibility="Collapsed" Foreground="{DynamicResource DbInk}" Margin="0,0,0,8" Content="Check contents on recovery (reads all local files first)" ToolTip="Optional. Reads the main file streams, including hidden files. Links and online placeholders cannot be checked."/>
      <CheckBox Name="KeepBoth" DockPanel.Dock="Top" Visibility="Collapsed" Foreground="{DynamicResource DbInk}" Margin="0,0,0,10" Content="Keep both on conflicts (otherwise ask Windows)"/>
      <CheckBox Name="ProjectMove" DockPanel.Dock="Top" Visibility="Collapsed" Foreground="{DynamicResource DbInk}"
                VerticalContentAlignment="Center" Margin="0,0,0,10">
