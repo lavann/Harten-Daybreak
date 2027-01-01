@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Automation;
 using System.Linq;
 
 namespace Daybreak;
@@ -111,6 +112,22 @@ internal sealed partial class ControlCentre
     }
 
     private LaptopReport? _lastLaptop;
+    private static readonly LaptopSelections Selections=new();
+
+    private void HighlightChoices(int? reportedCharge)
+    {
+        ModeCaption.Text=Selections.Mode is {} mode ? $"Performance mode   ·   Last set: {mode}" : "Performance mode";
+        ChargeCaption.Text=reportedCharge is int current ? $"Charge limit   ·   Reported: {current}%" :
+            Selections.Charge is int last ? $"Charge limit   ·   Last set: {last}%" : "Charge limit   ·   Current value unavailable";
+        foreach(var button in DirectControls.Children.OfType<UniformGrid>().SelectMany(g=>g.Children.OfType<Button>()))
+        {
+            var choice=Enum.Parse<LaptopChoice>((string)button.Tag);
+            bool selected=Selections.Selected(choice,reportedCharge);
+            button.Background=selected?Theme.Accent:Theme.Soft;
+            button.Foreground=selected?Theme.AccentInk:Theme.Ink;
+            AutomationProperties.SetItemStatus(button,selected?"Selected":"");
+        }
+    }
     private void PresentAsus(LaptopReport data)
     {
         _lastLaptop=data;
@@ -128,8 +145,8 @@ internal sealed partial class ControlCentre
         static string Fan(int? rpm)=>rpm.HasValue ? $"Fan   {rpm:N0} RPM" : "Fan unavailable";
         CpuHeat.Text=Heat(r.Cpu);GpuHeat.Text=Heat(r.Gpu);
         CpuSpeed.Text=Fan(r.CpuFan);GpuSpeed.Text=Fan(r.GpuFan);
-        ChargeCaption.Text=r.Limit is int limit ? $"Charge limit   ·   {limit}%" : "Charge limit   ·   Current value unavailable";
         if(DirectControls.Visibility!=Visibility.Visible)return;
+        HighlightChoices(r.Limit);
         foreach(var button in DirectControls.Children.OfType<UniformGrid>().SelectMany(g=>g.Children.OfType<Button>()))
         {
             var choice=Enum.Parse<LaptopChoice>((string)button.Tag);
@@ -160,10 +177,12 @@ internal sealed partial class ControlCentre
             if(MessageBox.Show(this,prompt+"\n\nThis setting may remain after closing Daybreak. GPU routing will stay unchanged.",
                 "Laptop Control",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
             var outcome=await Task.Run(()=>AsusLaptop.Apply(choice,token),token);
+            Selections.Record(outcome.Accepted);
             if(!token.IsCancellationRequested)
             {
-                HardwareResult.Text=outcome;
-                if(button==PresetMode || button==PresetCharge)ProfileNote.Text=outcome;
+                if(outcome.Accepted!=null)HighlightChoices(charging?null:data.Native?.Limit);
+                HardwareResult.Text=outcome.Message;
+                if(button==PresetMode || button==PresetCharge)ProfileNote.Text=outcome.Message;
             }
         }
         catch(OperationCanceledException) { }

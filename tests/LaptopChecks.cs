@@ -7,6 +7,19 @@ internal static class LaptopChecks
     internal static void Run(Action<bool,string> expect)
     {
         var model=new LaptopModel("ASUSTeK COMPUTER INC.","ROG Flow X13 GV301QH_GV301QH","GV301QH",true);
+        var choices=new LaptopSelections();
+        expect(choices.Mode==null && choices.Charge==null && choices.Selected(LaptopChoice.Charge60,60),
+            "only a reported limit is selected at startup");
+        choices.Record(LaptopChoice.Turbo);
+        choices.Record(LaptopChoice.Charge80);
+        choices.Record(null);
+        expect(choices.Selected(LaptopChoice.Turbo,null) && choices.Selected(LaptopChoice.Charge80,null),
+            "independent confirmed choices survive unavailable readings and failed commands");
+        choices.Record(LaptopChoice.Balanced);
+        expect(!choices.Selected(LaptopChoice.Turbo,null) && choices.Selected(LaptopChoice.Balanced,null) &&
+            choices.Selected(LaptopChoice.Charge80,null),"changing modes preserves the charge selection");
+        expect(!choices.Selected(LaptopChoice.Charge80,100) && choices.Selected(LaptopChoice.Charge100,100) &&
+            !choices.Selected(LaptopChoice.Charge60,70),"reported charge overrides the session choice including nonstandard limits");
         var report=new LaptopReport(model,"80%","Balanced",45,60,15.4,-8,null,false,false,false,[]);
         expect(AsusLaptop.Decode(0x10034)==52 && AsusLaptop.Decode(0x90000)==0 &&
             AsusLaptop.Decode(-1)==null && AsusLaptop.Decode(0)==null &&

@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.21.1 - 2027-01-01
+
+### Fixed
+
+- Laptop Control highlights the selected performance mode and charge limit separately after firmware acknowledgement. A reported charge limit takes priority. When readback is unavailable, **Last set** shows the last accepted choice in this Daybreak session. Nothing is reapplied on restart.
+
 ## 3.21.0 - 2027-01-01
 
 ### Added

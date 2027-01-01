@@ -7,6 +7,28 @@ namespace Daybreak;
 
 internal enum LaptopChoice { Silent, Balanced, Turbo, Charge60, Charge80, Charge100 }
 
+// Session-only acknowledgements for hardware that cannot report the setting.
+// These are never saved, replayed, or inferred from a profile or power plan.
+internal sealed class LaptopSelections
+{
+    internal LaptopChoice? Mode {get;private set;}
+    internal int? Charge {get;private set;}
+
+    internal void Record(LaptopChoice? accepted)
+    {
+        if(accepted is LaptopChoice.Silent or LaptopChoice.Balanced or LaptopChoice.Turbo)Mode=accepted;
+        else if(accepted is LaptopChoice.Charge60 or LaptopChoice.Charge80 or LaptopChoice.Charge100)
+            Charge=AsusLaptop.Command(accepted.Value).Value;
+    }
+    internal bool Selected(LaptopChoice choice,int? reportedCharge) => choice switch
+    {
+        LaptopChoice.Silent or LaptopChoice.Balanced or LaptopChoice.Turbo => Mode==choice,
+        LaptopChoice.Charge60 or LaptopChoice.Charge80 or LaptopChoice.Charge100 =>
+            (reportedCharge??Charge)==AsusLaptop.Command(choice).Value,
+        _=>false
+    };
+}
+
 internal sealed record AsusReading(int? Cpu, int? Gpu, int? CpuFan, int? GpuFan,
     bool? DockConnected, bool? DockActive, bool ModeSupported, bool ChargeSupported, int? Limit)
 {
@@ -102,22 +124,22 @@ internal static partial class AsusLaptop
         _ => throw new ArgumentOutOfRangeException(nameof(choice))
     };
 
-    internal static string Apply(LaptopChoice choice,System.Threading.CancellationToken token)
+    internal static (LaptopChoice? Accepted,string Message) Apply(LaptopChoice choice,System.Threading.CancellationToken token)
     {
         var model=LaptopControl.Identify();
         var current=LaptopControl.Read(model,token);
         lock(Gate)
         {
-            if(Blocked(current,choice,ControlSystem.OnMains()) is string reason)return reason;
-            if(LaptopControl.ControllerBusy())return "Another controller is active or could not be checked.";
+            if(Blocked(current,choice,ControlSystem.OnMains()) is string reason)return (null,reason);
+            if(LaptopControl.ControllerBusy())return (null,"Another controller is active or could not be checked.");
             var (device,value)=Command(choice);
             using var h=CreateFileW(@"\\.\ATKACPI",0xC0000000,3,0,3,0,0);
-            if(h.IsInvalid)return "ASUS driver access unavailable.";
+            if(h.IsInvalid)return (null,"ASUS driver access unavailable.");
             token.ThrowIfCancellationRequested();
-            if(Exchange(h,0x53564544,device,value)!=1)return "Firmware did not confirm the change. Check the laptop before retrying.";
-            return device==Charge
+            if(Exchange(h,0x53564544,device,value)!=1)return (null,"Firmware did not confirm the change. Check the laptop before retrying.");
+            return (choice,device==Charge
                 ? $"Firmware accepted the {value}% charge limit. It may reset after restart."
-                : $"Firmware accepted {choice} mode. Windows power plan unchanged.";
+                : $"Firmware accepted {choice} mode. Windows power plan unchanged.");
         }
     }
 }

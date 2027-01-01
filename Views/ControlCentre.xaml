@@ -324,7 +324,7 @@
        <TextBlock Name="Controllers" TextWrapping="Wrap"/>
        <TextBlock Name="ControllerWarning" Foreground="{DynamicResource DbWarning}" TextWrapping="Wrap" Margin="0,7,0,0"/>
        <StackPanel Name="DirectControls" Visibility="Collapsed">
-        <TextBlock Text="Performance mode" Style="{StaticResource Caption}" Margin="0,13,0,5"/>
+        <TextBlock Name="ModeCaption" Text="Performance mode" TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,13,0,5"/>
         <UniformGrid Columns="3">
          <Button Style="{StaticResource Action}" Content="Silent" Tag="Silent" Click="ApplyLaptop" Margin="0,0,4,0"/>
          <Button Style="{StaticResource Action}" Content="Balanced" Tag="Balanced" Click="ApplyLaptop" Margin="2,0" Padding="1,0"/>
