@@ -335,7 +335,7 @@ In the shell preview or disposable desktop, choose **Start → Daybreak Files**,
 
 ### Select, preview and organise
 
-In Command Centre and the active replacement shell, Enter or double-click uses the Windows association for the selected file, including shortcuts, installers and scripts. Only open trusted items. Use Space or Alt+P for a preview. The right-click menu offers Open with, program elevation, Windows properties and shell verbs exposed by the item. Custom dynamic submenus may be unavailable.
+In Command Centre and the active replacement shell, Enter or double-click uses the Windows association for the selected file, including shortcuts, installers and scripts. Only open trusted items. Use Space or Alt+P for a preview pane. Alt+Shift+P follows selection with details. Space opens a separate preview. Drag tabs to reorder or right-click a single-pane tab to move its current folder to another window. Ctrl+Shift+T reopens a closed folder. History and filters stay in the original window. More offers New text document and Create shortcut. Ctrl+wheel changes thumbnail size and View can group by type. The right-click menu offers Open with, program elevation, Windows properties and shell verbs exposed by the item. Custom dynamic submenus may be unavailable.
 
 Ctrl+N opens another Files window. Use More to switch between instances. Additional windows are session-only. Save important tabs in the main window before signing out. The expandable folder tree loads folders on demand. Mouse back and forward follow pane history. Local folders refresh on changes while visible and idle. Use F5 after interruptions or on shares.
 

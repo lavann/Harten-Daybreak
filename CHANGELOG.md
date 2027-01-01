@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.30.0 - 2027-01-01
+
+### Added
+
+- Files gains selection-following preview and details panes, tab reordering and folder detachment, closed folder recall, new documents and shortcuts, type grouping, Ctrl+wheel zoom and additional Explorer shortcuts.
+
 ## 3.29.0 - 2027-01-01
 
 ### Added

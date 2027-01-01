@@ -257,6 +257,7 @@ internal sealed partial class FilePane : UserControl, IDisposable
     private void Show(FileItem[] result, string? select)
     {
         Items.ItemsSource = result;
+        if(_grouped)GroupByType(true);
         var match = select == null ? null : result.FirstOrDefault(i => FilesWindow.Same(i.Path, select));
         Items.SelectedItem = match;
         if (result.Length > 0) Items.ScrollIntoView(match ?? result[0]);

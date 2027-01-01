@@ -6,6 +6,7 @@
  Background="{DynamicResource DbSurface}" Foreground="{DynamicResource DbInk}" Icon="/Assets/Daybreak.ico"
  FontFamily="Segoe UI" FontSize="14" PreviewKeyDown="Keys">
  <Window.Resources>
+  <DataTemplate x:Key="FileGroupTitle"><TextBlock Text="{Binding Name}" Margin="6,8,0,4" Foreground="{DynamicResource DbAccent}" FontWeight="SemiBold"/></DataTemplate>
   <Style TargetType="Button" x:Key="Action" BasedOn="{StaticResource Pill}">
    <Setter Property="Padding" Value="12,0"/>
    <Setter Property="Height" Value="36"/>
@@ -77,6 +78,19 @@
     <DockPanel>
      <Button Style="{StaticResource Icon}" DockPanel.Dock="Right" Content="&#xE711;" Click="DismissNotice" ToolTip="Dismiss"/>
      <TextBlock Name="Notice" VerticalAlignment="Center" Margin="10,0" Foreground="{DynamicResource DbWarning}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="62" AutomationProperties.LiveSetting="Assertive"/>
+    </DockPanel>
+   </Border>
+   <Border Name="Inspector" DockPanel.Dock="Right" Background="{DynamicResource DbCard}" Visibility="Collapsed" Margin="8,0,0,0" CornerRadius="10" Padding="12">
+    <DockPanel>
+     <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+      <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" Click="HideInspector" ToolTip="Close pane"/>
+      <TextBlock Name="InspectorHeading" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <TextBlock DockPanel.Dock="Top" Name="ItemName" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="68" Margin="0,0,0,10"/>
+     <Grid>
+      <Image Name="ItemPhoto" Stretch="Uniform"/>
+      <TextBox Name="ItemInfo" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource DbInk}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+     </Grid>
     </DockPanel>
    </Border>
    <Grid>

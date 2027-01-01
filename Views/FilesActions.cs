@@ -359,6 +359,11 @@ internal sealed partial class FilesWindow
         }
         if(DesktopFiles)
         {
+            if(Current.Folder is {} directory && !FileShares.IsShare(directory))
+            {
+                AddAction(menu,"New text document…",()=>CreateLocal(directory,null));
+                if(count==1 && row!=null && !row.OnShare)AddAction(menu,"Create shortcut…",()=>CreateLocal(directory,row));
+            }
             AddAction(menu,"New window",()=>NewFiles(Current.Folder),shortcut:"Ctrl+N");
             foreach(var other in Application.Current.Windows.OfType<FilesWindow>().Where(w=>w!=this && w._shell==_shell && w._current!=null))
                 AddAction(menu,"Switch to "+(other.Current.Folder??"Files"),()=>{
@@ -418,7 +423,16 @@ internal sealed partial class FilesWindow
 
         bool text = Keyboard.FocusedElement is TextBox;
         var modifiers = Keyboard.Modifiers;
-        if (modifiers == ModifierKeys.Control && key == Key.L) Current.EditAddress();
+        if(modifiers==ModifierKeys.Control && key is >= Key.D1 and <=Key.D9)
+        {
+            int index=key==Key.D9?_pages.Count-1:key-Key.D1;
+            if(index<_pages.Count)SelectPage(_pages[index]);
+        }
+        else if(modifiers==(ModifierKeys.Control|ModifierKeys.Shift) && key==Key.T && !e.IsRepeat)ReopenTab();
+        else if((modifiers==ModifierKeys.Alt && key==Key.D) || (modifiers==ModifierKeys.None && key==Key.F4))Current.EditAddress();
+        else if((modifiers==ModifierKeys.Control && key==Key.E) || (modifiers==ModifierKeys.None && key==Key.F3))Current.Search();
+        else if(modifiers==ModifierKeys.None && key==Key.F11 && !e.IsRepeat)FullView();
+        else if (modifiers == ModifierKeys.Control && key == Key.L) Current.EditAddress();
         else if (modifiers == ModifierKeys.Control && key == Key.F) Current.Search();
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.F && !e.IsRepeat) SearchSubfolders();
         else if (modifiers == ModifierKeys.Control && key == Key.T) NewPage(Current.Folder ?? _home);
@@ -436,9 +450,11 @@ internal sealed partial class FilesWindow
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.N) CreateClick(this, new());
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.C) CopyPath();
         else if(modifiers==ModifierKeys.Control && key==Key.N && DesktopFiles && !e.IsRepeat)NewFiles(Current.Folder);
-        else if(modifiers==ModifierKeys.Alt && key==Key.P)PreviewClick(this,new());
+        else if(modifiers==ModifierKeys.Alt && key==Key.P && !e.IsRepeat)ToggleInspector(false);
+        else if(modifiers==(ModifierKeys.Alt|ModifierKeys.Shift) && key==Key.P && !e.IsRepeat)ToggleInspector(true);
         else if (text) return;
         else if (modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && key == Key.D2) ThumbClick(this, new());
+        else if(modifiers==ModifierKeys.Control && key==Key.D && !e.IsRepeat && Current.Items.IsKeyboardFocusWithin)DeleteClick(this,new());
         else if (modifiers == ModifierKeys.Control && key == Key.A) Current.Items.SelectAll();
         else if (modifiers == ModifierKeys.Control && key == Key.Z && !e.IsRepeat) Replay(false);
         else if (modifiers == ModifierKeys.Control && key == Key.Y && !e.IsRepeat) Replay(true);

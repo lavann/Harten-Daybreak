@@ -55,6 +55,11 @@ internal sealed partial class FilesWindow : Window
         _shell = shell;
         InitializeComponent();
         Activated+=(_,_)=>ClipboardUpdate();
+        PreviewMouseWheel+=(_,e)=>{
+            if(_current==null || Overlay.IsVisible || Keyboard.Modifiers!=ModifierKeys.Control || !Panes.IsMouseOver)return;
+            e.Handled=true;
+            SetView(Math.Clamp(_viewMode+Math.Sign(e.Delta),0,2));
+        };
         Overlay.IsVisibleChanged+=(_,_)=>{
             if(!_closed && _current!=null && !Overlay.IsVisible)
                 foreach(var pane in _current.Panes())pane.ResumeRefresh();
@@ -115,6 +120,7 @@ internal sealed partial class FilesWindow : Window
         Closed += (_, _) =>
         {
             _closed = true;
+            StopInspector();
             if(_diskSession.Files==this)_diskSession.Files=null;
             _tabRestore?.Cancel();
             _previewJob?.Cancel();
@@ -200,6 +206,7 @@ internal sealed partial class FilesWindow : Window
             Style = (Style)FindResource("Flat"), Height = 34, Padding = new Thickness(10, 0, 5, 0),
             MinWidth = 72, MaxWidth = 157, Content = page.Label
         };
+        WireTab(page,choose);
         choose.Click += (_, _) => SelectPage(page);
         AttachSpaceMenu(choose, () => page.Active.Loading ? null : page.Active.Folder);
         var close = new Button
@@ -224,6 +231,11 @@ internal sealed partial class FilesWindow : Window
         if (_writing || !_pages.Contains(page)) return;
         if (_pages.Count == 1) { Close(); return; }
         int index = _pages.IndexOf(page);
+        if(page.Active.Folder is {} closedPath)
+        {
+            _recentTabs.Insert(0,closedPath);
+            if(_recentTabs.Count>12)_recentTabs.RemoveAt(12);
+        }
         _pages.Remove(page);
         Tabs.Children.Remove(page.Header);
         foreach (var pane in page.Panes()) pane.Dispose();
@@ -281,9 +293,10 @@ internal sealed partial class FilesWindow : Window
         Changed(pane);
     }
 
-    private bool Narrow => ActualWidth < (_current?.Second == null ? 735 : 1020);
+    private bool Narrow => ActualWidth-(Inspector.Visibility==Visibility.Visible?Math.Clamp(ActualWidth*.30,175,425):0) < (_current?.Second == null ? 735 : 1020);
     private void Adapt()
     {
+        Inspector.Width=Math.Clamp(ActualWidth*.30,175,425);
         bool split = _current?.Second != null;
         bool show = Narrow ? _drawer : !_placesHidden;
         SidebarSpace.Width = new GridLength(show && !Narrow ? 194 : 0);
@@ -321,6 +334,7 @@ internal sealed partial class FilesWindow : Window
         }
         PaintPlaces();
         var row = pane.Selected;
+        UpdateInspector();
         bool ready = !pane.Loading && pane.Folder != null;
         int count = pane.SelectedCount;
         bool local = ready && !FileShares.IsShare(pane.Folder);
@@ -481,6 +495,10 @@ internal sealed partial class FilesWindow : Window
         Mode("Details", 0);
         Mode("Small thumbnails", 1);
         Mode("Large thumbnails", 2);
+        AddAction(menu,"Preview pane",()=>ToggleInspector(false),shortcut:"Alt+P");
+        AddAction(menu,"Details pane",()=>ToggleInspector(true),shortcut:"Alt+Shift+P");
+        AddAction(menu,"Group by type",()=>Current.GroupByType(true));
+        AddAction(menu,"Remove grouping",()=>Current.GroupByType(false));
         menu.Items.Add(new Separator());
         AddHiddenChoice(menu);
         AddSizeChoice(menu);
