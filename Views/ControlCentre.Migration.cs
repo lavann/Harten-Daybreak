@@ -177,7 +177,7 @@ internal sealed partial class ControlCentre
         ProfileInfo.Text=Summary(preset);
         if(preset.CanStagePower){SustainedDraft.Value=preset.Sustained!.Value;BoostDraft.Value=preset.Boost!.Value;}
         LoadCurve();
-        ProfileNote.Text="Draft only. Fan points follow the firmware reference floor. Review each change separately.";
+        ProfileNote.Text="Review the mode to apply its saved limits and laptop fan curves together. Charging and lighting are separate.";
     }
     private bool Store(LaptopPreset[] values)
     {

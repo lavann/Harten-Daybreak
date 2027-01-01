@@ -172,11 +172,21 @@ internal sealed partial class ControlCentre
         try
         {
             bool charging=tag.StartsWith("Charge",StringComparison.Ordinal);
-            string prompt=charging ? $"Set the battery charge limit to {tag[6..]}%? This can stop charging until the battery falls below the limit." :
-                $"Apply the ASUS {choice} preset? This changes firmware power and fan behaviour.";
-            if(MessageBox.Show(this,prompt+"\n\nThis setting may remain after closing Daybreak. GPU routing will stay unchanged.",
-                "Laptop Control",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            var outcome=await Task.Run(()=>AsusLaptop.Apply(choice,token),token);
+            (LaptopChoice? Accepted,string Message) outcome;
+            if(charging)
+            {
+                if(!Approve($"Set the battery charge limit to {tag[6..]}%? This can stop charging until the battery falls below the limit.\n\nThis setting may remain after closing Daybreak. GPU routing will stay unchanged."))return;
+                outcome=await Task.Run(()=>AsusLaptop.Apply(choice,token),token);
+            }
+            else
+            {
+                var reference=await Task.Run(()=>AsusLaptop.ModeReference(choice),token);
+                if(token.IsCancellationRequested || !LaptopPage.IsVisible)return;
+                var review=new ModeReview(choice,data,reference,_presets,_selectedPreset){Owner=this};
+                if(review.ShowDialog()!=true || token.IsCancellationRequested)return;
+                var plan=review.Plan;
+                outcome=await Task.Run(()=>AsusLaptop.ApplyMode(plan,token),token);
+            }
             Selections.Record(outcome.Accepted);
             if(!token.IsCancellationRequested)
             {

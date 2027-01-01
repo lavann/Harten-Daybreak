@@ -4,6 +4,13 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.21.2 - 2027-01-01
+
+### Fixed
+
+- Selecting a performance mode now previews the matching saved profile, CPU limits and laptop fan curves in one review. The graph uses that mode’s firmware temperature points and minimum duties. Choose ASUS defaults to send just the mode.
+- Saved limits above 30 W require an explicit one-time cap. The original draft is unchanged. Hardware requests stop at the first failure and report any earlier acknowledgements. Charge limit, lighting, XG fan and graphics routing stay separate. Hardware writes were tested with simulated devices.
+
 ## 3.21.1 - 2027-01-01
 
 ### Fixed

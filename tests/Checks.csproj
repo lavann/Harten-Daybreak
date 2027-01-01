@@ -73,6 +73,7 @@
     <Compile Include="../Services/LaptopControl.cs" Link="LaptopControl.cs" />
     <Compile Include="../Services/AsusLaptop.cs" Link="AsusLaptop.cs" />
     <Compile Include="../Services/AsusTuning.cs" Link="AsusTuning.cs" />
+    <Compile Include="../Services/LaptopModePlan.cs" Link="LaptopModePlan.cs" />
     <Compile Include="../Services/LaptopProfiles.cs" Link="LaptopProfiles.cs" />
     <Compile Include="../Services/LaptopLighting.cs" Link="LaptopLighting.cs" />
     <Compile Include="../Services/DaybreakNotifications.cs" Link="DaybreakNotifications.cs" />

@@ -48,13 +48,14 @@ internal static partial class AsusLaptop
         return values[7]>values[0] && values[15]>0;
     }
 
-    private static byte[]? Table(SafeFileHandle h,uint id,byte[]? values=null)
+    private static byte[]? Table(SafeFileHandle h,uint id,byte[]? values=null,int selector=0)
     {
         var input=new byte[values==null ? 16 : 28];
         BinaryPrimitives.WriteUInt32LittleEndian(input,values==null ? 0x53545344u : 0x53564544u);
         BinaryPrimitives.WriteInt32LittleEndian(input.AsSpan(4),input.Length-8);
         BinaryPrimitives.WriteUInt32LittleEndian(input.AsSpan(8),id);
-        values?.CopyTo(input,12);
+        if(values==null)BinaryPrimitives.WriteInt32LittleEndian(input.AsSpan(12),selector);
+        else values.CopyTo(input,12);
         var output=new byte[16];
         if(!DeviceIoControl(h,0x22240C,input,input.Length,output,output.Length,out int count,0))return null;
         if(values==null)return count==16 && ValidTable(output) ? output : null;
