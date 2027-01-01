@@ -14,8 +14,8 @@ internal sealed partial class FileBatch
         Path.GetDirectoryName(item.Path)!=null && item.Name.Length!=0 && Path.GetFileName(item.Path)==item.Name;
 
     // Only the explicit permanent-delete confirmation calls this operation.
-    // Capture every descendant before the first deletion. The second pass
-    // removes only those exact identities, children first, with no path retry.
+    // Keep parent handles pinned and consume each native directory page as
+    // it arrives. Never inventory the tree or retry a deletion by pathname.
     internal string[] PermanentDelete(IReadOnlyList<FileItem> items,CancellationToken token=default,
         IProgress<string>? progress=null)
     {
@@ -23,7 +23,6 @@ internal sealed partial class FileBatch
         _relocations.Clear();
         token.ThrowIfCancellationRequested();
         if(items.Count==0)throw new ArgumentException("Select a file or folder.");
-        using var plan=new FileShares.TransferPlan();
         var roots=new HashSet<string>(Paths);
         string? parent=Path.GetDirectoryName(items[0].Path);
         foreach(var row in items)
@@ -31,41 +30,35 @@ internal sealed partial class FileBatch
             if(!CanPermanentlyDelete(row) || !Paths.Equals(parent,Path.GetDirectoryName(row.Path)) || !roots.Add(row.Path))
                 throw new IOException("Select individual files or folders from the same location.");
         }
-        void Check(FileItem row,bool remove)
-        {
-            token.ThrowIfCancellationRequested();
-            if(!CanPermanentlyDelete(row) || FileShares.Normalize(row.Path)!=row.Path)
-                throw new IOException("Invalid or unavailable item.");
-            if(row.OnShare)FileShares.DeleteChecked(row,remove,token);
-            else FileOperations.DeleteChecked(row,remove,token);
-        }
+        int removed=0;
+        long next=0;
         void Visit(FileItem row,int depth)
         {
+            token.ThrowIfCancellationRequested();
             if(depth>=128)throw new IOException("This folder is too deep. Select a subfolder first.");
-            Check(row,false);
-            plan.Append(row,"");
-            if(plan.Count%128==0)progress?.Report($"Checking {plan.Count:N0} items…");
-            if(!row.IsFolder)return;
+            if(!CanPermanentlyDelete(row) || FileShares.Normalize(row.Path)!=row.Path ||
+                row.OnShare!=items[0].OnShare)
+                throw new IOException("Invalid or unavailable item.");
             void Child(FileItem child)=>Visit(child,depth+1);
-            var listing=row.OnShare ? FileShares.List(row.Path,token,Child,permanent:true) :
-                FileInventory.ListFolder(row.Path,token,FileBrowser.Limit,Child,includeHidden:true,permanent:true);
-            if(listing.Skipped!=0 || listing.Truncated)
-                throw new IOException($"Check {row.Name} for links, online-only or inaccessible entries.");
-            Check(row,false);
-        }
-        int removed=0;
-        try
-        {
-            foreach(var item in items)Visit(item,0);
-            foreach(var (row,_,_,_) in plan.Read(reverse:true))
+            if(row.OnShare)FileShares.DeleteChecked(row,Child,token);
+            else FileOperations.DeleteChecked(row,Child,token);
+            removed++;
+            if(depth==0 && row.IsFolder)_recycledFolders.Add(row.Path);
+            if(Environment.TickCount64>=next)
             {
-                token.ThrowIfCancellationRequested();
-                progress?.Report($"Permanently deleting {removed+1:N0} of {plan.Count:N0} · {row.Name}");
-                Check(row,true);
-                removed++;
-                if(row.IsFolder && roots.Contains(row.Path))_recycledFolders.Add(row.Path);
+                progress?.Report($"Deleted {removed:N0} · {row.Name}");
+                next=Environment.TickCount64+100;
             }
         }
+        try
+        {
+            if(parent==null || FileShares.Normalize(parent)!=parent)throw new IOException("Invalid parent folder.");
+            using var parents=FileOperations.HoldParents(parent,token);
+            foreach(var item in items)Visit(item,0);
+            progress?.Report($"Deleted {removed:N0} items.");
+        }
+        catch(OperationCanceledException) when(token.IsCancellationRequested)
+        {throw new IOException($"Cancelled after {removed:N0} deletions. Removed items cannot be restored.");}
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {throw new IOException($"{removed:N0} items deleted. {ex.Message}",ex);}
         finally
@@ -90,19 +83,32 @@ internal sealed partial class FileBatch
 
 internal static partial class FileOperations
 {
-    internal static void DeleteChecked(FileItem item,bool remove,CancellationToken token)
+    internal static IDisposable HoldParents(string folder,CancellationToken token)
     {
-        if(item.OnShare || FileShares.IsMapped(item.Path))throw new IOException(Changed);
-        using var pins=new DirectoryPins();
-        pins.Add(Parent(item));
+        if(FileShares.IsShare(folder))return FileShares.HoldParents(folder,token);
+        if(FileShares.IsMapped(folder))throw new IOException(Changed);
+        var pins=new DirectoryPins();
+        try{pins.Add(folder);return pins;}
+        catch{pins.Dispose();throw;}
+    }
+
+    internal static void DeleteChecked(FileItem item,Action<FileItem> child,CancellationToken token)
+    {
+        if(item.OnShare)throw new IOException(Changed);
         using var handle=Open(item.Path,RenameAccess|(item.LegacyId?0x100u:0),FileShare.Read);
         var basic=Check(handle,item.Path,item.IsFolder);
         if(!LocalFileId.TryRead(handle,out var id) || id.Id!=item.FileId || id.Volume!=item.Volume ||
-           id.Legacy!=item.LegacyId || ((!remove || !item.IsFolder) && basic.Modified!=item.ModifiedUtc.ToFileTimeUtc()) ||
+           id.Legacy!=item.LegacyId || basic.Modified!=item.ModifiedUtc.ToFileTimeUtc() ||
            !ReadStandard(handle,1,out var std,System.Runtime.InteropServices.Marshal.SizeOf<Standard>()) ||
            std.DeletePending!=0 || (!item.IsFolder && std.Size!=item.Size))throw new IOException(Changed);
         token.ThrowIfCancellationRequested();
-        if(remove)DisposeItem(handle,basic.Attributes,item.LegacyId);
+        if(item.IsFolder)
+        {
+            var listing=FileInventory.ListFolder(item.Path,token,FileBrowser.Limit,child,includeHidden:true,permanent:true);
+            if(listing.Skipped!=0 || listing.Truncated)throw new IOException($"Links or unavailable entries remain in {item.Name}.");
+        }
+        token.ThrowIfCancellationRequested();
+        DisposeItem(handle,basic.Attributes,item.LegacyId);
     }
 
     internal static void DisposeItem(SafeFileHandle handle,FileAttributes attributes,bool legacy)
@@ -137,21 +143,32 @@ internal static partial class FileOperations
 
 internal static partial class FileShares
 {
-    internal static void DeleteChecked(FileItem item,bool remove,CancellationToken token)
+    internal static IDisposable HoldParents(string folder,CancellationToken token)
+    {
+        var pins=new SharePins();
+        try{pins.Add(folder,token);return pins;}
+        catch{pins.Dispose();throw;}
+    }
+
+    internal static void DeleteChecked(FileItem item,Action<FileItem> child,CancellationToken token)
     {
         if(!item.OnShare || Path.GetDirectoryName(item.Path) is not {} folder || IsServer(folder))throw new IOException(Changed);
-        using var pins=new SharePins();
-        pins.Add(folder,token);
-        using var h=OpenChecked(item.Path,0x10000,FileShare.Read,out var info);
+        using var h=OpenChecked(item.Path,item.IsFolder?0x10001u:0x10000u,FileShare.Read,out var info);
         void VerifyRow(Details d)
         {
             var row=Row(item.Path,d.Attributes,d.Size,d.Modified,d.Id,d.Volume);
             if(row.FileId!=item.FileId || row.Volume!=item.Volume || row.IsFolder!=item.IsFolder ||
-               row.Size!=item.Size || ((!remove||!item.IsFolder) && row.ModifiedUtc!=item.ModifiedUtc))throw new IOException(Changed);
+               row.Size!=item.Size || (!item.IsFolder && row.ModifiedUtc!=item.ModifiedUtc))throw new IOException(Changed);
         }
         VerifyRow(info);
         token.ThrowIfCancellationRequested();
-        if(!remove)return;
+        if(item.IsFolder)
+        {
+            if(info.Modified!=item.ModifiedUtc.ToFileTimeUtc())throw new IOException(Changed);
+            var listing=ListPinned(h,item.Path,token,child,permanent:true);
+            if(listing.Skipped!=0 || listing.Truncated)throw new IOException($"Links or unavailable entries remain in {item.Name}.");
+        }
+        token.ThrowIfCancellationRequested();
         if(!info.Attributes.HasFlag(FileAttributes.ReadOnly))
         {
             FileOperations.DisposeItem(h,info.Attributes,false);

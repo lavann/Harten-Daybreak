@@ -38,6 +38,7 @@ internal sealed partial class FilesWindow
         Workspace.IsEnabled = false;
         NoticeBar.Visibility = Visibility.Collapsed;
         BusyTitle.Text = action;
+        if(action==PermanentAction)progress.Report("Deleting selected items…");
         BusyDetail.Text = progress.Text;
         CancelJob.IsEnabled = true;
         BusyPanel.Visibility = Visibility.Visible;

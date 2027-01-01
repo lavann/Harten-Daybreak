@@ -126,7 +126,7 @@ internal sealed partial class FilesWindow
         string detail=rows.Any(r=>r.IsFolder) ? "All contents, including hidden and read-only items, will be deleted." :
             "Read-only files are included.";
         ShowDialogCard($"Permanently delete {what}?",
-            "No Recycle Bin or Undo. "+detail+(FileShares.IsShare(folder)?" This affects the network share.":""),
+            "No Recycle Bin or Undo. Deletion starts immediately. "+detail+(FileShares.IsShare(folder)?" This affects the network share.":""),
             null,PermanentAction,_=>Change(PermanentAction,(token,progress)=>_history.PermanentDelete(rows,token,progress),folder,rows),
             rows.Select(item=>item.Path).ToArray());
         Cancel.Focus();

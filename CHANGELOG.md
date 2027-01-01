@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.22.3 - 2027-01-01
+
+### Fixed
+
+- After confirmation, Shift+Delete starts removing files as it encounters them. It no longer scans the entire tree before starting. Progress shows how many items have already been removed. Cancellation or failure stops further work and cannot undo completed deletions.
+
 ## 3.22.2 - 2027-01-01
 
 ### Added
