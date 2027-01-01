@@ -155,7 +155,7 @@ internal sealed class SystemToolsWindow:Window
             if(action.Group=="Session")
             {
                 if(ShellTrial.Hosted){_info.Text="Session actions are unavailable during checks.";return;}
-                if(action.Target!="lock" && Application.Current.Windows.OfType<FilesWindow>().Any(w=>w.Writing))
+                if(action.Target!="lock" && (DesktopIcons.ActivePastes>0 || Application.Current.Windows.OfType<FilesWindow>().Any(w=>w.Writing)))
                 {_info.Text="Finish the active file transfer first.";return;}
                 string text=action.Target=="lock"?"Lock this PC?":action.Title+" now? Save your work first. Apps, transfers and scans can be interrupted.";
                 if(MessageBox.Show(this,text,"System tools",MessageBoxButton.YesNo,MessageBoxImage.Warning,

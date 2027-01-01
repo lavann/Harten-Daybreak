@@ -566,6 +566,7 @@ internal sealed partial class ShellHome : Window
     internal void ReturnToExplorer()
     {
         if (_closing) return;
+        if(DesktopIcons.ActivePastes>0){MessageBox.Show("Wait for desktop paste to finish.");return;}
         if (_replacement && _tools.Values.OfType<FilesWindow>().FirstOrDefault(w=>w.Writing) is {} files)
         {
             OpenTool(_tools.First(pair=>pair.Value==files).Key);
@@ -588,6 +589,7 @@ internal sealed partial class ShellHome : Window
     {
         base.OnClosing(e);
         if (e.Cancel) return;
+        if(DesktopIcons.ActivePastes>0){e.Cancel=true;return;}
         if (!_trial && _tools.Values.OfType<FilesWindow>().FirstOrDefault(w=>w.Writing) is {} files)
         {
             e.Cancel = true;

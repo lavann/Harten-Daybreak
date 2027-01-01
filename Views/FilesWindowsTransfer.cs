@@ -74,6 +74,24 @@ internal sealed partial class FilesWindow
     {
         if(!DesktopFiles || _writing || _transferring || _closed){ShowNotice("Finish the current transfer first.");return;}
         if(!job.Valid || job.Next==job.Sources.Length){ShowNotice("No valid remaining items.");return;}
+        if(job.Uncertain)
+        {
+            if(receipt==null)return;
+            string uncertain=job.Sources[job.Next];
+            ShowDialogCard("Check the interrupted item", $"Daybreak cannot tell whether this item finished. Check both locations. Skip leaves both copies untouched. To retry, select the item yourself.\n{uncertain}",null,"Skip this item",_=>{
+                try
+                {
+                    using var claim=TransferReceipt.Claim(receipt);
+                    var latest=job.Recheck(receipt);
+                    if(latest.Next+1>=latest.Sources.Length){TransferReceipt.Forget(receipt);ShowNotice("Item skipped. Review both locations.");return;}
+                    var next=latest with {Next=latest.Next+1,Uncertain=false};
+                    next.Checkpoint(receipt);
+                    ReviewWindows(next,receipt);
+                }
+                catch(Exception ex) when(Expected(ex)){ShowNotice(ex.Message);}
+            },[uncertain,job.Destination]);
+            return;
+        }
         var remaining=job.Sources.Skip(job.Next).ToArray();
         string action=job.Move?"Move":"Copy";
         string note=receipt!=null?"Recheck both locations. The first remaining item may be partially complete.":
@@ -101,7 +119,8 @@ internal sealed partial class FilesWindow
         int completed=0,skipped=0;
         try
         {
-            await Task.Run(()=>job.Save(file));
+            using var claim=TransferReceipt.Claim(file);
+            job=await Task.Run(()=>receipt==null?job.Save(file):job.Recheck(file));
             while(job.Next<job.Sources.Length && !_stopNext)
             {
                 if(_pauseNext)
@@ -118,6 +137,7 @@ internal sealed partial class FilesWindow
                 JobLabel.ToolTip=path+"\n"+job.Destination;
                 try
                 {
+                    await Task.Run(()=>job.BeginItem(file,receipt!=null));
                     if(!await WindowsTransfer.Run(path,job.Destination,job.Move,keepBoth))break;
                     completed++;
                 }
@@ -125,7 +145,11 @@ internal sealed partial class FilesWindow
                 {
                     var answer=MessageBox.Show(this,$"{path}\n{ex.Message}\n\nYes — retry this item\nNo — skip it\nCancel — stop and keep the recovery entry",
                         "Transfer interrupted",MessageBoxButton.YesNoCancel,MessageBoxImage.Warning,MessageBoxResult.Cancel);
-                    if(answer==MessageBoxResult.Yes)continue;
+                    if(answer==MessageBoxResult.Yes)
+                    {
+                        if(TransferReceipt.Read(file).Uncertain){ShowNotice("Check the interrupted item before retrying.");break;}
+                        continue;
+                    }
                     if(answer!=MessageBoxResult.No)break;
                     skipped++;
                 }
@@ -161,17 +185,17 @@ internal sealed partial class FilesWindow
         try
         {
             if(!Directory.Exists(LedgerFolder))return;
-            foreach(var file in Directory.EnumerateFiles(LedgerFolder,"*.json").Where(f=>Guid.TryParseExact(Path.GetFileNameWithoutExtension(f),"N",out _)).Take(20))
+            foreach(var file in Directory.EnumerateFiles(LedgerFolder,"*.json").Where(f=>Guid.TryParseExact(Path.GetFileNameWithoutExtension(f),"N",out _)).OrderByDescending(File.GetLastWriteTimeUtc))
             {
                 string stamp=File.GetLastWriteTime(file).ToString("g");
                 AddAction(menu,"Recover transfer · "+stamp,()=>{
-                    try{ReviewWindows(TransferReceipt.Read(file),file);}
-                    catch(Exception e) when(e is not OutOfMemoryException){ShowNotice("Cannot read this transfer record.");}
+                    try{using var claim=TransferReceipt.Claim(file);ReviewWindows(TransferReceipt.Read(file),file);}
+                    catch(Exception e) when(e is not OutOfMemoryException){ShowNotice("This transfer is active, unreadable or predates identity checks. Check both locations before starting again.");}
                 });
                 AddAction(menu,"Forget transfer · "+stamp,()=>{
                     if(MessageBox.Show(this,"Forget this pending transfer? Files on both sides remain untouched.",stamp,
                         MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes)
-                        try{TransferReceipt.Forget(file);}catch(Exception e) when(Expected(e)){ShowNotice(e.Message);}
+                        try{using var claim=TransferReceipt.Claim(file);TransferReceipt.Forget(file);}catch(Exception e) when(Expected(e)){ShowNotice(e.Message);}
                 });
             }
         }

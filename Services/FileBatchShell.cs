@@ -21,36 +21,95 @@ internal sealed record TransferReceipt(string[] Sources,string Destination,bool 
         try {return FileShares.Normalize(s)==s && (!child||Path.GetDirectoryName(s)!=null);}
         catch(ArgumentException){return false;}
     }
-    internal void Save(string path)
+    public Guid Job {get;init;}
+    public TransferIdentity?[]? Originals {get;init;}
+    public TransferIdentity? Target {get;init;}
+    public bool Uncertain {get;init;}
+    internal static FileStream Claim(string path)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        return new(path+".lock",FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None,1,FileOptions.DeleteOnClose);
+    }
+    internal TransferReceipt Save(string path)
     {
         if(!Valid)throw new InvalidDataException("Check the source and destination paths.");
-        var bytes=JsonSerializer.SerializeToUtf8Bytes(this);
+        var job=this with {Job=Guid.NewGuid(),Originals=Sources.Select(s=>TransferIdentity.Read(s,false)).ToArray(),
+            Target=TransferIdentity.Read(Destination,true)};
+        var bytes=JsonSerializer.SerializeToUtf8Bytes(job);
         if(bytes.Length>8388608)throw new IOException("Too many paths to record in one job.");
         LaptopProfiles.Atomic(Path.GetDirectoryName(path)!,Path.GetFileName(path),bytes);
+        return job;
     }
     internal static TransferReceipt Read(string path)
     {
-        var job=JsonSerializer.Deserialize<TransferReceipt>(LaptopProfiles.ReadBounded(path,8388608));
-        if(job?.Valid!=true)throw new InvalidDataException("Incomplete transfer record.");
+        TransferReceipt? job;
+        try{job=JsonSerializer.Deserialize<TransferReceipt>(LaptopProfiles.ReadBounded(path,8388608));}
+        catch(JsonException e){throw new InvalidDataException("Damaged transfer record.",e);}
+        if(job?.Valid!=true || job.Job==Guid.Empty || job.Originals?.Length!=job.Sources.Length)
+            throw new InvalidDataException("No saved identities. Review both locations and start a new selection.");
         if(!File.Exists(path+".step"))return job;
-        var bytes=LaptopProfiles.ReadBounded(path+".step",4);
-        if(bytes.Length!=4)throw new InvalidDataException("Incomplete transfer position.");
-        int next=BitConverter.ToInt32(bytes);
+        var bytes=LaptopProfiles.ReadBounded(path+".step",21);
+        if(bytes.Length!=21 || new Guid(bytes.AsSpan(0,16))!=job.Job || bytes[20]>1)
+            throw new InvalidDataException("Incomplete transfer position.");
+        int next=BitConverter.ToInt32(bytes,16);
         if(next<job.Next || next>=job.Sources.Length)throw new InvalidDataException("Invalid transfer position.");
-        return job with {Next=next};
+        return job with {Next=next,Uncertain=bytes[20]!=0};
     }
-
-    // Avoid serialising the entire path list for each selection in a large job.
-    internal void Checkpoint(string path)
+    internal TransferReceipt Recheck(string path)
     {
-        if(Next<0 || Next>=Sources.Length)throw new InvalidDataException();
-        LaptopProfiles.Atomic(Path.GetDirectoryName(path)!,Path.GetFileName(path)+".step",BitConverter.GetBytes(Next));
+        var current=Read(path);
+        if(Job!=current.Job || Next!=current.Next || Uncertain!=current.Uncertain ||
+            Move!=current.Move || Destination!=current.Destination || !Sources.SequenceEqual(current.Sources))
+            throw new IOException("Transfer changed. Review the remaining items again.");
+        return current;
     }
-
+    internal void BeginItem(string path,bool recovering)
+    {
+        if(Uncertain)throw new IOException("Unconfirmed item. Inspect both locations before continuing.");
+        var source=Originals![Next];
+        if((recovering && (source==null || Target==null)) ||
+           (source!=null && TransferIdentity.Read(Sources[Next],false)!=source) ||
+           (Target!=null && TransferIdentity.Read(Destination,true)!=Target))
+            throw new IOException("Source or destination changed or cannot be verified. Select the item again.");
+        Checkpoint(path,true);
+    }
+    internal void Checkpoint(string path,bool pending=false)
+    {
+        if(Next<0 || Next>=Sources.Length || Job==Guid.Empty)throw new InvalidDataException();
+        byte[] state=new byte[21];
+        Job.TryWriteBytes(state);
+        BitConverter.TryWriteBytes(state.AsSpan(16),Next);
+        state[20]=(byte)(pending?1:0);
+        LaptopProfiles.Atomic(Path.GetDirectoryName(path)!,Path.GetFileName(path)+".step",state);
+    }
     internal static void Forget(string path)
     {
         File.Delete(path);
         File.Delete(path+".step");
+    }
+}
+
+internal sealed record TransferIdentity(uint Volume,ulong Index,long Created,long Changed,ulong Size,uint Kind)
+{
+    [StructLayout(LayoutKind.Sequential,Pack=4)]
+    private struct Info
+    {
+        public uint Attributes;
+        public long Created,Access,Written;
+        public uint Volume,SizeHigh,SizeLow,Links,IndexHigh,IndexLow;
+    }
+    [DllImport("kernel32.dll",CharSet=CharSet.Unicode,ExactSpelling=true)]
+    private static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string path,uint access,uint share,nint sa,uint creation,uint flags,nint template);
+    [DllImport("kernel32.dll")]
+    private static extern bool GetFileInformationByHandle(Microsoft.Win32.SafeHandles.SafeFileHandle h,out Info info);
+    internal static TransferIdentity? Read(string path,bool destination)
+    {
+        using var file=CreateFileW(path,0,7,0,3,0x02000000u|(destination?0u:0x00200000u),0);
+        if(file.IsInvalid || !GetFileInformationByHandle(file,out var info))return null;
+        ulong index=((ulong)info.IndexHigh<<32)|info.IndexLow;
+        if(index==0 || index==ulong.MaxValue || info.Created==0)return null;
+        return new(info.Volume,index,info.Created,destination?0:info.Written,
+            destination?0:((ulong)info.SizeHigh<<32)|info.SizeLow,info.Attributes&0x410);
     }
 }
 

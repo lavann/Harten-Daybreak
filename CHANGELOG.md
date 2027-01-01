@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.29.0 - 2027-01-01
+
+### Added
+
+- File and desktop transfer recovery validates top-level identities, locks jobs across windows and prevents automatic replay after an uncertain interruption. Verify older jobs manually. Desktop paste also participates in exit checks.
+
 ## 3.28.0 - 2027-01-01
 
 ### Added

@@ -29,6 +29,7 @@ internal sealed partial class DesktopIcons
         finally{_opening=false;if(!_disposed)await RefreshAsync();}
     }
 
+    internal static int ActivePastes {get;private set;}
     private async void DesktopPaste()
     {
         if(_disposed || Restricted || _opening || _listing?.Personal is not {} folder)return;
@@ -41,8 +42,23 @@ internal sealed partial class DesktopIcons
             string paths=string.Join("\n",job.Sources.Take(5))+(job.Sources.Length>5?"\n…":"");
             if(MessageBox.Show($"{(job.Move?"Move":"Copy")} {job.Sources.Length} item(s) to {folder}?\n\n{paths}",
                "Daybreak desktop",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-            foreach(var path in job.Sources)
-                if(_disposed || Restricted || !await WindowsTransfer.Run(path,folder,job.Move))break;
+            ActivePastes++;
+            try
+            {
+                var file=Path.Join(Profile.Folder,"file-transfers",Guid.NewGuid().ToString("N")+".json");
+                using var lockFile=TransferReceipt.Claim(file);
+                job=await Task.Run(()=>job.Save(file));
+                while(job.Next<job.Sources.Length && !_disposed && !Restricted)
+                {
+                    await Task.Run(()=>job.BeginItem(file,false));
+                    if(!await WindowsTransfer.Run(job.Sources[job.Next],folder,job.Move))break;
+                    job=job with {Next=job.Next+1};
+                    if(job.Next<job.Sources.Length)job.Checkpoint(file);
+                }
+                if(job.Next==job.Sources.Length)TransferReceipt.Forget(file);
+                else Notify("Check both locations. Review unfinished items from More in Files.");
+            }
+            finally { ActivePastes--; }
         }
         catch(Exception e) when(FilesWindow.Expected(e)){Notify(e.Message);}
         finally{_opening=false;if(!_disposed)await RefreshAsync();}

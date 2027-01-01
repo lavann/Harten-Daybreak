@@ -33,7 +33,7 @@ internal static class FileBatchChecks
             File.WriteAllText(Path.Join(library,"example.person.cv-1-reconcile.docx"),"occupied");
             var ledger=Path.Join(home,"transfer.json");
             var receipt=new TransferReceipt([cv,project],library,false,1,true);
-            (receipt with {Next=0}).Save(ledger);
+            receipt=(receipt with {Next=0}).Save(ledger) with {Next=1};
             receipt.Checkpoint(ledger);
             var restored=TransferReceipt.Read(ledger);
             expect(restored.Next==1 && restored.KeepBoth && restored.Sources.SequenceEqual(receipt.Sources)
@@ -47,6 +47,28 @@ internal static class FileBatchChecks
             expect(corrupt,"refuse a damaged resume position");
             TransferReceipt.Forget(ledger);
             expect(!File.Exists(ledger) && !File.Exists(ledger+".step") && File.Exists(cv),"forget only the job files");
+            using(var firstClaim=TransferReceipt.Claim(ledger))
+                expect(Rejected(()=>{using var duplicate=TransferReceipt.Claim(ledger);}),"only one transfer owner");
+            var replaySource=Path.Join(home,"replay-src");
+            File.WriteAllText(replaySource,"A");
+            var savedJob=new TransferReceipt([replaySource],library,false,0,true).Save(ledger);
+            File.Move(replaySource,replaySource+".old");
+            File.WriteAllText(replaySource,"B");
+            expect(Rejected(()=>TransferReceipt.Read(ledger).BeginItem(ledger,true)),"block a replaced source before dispatch");
+            TransferReceipt.Forget(ledger);
+            var replayTarget=Directory.CreateDirectory(Path.Join(home,"replay-dst")).FullName;
+            savedJob=new TransferReceipt([project],replayTarget,false,0,true).Save(ledger);
+            Directory.Move(replayTarget,replayTarget+".old");
+            Directory.CreateDirectory(replayTarget);
+            expect(Rejected(()=>savedJob.BeginItem(ledger,true)),"block a replaced destination");
+            TransferReceipt.Forget(ledger);
+            savedJob=new TransferReceipt([project],replayTarget,false,0,true).Save(ledger);
+            savedJob.BeginItem(ledger,false);
+            expect(WindowsTransfer.Run(project,replayTarget,false,true).GetAwaiter().GetResult(),"simulate interrupted confirmation");
+            var pending=TransferReceipt.Read(ledger);
+            expect(pending.Uncertain && Rejected(()=>pending.BeginItem(ledger,true)) &&
+                Rejected(()=>savedJob.Recheck(ledger)) && Directory.GetDirectories(replayTarget).Length==1,"never replay uncertain copy");
+            TransferReceipt.Forget(ledger);
             string staging=Directory.CreateDirectory(Path.Join(home,"stage")).FullName;
             string staged=Path.Join(staging,Path.GetFileName(cv));
             expect(WindowsTransfer.Run(cv,staging,false).GetAwaiter().GetResult() &&

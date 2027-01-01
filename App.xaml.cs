@@ -585,7 +585,7 @@ public partial class App : Application
 
     private bool FileWorkInProgress()
     {
-        if (!Windows.OfType<FilesWindow>().Any(w => w.Writing)) return false;
+        if (DesktopIcons.ActivePastes==0 && !Windows.OfType<FilesWindow>().Any(w => w.Writing)) return false;
         MessageBox.Show("A file operation is still running. Wait for it to finish, then try again.", "Daybreak Files");
         return true;
     }
