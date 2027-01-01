@@ -72,6 +72,8 @@ jobs:
         run: |
           rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
           rustc -vV
+      - name: Check file clipboard interoperability in the disposable runner
+        run: dotnet run --project scripts/Clipboard/Clipboard.csproj -c Release
       - name: Build the native desktop app
         if: env.PACKAGE != 'true'
         run: dotnet build Daybreak.csproj -c Release -warnaserror
