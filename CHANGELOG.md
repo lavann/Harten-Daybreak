@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.37.0 - 2027-01-01
+
+### Added
+
+- The native recovery tests now run as console processes so a failed test stops packaging. The shell waits briefly for a previous instance handle to drain, still refuses duplicates and rechecks Explorer ownership. Tray recovery distinguishes renewed ownership from contention. Files coalesces bursts without waiting indefinitely. Keyboard navigation and screen reader labels improved.
+
 ## 3.36.0 - 2027-01-01
 
 ### Added

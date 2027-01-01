@@ -175,7 +175,6 @@ internal sealed partial class FilePane
                     Interlocked.Exchange(ref _queued,0);
                     if(_watch!=watch || _closed)return;
                     _refreshDue=true;
-                    timer.Stop();
                     ResumeRefresh();
                 });
             }

@@ -1,6 +1,6 @@
 //! Sign-in recovery stays available even when the desktop runtime is missing.
 //! The only worker is the sibling Harten.Daybreak.exe, selected by local policy.
-#![windows_subsystem = "windows"]
+#![cfg_attr(not(test), windows_subsystem = "windows")]
 mod recovery;
 use recovery::*;
 use std::{
@@ -226,7 +226,14 @@ fn watch(app: &Path) -> Option<i32> {
     while matches!(child.try_wait(), Ok(None)) {
         if before.elapsed() >= Duration::from_secs(5) {
             // Only our worker process, never its application tree.
-            let _ = child.kill();
+            if child.kill().is_ok() {
+                for _ in 0..20 {
+                    if !matches!(child.try_wait(), Ok(None)) {
+                        break;
+                    }
+                    thread::sleep(Duration::from_millis(25));
+                }
+            }
             break;
         }
         thread::sleep(Duration::from_millis(40));
@@ -272,6 +279,24 @@ fn restore(mut code: i32, marker: &Path) -> i32 {
     }
     code
 }
+// An existing handle is never permission to launch. Drop our probe before
+// waiting so it cannot keep the instance marker alive during shutdown.
+fn singleton(key: &[u16], attempts: u32) -> Option<Owned> {
+    for attempt in 0..attempts {
+        let mutex = unsafe { CreateMutexW(0, 0, key.as_ptr()) };
+        let status = unsafe { GetLastError() };
+        let guard = Owned::new(mutex)?;
+        if status != EXISTS {
+            return Some(guard);
+        }
+        drop(guard);
+        if attempt + 1 < attempts {
+            thread::sleep(Duration::from_millis(100));
+        }
+    }
+    None
+}
+
 fn run() -> i32 {
     let mut flags = [0u32; 3];
     if env::args_os().len() != 1
@@ -297,13 +322,17 @@ fn run() -> i32 {
         return 4;
     }
     let key = wide(r"Local\Harten.Daybreak.SignInShell.3");
-    let mutex = unsafe { CreateMutexW(0, 0, key.as_ptr()) };
-    let status = unsafe { GetLastError() };
-    let Some(_instance) = Owned::new(mutex) else {
+    let Some(_instance) = singleton(&key, 10) else {
         return 3;
     };
-    if status == EXISTS {
-        return 3;
+    // The previous shell may have returned while a transient handle drained.
+    if unsafe { GetShellWindow() } != 0
+        || unsafe { FindWindowW(wide("Shell_TrayWnd").as_ptr(), std::ptr::null()) } != 0
+    {
+        return 2;
+    }
+    if !selected(&path) {
+        return 4;
     }
     let Some(dir) = folder() else {
         if let Some(exe) = explorer() {
@@ -396,6 +425,14 @@ extern "system" {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn reject_duplicate_until_release() {
+        let key = wide(&format!(r"Local\Daybreak.Test.Singleton.{}", std::process::id()));
+        let owner = singleton(&key, 1).unwrap();
+        assert!(singleton(&key, 2).is_none());
+        drop(owner);
+        assert!(singleton(&key, 1).is_some());
+    }
     #[test]
     fn deadlines() {
         assert!(!timed_out(true, 11999) && timed_out(true, 12000));

@@ -21,6 +21,7 @@ try {
         $exe=Join-Path $out $file
         rustc @options --test "native/$component.rs" -o $tests
         & $tests
+        if($LASTEXITCODE -ne 0){throw "$component tests failed."}
         rustc @options -Copt-level=s -Cpanic=abort -Cstrip=symbols -Clto -Ccodegen-units=1 "native/$component.rs" -o $exe
         if((Get-Item -LiteralPath $exe).Length -gt 1MB){throw "Oversized recovery image $file"}
         $p=Start-Process -FilePath $exe -WindowStyle Hidden -ArgumentList '--invalid' -PassThru

@@ -252,9 +252,19 @@ internal sealed class NativeTrayHost : IDisposable
             if (first != _explorer && first != _window) { _stopReason = "another tray"; _closing = true; return false; }
             if (!Claim())
             {
-                if (FindWindowW(Class, null) != _explorer || WindowsTaskbar.ShellTaskbar() != _explorer ||
-                    !_handoff.Retry(now)) { _stopReason = "Explorer retained priority"; _closing = true; }
-                return false;
+                var observed=FindWindowW(Class,null);
+                if(_closing || _recovering() || WindowsTaskbar.ShellTaskbar()!=_explorer)
+                { _stopReason="Explorer replaced or recovery requested"; _closing=true;return false; }
+                if(observed!=_window)
+                {
+                    if(observed!=_explorer || !_handoff.Retry(now))
+                    {
+                        _stopReason=observed==_explorer?"Explorer retained priority":"another tray";
+                        _closing=true;
+                    }
+                    return false;
+                }
+                // Explorer reordered twice during Claim. Our own window is first again.
             }
             if (!_announced) Ready();
             else _handoff.Request(now);

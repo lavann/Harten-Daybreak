@@ -54,7 +54,8 @@ internal partial class TaskManagerWindow : Window
         Dashboard.Click += (_, _) => performance?.Invoke();
         void FitDashboard()
         {
-            WindowsLabel.Visibility = ActualWidth > 790 ? Visibility.Visible : Visibility.Collapsed;
+            ManageButton.Visibility=_canFocus() && ActualWidth>=710?Visibility.Visible:Visibility.Collapsed;
+            WindowsLabel.Visibility = ActualWidth > 865 ? Visibility.Visible : Visibility.Collapsed;
             Dashboard.Visibility = performance != null && (_shell || ActualWidth >= 700)
                 ? Visibility.Visible : Visibility.Collapsed;
         }

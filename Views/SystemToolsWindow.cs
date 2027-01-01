@@ -86,6 +86,15 @@ internal sealed partial class SystemToolsWindow:Window
         };
         ScrollViewer.SetHorizontalScrollBarVisibility(_rows,ScrollBarVisibility.Disabled);
         _query.TextChanged+=(_,_)=>Filter();
+        _query.PreviewKeyDown+=(_,e)=>{
+            if(e.Key==Key.Down && _rows.SelectedIndex>=0)
+            {
+                _rows.ScrollIntoView(_rows.SelectedItem);
+                _rows.UpdateLayout();
+                if(_rows.ItemContainerGenerator.ContainerFromIndex(_rows.SelectedIndex) is ListBoxItem first)
+                    e.Handled=first.Focus();
+            }
+        };
         body.Children.Add(_rows);Content=body;
         PreviewKeyDown+=(_,e)=>{
             if(e.Key==Key.Escape)Close();

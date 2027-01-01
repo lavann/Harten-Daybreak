@@ -161,6 +161,12 @@ internal sealed partial class FilesWindow
         }
         Press(NewTab);
         await Until(() => _pages.Count == 2 && !Current.Loading && Same(Current.Folder, root));
+        var secondPage=_current;
+        MoveTab(secondPage,0);
+        if(_pages[0]!=secondPage || Tabs.Children[0]!=secondPage.Header)throw new InvalidOperationException("Tab reorder failed.");
+        ClosePage(_current);
+        ReopenTab();
+        await Until(()=>_pages.Count==2 && !Current.Loading && Same(Current.Folder,root));
         ClosePage(_current);
         await Until(() => studio.FavouriteButton.IsVisible);
         if (Current != studio) throw new InvalidOperationException();
@@ -176,6 +182,13 @@ internal sealed partial class FilesWindow
         studio.Query.Text = "launch brief";
         await Until(() => !studio.Loading && studio.Items.Items.Count == 1);
         var brief = Pick(studio, "Launch brief.txt");
+        ToggleInspector(true);
+        if(!ItemInfo.Text.Contains(brief.Path,StringComparison.Ordinal) || Overlay.IsVisible)
+            throw new InvalidOperationException("Persistent details failed.");
+        ToggleInspector(false);
+        await Until(()=>ItemInfo.Text.StartsWith("Autumn collection",StringComparison.Ordinal));
+        if(!studio.Items.IsEnabled || Overlay.IsVisible)throw new InvalidOperationException("Preview blocked navigation.");
+        ToggleInspector(false);
         OpenSelected();
         await Until(() => Overlay.IsVisible && Input.Text.StartsWith("Autumn collection", StringComparison.Ordinal));
         Press(Cancel);

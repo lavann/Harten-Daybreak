@@ -84,12 +84,12 @@
     <DockPanel>
      <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
       <Button DockPanel.Dock="Right" Style="{StaticResource Icon}" Content="&#xE711;" Click="HideInspector" ToolTip="Close pane"/>
-      <TextBlock Name="InspectorHeading" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <TextBlock Name="InspectorHeading" AutomationProperties.HeadingLevel="Level2" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
      </DockPanel>
-     <TextBlock DockPanel.Dock="Top" Name="ItemName" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="68" Margin="0,0,0,10"/>
+     <TextBlock DockPanel.Dock="Top" Name="ItemName" AutomationProperties.LiveSetting="Polite" FontWeight="SemiBold" TextWrapping="Wrap" MaxHeight="68" Margin="0,0,0,10"/>
      <Grid>
       <Image Name="ItemPhoto" Stretch="Uniform"/>
-      <TextBox Name="ItemInfo" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource DbInk}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
+      <TextBox Name="ItemInfo" AutomationProperties.Name="Selected item content" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource DbInk}" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"/>
      </Grid>
     </DockPanel>
    </Border>

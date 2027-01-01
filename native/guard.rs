@@ -1,6 +1,6 @@
 //! Command Centre watchdog. No shell changes before verifying the owner,
 //! live replacement bar, emergency key and durable recovery record.
-#![windows_subsystem = "windows"]
+#![cfg_attr(not(test), windows_subsystem = "windows")]
 mod recovery;
 use recovery::*;
 use std::ffi::OsString;
