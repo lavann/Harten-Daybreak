@@ -48,7 +48,7 @@ try {
     Assert-Rejected { & $check -ReleaseTag v1.0.2 } 'Expected the release tag'
     Assert-Check (!(& $check -BaseRevision ('0' * 40) -PassThru).Bumped) 'A new branch cannot establish a bump.'
 
-    foreach ($name in 'Daybreak.exe', 'Daybreak.zip', 'SHA256SUMS.txt') {
+    foreach ($name in 'Daybreak.exe', 'Daybreak.zip', 'Daybreak.msi', 'SHA256SUMS.txt') {
         Set-Content -LiteralPath (Join-Path $assets $name) -Value "Fixture $name"
     }
     $state = @{ Writes = 0; Tags = 0; Drafts = 0; FailUpload = $true; Newest = 'v1.1.0' }
@@ -85,7 +85,7 @@ try {
             'GET releases/1' { return $state.Release }
             'GET releases/latest' { if ($state.Newest) { @{ tag_name = $state.Newest } }; return }
             'PATCH releases/1' {
-                Assert-Check ($state.Release.assets.Count -eq 3 -and !$Payload.draft) 'Unexpected publication.'
+                Assert-Check ($state.Release.assets.Count -eq 4 -and !$Payload.draft) 'Unexpected publication.'
                 $state.Latest = $Payload.make_latest
                 $state.Release.draft = $false
                 $state.Release.published_at = '2026-02-01'

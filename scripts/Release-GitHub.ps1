@@ -16,7 +16,7 @@ function Publish-DaybreakVersion {
     foreach ($file in (Get-ChildItem -LiteralPath $Assets -File)) {
         $hashes[$file.Name] = 'sha256:' + (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     }
-    if ($hashes.Count -ne 3) { throw 'Expected exactly three verified release assets.' }
+    if ($hashes.Count -ne 4) { throw 'Expected exactly four verified release assets.' }
 
     function Test-TagTarget {
         $ref = & $Api GET "git/ref/tags/$tag"

@@ -460,6 +460,10 @@ The trial uses a fixed set of installed Windows utilities. It cannot run arbitra
 
 ## Getting started
 
+For an installed desktop on Windows 11 x64, install the .NET 10 Desktop Runtime first and choose **win-x64.msi** from the release. The installer is unsigned. Verify the download against the release checksums. It creates a Start menu shortcut and installs the desktop in the current user's `%LOCALAPPDATA%\Programs\Harten Daybreak` folder. No shell replacement, startup registration or agent hook is enabled by setup.
+
+**Updating.** Close Daybreak after file jobs and scans finish. Run a newer MSI to upgrade the same user installation. For rollback, exit Daybreak, privately back up settings, remove the newer MSI via Installed apps and reinstall the previous package. The MSI leaves user settings and conversations untouched. It does not convert a portable copy. Before moving an existing installation, disable its optional sign-in entry and provider hooks in Daybreak, then enable them again from the new path. Confirm any provider trust prompt yourself. Do the same before uninstalling if these options are enabled. Explorer replacement uses the portable ZIP and its recovery script separately.
+
 On Windows 11 x64, download the **win-x64.exe** from the [latest release](https://github.com/lavann/Harten-Daybreak/releases/latest) and install the [.NET 10 Desktop Runtime for Windows x64](https://dotnet.microsoft.com/download/dotnet/10.0) if needed. The EXE is unsigned and runs without an installer. The **win-x64.zip** includes the same app, the optional VS Code extension, the licence and artwork notes. For a ZIP, extract the files before running the app.
 
 To verify a download, run `Get-FileHash -Algorithm SHA256 .\your-downloaded-file.exe` in PowerShell with the actual filename and compare the result with **SHA256SUMS.txt** from that release. Exit the running version before switching. Back up `%LOCALAPPDATA%\Harten\Daybreak` privately before a downgrade because older versions may discard newer settings.

@@ -4,6 +4,12 @@ Historical entries were backfilled from the source history. Each date is the UTC
 
 ## Unreleased
 
+## 3.36.0 - 2027-01-01
+
+### Added
+
+- Windows x64 releases include a per-user MSI with a Start shortcut, major upgrades, downgrade protection and uninstall. The portable ZIP remains the route for opt-in Explorer replacement.
+
 ## 3.35.0 - 2027-01-01
 
 ### Added

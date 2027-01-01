@@ -73,10 +73,10 @@ The **Changelog** job checks the whole pull request or push before the Windows b
 **Increasing the project version on main publishes a release.** Include the version bump and its dated changelog entry in the same push or pull request. Ship one version per push. For a push containing several commits the workflow compares the previous main version with the final version and releases that final commit.
 
 1. The [Windows workflow](.github/workflows/windows.yml) validates the changelog and runs the offline checks. For a version bump it builds the exact commit with the .NET 10 SDK, renders a sample desktop, and verifies the executable, ZIP and SHA-256 checksums.
-2. On a normal push to `main`, a separate job checks the downloaded files and notes against that commit. It creates the annotated `vX.Y.Z` tag, uploads all three files to a draft and checks their GitHub digests before publication. The newest version becomes Latest.
+2. On a normal push to `main`, a separate job checks the downloaded files and notes against that commit. It creates the annotated `vX.Y.Z` tag, uploads all four files to a draft and checks their GitHub digests before publication. The newest version becomes Latest.
 3. Check the [workflow run](https://github.com/lavann/Harten-Daybreak/actions/workflows/windows.yml) and [published release](https://github.com/lavann/Harten-Daybreak/releases). No manual tag, personal token or second workflow is required. Only the publishing job requests `contents: write` for the current repository.
 
-Pull requests, tags, unchanged versions, branch creation, force pushes and manual runs cannot publish. For a preview, choose **Actions → Windows checks → Run workflow** on a branch with this workflow. Download the run’s `daybreak-v…` artifact to inspect `notes.md` and the three files in `assets`. Preview artifacts are retained for 14 days.
+Pull requests, tags, unchanged versions, branch creation, force pushes and manual runs cannot publish. For a preview, choose **Actions → Windows checks → Run workflow** on a branch with this workflow. Download the run’s `daybreak-v…` artifact to inspect `notes.md` and the four files in `assets`. Preview artifacts are retained for 14 days.
 
 If a release is interrupted, inspect the failure and use **Re-run failed jobs** on the original push. Matching drafts can resume missing uploads. Published releases are left alone. Conflicting tags, notes or asset hashes stop publication. Investigate the conflict before retrying. Use a new version for corrections to a published build.
 
@@ -93,7 +93,7 @@ New-Item -ItemType Directory -Force -Path artifacts | Out-Null
 ./scripts/Build-Release.ps1 -Revision $commit
 ```
 
-Review the notes and the rendered preview under `artifacts/releases/<tag>`. The `assets` directory contains the unsigned EXE, a ZIP with the same binary and licence, and SHA-256 checksums. The script stops if the output folder already exists. Use a fresh `-OutputRoot` for another run.
+Review the notes and the rendered preview under `artifacts/releases/<tag>`. The `assets` directory contains the unsigned EXE, a per-user MSI, a ZIP with the same binary and licence, and SHA-256 checksums. Setup uses WiX 5.0.2 from NuGet. The disposable Windows runner exercises installation, upgrade from a lower version fixture, blocked downgrade, removal and rollback. The fixture uses the same executable in an older MSI version. The script stops if the output folder already exists. Use a fresh `-OutputRoot` for another run.
 
 Run `./scripts/Test-ReleaseAutomation.ps1` to exercise version detection, note extraction, retry behaviour and publication against a simulated GitHub repository. This test uses no credentials.
 

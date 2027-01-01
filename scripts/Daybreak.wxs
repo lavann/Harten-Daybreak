@@ -1,0 +1,28 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Harten Daybreak" Manufacturer="Harten" Version="$(var.ProductVersion)"
+           UpgradeCode="BB0CE833-788F-422E-AFAF-C8F8D7FEE6F2" Language="1033"
+           InstallerVersion="500" Scope="perUser" Compressed="yes">
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer Daybreak is installed. Uninstall it before rolling back."/>
+    <MediaTemplate EmbedCab="yes"/>
+    <Property Id="ARPNOMODIFY" Value="1"/>
+    <Property Id="ARPCONTACT" Value="Harten Daybreak"/>
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/lavann/Harten-Daybreak"/>
+    <StandardDirectory Id="ProgramMenuFolder"/>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="UserPrograms" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Harten Daybreak">
+          <Component Id="DaybreakDesktop" Guid="F15F31D7-C5D3-4C7A-858F-732823E46F6D">
+            <File Id="DaybreakExe" Source="$(var.DesktopExe)" Name="Harten.Daybreak.exe" Checksum="yes"/>
+            <File Id="License" Source="$(var.LicensePath)" Name="LICENSE.txt"/>
+            <Shortcut Id="StartShortcut" Name="Harten Daybreak" Target="[#DaybreakExe]" Directory="ProgramMenuFolder" WorkingDirectory="INSTALLFOLDER" Arguments="--desktop"/>
+            <RegistryValue Root="HKCU" Key="Software\Harten\Daybreak\Installer" Name="Version" Type="string" Value="[ProductVersion]" KeyPath="yes"/>
+            <RemoveFolder Id="InstalledFolder" On="uninstall"/>
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <Feature Id="Desktop" Title="Daybreak desktop" Level="1">
+      <ComponentRef Id="DaybreakDesktop"/>
+    </Feature>
+  </Package>
+</Wix>

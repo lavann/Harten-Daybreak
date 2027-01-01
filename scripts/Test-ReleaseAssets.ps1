@@ -17,7 +17,7 @@ if ($directory -isnot [IO.DirectoryInfo] -or $directory.Attributes.HasFlag([IO.F
 
 # Ordinal sets reject duplicates, changes of case, and extra paths or directories.
 $expected = [Collections.Generic.HashSet[string]]::new(
-    [string[]]@("$base.exe", "$base.zip", 'SHA256SUMS.txt'), [StringComparer]::Ordinal)
+    [string[]]@("$base.exe", "$base.zip", "$base.msi", 'SHA256SUMS.txt'), [StringComparer]::Ordinal)
 foreach ($file in $directory.GetFileSystemInfos()) {
     if (!$expected.Remove($file.Name) -or $file -isnot [IO.FileInfo] -or
         $file.Attributes.HasFlag([IO.FileAttributes]::ReparsePoint) -or $file.Length -eq 0) {
@@ -33,8 +33,10 @@ if ([IO.FileInfo]::new($manifest).Length -gt 1024) { throw 'Oversized SHA256SUMS
 $exeHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $exe).Hash.ToLowerInvariant()
 $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
 $lines = [IO.File]::ReadAllLines($manifest)
-if ($lines.Length -ne 2 -or !$lines.Contains("$exeHash  $base.exe") -or !$lines.Contains("$zipHash  $base.zip")) {
-    throw 'SHA256SUMS.txt must contain exactly the two matching release checksums.'
+$msi=Join-Path $directory.FullName "$base.msi"
+$msiHash=(Get-FileHash -Algorithm SHA256 -LiteralPath $msi).Hash.ToLowerInvariant()
+if ($lines.Length -ne 3 -or !$lines.Contains("$msiHash  $base.msi") -or !$lines.Contains("$exeHash  $base.exe") -or !$lines.Contains("$zipHash  $base.zip")) {
+    throw 'SHA256SUMS.txt must contain exactly the three matching release checksums.'
 }
 
 $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe)

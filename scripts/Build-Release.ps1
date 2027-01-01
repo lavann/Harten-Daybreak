@@ -103,7 +103,8 @@ try {
         } finally { $inputStream.Dispose() }
     }
 } finally { $zip.Dispose() }
-foreach ($name in "$base.exe", "$base.zip") {
+& (Join-Path $src 'scripts/Build-Installer.ps1') -Executable $exe -Version $version -OutputPath (Join-Path $assets "$base.msi")
+foreach ($name in "$base.exe", "$base.zip", "$base.msi") {
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $assets $name)).Hash.ToLowerInvariant()
     "$hash  $name" | Add-Content -LiteralPath (Join-Path $assets 'SHA256SUMS.txt') -Encoding ascii
 }
